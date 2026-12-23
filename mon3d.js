@@ -65,6 +65,8 @@ export const MODELS = {
   satsuki_ssr: { scale: 1.12 },
   satsuki_ssr_awake: { scale: 1.14 },
   tsukasa_ssr: { scale: 1.12 },
+  guts_ssr: { scale: 1.1 },
+  guts_ssr_awake: { scale: 1.1 },
   zod_ssr: { scale: 1.1 },
   garurumon_ssr: { scale: 1 },
   metag_ssr: { scale: 1.08 },
