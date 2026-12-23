@@ -25,6 +25,7 @@ import { applySurfaceDetail, paintGeo, cavityShade, patchTint, chipBox,
 import { buildFarTerrain, syncFarTerrain } from './real3d_terrain.js';
 import { zoneMaterial, exploreTintWater } from './real3d_water.js';
 import { foliageTexture, solidUv, LeafCards } from './real3d_plants.js';
+import { buildExploreFx, updateExploreFx, clearExploreFx } from './real3d_explore_fx.js';
 import { cloudTexture } from './real3d_pano.js';
 
 const FAR_HAZE = [0, 0];            // (互換のため残す。霞はシーンの霧)
@@ -2282,6 +2283,7 @@ export function buildExploreWorld(group, world){
   buildIceLakes(group, world);
   anim.ash = buildAsh();
   group.add(anim.ash);
+  buildExploreFx(group);   // 技の跡・岩の破片・雪と花粉
 }
 
 /* 地域の空気。カメラの地域の重みで、霞(指数型の霧)・日差し・空・雲を混ぜる。
@@ -2304,7 +2306,10 @@ export function updateExplore(t, cp, ctx){
   fogX.color.copy(_hz);
   // 覗き込み(スコープ)の間は霞を薄くする(遠くを狙えるように)
   const zoom = (window.__aramonLook && window.__aramonLook.zoom) || 1;
-  fogX.density = exploreMixNum('fogD', w) / (isFinite(zoom) ? Math.max(1, zoom) : 1);
+  const fogBase = exploreMixNum('fogD', w);
+  const storm = updateExploreFx(t, cp, w, fogBase, (window.innerHeight || 400)*1.1);
+  // 怒ったボスとの戦い: 凍った高地は吹雪で遠くが白く、ほかも少しだけ霞む
+  fogX.density = fogBase*(1 + storm*(0.25 + w[1]*2.4)) / (isFinite(zoom) ? Math.max(1, zoom) : 1);
   if(ctx.sun){
     if(sunBase == null) sunBase = ctx.sun.intensity;
     exploreMixColor(exploreRegionColors('sun'), w, _sun);
@@ -2425,6 +2430,7 @@ export function updateExplore(t, cp, ctx){
 // マップを離れるとき(real3d.js の applyTheme)に空気を元へ戻す。霧の差し替えより先に呼ばれる
 export function resetExplore(ctx){
   anim = null; baseSky = null; farTerrain = null; tunnels = [];
+  clearExploreFx();
   if(ctx && ctx.scene && savedFog && ctx.scene.fog === fogX) ctx.scene.fog = savedFog;
   savedFog = null;
   if(ctx && ctx.scene && hemi){ ctx.scene.remove(hemi); hemi = null; }

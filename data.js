@@ -1441,6 +1441,7 @@ const UPDATE_HISTORY = [
     { t:'🌤️ リアルマップと探検モードの空を作り直しました。雲は日の光で陰影がつく立体になり、リアルマップの遠くには雪や霧をまとった山なみが続きます。景色と日差しの色はマップごとに違います', g:['feature','general'] },
     { t:'🌲 リアルマップと探検モードの木を作り直しました。木・ヤシ・雪のもみの木に細かな葉や枝がつき、枯れ木は小枝まで伸びます。草・砂の風の跡・氷の結晶・近くの山肌もきめ細かくなりました。隠れられる大きさは今までと同じです', g:['general','feature'] },
     { t:'🧭 探検モードの景色を作り直しました。足元に芝が広がり、尾根と山には森が続きます。密林の遺跡は石の継ぎ目や苔まで見え、巨木には葉が茂ります。火山の峡谷の岩肌も細かくなりました', g:['feature','solo'] },
+    { t:'🐾 探検モードの大型モンスターとの戦いに重みが出ました。歩くたびに地響きと足跡が残り、大技は地面をえぐって岩を飛ばします。焼けた草や爪の跡はしばらく残り、怒らせると凍った高地は吹雪になります', g:['feature','solo','av'] },
     { t:'⛰️ 初めて遊ぶときのマップは、地形が立体のリアルマップになりました。通常マップもマップ選択で選べます。前に選んだことがある人の設定はそのままです', g:['feature','general'] },
     { t:'🎉 シーズン3を12/26に始めます(〜1/31)。始まるとシーズンパスのSPと段位RPがリセットされるので、シーズン2の報酬は12/25までに受け取ってください', g:['feature','general'] },
     { t:'✨ シーズン3パスの最終報酬はSSRスキン「金継ぎの巨神」です。黒曜石の体に金が流れるゴーレムで、25段目まで進めると受け取れます', g:['feature','monster'] },
@@ -6814,6 +6815,15 @@ const EXPLORE_WILD_NAME_PX        = 13;    // 群れの長の名札(画面の画
 const EXPLORE_TELEGRAPH           = { outline:'#160806', minContrast:0.35, towardLight:'#ffffff', pushLight:0.6, towardDark:'#d0101e', pushDark:0.85,
                                       nearMin:0.9, fill:0.55 };   // 扇・円だけ: nearMin=カメラの近くで塗りを薄める下限(real3d_zone.js の uNearMin。流星群・帯は0.4のまま) / fill=塗りの濃さ(流星群・帯は0.45/0.75のまま)
 const EXPLORE_METEOR_FALL_H       = 620;   // 流星群・岩石落としの岩が落ち始める高さ(予告の間に降ってくる)
+const EXPLORE_BOSS_STEP_SHAKE     = 0.10;  // ふだんの一歩ごとの画面の揺れ
+const EXPLORE_BOSS_STRIDE         = 0.9;   // 一歩の長さ(ボスの半径に対する比)
+const EXPLORE_SCAR_LIFE           = 45;    // 技の跡が地面に残る秒数(最後の3割で薄れる)
+const EXPLORE_SCAR_SNOW           = 0.45;  // 雪の上の跡の濃さ(ほかの地面を1として)
+const EXPLORE_SCAR_MAX            = 28;    // 同時に残る跡の数(real3d_explore_fx.js の SCAR_SLOTS と同じ値)
+const EXPLORE_DEBRIS_MAX          = 72;    // 同時に飛ぶ岩の破片の数(real3d_explore_fx.js の DEBRIS_MAX と同じ値)
+const EXPLORE_DUST_COLOR = {               // 地域ごとの土煙の色(0〜1)
+  meadow:[0.52, 0.48, 0.36], camp:[0.55, 0.48, 0.38], frost:[0.88, 0.93, 1.0], volcano:[0.40, 0.28, 0.21], jungle:[0.40, 0.38, 0.27],
+};
 const EXPLORE_BOSS_RAGE_STEP_SHAKE= 0.22;  // 怒り中の一歩ごとの画面の揺れ(近いほど強い)
 const EXPLORE_BOSS_BREATH_EVERY   = 2.4;   // 怒り中に口元から白い息を吐く間隔(秒)
 

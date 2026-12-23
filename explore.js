@@ -86,6 +86,8 @@ function exploreEmptyState(){
     lastPlayerCd:0,     // プレイヤーの技の待ち時間(増えた=撃った=音を立てた)
     engagedBossId:null, // いま戦っているボス(exploreBossEngaged が入れる。HUD・音が読む)
     rawClock:0,         // スローモーションの影響を受けない時計(討伐完了の札・視点演出・弱点の数字。updateExplore が進める)
+    scars:[],           // 技の跡・足跡(exploreScar が積み、real3d_explore_fx.js が地面へ焼く)
+    debris:[],          // 飛び散る岩の破片(exploreDebris が積み、real3d_explore_fx.js が描く)
     shards:[],          // 部位破壊で飛ぶ体の破片(exploreBossBreakPart が積む)
     pops:[],            // 弱点命中の数字(照準の近く。exploreWeakPop)
     wildNear:false,     // プレイヤーの近くに起きている野生がいる(補給箱の札を後回しにする)
@@ -946,6 +948,7 @@ function exploreBossTickPending(b, def){
       m.fired = true;
       exploreBossSpawnAe(b, pend, 'circle', m.x, m.y, 0, m.r);
       exploreFxImpact(m.x, m.y, pend.color, m.r);
+      exploreBossImpactMark(b, pend, m);
     }
     done = pend.marks.every(m=> m.fired);
     if(done) playSe('fire');
@@ -954,6 +957,7 @@ function exploreBossTickPending(b, def){
     if(pend.mv.shape === 'fan') exploreBossSpawnAe(b, pend, 'fan', m0.x, m0.y, m0.angle, m0.r);
     else if(pend.mv.shape === 'circle'){ exploreBossSpawnAe(b, pend, 'circle', m0.x, m0.y, 0, m0.r); exploreFxImpact(m0.x, m0.y, pend.color, m0.r); }
     else if(pend.mv.shape === 'charge') exploreBossStartCharge(b, pend);
+    if(pend.mv.shape !== 'charge') exploreBossImpactMark(b, pend, m0);
     playSe(pend.mv.shape === 'charge' ? 'whoosh' : (pend.mv.rageOnly ? 'beam' : 'fire'));
     done = true;
   }
@@ -970,13 +974,20 @@ function exploreBossStartCharge(b, pend){
   b.moveWithMoveUntil = matchTime + dur;
   b.moveWithMoveDirX = Math.cos(c.ang); b.moveWithMoveDirY = Math.sin(c.ang);
   b.moveWithMoveSpeed = spd;
-  b.exCharge = { until: matchTime + dur, hit:false, dmg:pend.dmg, knock:pend.mv.knock || 0, ang:c.ang, color:pend.color, dustAt:0 };
+  b.exCharge = { until: matchTime + dur, hit:false, dmg:pend.dmg, knock:pend.mv.knock || 0, ang:c.ang, color:pend.color, dustAt:0, x0:b.x, y0:b.y };
 }
 function exploreBossTickCharge(b){
   const c = b.exCharge;
   if(!c) return;
   const now = matchTime;
-  if(now >= c.until){ b.exCharge = null; return; }
+  if(now >= c.until){
+    // 走り抜けた所のえぐれ。止まった所で岩が前へ飛ぶ
+    const len = Math.hypot(b.x - c.x0, b.y - c.y0);
+    if(len > 120) exploreScar('trench', (b.x + c.x0)/2, (b.y + c.y0)/2, len/2 + b.radius*0.4, b.radius*0.8, c.ang);
+    exploreDebris(b.x + Math.cos(c.ang)*b.radius, b.y + Math.sin(c.ang)*b.radius, 14, 460, 24, b.radius*0.7, c.ang);
+    playSe('bossSlam', { boost:0.7 });
+    b.exCharge = null; return;
+  }
   const p = player;
   if(!c.hit && p && p.alive && dist(b, p) < b.radius + p.radius + 14){
     c.hit = true;
@@ -989,7 +1000,7 @@ function exploreBossTickCharge(b){
     p.pulledSpeed = c.knock/0.3;
     if(typeof fxPunch==='function') fxPunch(0.8);
   }
-  if(now >= c.dustAt){ c.dustAt = now + 0.06; exploreFxDust(b, c.color); }
+  if(now >= c.dustAt){ c.dustAt = now + 0.06; exploreFxDust(b, c.color); exploreDebris(b.x, b.y, 1, 300, 16, b.radius*0.8, c.ang + Math.PI); }
 }
 // 部位破壊(弱点への蓄積が閾値を越えた)。印・追加の素材・転倒
 function exploreBossBreakPart(b, def){
@@ -1061,7 +1072,7 @@ function exploreUpdateBosses(dt){
         b.exHuntDust = true;
         // 倒れた体が地面を打つ所(倒れた向きの横)に土煙と揺れ
         const side = (b.exTiltSign || 1), ax = -Math.sin(camState.yaw)*side, ay = Math.cos(camState.yaw)*side;
-        exploreFxGroundSlam({ x:b.x + ax*b.radius*1.2, y:b.y + ay*b.radius*1.2, z:b.z, radius:b.radius }, 1.2);
+        exploreFxGroundSlam({ x:b.x + ax*b.radius*1.2, y:b.y + ay*b.radius*1.2, z:b.z, radius:b.radius, exploreRegion:b.exploreRegion }, 1.2);
         if(typeof fxPunch==='function') fxPunch(0.7);
       }
       if(!b.exHuntShown && now - (b.exPoseAt || now) >= 0.8){
@@ -1161,18 +1172,13 @@ function exploreUpdateBosses(dt){
         if(nestD < 90) b.exState = 'dormant';
         break;
     }
-    // 怒り中: 一歩ごとに画面が小さく揺れ、口元から白い息を吐く
+    // 一歩ごとに足跡・土煙・揺れ・足音。怒り中は口元から息も吐く
     const moved = Math.hypot(b.x - (b.exLastX != null ? b.exLastX : b.x), b.y - (b.exLastY != null ? b.exLastY : b.y));
     b.exLastX = b.x; b.exLastY = b.y;
+    b.exStepAcc = (b.exStepAcc || 0) + (b.exCharge ? 0 : moved);
+    if(b.exStepAcc > b.radius*EXPLORE_BOSS_STRIDE && !b.exploreLying){ b.exStepAcc = 0; exploreBossStep(b, d); }
     if(b.exRage && b.alive && b.exState !== 'dying'){
       exploreFxRage(b, dt);
-      const near = 1 - clamp(d / 2400, 0, 1);
-      b.exStepAcc = (b.exStepAcc || 0) + moved;
-      if(b.exStepAcc > b.radius*0.9){
-        b.exStepAcc = 0;
-        if(typeof fxPunch==='function' && near > 0) fxPunch(EXPLORE_BOSS_RAGE_STEP_SHAKE*near);
-        exploreFxDust(b, def.color);
-      }
       if(now >= (b.exBreathAt || 0)){
         b.exBreathAt = now + EXPLORE_BOSS_BREATH_EVERY*rand(0.8, 1.2);
         exploreFxBreath(b);
@@ -1737,6 +1743,81 @@ function exploreBanner(kind, o){
   list.push({ kind, t0:matchTime, raw0:exploreState.rawClock, dur:o.dur || 2, ...o });
 }
 
+/* ===== 戦いで地形に残る物(技の跡・足跡・岩の破片)。
+   ここは「いつ・どこへ・どれだけ」だけを決める。描くのは real3d_explore_fx.js。当たり判定は無い ===== */
+// kind: crater=穴 / scorch=焦げ / trench=えぐれ / claw=爪痕 / print=足跡。hl=向き ang に沿った半分の長さ / hw=半分の幅
+function exploreScar(kind, x, y, hl, hw, ang, o){
+  const list = exploreState.scars;
+  // 足跡で穴や焦げを押し出さないように、いっぱいのときは足跡から消す
+  if(list.length >= EXPLORE_SCAR_MAX){ const i = list.findIndex(s=> s.kind === 'print'); list.splice(i < 0 ? 0 : i, 1); }
+  list.push({ kind, x, y, hl, hw, ang:ang || 0, t0:matchTime, life:(o && o.life) || EXPLORE_SCAR_LIFE,
+              // 雪の上は地面との明るさの差が大きく、同じ濃さだと墨のように黒くなる
+              k:((o && o.k) || 1)*(exploreRegionKeyAt(x, y) === 'frost' ? EXPLORE_SCAR_SNOW : 1), hot:(o && o.hot) || 0 });
+}
+// 岩の破片を n 個。power=飛ぶ速さ / size=大きさ / ang を渡すとその向きへ寄せる
+function exploreDebris(x, y, n, power, size, r, ang){
+  const list = exploreState.debris;
+  for(let i=0; i<n; i++){
+    if(list.length >= EXPLORE_DEBRIS_MAX) list.shift();
+    const a = ang == null ? rand(0, Math.PI*2) : ang + rand(-0.9, 0.9), v = power*rand(0.35, 1), q = r*Math.sqrt(Math.random());
+    const px = x + Math.cos(a)*q, py = y + Math.sin(a)*q;
+    list.push({ x:px, y:py, z:baseTerrainHeightAt(px, py) + 6, vx:Math.cos(a)*v, vy:Math.sin(a)*v, vz:power*rand(0.7, 1.5),
+                s:size*rand(0.25, 0.75), r1:rand(0, 6), r2:rand(0, 6), w1:rand(-9, 9), w2:rand(-9, 9), t:0, life:rand(3.5, 6), hits:0 });
+  }
+}
+function exploreUpdateScars(dt){
+  const S = exploreState.scars, D = exploreState.debris;
+  for(let i=S.length-1; i>=0; i--) if(matchTime - S[i].t0 > S[i].life) S.splice(i, 1);
+  for(let i=D.length-1; i>=0; i--){
+    const d = D[i];
+    d.t += dt;
+    if(d.t > d.life){ D.splice(i, 1); continue; }
+    if(d.hits > 2) continue;                     // 止まった岩は計算しない
+    d.x += d.vx*dt; d.y += d.vy*dt; d.z += d.vz*dt; d.vz -= 1300*dt;
+    d.r1 += d.w1*dt; d.r2 += d.w2*dt;
+    const g = baseTerrainHeightAt(d.x, d.y) + d.s*0.35;
+    if(d.z < g){ d.z = g; d.hits++; d.vz = Math.abs(d.vz)*0.32; d.vx *= 0.5; d.vy *= 0.5; d.w1 *= 0.45; d.w2 *= 0.45; }
+  }
+}
+// 土煙の色は地域の地面から(雪原で茶色い土煙を出さない)
+function exploreDustColor(region){ return EXPLORE_DUST_COLOR[region] || EXPLORE_DUST_COLOR.meadow; }
+/* ボスの一歩。足跡・土煙・地面の揺れ・足音。左右の足を交互に置く */
+function exploreBossStep(b, d){
+  b.exFoot = b.exFoot === 1 ? -1 : 1;
+  const a = b.facingAngle, R = b.radius;
+  const x = b.x - Math.sin(a)*R*0.42*b.exFoot, y = b.y + Math.cos(a)*R*0.42*b.exFoot;
+  exploreScar('print', x, y, R*0.34, R*0.34, a, { life:14, k:0.75 });
+  const near = 1 - clamp(d/2000, 0, 1);
+  if(near <= 0) return;
+  const c = exploreDustColor(b.exploreRegion), fx = exploreFxLayer();
+  if(fx) fx.burst({ x, y, z:baseTerrainHeightAt(x, y) + 6, count:7, speed:110, elev:0.35, elevSpread:0.3, jitter:R*0.3,
+                    r:c[0], g:c[1], b:c[2], bright:0.6, life:0.9, size0:34, hot:0, az:-20, turb:18 });
+  if(typeof fxPunch === 'function') fxPunch((b.exRage ? EXPLORE_BOSS_RAGE_STEP_SHAKE : EXPLORE_BOSS_STEP_SHAKE)*near);
+  playSe('bossStep', { boost:0.25 + near*0.75 });
+}
+// 大技が決まった所の地形の壊れ方(技の形ごと)
+function exploreBossImpactMark(b, pend, m){
+  const key = pend.key, R = b.radius;
+  const hot = exploreBossDef(b) && (key === 'breath' || pend.mv.shape === 'meteor' || key === 'nova') ? 1 : 0;
+  if(key === 'swipe'){
+    const L = m.r*0.5;
+    exploreScar('claw', m.x + Math.cos(m.angle)*L, m.y + Math.sin(m.angle)*L, L, m.r*0.62, m.angle);
+    exploreDebris(m.x + Math.cos(m.angle)*m.r*0.6, m.y + Math.sin(m.angle)*m.r*0.6, 8, 330, 20, m.r*0.3, m.angle);
+  } else if(key === 'breath'){
+    const h = Math.tan(((m.fanDeg || 34)*Math.PI/180)/2)*m.r;
+    exploreScar('scorch', m.x + Math.cos(m.angle)*(R*0.4 + m.r*0.5), m.y + Math.sin(m.angle)*(R*0.4 + m.r*0.5), m.r*0.5, h*1.1, m.angle, { hot });
+  } else if(pend.mv.shape === 'meteor'){
+    exploreScar('crater', m.x, m.y, m.r*1.25, m.r*1.25, rand(0, 6.28), { hot });
+    exploreDebris(m.x, m.y, 7, 380, 19, m.r*0.5);
+  } else {                                        // 踏み鳴らし・大爆発(自分中心の円)
+    exploreScar('crater', m.x, m.y, m.r*0.85, m.r*0.85, rand(0, 6.28), { hot });
+    exploreDebris(m.x, m.y, 22, 470, 30, R*1.1);
+    const near = player ? 1 - clamp(dist(b, player)/2400, 0, 1) : 0;
+    if(typeof fxPunch === 'function') fxPunch(0.9*near);
+    playSe('bossSlam', { boost:0.4 + near*0.6 });
+  }
+}
+
 /* ===== WebGL層(fx_gl.js)への演出。層が無い端末では何もしない(2Dの札と揺れだけで成立する) ===== */
 // 2色を混ぜる(t=0で a、1で b)。#rrggbb どうしのみ
 function exploreMixHex(a, b, t){
@@ -1776,8 +1857,9 @@ function exploreFxImpact(x, y, color, r){
 function exploreFxDust(b, color){
   const fx = exploreFxLayer();
   if(!fx) return;
+  const c = exploreDustColor(b.exploreRegion);
   fx.burst({ x:b.x - Math.cos(b.facingAngle)*b.radius*0.6, y:b.y - Math.sin(b.facingAngle)*b.radius*0.6, z:(b.z||0)+8,
-             count:4, speed:120, elev:0.4, jitter:b.radius*0.8, r:0.55, g:0.5, b:0.42, bright:0.55, life:0.9, size0:44, hot:0, az:-30, turb:24 });
+             count:4, speed:120, elev:0.4, jitter:b.radius*0.8, r:c[0], g:c[1], b:c[2], bright:0.55, life:0.9, size0:44, hot:0, az:-30, turb:24 });
 }
 function exploreFxBreak(b, color){
   const fx = exploreFxLayer();
@@ -1807,9 +1889,12 @@ function exploreFxVanish(b, color){
 }
 // 巨体が崩れた・倒れた: 足元の土煙の輪
 function exploreFxGroundSlam(b, k){
+  exploreScar('crater', b.x, b.y, b.radius*1.7*k, b.radius*1.7*k, rand(0, 6.28), { k:0.7 });
+  exploreDebris(b.x, b.y, Math.round(12*k), 300, 22, b.radius);
+  playSe('bossSlam', { boost:0.8 });
   const fx = exploreFxLayer();
   if(!fx) return;
-  const dust = [0.58, 0.5, 0.4];
+  const dust = exploreDustColor(b.exploreRegion);
   fx.ring({ x:b.x, y:b.y, r0:b.radius*0.7, r1:b.radius*2.6*k, life:0.9, color:dust, width:22, bright:0.45 });
   fx.ring({ x:b.x, y:b.y, r0:b.radius*0.5, r1:b.radius*1.7*k, life:0.6, color:dust, width:14, bright:0.35 });
   fx.burst({ x:b.x, y:b.y, z:(b.z||0) + 12, count:Math.round(30*k), speed:260, elev:0.25, elevSpread:0.3, jitter:b.radius*1.3,
@@ -3287,6 +3372,7 @@ function updateExplore(dt){
   exploreUpdateCine();
   exploreUpdateFx(dt);
   exploreUpdateShards(dt);
+  exploreUpdateScars(dt);
   exploreLootUpdate(dt);     // 補給箱を開ける・品が落ちる・拾う(explore_loot.js)
   exploreUpdateBeacon(dt);
   if(game.over) return;

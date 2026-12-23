@@ -409,12 +409,12 @@ function flatAt(x, y){
   const sl = Math.hypot(gx, gy);
   return Math.max(0.25, Math.min(1, 1 - (sl - 0.3) / 0.6));
 }
-/* 地形のメッシュの上の高さ(探検のボスの予告だけが使う)。real3d_terrain.js の地形は頂点間隔 TERRAIN_CELL の
+/* 地形のメッシュの上の高さ(探検のボスの予告と技の跡が使う)。real3d_terrain.js の地形は頂点間隔 TERRAIN_CELL の
    格子(頂点はその倍数のワールド座標に乗る)で、three.js の PlaneGeometry と同じく各マスを
    (x0,y1)−(x1,y0) の対角で2つの三角に割っている。その三角の平面の高さと傾きを返す。
    角の高さは1回の組み立ての中で使い回す(cache)。戻り値は使い回しなので即読むこと */
 const _mh = { h:0, gx:0, gy:0 };
-function meshHeightAt(x, y, cache){
+export function meshHeightAt(x, y, cache){
   const C = TERRAIN_CELL;
   const ix = Math.floor(x / C), iy = Math.floor(y / C), u = x / C - ix, v = y / C - iy;
   const H = (i, j)=>{
