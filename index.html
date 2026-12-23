@@ -1648,7 +1648,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <span id="skinPreviewName" class="skin-preview-name">-</span>
       <span id="skinPreviewRar" class="skin-preview-rar rar-SSR">SSR</span>
     </div>
-    <div class="skin-preview-views">
+    <div id="skinPreviewViews" class="skin-preview-views">
       <div class="skin-preview-view">
         <img id="skinPreviewFront" class="skin-preview-img" alt="">
         <span class="skin-preview-label">正面</span>
@@ -1718,7 +1718,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <div class="ssr-reveal-rays"></div>
     <div class="ssr-reveal-inner">
       <div class="ssr-reveal-badge">SSR</div>
-      <img id="ssrRevealIcon" class="ssr-reveal-icon" alt="">
+      <div id="ssrRevealArt" class="ssr-reveal-art"><img id="ssrRevealIcon" class="ssr-reveal-icon" alt=""></div>
       <div id="ssrRevealText" class="ssr-reveal-text"></div>
       <!-- 画面のどこを触っても次へ進むので、この2つは stopPropagation してある -->
       <button id="ssrRevealShareBtn" class="share-label-btn ssr-reveal-share"><span class="share-ico"></span> SNSでシェア</button>

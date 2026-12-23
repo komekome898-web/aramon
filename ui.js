@@ -132,31 +132,93 @@ function renderSelectorCards(){
    ===================================================================== */
 const ROSTER_SWIPE_PX = 34;         // 中央をこれだけ払ったら隣の1体へ送る
 
-/* 中央に出す3Dモデル。描画の土台(WebGL)は1画面に1つでも重いので、ロビーの物(#lobbyMonster3d)を
-   借りてきて、画面を閉じるときに返す。モデルが無い・読み込み中は絵を出しておく。 */
-let rosterStageWait = null;
-function rosterStageShow(host, key, skinId){
-  const cv = document.getElementById('lobbyMonster3d'), m3 = window.__aramonMon3D;
-  clearTimeout(rosterStageWait);
-  const usable = !!(cv && m3 && m3.has(key));
-  if(usable && !lobbyStage3D) lobbyStage3D = m3.stage(cv);
-  let r = false;
-  if(usable && lobbyStage3D){
-    if(cv.parentNode !== host) host.appendChild(cv);
-    r = lobbyStage3D.show(key, skinId);
-    if(r === true) lobbyStage3D.yaw = -0.42; else lobbyStage3D.stop();
-    if(r === 'loading') rosterStageWait = setTimeout(()=> rosterStageShow(host, key, skinId), 200);
-  }
-  if(cv) cv.classList.toggle('hidden', r !== true);
-  host.classList.toggle('is-3d', r === true);
+/* 画面の中に3Dモデルを出す仕組み。描画の土台(WebGL)は1つでも重いので、ロビーの物(#lobbyMonster3d)
+   ただ1つを使い回し、**いま見えているいちばん上の置き場(host)へ貸す。**
+   ・stageLend(host, 属性, スキン, opts) で借り、消える画面なら stageReturn(host) で返す。
+     返すと、下に見えている置き場(無ければロビー)へ自動で戻る
+   ・出ている間だけ host に is-3d が付く。モデルが無い・読み込み中は付かないので、絵を出しておけばよい
+   ・opts: act=出た直後の動き / spin=指でなぞって回せる / turn=ゆっくり回し続ける速さ(ラジアン毎秒) / yaw=初めの向き / tall=頭上に余白を取る置き場(キャンバスが枠の125%の高さ) */
+const STAGE_YAW = -0.42;
+// 中身の描き直しで置き場ごと文書から外れることがあるので、キャンバスは最初に見つけた物を持っておく
+let stageCanvasEl = null;
+const stageCanvas = ()=> stageCanvasEl || (stageCanvasEl = document.getElementById('lobbyMonster3d'));
+let stageLoans = [], stageLoanWait = null, stageLoanOn = null;
+const stageHostVisible = (h)=> h.isConnected && h.getClientRects().length > 0;
+function stageLend(host, key, skinId, opts){
+  if(!host || !key) return;
+  skinId = skinId || null;
+  if(stageLoanOn && stageLoanOn.shown && lobbyStage3D) stageLoanOn.yaw = lobbyStage3D.yaw;
+  const old = stageLoans.filter(l=> (l.host === host || !l.host.isConnected) && l.key === key && l.skinId === skinId).pop();
+  stageLoans = stageLoans.filter(l=> l.host !== host && l.host.isConnected);
+  // 同じ1体の描き直しでは、指で回した向きをそのままにする
+  stageLoans.push({ host, key, skinId, opts: opts || {}, tries:0, shown: !!(old && old.shown), yaw: old ? old.yaw : null });
+  if(opts && opts.spin) stageSpinBind(host);
+  stageApply();
 }
-function rosterStageRelease(){
-  clearTimeout(rosterStageWait);
-  const cv = document.getElementById('lobbyMonster3d'), home = document.getElementById('lobbyMonsterStage');
-  if(!cv || !home || cv.parentNode === home) return;
-  if(lobbyStage3D) lobbyStage3D.stop();
-  cv.classList.add('hidden');
-  home.insertBefore(cv, document.getElementById('lobbyMonsterEmpty'));
+function stageReturn(host){
+  stageLoans = stageLoans.filter(l=> l.host !== host);
+  stageApply();
+  const home = document.getElementById('lobbyMonsterStage');
+  if(!stageLoanOn && home && stageHostVisible(home)) renderLobbyMonster();
+}
+// 貸す先を決め直す。画面を切り替えたあとに何度呼んでもよい
+function stageApply(){
+  clearTimeout(stageLoanWait);
+  const cv = stageCanvas(), m3 = window.__aramonMon3D;
+  if(!cv) return;
+  stageLoans = stageLoans.filter(l=> l.host.isConnected);
+  const last = stageLoans[stageLoans.length - 1], top = stageLoans.filter(l=> stageHostVisible(l.host)).pop() || null;
+  if(stageLoanOn && lobbyStage3D && stageLoanOn.shown) stageLoanOn.yaw = lobbyStage3D.yaw;
+  if(stageLoanOn && stageLoanOn !== top) stageLoanOn.host.classList.remove('is-3d');
+  stageLoanOn = top;
+  // 借りた直後でまだ画面が開いていない(開く前に中身を作る画面)なら、少し待って出し直す
+  const again = (l)=>{ if(l.tries++ < 40) stageLoanWait = setTimeout(stageApply, 150); };
+  if(last && last !== top && !last.shown) again(last);
+  const home = document.getElementById('lobbyMonsterStage');
+  if(!top){
+    if(cv.parentNode !== home){
+      if(lobbyStage3D){ lobbyStage3D.stop(); lobbyStage3D.spin = 0; lobbyStage3D.fit = false; }
+      cv.classList.add('hidden');
+      home.insertBefore(cv, document.getElementById('lobbyMonsterEmpty'));
+    }
+    return;
+  }
+  let r = false;
+  if(m3 && m3.has(top.key)){
+    if(!lobbyStage3D) lobbyStage3D = m3.stage(cv);
+    if(lobbyStage3D){
+      if(cv.parentNode !== top.host) top.host.appendChild(cv);
+      r = lobbyStage3D.show(top.key, top.skinId);
+    }
+  }
+  if(r === true){
+    lobbyStage3D.yaw = top.yaw != null ? top.yaw : (top.opts.yaw != null ? top.opts.yaw : STAGE_YAW);
+    lobbyStage3D.spin = top.opts.turn || 0; lobbyStage3D.fit = !top.opts.tall;
+    if(!top.shown && top.opts.act) lobbyStage3D.play(top.opts.act);
+    top.shown = true;
+  }else{
+    if(lobbyStage3D) lobbyStage3D.stop();
+    if(r === 'loading') again(top);
+  }
+  cv.classList.toggle('hidden', r !== true);
+  top.host.classList.toggle('is-3d', r === true);
+}
+const stageShowing = (host)=> !!(lobbyStage3D && host && host.classList.contains('is-3d'));
+/* 指でなぞって向きを変える。なぞった直後のクリックは押したことにしない */
+const STAGE_SPIN_PER_PX = 0.013;
+function stageSpinBind(host){
+  if(host._stageSpin) return;
+  host._stageSpin = true; host.classList.add('stage-spin');
+  let pid = null, x = 0, y = 0, moved = 0;
+  host.addEventListener('pointerdown', (e)=>{ if(stageShowing(host) && !e.target.closest('button')){ pid = e.pointerId; x = e.clientX; y = e.clientY; moved = 0; } });
+  window.addEventListener('pointermove', (e)=>{
+    if(e.pointerId !== pid || !host.isConnected) return;
+    const d = toLogicalDelta(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; moved += Math.abs(d.x) + Math.abs(d.y);
+    lobbyStage3D.yaw += d.x*STAGE_SPIN_PER_PX; lobbyStage3D.spin = 0;
+  });
+  const end = (e)=>{ if(e.pointerId === pid) pid = null; };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  host.addEventListener('click', (e)=>{ if(moved > 8){ e.stopPropagation(); moved = 0; } }, true);
 }
 
 // cfg: { root, keys:()=>[...], tileHtml:(key)=>html, tileClass:(key)=>class, accent:(key)=>'#rrggbb',
@@ -207,7 +269,7 @@ function createRosterSelect(cfg){
     // 隠れている間は3Dを借りない(ロビーや詳細の裏で描き続けない)
     if(!visible()) return;
     q('.mp-img').innerHTML = cfg.img(key);
-    rosterStageShow(model, key, cfg.skinId(key));
+    stageLend(model, key, cfg.skinId(key), { tall:true });
     const t = st.tiles[ci];
     if(t.offsetTop < grid.scrollTop || t.offsetTop + t.offsetHeight > grid.scrollTop + grid.clientHeight)
       grid.scrollTop = Math.max(0, t.offsetTop - (grid.clientHeight - t.offsetHeight)/2);
@@ -225,7 +287,7 @@ function createRosterSelect(cfg){
   }
   // 指定した1体を選んだ状態で開く(音は鳴らさない)
   function reset(key){ st.pos = Math.max(0, st.keys.indexOf(key)); render(); }
-  function stopAnim(){ rosterStageRelease(); }
+  function stopAnim(){ stageReturn(model); }
 
   let sx = 0, sy = 0, pid = null;
   stage.addEventListener('pointerdown', (e)=>{ if(e.target.closest('button')) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; });
@@ -433,6 +495,7 @@ function renderMonsterDetail(key){
   slot.innerHTML = '';
   slot.appendChild(clone);
   slot.insertAdjacentHTML('beforeend', caroDetailNavHtml());
+  stageLend(clone.querySelector('.ml-card-art'), key, null, { spin:true });
   slot.querySelector('.ml-card-nav-prev').addEventListener('click', (e)=>{ e.stopPropagation(); mlDetailStep(-1); });
   slot.querySelector('.ml-card-nav-next').addEventListener('click', (e)=>{ e.stopPropagation(); mlDetailStep(1); });
   right.innerHTML = mlDetailInfoHtml(key);
@@ -449,9 +512,9 @@ function mlDetailStep(dir){
   card.classList.add(dir > 0 ? 'ml-slide-in-right' : 'ml-slide-in-left');
 }
 function openMonsterDetail(key){
-  renderMonsterDetail(key);
   document.getElementById('mlCarouselView').classList.add('hidden');
   document.getElementById('mlDetailView').classList.remove('hidden');
+  renderMonsterDetail(key);          // 見えてから描く(隠れている間は3Dを出さない)
 }
 function closeMonsterDetail(){
   document.getElementById('mlDetailView').classList.add('hidden');
@@ -937,7 +1000,7 @@ function spawnEmoteFx(el, fx, st){
 // 歩行のコマ送りと同時に走ると絵が奪い合いになるので、専用コマのときだけ歩行を止める。
 function playLobbyEmote(key){
   const img = document.getElementById('lobbyMonsterImg');
-  const cv3 = document.getElementById('lobbyMonster3d');
+  const cv3 = stageCanvas();
   if(lobbyStage3D && cv3 && !cv3.classList.contains('hidden')){
     lobbyStage3D.play(key);                       // 体の動きは骨で。粒と音だけ共通のものを使う
     playEmote(cv3, key, { element: game.selectedElement, skinId: lobbySelectedSkinId(), fxOnly: true });
@@ -956,10 +1019,12 @@ function playLobbyEmote(key){
 document.addEventListener('click', (e)=>{
   const t = e.target;
   if(!t || !t.closest) return;
-  const img = t.closest('#mmDetailCardSlot .ml-card-art img');
+  const art = t.closest('#mmDetailCardSlot .ml-card-art'), img = art && art.querySelector('img');
   if(!img || !mastermonDetailKey) return;
   const skinId = (typeof getEquippedSkin==='function') ? getEquippedSkin(mastermonDetailKey) : null;
-  playEmote(img, pickEmoteForTap(), { element: mastermonDetailKey, skinId });
+  const emo = pickEmoteForTap();
+  if(stageShowing(art)){ lobbyStage3D.play(emo); playEmote(stageCanvas(), emo, { element: mastermonDetailKey, skinId, fxOnly: true }); return; }
+  playEmote(img, emo, { element: mastermonDetailKey, skinId });
 });
 /* ロビーのエモートボタン。**中身は EMOTES から作るので、エモートを増やしてもここは触らない。**
    一度だけ組み立てて、モンスターの選択状態に合わせて出し入れする。 */
@@ -1003,9 +1068,10 @@ function lobbySelectedSkinId(){
 /* ロビー中央を3Dモデルで出す。モデルが無い・読み込み中は false(従来の絵を出し、読めたら差し替える) */
 let lobbyStage3D = null, lobbyStage3DWait = null;
 function showLobbyMonster3D(key, skinId){
-  const cv = document.getElementById('lobbyMonster3d'), m3 = window.__aramonMon3D;
+  const cv = stageCanvas(), m3 = window.__aramonMon3D;
   clearTimeout(lobbyStage3DWait);
-  // モンスターを選ぶ画面へ貸している間は触らない(返ってきたときに描き直す)
+  // ほかの画面へ貸している間は触らない(返ってきたときに描き直す)
+  stageApply();
   if(cv && cv.parentNode && cv.parentNode.id !== 'lobbyMonsterStage') return false;
   if(!cv || !m3 || !m3.has(key)){
     if(cv) cv.classList.add('hidden');
@@ -2335,15 +2401,18 @@ function showSkinPreview(skinId, opts){
   }
   else { selBtn.classList.add('hidden'); skinPreviewSelect = null; }
   document.getElementById('skinPreviewOverlay').classList.remove('hidden');
+  stageLend(document.getElementById('skinPreviewViews'), m.element, skinId, { spin:true, turn:0.55 });
   startSkinPreviewAnim(skinId, 0);
 }
 document.getElementById('skinPreviewCloseBtn').addEventListener('click', ()=>{
   document.getElementById('skinPreviewOverlay').classList.add('hidden'); skinPreviewSelect = null;
+  stageReturn(document.getElementById('skinPreviewViews'));
   stopSkinPreviewAnim();
 });
 document.getElementById('skinPreviewSelectBtn').addEventListener('click', ()=>{
   const fn = skinPreviewSelect; skinPreviewSelect = null;
   document.getElementById('skinPreviewOverlay').classList.add('hidden');
+  stageReturn(document.getElementById('skinPreviewViews'));
   stopSkinPreviewAnim();
   if(fn) fn();
 });
@@ -2426,12 +2495,13 @@ function renderGallerySkinStage(have){
   if(!id){ el.innerHTML = ''; return; }
   const m = skinMeta(id), has = have.has(id);
   el.className = `gal-stage is-${m.rarity.toLowerCase()}${has?'':' is-locked'}`;
-  el.innerHTML = `<img class="gal-stage-img" src="${skinPreviewSrc(id, 'front')}" alt="">
+  el.innerHTML = `<div class="gal-stage-view"><img class="gal-stage-img" src="${skinPreviewSrc(id, 'front')}" alt=""></div>
     <div class="gal-stage-info">
       <div class="gal-stage-name"><span class="rar-${m.rarity}">${m.rarity}</span>${m.name}</div>
       <div class="gal-stage-src">${has ? `${ELEMENTS[m.element].label}のスキン` : `入手: ${skinSourceText(id)}`}</div>
       <div class="gal-stage-btns"><button class="gal-stage-btn" data-act="view">動きを見る</button>${has ? '<button class="gal-stage-btn main" data-act="wear">着せ替えへ</button>' : ''}</div>
     </div>`;
+  stageLend(el.querySelector('.gal-stage-view'), m.element, id, { spin:true });
   el.querySelector('[data-act="view"]').addEventListener('click', ()=> showSkinPreview(id));
   const wear = el.querySelector('[data-act="wear"]');
   if(wear) wear.addEventListener('click', ()=> jumpToDressup(m.element));
@@ -2465,6 +2535,7 @@ document.getElementById('openGalleryBtn').addEventListener('click', ()=>{
 });
 document.getElementById('closeGalleryBtn').addEventListener('click', ()=>{
   document.getElementById('galleryOverlay').classList.add('hidden');
+  stageReturn(document.querySelector('#gallerySkinStage .gal-stage-view'));
   if(typeof updateMetaBgm==='function') updateMetaBgm(); // ミュージアムで止めていたBGMをロビーへ戻す
 });
 document.querySelectorAll('.gallery-tab').forEach(tab=>{
@@ -3583,6 +3654,7 @@ function showSsrReveal(skinId, onContinue){
   document.getElementById('ssrRevealText').textContent = `SSR ${m.name} 獲得！`;
   setLastSkinShare(skinId);   // 画面内のシェアボタンとガチャ結果の両方がこれを見る
   ov.classList.remove('hidden');
+  stageLend(document.getElementById('ssrRevealArt'), m.element, skinId, { act:'roar', turn:0.35 });
   ov.classList.remove('play'); void ov.offsetWidth; ov.classList.add('play'); // ループアニメーションを再スタート
   // 内蔵の大当たり音声をスキップまでループ再生
   if(typeof startSsrJackpotLoop==='function') startSsrJackpotLoop();
@@ -3590,6 +3662,7 @@ function showSsrReveal(skinId, onContinue){
     ssrRevealContinue = null;
     if(typeof stopSsrJackpotLoop==='function') stopSsrJackpotLoop();
     ov.classList.add('hidden'); ov.classList.remove('play');
+    stageReturn(document.getElementById('ssrRevealArt'));
     if(onContinue) onContinue();
   };
 }
@@ -7375,6 +7448,7 @@ function setResultMonsterIcon(elementKey, opts){
     iconEl.dataset.basePath = `monsters/${elementKey}`;
     iconEl.src = imgSrcFor(iconEl.dataset.basePath);
   }
+  stageLend(iconEl.parentNode, elementKey, sk, { spin:true });
   /* 画面が出てから少し置いて再生する(切り替わりと同時だと動きが見えない)。
      勝ちのときは `.resultScreen.win .result-monster-icon` のCSSアニメーションが既に
      跳ねているので、**動きは足さず粒(✨)だけ重ねる**(CSSアニメーションはインラインの
@@ -7382,6 +7456,12 @@ function setResultMonsterIcon(elementKey, opts){
   if(opts && typeof opts.win==='boolean' && typeof playEmote==='function'){
     setTimeout(()=>{
       if(document.getElementById('resultScreen').classList.contains('hidden')) return;
+      const art = iconEl.parentNode;
+      if(stageShowing(art)){                        // 3Dで出ているときは体を骨で動かし、粒だけ重ねる
+        lobbyStage3D.play(opts.win ? 'joy' : 'sad');
+        playEmote(stageCanvas(), opts.win ? 'joy' : 'sad', { element:elementKey, skinId:sk, fxOnly:true, silent:true, fx: opts.win ? RESULT_EMOTE_JOY_FX : null });
+        return;
+      }
       // 効果音は鳴らさない(勝利ファンファーレ・敗北音と重なるため)
       playEmote(iconEl, opts.win ? 'joy' : 'sad',
                 { element:elementKey, skinId:sk, fxOnly: !!opts.win, silent:true,
@@ -10407,6 +10487,7 @@ function renderMastermonCard(key){
   clone.classList.add('is-center');
   slot.innerHTML = '';
   slot.appendChild(clone);
+  stageLend(clone.querySelector('.ml-card-art'), key, getEquippedSkin(key) || null, { spin:true });
   // マスモンが1体だけのときは隣へ移動できないので≪≫は出さない
   if(mmCarousel.st.keys.length > 1){
     slot.insertAdjacentHTML('beforeend', caroDetailNavHtml());
@@ -10432,9 +10513,9 @@ function openMastermonDetail(key){
   mastermonSelectedTraining = null;
   mastermonPreviewSkin = null;
   mastermonDetailTab = null;   // 初期はステータスの右に「詳細情報/トレーニング/着せ替え」の3ボタン
-  renderMastermonCard(key);
   document.getElementById('mmCarouselView').classList.add('hidden');
   document.getElementById('mmDetailView').classList.remove('hidden');
+  renderMastermonCard(key);
   renderMastermonDetail(key);
 }
 function closeMastermonDetail(){
@@ -11421,6 +11502,7 @@ document.getElementById('closeMastermonBtn').addEventListener('click', ()=>{
   if(game.trainingRange){ /* 射撃訓練場から開いた場合はそのまま訓練場へ戻る */ }
   else if(mastermonOpenedFrom==='result'){
     document.getElementById('resultScreen').classList.remove('hidden');
+    stageApply();
   } else {
     document.getElementById('startScreen').classList.remove('hidden');
     renderLobbyMonster();
@@ -11660,6 +11742,8 @@ function renderMastermonDetail(key){
   }
 
   if(mastermonDetailTab==='dressup'){
+    const pv = panel.querySelector('.mm-skin-previews');
+    stageLend(pv, key, pv.dataset.skin || null, { spin:true, turn:0.45 });
     panel.querySelectorAll('.mm-skin-thumb').forEach(thumb=>{
       thumb.addEventListener('click', ()=>{
         mastermonPreviewSkin = thumb.dataset.skin; // '' はデフォルト(nullにするとデフォルト選択が未初期化扱いになり戻せない)
@@ -11677,6 +11761,7 @@ function renderMastermonDetail(key){
       playSe('pickup');
     });
   }
+  if(mastermonDetailTab!=='dressup') stageApply();   // 着せ替えの置き場が消えたら、3Dは左のカードへ戻る
 }
 
 // 「着せ替え」画面: 大きなプレビュー + 所持スキンのサムネイル行(ステータスは非表示)
@@ -11714,7 +11799,7 @@ function buildMastermonSkinHtml(key){
     <div class="mm-skin-body2">
       <div class="mm-skin-list">${listHtml}</div>
       <div class="mm-skin-main">
-        <div class="mm-skin-previews">
+        <div class="mm-skin-previews" data-skin="${previewSkin||''}">
           <div class="mm-skin-prev"><span class="mm-skin-prev-label">正面</span>${skinPreviewImgTag(key, previewSkin)}</div>
           <div class="mm-skin-prev"><span class="mm-skin-prev-label">後ろ</span>${skinBackImgTag(key, previewSkin)}</div>
         </div>

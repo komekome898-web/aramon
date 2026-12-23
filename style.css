@@ -532,6 +532,18 @@
      とび上がったときに頭が切れないよう、上へ25%だけ広げる(mon3d.js の STAGE_HEAD と同じ値。直すときは両方) */
   #lobbyMonster3d{ position:absolute; left:0; bottom:0; width:100%; height:125%; z-index:1; pointer-events:none; }
   #lobbyMonster3d.hidden{ display:none !important; }
+  /* 3Dモデルを貸し出す先(ui.js の stageLend)。枠いっぱいに置き、出ている間は絵を隠す */
+  .stage-spin.is-3d{ touch-action:none; cursor:grab; }
+  .ml-card-art.is-3d > img, .gal-stage-view.is-3d > img, .ssr-reveal-art.is-3d > img, .rs-hero-art.is-3d > img,
+  .skin-preview-views.is-3d > .skin-preview-view, .mm-skin-previews.is-3d > .mm-skin-prev{ visibility:hidden; }
+  .ml-card-art #lobbyMonster3d, .gal-stage-view #lobbyMonster3d, .ssr-reveal-art #lobbyMonster3d,
+  .skin-preview-views #lobbyMonster3d, .mm-skin-previews #lobbyMonster3d{ height:100%; }
+  .skin-preview-views.is-3d::after, .mm-skin-previews.is-3d::after{ content:'なぞると回せます'; position:absolute; right:8px; bottom:4px; z-index:2;
+    font-size:11px; color:var(--ink-dim); pointer-events:none; }
+  .gal-stage.is-locked #lobbyMonster3d{ filter:brightness(0.22); }
+  /* 舞台の楕円(下から16%)に足が乗る高さ */
+  #resultScreen .rs-hero-art #lobbyMonster3d{ height:86%; bottom:11%; }
+  #resultScreen[data-tone="lose"] #lobbyMonster3d{ filter:grayscale(0.45) brightness(0.86); }
   /* チーム戦の部屋にいる間だけ出す、自分の斜め後ろ左右のチームメンバー(2026-08-19)。
      主役より一回り小さく・少し暗くして「後ろにいる」印象にする。クリックは主役ボタンへ素通し。
      bottomを主役よりわずかに高くして「少し上側(奥)」に立たせる。
@@ -1380,8 +1392,10 @@
   /* height を固定せず max-height にしておくと、縦が足りない端末では縮んで収まる。
      生の vh/vw は強制横向きで実画面(縦向き)基準になり、論理画面より大きくなって
      上下が見切れる原因になっていた(実機で発生)ので --vh/--vw を使う */
+  .ssr-reveal-art{ position:relative; flex:0 1 auto; min-height:0; display:flex; align-items:center; justify-content:center;
+    height:min(calc(46 * var(--vh)),360px); width:calc(82 * var(--vw)); }
   .ssr-reveal-icon{ width:auto; height:auto; flex:0 1 auto; min-height:0;
-    max-height:min(calc(46 * var(--vh)),360px); max-width:calc(82 * var(--vw)); object-fit:contain;
+    max-height:100%; max-width:100%; object-fit:contain;
     filter:drop-shadow(0 0 26px rgba(180,220,255,0.9)); }
   .ssr-reveal.play .ssr-reveal-icon{ animation:ssrIconPop 0.55s cubic-bezier(.2,1.35,.4,1) both, ssrIconFloat 1.4s 0.55s ease-in-out infinite; }
   .ssr-reveal-text{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:clamp(22px,calc(6 * var(--vw)),46px); line-height:1.1; flex:0 0 auto;
@@ -1448,7 +1462,7 @@
   .mm-skin-body2{ display:flex; gap:10px; width:100%; height:100%; min-height:0; }
   .mm-skin-list{ flex:0 0 72px; display:flex; flex-direction:column; gap:6px; overflow-y:auto; padding:2px; }
   .mm-skin-main{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:center; }
-  .mm-skin-previews{ flex:1 1 auto; min-height:0; width:100%; display:flex; gap:10px; align-items:center; justify-content:center; }
+  .mm-skin-previews{ position:relative; flex:1 1 auto; min-height:0; width:100%; display:flex; gap:10px; align-items:center; justify-content:center; }
   .mm-skin-prev{ position:relative; flex:1 1 0; min-width:0; height:100%; display:flex; align-items:center; justify-content:center; }
   .mm-skin-prev img{ max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; filter:drop-shadow(0 8px 20px rgba(0,0,0,0.6)); }
   .mm-skin-prev-label{ position:absolute; top:2px; left:4px; font-size:10px; font-weight:700; color:var(--ink-dim); background:rgba(0,0,0,0.35); padding:1px 6px; border-radius:8px; }
@@ -2037,7 +2051,7 @@
   .skin-preview-head{ display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:8px; flex-shrink:0; }
   .skin-preview-name{ font-size:16px; font-weight:800; color:var(--ink); }
   .skin-preview-rar{ font-size:12px; font-weight:800; }
-  .skin-preview-views{ display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; }
+  .skin-preview-views{ position:relative; display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; }
   .skin-preview-view{ display:flex; flex-direction:column; align-items:center; gap:4px;
     background:rgba(255,255,255,0.04); border:1px solid var(--panel-line); border-radius:12px; padding:6px; }
   /* 画像は横幅340pxで頭打ちしつつ、縦の低い画面(横持ちスマホ等)では画面高さでも制限して、
@@ -7408,7 +7422,8 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .gal-stage{ position:relative; flex:0 0 36%; min-width:0; display:flex; flex-direction:column; --rar:150,180,225;
   background:radial-gradient(60% 50% at 50% 44%, rgba(var(--rar),0.36), rgba(var(--rar),0) 100%),
     radial-gradient(46% 9% at 50% 74%, rgba(var(--rar),0.50), rgba(var(--rar),0) 100%); }
-.gal-stage-img{ flex:1 1 0; min-height:0; width:100%; object-fit:contain; padding:6px 0; filter:drop-shadow(0 14px 16px rgba(0,0,0,0.55)); }
+.gal-stage-view{ position:relative; flex:1 1 0; min-height:0; }
+.gal-stage-img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; padding:6px 0; filter:drop-shadow(0 14px 16px rgba(0,0,0,0.55)); }
 .gal-stage-info{ flex:0 0 auto; padding:10px 12px; background:rgba(8,12,20,0.78); border-left:3px solid rgb(var(--rar)); }
 .gal-stage-name{ display:flex; gap:8px; align-items:baseline; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:18px; line-height:1.2; color:var(--ink); }
 .gal-stage-src{ font-size:12px; line-height:1.4; color:var(--ink-dim); }

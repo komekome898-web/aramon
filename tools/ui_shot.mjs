@@ -47,6 +47,11 @@ const SHOTS = [
   ['monlist',  `openMonsterListScreen()`],
   ['mmlist',   `openMastermonScreen()`],
   ['mmdetail', `openMastermonScreen();openMastermonDetail('suezo')`],
+  // 3Dのモンスターを借りて出す画面(モデルの読み込みを待つ)
+  ['mondetail', `openMonsterListScreen();openMonsterDetail('phoenix')`, 5000],
+  ['mmdress',  `openMastermonScreen();openMastermonDetail('suezo');mmOpenTab('dressup')`, 5000],
+  ['skinview', click('openGachaBtn') + `;showSkinPreview('guts_ssr')`, 5000],
+  ['ssrreveal', click('openGachaBtn') + `;showSsrReveal('zeus_ssr')`, 5000],
   ['forge',    `openExploreForge()`],
   ['lobbymon', `game.selectedElement='suezo';refreshLobby()`],
   ['battle',   `game.selectedElement='suezo';startGame()`, 9000],

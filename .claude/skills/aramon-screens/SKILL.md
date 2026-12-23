@@ -33,7 +33,7 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 ## モンスターを選ぶ画面(モンスター一覧 / マスモンで共用。2026-12-23に作り直し)
 
 - **エンジンは`createRosterSelect(cfg)`(ui.js)1つだけ。挙動の修正は必ずエンジン側で行う。** 左=顔の一覧 / 中央=選んだ1体(3D) / 右=強さと技+ボタン。見た目は`style.css`末尾の`.mp-*`。変数名は昔のまま`mlCarousel`/`mmCarousel`。
-- **中央の3Dはロビーの`#lobbyMonster3d`を借りる**(WebGLを画面ごとに作らない)。`rosterStageShow()`が`.mp-model`へ移し、`stopAnim()`→`rosterStageRelease()`でロビーへ返す。**画面を閉じる道を足したら`stopAnim()`を必ず呼ぶ**(呼ばないとロビーのモンスターが消える)。ロビーへ戻るときは`renderLobbyMonster()`も呼ぶ。
+- **メニューの3Dはどの画面もロビーの`#lobbyMonster3d`を借りる**(WebGLを画面ごとに作らない)。`stageLend(置き場, モンスター, スキン, {act,spin,turn,yaw,tall})`で借り、`stageReturn(置き場)`で返す。見えている中で最後に借りた所に出て、そこが閉じれば前の画面へ戻る。閉じただけで返さない画面は`stageApply()`を呼ぶ。出ている間は置き場に`is-3d`が付くので、CSSで絵を隠す(モデルが無い・WebGLが使えないときは絵のまま)。`spin`=指で回せる / `turn`=ゆっくり回る / `tall`=頭上に余白を取る(ロビーと選ぶ画面だけ。ほかは枠いっぱい)。
 - **画面を出してから`reset(key)`する。** 隠れている間は3Dを借りないので、先に呼ぶと絵が出ない。
 - 送りの音(`cardSwipe`)は`select()`の1か所だけ。札と`‹ ›`はaudio.jsの共通タップ音から除外して二重鳴りを防いでいる。
 - スワイプは`toLogicalDelta()`で強制横向きを直す。
