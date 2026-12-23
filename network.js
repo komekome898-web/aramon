@@ -415,7 +415,7 @@ function handleRoomEvent(evt, evtKey){
   }
   if(evt.kind==='revive' && !netState.isHost){
     if(evt.text) pushKillFeed(evt.text);
-    if(player && evt.entId===player.id){ pushToast('蘇生された！'); playSe('pickup'); }
+    if(player && evt.entId===player.id){ pushToast('蘇生された！'); playSe('revive'); }
   }
   // チーム戦: ピン(発信者→全員の配信。ホスト権威ではない=ゲストも発信できる)。
   // 自分のエコーは捨て(送信時に適用済み)、同じ小隊のぶんだけ表示する。botは反応しない(表示のみ)

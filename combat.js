@@ -1463,7 +1463,7 @@ function reviveEntity(e){
   const text = `${displayNameFor(e)} が蘇生した`;
   pushKillFeed(text);
   spawnDmgText(e.x, e.y, e.z, '蘇生', '#7fffa0');
-  if(e.isPlayer){ pushToast('蘇生された！'); playSe('pickup'); }
+  if(e.isPlayer){ pushToast('蘇生された！'); playSe('revive'); }
   if(netState.mode==='multi' && netState.isHost){
     window.__aramonPushEvent(netState.roomId, { kind:'revive', entId:e.id, text, ts:Date.now() });
   }
@@ -1547,7 +1547,7 @@ function applyPing(d){
   if(!sender) return;
   teamPings.set(d.entId, { kind: d.pk, x: d.x, y: d.y, targetId: d.tId,
     senderId: d.entId, bornAt: matchTime, expireAt: matchTime + PING_LIFETIME_SEC });
-  playSe('pickup');   // 軽い通知音(専用SEは作らず既存を流用)
+  playSe('ping', { kind: d.pk });
   pushKillFeed(d.pk==='enemy' ? `📍 ${displayNameFor(sender)}: 敵発見！` : `📍 ${displayNameFor(sender)}: ここへ！`);
 }
 /* 期限切れ・対象消滅のピンを掃除する(updateHUDから毎フレーム=ゲストのループでも回る)。 */
