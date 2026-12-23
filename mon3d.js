@@ -167,7 +167,7 @@ function frame(list, view){
   }
   const fxList = [];
   for(const o of view.projectiles) if(!o.sniper){ const k = volKindFor(o); if(k) fxList.push({ o, k }); }
-  for(const o of view.areaEffects){ const w = view.entity(o.ownerId), k = volKindFor(o, w && w.element); if(k) fxList.push({ o, k }); }
+  for(const o of view.areaEffects){ const w = view.entity(o.ownerId), k = volKindFor(o, w && !w.isRaidBoss ? w.element : null); if(k) fxList.push({ o, k }); }
   if((!jobs.length && !fxList.length) || !ensure()) return;
   jobs.sort((a, b)=> b.scale - a.scale);
   cam.fov = view.fovDeg; cam.aspect = view.w/view.h;
