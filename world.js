@@ -1915,6 +1915,9 @@ function pushKillFeed(text){
   const feed = document.getElementById('killFeed');
   const div = document.createElement('div');
   div.className='kf-item'; div.textContent=text;
+  // 自分が関わった行だけ色を変える(倒した=金 / 倒された=赤)
+  const me = (typeof player!=='undefined' && player) ? displayNameFor(player) : '';
+  if(me && text.includes(me)) div.classList.add(text.startsWith(me) ? 'kf-mine' : 'kf-me');
   feed.appendChild(div);
   /* 表示は3行まで。375px高の端末では4行目がFIREボタンに被る(批評指摘)。
      古い行から落とす(荒野行動と同じく、フィードは「直近の戦況」だけを流す) */

@@ -497,3 +497,4 @@ CLAUDE.mdの「絶対に守るルール」のうち、忘れると事故にな�
 - `python3 tools/icon_font.py` … 絵文字を自前の絵に差し替える字形ファイル(`fonts/aramon_icons.woff2`)を作る。`ICONS`に1行足して作り直し、出力された`unicode-range`を`style.css`先頭の5つの`@font-face`へ貼る。
 - `node tools/ui_shot.mjs --out <dir> [--only 名前,…] [--port] [--scale 2]` … 全画面と試合開始直後を撮る。画面を足したら`SHOTS`へ1行足す。
 - `node tools/layout_test.mjs --part 1/4` … 端末を4つに手分けして並べて回せる(フックもこの形で回す)。
+- `node tools/hud_check.mjs [--shot 出力先]` … **試合中の画面**の検査。欄がいちばん混む状態を作り、重なり・はみ出し・押す物の小ささを数字で出す(`layout_test.mjs`はメニューだけなので、`#hud`を触ったらこちら)。
