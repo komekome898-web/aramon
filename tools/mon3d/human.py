@@ -176,6 +176,13 @@ def stack(p, rows, n=24, mat='skin', k=.03, d=0.0, **kw):
     for z, rx, ry, y in q: p.ball((0, y, z), (rx + d, ry + d, dz), k=k, mat=mat, **kw)
 
 
+def pleats(p, z0, z1, r0, r1, mat, inn, n=11, y=.02, yr=1.0):
+    """ひだのあるスカート(下は平らに切り、中は空ける)"""
+    p.chain([(0, y, z0, r0), (0, y, z1 - .02, r1)], n=5, k=.03, mat=mat)
+    for i in range(n): a = np.pi * (i + .5) / n - np.pi / 2; c, q = np.cos(a), np.sin(a); p.chain([(r0 * .95 * c, y + r0 * .95 * q * yr, z0, .018), (r1 * c, y + r1 * q * yr, z1 - .03, .036)], n=4, k=.010, mat=mat, mirror=True)
+    p.chain([(0, y, z0 - .14, r0 * .7), (0, y, z1 - .04, r1 - .014)], k=.006, cut=True, mat=inn); p.box((0, 0, z1 - .5), (1, 1, .5), round=.001, k=.004, cut=True, mat=inn)
+
+
 def hairpaint(P, N, C, noise, mix, dark, light, shine=None, zs=1.690, line=34):
     """髪: 束に沿った細い影の線と、頭の丸みに沿うひし形のつや"""
     c = lambda q: np.array(q) / 255; x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; a = np.arctan2(x, -(y - .006)); g = noise(np.c_[np.sin(a) * line * .5, np.cos(a) * line * .5, z * 2.2])
