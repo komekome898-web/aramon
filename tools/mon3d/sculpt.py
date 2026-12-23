@@ -70,6 +70,24 @@ class Ball:
         return k0 * (k0 - 1) / k1
 
 
+class Blade:
+    """平たい棒。side の向きに幅 w、nor の向きに厚み h。髪の束や布の帯に"""
+    def __init__(self, a, b, wa, wb, ha, hb, nor):
+        self.a, self.b = np.asarray(a, float), np.asarray(b, float); self.w, self.h = (wa, wb), (ha, hb)
+        d = self.b - self.a; self.L = float(np.linalg.norm(d)) + 1e-9; self.d = d / self.L
+        n = np.asarray(nor, float); n = n - self.d * (n @ self.d); self.n = n / (np.linalg.norm(n) + 1e-9); self.s = np.cross(self.d, self.n)
+
+    def bounds(self):
+        r = max(*self.w, *self.h); return np.minimum(self.a, self.b) - r, np.maximum(self.a, self.b) + r
+
+    def dist(self, x, y, z):
+        x, y, z = x - self.a[0], y - self.a[1], z - self.a[2]; dot = lambda v: x * v[0] + y * v[1] + z * v[2]
+        e = dot(self.d); t = np.clip(e / self.L, 0, 1); w = self.w[0] + (self.w[1] - self.w[0]) * t; h = self.h[0] + (self.h[1] - self.h[0]) * t
+        u, v, q = dot(self.s) / w, dot(self.n) / h, (e - t * self.L) / h
+        k0 = np.sqrt(u * u + v * v + q * q) + 1e-9; k1 = np.sqrt((u / w) ** 2 + (v / h) ** 2 + (q / h) ** 2) + 1e-9
+        return k0 * (k0 - 1) / k1
+
+
 class Box:
     """角を丸めた箱"""
     def __init__(self, c, half, R=None, round=0.01):

@@ -50,6 +50,9 @@ export const MODELS = {
   zeus_ssr: { scale: 1.08 },
   mocchi_ssr: { scale: 1 },
   iblees_ssr: { scale: 1 },
+  tamamo_ssr: { scale: 1.12 },
+  choco_ssr: { scale: 1.12 },
+  persephone_ssr: { scale: 1.12 },
 };
 const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
@@ -130,6 +133,7 @@ function lookOf(element, skin, model){
 export function makeInstance(model, seed){
   const root = cloneSkinned(model.base), mat = model.mat.clone(), lod = [];
   root.traverse(o=>{ if(o.isSkinnedMesh){ o.material = mat; o.frustumCulled = false; lod[+o.name.slice(3) || 0] = o; } });
+  if(model.info.dim) mat.color.setScalar(model.info.dim);      // 影を浅くして絵の塗りに寄せる(glow と組で使う)
   const holder = new THREE.Group(); holder.add(root); holder.visible = false;
   return { root:holder, mat, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig:new MonsterRig(root, model.info.motion, seed) };
 }
