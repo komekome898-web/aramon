@@ -213,6 +213,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
        <img id="lobbyMateImgLeft" class="lobby-mate-img hidden" alt="">
        <img id="lobbyMateImgRight" class="lobby-mate-img hidden" alt="">
        <img id="lobbyMonsterImg" alt="">
+       <!-- 3Dモデルのあるモンスターはこちらに描く(ui.js の showLobbyMonster3D) -->
+       <canvas id="lobbyMonster3d" class="hidden"></canvas>
        <div id="lobbyMonsterEmpty">モンスターを選択してください</div>
      </button>
      <!-- るすばん報告の吹き出し。#lobbyCenter に絶対配置なので他の要素を1pxも動かさない
@@ -2105,6 +2107,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script type="module" src="real3d.js"></script>
 <!-- 技エフェクトのWebGL層。全マップで動く(real3d.jsと違いリアルマップ限定ではない) -->
 <script type="module" src="fx_gl.js"></script>
+<!-- モンスターの3Dモデル(models/*.glb)。無いモンスターは従来の絵のまま -->
+<script type="module" src="mon3d.js"></script>
 <!-- トランスポート抽象化(rtdb/WebRTC)。network.jsが参照するのでその前に置く。
      __aramon*のラップはDOMContentLoaded(=firebase.jsモジュール実行後)で行うため、
      firebase.jsのタグ位置より後である必要はない -->

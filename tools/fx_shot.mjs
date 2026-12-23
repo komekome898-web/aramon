@@ -197,6 +197,9 @@ for(const [el, tiers] of byElement){
                                         [el, MAP, SEED, VIEW, SKIN, NOPIN,
                                          CDIST ? parseFloat(CDIST) : null, CPITCH ? parseFloat(CPITCH) : null]);
       if(!setup || !setup.ok){ errors.push(`${el}:t${tier} setup失敗`); continue; }
+      // 3Dモデルのあるモンスターは、読み終わるまで待つ(待たないと従来の絵で写る)。--sprite で従来の絵のまま撮る
+      if(flag('sprite')) await page.evaluate(()=>{ window.__aramonMon3D = null; });
+      else await page.waitForFunction((e)=>{ const m = window.__aramonMon3D; if(!m || !m.has(e)) return true; m.preload(e); return m.ready(e); }, el, { timeout:20000 }).catch(()=> errors.push(el + ' の3Dモデルを読めない'));
       report.setups = report.setups || {};
       report.setups[`${el}_t${tier}`] = setup;
       await page.evaluate(()=> window.__fx.hideHud());

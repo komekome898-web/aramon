@@ -1,0 +1,287 @@
+/* =====================================================================
+   3Dモンスターの描画(three.js)
+
+   models/<属性>.glb があるモンスターを、2Dの絵の代わりに立体で描く。
+   ・ゲームと**同じカメラ**で、そのモンスターが写る四角だけを裏の小さなWebGLキャンバスへ描き、
+     render.js の drawMonster が画面の同じ場所へ貼る。だから奥行きの並び・影・HPバー・
+     岩の後ろに隠れる仕組みは2Dのときのまま動く。当たり判定にも関わらない。
+   ・モデルが無い / 読み込み中 / WebGLが使えない / スキン専用の絵を着ている ときは
+     drawTile() が false を返し、今までの絵がそのまま出る。
+   ・動きは mon3d_motion.js。技を撃った瞬間は、弾と範囲技に付いている ownerId から知る
+     (ホスト・ゲスト・ソロのどれでも同じ配列に積まれるので、通信の処理に手を入れなくてよい)。
+   ・座標: ゲームの (x, y, 高さz) は three.js の (x, z, y)。real3d.js と同じ。
+   モデルの作り方は tools/mon3d/README.md
+   ===================================================================== */
+import * as THREE from './vendor/three.module.min.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { clone as cloneSkinned } from './vendor/SkeletonUtils.js';
+import { MonsterRig } from './mon3d_motion.js';
+import { SUN_DIR } from './real3d_common.js';
+import { FxVolume, volKindFor } from './fx_vol.js';
+
+/* モデルのあるモンスター(属性)。models/<属性>.glb を作ったらここへ足す。scale は見た目の大きさの微調整 */
+export const MODELS = {
+  fire: { scale: 1.06 },
+};
+const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
+const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
+const MIN_PX = 12;                      // これより小さく映るときは立体にする意味がないので従来の絵
+const BOUND = { r: 1.75, y: 1.12 };     // 翼と尻尾まで入る球(モデル単位)
+const FADE_FORGET_MS = 4000;            // しばらく画面に出ていない個体の骨は片付ける
+
+let renderer = null, failed = false, scene = null, cam = null, amb = null, sun = null, rim = null;
+let sheet = null, sheetCtx = null;      // WebGLの結果を1回だけ写す2Dキャンバス(貼るたびにGPUを待たせない)
+const loader = new GLTFLoader();
+const models = {};                      // 属性 -> { state, base, info, tex:{色:Texture} }
+const live = new Map();                 // エンティティ -> { rig, root, … }
+const tiles = new Map();                // このコマで描けたモンスター・技 -> 四角
+let vol = null;                         // 技の立体エフェクト(fx_vol.js)
+const FX_RES = 0.6;                     // 炎は輪郭がやわらかいので、粗く描いて軽くする
+const seenShots = new WeakSet();
+let lastMs = 0, lastT = 0, lastSweep = 0;
+
+function ensure(){
+  if(renderer || failed) return !failed;
+  try{
+    const c = document.createElement('canvas');
+    renderer = new THREE.WebGLRenderer({ canvas:c, antialias:true, alpha:true, premultipliedAlpha:true, preserveDrawingBuffer:true });
+    renderer.setSize(ATLAS_W, ATLAS_H, false);
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.setScissorTest(true);
+    c.addEventListener('webglcontextlost', (ev)=>{ ev.preventDefault(); failed = true; live.clear(); tiles.clear(); });
+    scene = makeScene();
+    cam = new THREE.PerspectiveCamera(64, 1, 4, 12000);
+    sheet = document.createElement('canvas'); sheet.width = ATLAS_W; sheet.height = ATLAS_H;
+    sheetCtx = sheet.getContext('2d');
+  }catch(e){ failed = true; console.warn('[aramon] 3Dモンスターを使えません(従来の絵で続けます)', e); }
+  return !failed;
+}
+function makeScene(){
+  const s = new THREE.Scene();
+  amb = new THREE.HemisphereLight(0xd6e6ff, 0x7a6248, 1.55); s.add(amb);
+  sun = new THREE.DirectionalLight(0xfff0d8, 3.3); sun.position.copy(SUN_DIR).multiplyScalar(100); s.add(sun, sun.target);
+  rim = new THREE.DirectionalLight(0xffc79a, 1.6); s.add(rim, rim.target);   // カメラの向こうから縁を光らせ、地面から浮き立たせる
+  return s;
+}
+
+/* ---- モデルの読み込み。最初に必要になったときに1回だけ ---- */
+function modelFor(element){
+  if(!MODELS[element]) return null;
+  let m = models[element];
+  if(!m){
+    m = models[element] = { state:'loading', tex:{} };
+    loader.load(`models/${element}.glb`, (g)=>{
+      const base = g.scene.getObjectByName('monster') || g.scene;
+      base.traverse(o=>{ if(o.isSkinnedMesh){ o.frustumCulled = false; m.mat = o.material; } });
+      m.mat.envMapIntensity = 0;
+      m.base = base; m.info = base.userData; m.state = 'ready';
+    }, undefined, (e)=>{ m.state = 'failed'; console.warn('[aramon] モデルを読めません', element, e); });
+  }
+  return m.state === 'ready' ? m : null;
+}
+/* 着せ替え: 色スキンは絵と同じ塗り替え(recolorToCanvas)をテクスチャに掛ける。SSRは専用モデルができるまで従来の絵 */
+function lookOf(e, model){
+  const skin = typeof window._entityDisplaySkinId === 'function' ? window._entityDisplaySkinId(e) : (e.skinId || null);
+  if(!skin) return { key:'', map:model.mat.map };
+  const at = skin.indexOf(':');
+  if(at < 0) return null;
+  const key = skin.slice(at + 1);
+  if(!model.tex[key]){
+    if(typeof window.recolorToCanvas !== 'function') return null;
+    try{
+      const t = new THREE.CanvasTexture(window.recolorToCanvas(model.mat.map.image, e.element, key, 512));
+      t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      model.tex[key] = t;
+    }catch(err){ return null; }
+  }
+  return { key, map:model.tex[key] };
+}
+export function makeInstance(model, seed){
+  const root = cloneSkinned(model.base), mat = model.mat.clone(), lod = [];
+  root.traverse(o=>{ if(o.isSkinnedMesh){ o.material = mat; o.frustumCulled = false; lod[+o.name.slice(3) || 0] = o; } });
+  const holder = new THREE.Group(); holder.add(root); holder.visible = false;
+  return { root:holder, mat, lod, rig:new MonsterRig(root, model.info.motion, seed) };
+}
+function dispose(it){ it.root.removeFromParent(); it.mat.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
+
+/* ---- 撃った・当たった・走った を動きへ ---- */
+const hintOf = (o)=> (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
+function readShots(projectiles, areaEffects){
+  const fresh = new Map();
+  for(const p of projectiles){
+    if(seenShots.has(p)) continue; seenShots.add(p);
+    if(p.ownerId == null) continue;
+    const f = fresh.get(p.ownerId) || { kind:hintOf(p), hold:0, n:0 };
+    f.n++; f.hold = Math.max(f.hold, p.delay || 0); fresh.set(p.ownerId, f);
+  }
+  for(const a of areaEffects){
+    if(seenShots.has(a)) continue; seenShots.add(a);
+    if(a.ownerId == null || a.kind === 'circle') continue;     // circle は着弾の爆風
+    fresh.set(a.ownerId, { kind:'sp', hold:a.life || 1, n:9 });
+  }
+  return fresh;
+}
+const turnTo = (a, b)=> Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+function step(it, e, dt, unit, shot, now){
+  const dx = e.x - (it.x ?? e.x), dy = e.y - (it.y ?? e.y); it.x = e.x; it.y = e.y;
+  // 配信の間が空いて一気に飛んだぶんは速さに数えない
+  const raw = dt > 0 ? Math.hypot(dx, dy)/dt : 0, sp = raw > 1600 ? it.speed || 0 : raw;
+  it.speed = (it.speed || 0) + (sp - (it.speed || 0))*Math.min(1, dt*12);
+  if(raw > 12 && raw < 1600) it.moveA = Math.atan2(dy, dx);
+  if(shot){
+    it.rig.play(shot.kind === 'sp' ? 'sp' : shot.n > 1 ? 'burst' : 'shot', shot.kind === 'sp' && !shot.n ? 0 : shot.hold + (shot.n > 1 && shot.kind !== 'sp' ? .35 : 0));
+  }
+  if((e.hitFlash || 0) > (it.flash || 0) + .02) it.rig.play('hurt'); it.flash = e.hitFlash || 0;
+  if((e.dashTimer || 0) > (it.dash || 0) + .02) it.rig.play('dash'); it.dash = e.dashTimer || 0;
+  // 体の向き: 技の間は撃つ方、走っている間は進む方、止まれば本人の向き
+  const moving = it.speed > 24;
+  const want = (typeof e.moveFacingUntil === 'number' && now < e.moveFacingUntil && typeof e.moveFacingAngle === 'number') ? e.moveFacingAngle
+             : moving && it.moveA != null ? it.moveA : (e.facingAngle || 0);
+  if(it.yaw == null) it.yaw = want;
+  const d = turnTo(it.yaw, want)*(1 - Math.exp(-dt*14)); it.yaw += d;
+  it.turn = (it.turn || 0) + ((dt > 0 ? d/dt : 0) - (it.turn || 0))*Math.min(1, dt*10);
+  const downed = typeof window.entityDowned === 'function' && window.entityDowned(e);
+  it.rig.update(dt, { speed: it.speed/unit, dir: it.moveA != null ? -turnTo(it.yaw, it.moveA) : 0, turn: -it.turn, downed });
+}
+
+/* 1コマの始めに render.js から呼ぶ。list=[{ e, scale(画面上の倍率) }]、view=カメラと、弾・範囲技の一覧 */
+function frame(list, view){
+  tiles.clear();
+  if(failed) return;
+  const now = performance.now();
+  // 試合の時計が進んでいればそれに合わせる(技と動きがずれない)。演出中など止まっている間は実時間
+  const dt = clampDt(view.time > lastT && view.time - lastT < .5 ? view.time - lastT : (now - lastMs)/1000); lastMs = now; lastT = view.time;
+  const shots = readShots(view.projectiles, view.areaEffects);
+  // 描く相手と大きさを決める(近い順。裏キャンバスに入るだけ)
+  const jobs = [];
+  for(const { e, scale } of list){
+    const m = modelFor(e.element); if(!m) continue;
+    const look = lookOf(e, m); if(!look) continue;
+    const unit = 2*e.radius*view.bodyRatio*view.drawScale(e)*(MODELS[e.element].scale || 1)/2;   // モデルの1が画面のどれだけか(体高は約2)
+    const px = unit*2*scale*view.dpr;
+    if(px < MIN_PX) continue;
+    jobs.push({ e, m, look, unit, px, scale });
+  }
+  const fxList = [];
+  for(const o of view.projectiles) if(!o.sniper){ const k = volKindFor(o); if(k) fxList.push({ o, k }); }
+  for(const o of view.areaEffects){ const w = view.entity(o.ownerId), k = volKindFor(o, w && !w.isRaidBoss ? w.element : null); if(k) fxList.push({ o, k }); }
+  if((!jobs.length && !fxList.length) || !ensure()) return;
+  jobs.sort((a, b)=> b.scale - a.scale);
+  cam.fov = view.fovDeg; cam.aspect = view.w/view.h;
+  cam.position.set(view.cam.x, view.cam.z, view.cam.y);
+  const cp = Math.cos(view.pitch), fx = Math.cos(view.yaw)*cp, fy = -Math.sin(view.pitch), fz = Math.sin(view.yaw)*cp;
+  cam.up.set(0, 1, 0); cam.lookAt(cam.position.x + fx, cam.position.y + fy, cam.position.z + fz);
+  rim.position.set(fx*80, 55, fz*80);
+  cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  sheetCtx.clearRect(0, 0, ATLAS_W, ATLAS_H);
+
+  let sx = 0, sy = 0, rowH = 0, used = 0;
+  /* 画面の四角 x0..y1 を写す場所を裏キャンバスに取り、カメラをそこだけに絞る。入らなければ false */
+  const place = (key, x0, y0, x1, y1, q)=>{
+    x0 = Math.floor(Math.max(-8, x0)); y0 = Math.floor(Math.max(-8, y0)); x1 = Math.ceil(Math.min(view.w + 8, x1)); y1 = Math.ceil(Math.min(view.h + 8, y1));
+    const dw = x1 - x0, dh = y1 - y0; if(dw < 2 || dh < 2) return false;
+    q = Math.min(q, ATLAS_W/dw, ATLAS_H/dh);
+    const w = Math.ceil(dw*q), h = Math.ceil(dh*q);
+    if(sx + w > ATLAS_W){ sx = 0; sy += rowH + 1; rowH = 0; }
+    if(sy + h > ATLAS_H) return false;                   // 入りきらない遠くの物は従来の絵
+    const gy = ATLAS_H - sy - h;
+    cam.setViewOffset(view.w, view.h, x0, y0, dw, dh);
+    renderer.setViewport(sx, gy, w, h); renderer.setScissor(sx, gy, w, h);
+    tiles.set(key, { sx, sy, w, h, x:x0, y:y0, dw, dh });
+    sx += w + 1; rowH = Math.max(rowH, h); used = sy + rowH;
+    return true;
+  };
+  for(const J of jobs){
+    const { e } = J;
+    let it = live.get(e);
+    if(it && it.element !== e.element){ dispose(it); live.delete(e); it = null; }
+    if(!it){ it = makeInstance(J.m, e.id || 0); it.element = e.element; scene.add(it.root); live.set(e, it); }
+    it.seen = now;
+    step(it, e, dt, J.unit, shots.get(e.id), view.time);
+    // 翼と尻尾まで入る球を写した範囲。カメラに近すぎてはみ出すときは画面の中だけ
+    const r = BOUND.r*J.unit*J.scale*1.04, c = view.project(e.x, e.y, (e.z || 0) + BOUND.y*J.unit);
+    if(!c || !place(e, c.x - r, c.y - r, c.x + r, c.y + r, view.dpr*(view.heavy ? .8 : 1))) continue;
+    const useLow = J.px < (view.heavy ? LOD_PX*1.8 : LOD_PX) && it.lod[1];
+    if(it.lod[1]) it.lod[1].visible = !!useLow; it.lod[0].visible = !useLow;
+    it.mat.map = J.look.map;
+    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*.75 : 0; it.mat.emissive.setRGB(fl, fl, fl);
+    it.root.position.set(e.x, e.z || 0, e.y); it.root.rotation.y = Math.PI/2 - it.yaw; it.root.scale.setScalar(J.unit);
+    it.root.visible = true;
+    renderer.render(scene, cam);
+    it.root.visible = false;
+  }
+  if(fxList.length){
+    if(!vol) vol = new FxVolume();
+    vol.begin();
+    const ready = [];
+    for(const { o, k } of fxList){ const j = vol.add(k, o, view.time, view); if(j) ready.push([o, j]); }
+    vol.upload();
+    for(const [o, j] of ready){
+      if(!place(o, j.x0, j.y0, j.x1, j.y1, view.dpr*FX_RES)) continue;
+      vol.use(j, o.auraTint || o.color || '#ff6b35', view.time);
+      renderer.render(vol.scene, cam);
+    }
+  }
+  if(used) sheetCtx.drawImage(renderer.domElement, 0, 0, ATLAS_W, used, 0, 0, ATLAS_W, used);
+  if(now - lastSweep > 1500){ lastSweep = now; for(const [e, it] of live) if(now - it.seen > FADE_FORGET_MS){ dispose(it); live.delete(e); } }
+}
+const clampDt = (d)=> d > 0 ? Math.min(d, .1) : 0;
+
+/* ---- 画面(ロビー等)で1体だけを見せる舞台 ---- */
+class Stage {
+  constructor(canvas){
+    this.canvas = canvas;
+    this.r = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true, premultipliedAlpha:true });
+    this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.15; this.r.setClearColor(0, 0);
+    this.s = new THREE.Scene();
+    this.s.add(new THREE.HemisphereLight(0xdce8ff, 0x6a5240, 1.5));
+    const k = new THREE.DirectionalLight(0xfff0da, 3.4); k.position.set(-2.4, 3.2, 3.2); this.s.add(k);
+    const b = new THREE.DirectionalLight(0xffa566, 2.2); b.position.set(2.2, 2.2, -3); this.s.add(b);
+    this.cam = new THREE.PerspectiveCamera(22, 1, .1, 50);
+    this.yaw = -.42; this.on = false;
+    this.tick = this.tick.bind(this);
+  }
+  /* element を出す。モデルが無ければ false(呼び出し側は絵のまま) */
+  show(element, skinId){
+    this.want = { element, skinId };
+    const m = modelFor(element);
+    if(!m) return !!MODELS[element] && models[element].state === 'loading' ? 'loading' : false;
+    const look = lookOf({ element, skinId }, m); if(!look) return false;
+    if(this.element !== element){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.element = element; }
+    this.it.mat.map = look.map;
+    if(!this.on){ this.on = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
+    return true;
+  }
+  play(name){ if(this.it) this.it.rig.play(name); }
+  stop(){ this.on = false; }
+  tick(now){
+    if(!this.on) return;
+    requestAnimationFrame(this.tick);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if(!w || !h) return;
+    if(now - this.last < 30) return;                      // 見せるだけの画面なので毎秒30コマまで
+    this.draw(w, h, Math.min(.1, (now - this.last)/1000)); this.last = now;
+  }
+  draw(w, h, dt){
+    const px = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w*px), H = Math.round(h*px);
+    if(this.canvas.width !== W || this.canvas.height !== H) this.r.setSize(W, H, false);
+    this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
+    const a = w/h, d = Math.max(2.45, 2.75/a)/2/Math.tan(11*Math.PI/180);
+    this.cam.aspect = a; this.cam.position.set(0, 1.35, d); this.cam.lookAt(0, 1.10, 0); this.cam.updateProjectionMatrix();
+    this.r.render(this.s, this.cam);
+  }
+}
+
+window.__aramonMon3D = {
+  has: (element)=> !!MODELS[element],
+  preload: (element)=>{ modelFor(element); },
+  ready: (element)=> !!(models[element] && models[element].state === 'ready'),
+  frame,
+  tile: (e)=> tiles.get(e) || null,
+  sheet: ()=> sheet,
+  stage: (canvas)=>{ try{ return new Stage(canvas); }catch(e){ return null; } },
+  reset: ()=>{ for(const it of live.values()) dispose(it); live.clear(); tiles.clear(); },
+  stats: ()=> ({ live:live.size, tiles:tiles.size, tris: renderer ? renderer.info.render.triangles : 0, failed }),
+};

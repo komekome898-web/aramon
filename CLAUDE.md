@@ -63,6 +63,10 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `tutorial.js` | 初回チュートリアル(進行役)。**順番・文言・完了条件は`data.js`の`TUTORIAL_STEPS`が正。** 押せるものを絞るのはcapture段のクリック濾過(座標を使わないので強制横向きでも効く) |
 | `firebase.js` | Firebase初期化・API。`window.__aramon*`で公開(ESモジュールの橋渡し) |
 | `real3d.js` | リアルマップのWebGL描画(`window.__aramonReal3D`) |
+| `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
+| `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
+| `fx_vol.js` | 技の立体エフェクト(炎)。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
+| `models/` | 3Dモデル。**手で直さない。** `tools/mon3d/species/`の設計図から`build.py`で作る(手順は`tools/mon3d/README.md`) |
 | `sw.js` / `manifest.json` | SW(コード=ネットワーク優先 / 素材=stale-while-revalidate) / PWAマニフェスト |
 | `audio/` | `bgm_*.mp3`(final5 / lastbattle / shop / lobby / training / gokongo・aquaの専用3曲ずつ)、`se_*.mp3`、`best_update.mp3`、昇格演出・転生演出の音声。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
 | `images/` | タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |

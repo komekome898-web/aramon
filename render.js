@@ -1038,6 +1038,42 @@ function drawMonsterPortrait(e, img, flash, precomputedLayout){
   }
   return L;
 }
+/* ---- 3Dモンスター(mon3d.js)----
+   画面に出るモンスターのうちモデルのあるものを、毎コマ先に裏キャンバスへまとめて描いておき、
+   drawMonster が絵の代わりにここで貼る。モデルが無ければ tile() が null で、従来の絵のまま。
+   探検のボスは弱点の光・怒りの色を絵の形に合わせて重ねているので、専用モデルができるまで絵を使う。 */
+function prepareMonsters3D(drawables){
+  const m3 = window.__aramonMon3D;
+  if(!m3) return;
+  const list = [];
+  for(const d of drawables){
+    if(d.kind !== 'mon' || !m3.has(d.obj.element) || (game.explore && d.obj.isExploreBoss)) continue;
+    const m = 60 + d.obj.radius*3*d.p.scale;
+    if(d.p.x<-m || d.p.x>viewW+m || d.p.y<-m || d.p.y>viewH+m) continue;
+    list.push({ e:d.obj, scale:d.p.scale });
+  }
+  m3.frame(list, {
+    cam:camPos, yaw:camState.yaw, pitch:camState.pitch, fovDeg:effectiveFovDeg(), w:viewW, h:viewH, dpr,
+    project, projectiles, areaEffects, time:matchTime, bodyRatio:BODY_H_RATIO, drawScale:entityDrawScale,
+    groundZ:groundZAt, entity:getEntity, heavy:gfxLevel >= 1,
+  });
+}
+function monsterTile(e){ const m3 = window.__aramonMon3D; return m3 ? m3.tile(e) : null; }
+// drawMonster の座標系(足元からMON_DRAW_LIFTだけ上が原点)で、画面の元の位置へぴったり貼る
+function drawMonsterTile(e, t, p){
+  const k = 1/p.scale;
+  ctx.drawImage(window.__aramonMon3D.sheet(), t.sx, t.sy, t.w, t.h,
+    (t.x - p.x)*k, (t.y - p.y)*k + e.radius*MON_DRAW_LIFT, t.dw*k, t.dh*k);
+}
+/* 立体の炎(fx_vol.js)を、技の奥行きの順番のところへ貼る。描けていなければ false = 従来の炎を描く */
+function drawFxTile(o){
+  const m3 = window.__aramonMon3D, t = m3 && m3.tile(o);
+  if(!t) return false;
+  ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(m3.sheet(), t.sx, t.sy, t.w, t.h, t.x, t.y, t.dw, t.dh);
+  ctx.restore();
+  return true;
+}
 function drawMonsterShape(e, color, dark){
   const r = e.radius;
   ctx.fillStyle = color; ctx.strokeStyle = dark; ctx.lineWidth = 2.5;
@@ -1343,6 +1379,7 @@ function drawMonster(e,p,clipY){
   const displayImg = getDisplayImage(e);
   const portraitLayout = displayImg ? portraitLayoutFor(e, displayImg) : null;
   const uiMult = portraitLayout ? portraitLayout.uiMult : 1;
+  const tile3d = monsterTile(e);   // 3Dで描けたときだけ入る
 
   /* 狙撃スコープで覗いている間(探検モードだけ)は、頭上の表示(名前・「!」「?」・眠り・状態変化の札)と
      足元の輪を出さない。倍率ぶん大きくなって照準と的を横切るため。的の情報はスコープの右の札が出す(sniper.js) */
@@ -1379,7 +1416,9 @@ function drawMonster(e,p,clipY){
   if(e.dashTimer>0){
     ctx.save(); ctx.globalAlpha=0.35;
     ctx.translate(-e.dashDirX*16,-e.dashDirY*16);
-    if(displayImg){
+    if(tile3d){
+      drawMonsterTile(e, tile3d, p);
+    } else if(displayImg){
       drawMonsterPortrait(e, displayImg, false, portraitLayout);
     } else {
       drawMonsterShape(e, el.color, el.dark);
@@ -1389,7 +1428,7 @@ function drawMonster(e,p,clipY){
 
   // チーム戦のダウン中は倒れ姿勢(横倒し)で最低限の見分けを付ける(詳しい演出は別担当)。
   // スプライトだけ回し、この後の状態リング・HPゲージは回さない
-  const downedPose = (typeof entityDowned==='function') && entityDowned(e);
+  const downedPose = !tile3d && (typeof entityDowned==='function') && entityDowned(e);   // 3Dは骨で倒れる
   if(downedPose){ ctx.save(); ctx.rotate(Math.PI/2); }
   // 探検の野生・ボスの姿勢(転倒で潰れて傾く・崩れ落ちる・足を引きずる・草を食む)。
   // 回転の板にしないため、足元を軸に縦に潰して傾ける(explore.js。true のときだけ save 済み)
@@ -1397,7 +1436,10 @@ function drawMonster(e,p,clipY){
   const snJolt = game.explore && typeof sniperHitJolt === 'function' ? sniperHitJolt(e) : null;
   if(snJolt){ ctx.save(); ctx.translate(snJolt.x / p.scale, snJolt.y / p.scale); }
   const explorePose = game.explore && exploreBeginPose(e);
-  if(displayImg){
+  if(tile3d){
+    drawMonsterTile(e, tile3d, p);   // 被弾の白い光はモデル側で掛けてある
+    if(game.explore && e.isPlayer && displayImg && typeof sniperDrawSlungRifle === 'function') sniperDrawSlungRifle(e, portraitLayout);
+  } else if(displayImg){
     /* 探検のボスは弱点命中を「体を白く塗る」のではなく当たった場所だけの光にした
        (exploreDrawWeakGlow。批評指摘: 体を白く塗る方式である限り顔が真っ白に飛んでいた)。
        弱点の光が出ている間はここの白フラッシュを出さない(二重に白を足さない)。 */
@@ -3064,6 +3106,7 @@ function drawSimpleProjectile(pr, r){
 function drawProjectile(pr,p){
   // 狙撃銃の弾は光の筋(トレーサー)で描く。絵は sniper.js が持つ(弾の仕組みそのものは共通)
   if(pr.sniper && typeof drawSniperTracer === 'function'){ drawSniperTracer(pr); return; }
+  if(drawFxTile(pr)) return;
   ctx.save();
   ctx.translate(p.x,p.y);
   ctx.scale(p.scale,p.scale);
@@ -6482,6 +6525,7 @@ function drawReal3dAreaEffect(ae, fillDist, fadeAlpha, inTelegraph){
   const curReach = Math.min(ae.range, fillDist);
   if(curReach<=2) return true;
   const progress = clamp(curReach/Math.max(ae.range,1), 0, 1);
+  if(drawFxTile(ae)) return true;
   if(ae.kind==='fan'){
     /* jokerSwordは「剣で薙ぎ払う」技で炎ではないので、炎の柱(fx3dFlameFan)は
        焚かない(発注者指摘2026-09-03: 黄色い炎の三角錐の輪にしか見えなかった)。
@@ -7821,6 +7865,7 @@ function render(){
 
   if(perfOn) perf.drawables = drawables.length;
   drawables.sort((a,b)=>b.p.depth-a.p.depth);
+  safeDraw(()=> prepareMonsters3D(drawables));
   // 巨大なオブジェクト(火山など)は近づくほど画面上の投影位置が大きくブレるため、
   // 固定150pxの余白だけでは実際は画面内に見えているのに誤ってカリングされてしまう。
   // オブジェクトの見た目上の半径(ワールド半径×投影スケール)ぶん余白を広げて判定する。

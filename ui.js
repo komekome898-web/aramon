@@ -1036,6 +1036,12 @@ function spawnEmoteFx(el, fx, st){
 // 歩行のコマ送りと同時に走ると絵が奪い合いになるので、専用コマのときだけ歩行を止める。
 function playLobbyEmote(key){
   const img = document.getElementById('lobbyMonsterImg');
+  const cv3 = document.getElementById('lobbyMonster3d');
+  if(lobbyStage3D && cv3 && !cv3.classList.contains('hidden')){
+    lobbyStage3D.play(key);                       // 体の動きは骨で。粒と音だけ共通のものを使う
+    playEmote(cv3, key, { element: game.selectedElement, skinId: lobbySelectedSkinId(), fxOnly: true });
+    return;
+  }
   if(!img || img.classList.contains('hidden')) return;
   const element = game.selectedElement, skinId = lobbySelectedSkinId();
   const useFrames = (typeof emoteFramesFor==='function') && !!emoteFramesFor(element, skinId, key);
@@ -1093,6 +1099,27 @@ function lobbySelectedSkinId(){
   if(!game.selectedMastermonKey || typeof getEquippedSkin!=='function') return null;
   return getEquippedSkin(game.selectedMastermonKey) || null;
 }
+/* ロビー中央を3Dモデルで出す。モデルが無い・読み込み中は false(従来の絵を出し、読めたら差し替える) */
+let lobbyStage3D = null, lobbyStage3DWait = null;
+function showLobbyMonster3D(key, skinId){
+  const cv = document.getElementById('lobbyMonster3d'), m3 = window.__aramonMon3D;
+  clearTimeout(lobbyStage3DWait);
+  if(!cv || !m3 || !m3.has(key)){
+    if(cv) cv.classList.add('hidden');
+    if(lobbyStage3D) lobbyStage3D.stop();
+    // モジュールは画面の後から読み終わることがあるので、少しだけ待って出し直す
+    if(cv && !m3 && document.readyState !== 'complete') lobbyStage3DWait = setTimeout(renderLobbyMonster, 400);
+    return false;
+  }
+  if(!lobbyStage3D) lobbyStage3D = m3.stage(cv);
+  if(!lobbyStage3D) return false;
+  const r = lobbyStage3D.show(key, skinId);
+  cv.classList.toggle('hidden', r !== true);
+  if(r === true) lobbyStage3D.yaw = (lobbyMonsterFacing === 'back') ? Math.PI - 0.42 : -0.42;
+  else lobbyStage3D.stop();
+  if(r === 'loading') lobbyStage3DWait = setTimeout(renderLobbyMonster, 250);
+  return r === true;
+}
 function renderLobbyMonster(){
   const img = document.getElementById('lobbyMonsterImg');
   const empty = document.getElementById('lobbyMonsterEmpty');
@@ -1112,6 +1139,7 @@ function renderLobbyMonster(){
   const key = game.selectedElement;
   if(!key || !ELEMENTS[key]){
     img.classList.add('hidden');
+    showLobbyMonster3D(null, null);
     empty.classList.remove('hidden');
     if(hint) hint.classList.add('hidden');
     if(emoteRow) emoteRow.classList.add('hidden');   // 未選択のときは出さない
@@ -1135,6 +1163,7 @@ function renderLobbyMonster(){
   }
 
   const skinId = lobbySelectedSkinId();
+  if(showLobbyMonster3D(key, skinId)){ img.classList.add('hidden'); return; }
   // まず静止画を出しておく(歩行コマの用意ができ次第、下でコマ送りに差し替える)
   const still = skinId && typeof skinnedIconDataUrl==='function' ? skinnedIconDataUrl(skinId) : null;
   img.src = still || imgSrcFor(`monsters/${key}`);

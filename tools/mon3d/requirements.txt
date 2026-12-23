@@ -1,0 +1,9 @@
+numpy
+scipy
+scikit-image
+trimesh
+embreex
+pyfqmr
+xatlas
+meshoptimizer
+pillow
