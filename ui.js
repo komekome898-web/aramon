@@ -720,7 +720,7 @@ function updateLobbyPickLabels(){
     // 表示は「ロビーで選んだもの(lobbyMode/lobbySubMode)」が正。試合中の netState を見ない
     modeEl.textContent =
       lobbyMode==='raid' ? `レイドバトル (${RAID_CAPACITY}人チーム)`
-      : lobbyMode==='explore' ? '探検モード (1人)'
+      : lobbyMode==='explore' ? (exploreCoopOpen() ? `探検モード (1〜${EXPLORE_COOP_SIZE}人)` : '探検モード (1人)')
       : lobbyMode==='team' ? (lobbySubMode==='arena' ? 'チーム戦・アリーナ' : 'チーム戦・20チームバトロワ')
       : (lobbySubMode==='pvp4' ? `シングル・マルチPvP (${netState.capacity}人)` : 'シングル・30人バトロワ');
   }
@@ -4421,10 +4421,23 @@ let lobbyMode = 'single';
 /* lobbyMode/lobbySubMode から netState を作り直す。これ以外の場所で netState.raid を書かない。
    チーム戦とレイドは「部屋あり」を既定にし、部屋を使わない入口(startGame・ソロレイド・
    射撃訓練場)が自分で netState.mode を 'solo' に潰す(ソロレイドと同じ扱い)。 */
+// 部屋の種類(部屋metaの mode)。部屋を作る・探すはすべてここを通す
+function roomModeKey(){ return netState.raid ? 'raid' : netState.explore ? 'explore' : 'br'; }
+function enterRoomNetMode(){ if(netState.explore) netState.mode = 'multi'; }
+/* 探検の3人協力の入口を出すか。公開前は ?coop=1 を付けて1度開いた端末にだけ出す(data.js の EXPLORE_COOP_PUBLIC) */
+const EXPLORE_COOP_TEST_KEY = 'aramon_coop_test';
+function exploreCoopOpen(){
+  if(EXPLORE_COOP_PUBLIC) return true;
+  try{
+    if(new URLSearchParams(location.search).get('coop')==='1') localStorage.setItem(EXPLORE_COOP_TEST_KEY, '1');
+    return localStorage.getItem(EXPLORE_COOP_TEST_KEY)==='1';
+  }catch(err){ return false; }
+}
 function syncNetStateToLobbyMode(){
-  // 探検は部屋を使わない1人用なので常にソロ
+  // 探検は既定ではソロ。協力の部屋を作る/探す/入るときだけ enterRoomNetMode() がマルチにする
   netState.mode = ((lobbyMode==='single' && lobbySubMode!=='pvp4') || lobbyMode==='explore') ? 'solo' : 'multi';
   netState.raid = (lobbyMode==='raid');
+  netState.explore = (lobbyMode==='explore');   // 部屋を作る/探すときだけ使う(1人の出発は exploreStart)
   // 部屋のチーム人数もロビーの選択から作り直す(チーム戦は常に3人1組。レイドは小隊なし=1)
   netState.teamSize = (lobbyMode==='team') ? TEAM_BR_SQUAD_SIZE : 1;
   // 部屋のサブモード(部屋metaのsubへ素通しされる)。チーム戦だけが持つ
@@ -4432,7 +4445,7 @@ function syncNetStateToLobbyMode(){
   // 定員: マルチPvPだけ人数タブの選択(2〜4)。チーム戦は人間1小隊=3、レイドは3人チーム
   netState.capacity = (lobbyMode==='raid') ? RAID_CAPACITY
                     : (lobbyMode==='team') ? TEAM_BR_SQUAD_SIZE
-                    : (lobbyMode==='explore') ? 1
+                    : (lobbyMode==='explore') ? EXPLORE_COOP_SIZE
                     : lobbyCapacity;
 }
 /* ロビーの最上位の選択を変える唯一の入口。タブの見た目・パネルの出し分け・ラベル・保存まで
@@ -4494,6 +4507,7 @@ function updateModePickPanels(){
   document.getElementById('teamSubRow').classList.toggle('hidden', !isTeam);
   document.getElementById('raidModeOptions').classList.toggle('hidden', !isRaid);
   document.getElementById('exploreModeOptions').classList.toggle('hidden', !isExplore);
+  document.getElementById('exploreModeHead').textContent = '広いフィールドを探検して素材を集める' + (exploreCoopOpen() ? `(1人、または部屋を作って最大${EXPLORE_COOP_SIZE}人)` : '(1人用)');
   /* ロビー左の「工房」は探検を選んでいるときだけ出す(探検を遊ばない人のロビーは今までの並びのまま)。
      タイルの数が変わるので、升目の割り当て(updateLobbyMenuRows)を組み直す。
      起動直後の初期化順で升目の側がまだ用意できていないことがあるので、失敗しても止めない */
@@ -4509,7 +4523,7 @@ function updateModePickPanels(){
   // 探検はサブ選択が無く lobbySubMode が前のモードの値のまま残るので、難易度の判定に通さない
   renderDifficultyTabs(!isRaid && !isExplore && (typeof matchDifficultyModeOk==='function') && matchDifficultyModeOk(isTeam, lobbySubMode));
   // 部屋のボタン: マルチPvPと、部屋でも遊べるチーム戦に出す
-  document.getElementById('multiActionRow').classList.toggle('hidden', !(isPvp4 || isTeam));
+  document.getElementById('multiActionRow').classList.toggle('hidden', !(isPvp4 || isTeam || (isExplore && exploreCoopOpen())));
   // バトル開始(部屋を使わない入口): 30人バトロワと探検(チーム戦のソロ出撃は廃止・2026-08-19)。
   // 探検のときは同じボタンを「探検へ出発」として使う(押した先の分岐は joinBtn のハンドラ1か所)
   document.getElementById('joinBtn').classList.toggle('hidden', !((lobbyMode==='single' && lobbySubMode==='br30') || isExplore));
@@ -4769,7 +4783,7 @@ function renderLobbyPlayerList(){
     const hostTag = id===netState.hostId ? '（ホスト）' : '';
     rows.push(`<div class="lobby-player-row"><span class="lp-dot"></span><span>${p.name||'名無しのモンスター'}${hostTag}（${ELEMENTS[p.element]?.label||'?'}）${id===netState.myPlayerId?'（あなた）':''}</span></div>`);
   });
-  const botCount = Math.max(0, netState.capacity - humanIds.length);
+  const botCount = netState.explore ? 0 : Math.max(0, netState.capacity - humanIds.length);   // 探検は人だけ(Botで埋めない)
   /* 【発注者要望 2026-08-19】部屋作成者(ホスト)がbot待機枠へ連れてくる自分の他のマスモンを
      一覧に表示する。実際の割り振り(誰がどの枠に入るか)はbeginMultiplayerMatchInnerが
      試合開始時にシードで確定させるが、選ばれる候補の集合と「先頭からbotCount件が採用される」
@@ -4822,6 +4836,7 @@ function setLobbyStatusText(msg, ready){
    判定は既存の lobbyMode / netState.raid だけを見る(新しい判定を作らない)。
    ゲストは joinSelectedRoom が部屋の mode/sub を lobbyMode へ写しているので、これで一致する。 */
 function lobbyWaitTitle(){
+  if(netState.explore) return '一緒に探検する仲間を募集中';
   if(lobbyMode==='raid' || netState.raid) return '一緒に挑む仲間を募集中';
   if(lobbyMode==='team') return 'チームメンバーを募集中';
   return '対戦相手を探しています…';
@@ -4850,7 +4865,7 @@ function updateLobbyWaitState(){
     setLobbyStatusText(full
       ? '全員そろいました！「スタート」を押すと始まります'
       : (humans >= 2
-        ? '「スタート」を押せばいつでも始められます（空いた枠はBotが入ります）'
+        ? (netState.explore ? '「スタート」を押せばいつでも出発できます（来ている人だけで探検します）' : '「スタート」を押せばいつでも始められます（空いた枠はBotが入ります）')
         : '他のプレイヤーを待っています。「スタート」を押すとBotと一緒に始まります'), full || humans >= 2);
   } else {
     setLobbyStatusText(full
@@ -4981,11 +4996,12 @@ function askPlaySoloInstead(text){
   /* レイドの入口から来たときに30人バトロワを始めない(「1人で挑む」と同じ試合にする)。
      どちらの試合になるかは netState.raid 1か所で決める(判定を増やさない)。 */
   const soloRaid = !!netState.raid && (typeof raidStart==='function');
+  const soloExplore = !!netState.explore;
   showConfirmDialog({
     text, yes: soloRaid ? '1人で挑む' : '1人で遊ぶ', no:'やめる', danger:false,
     onYes: ()=>{
       joinInProgress = true;              // ソロ出撃と同じ扱いに戻す
-      if(soloRaid) raidStart(false, false); else startGame();
+      if(soloRaid) raidStart(false, false); else if(soloExplore) exploreStart(); else startGame();
     },
   });
 }
@@ -4996,9 +5012,11 @@ async function createRoomFlow(){
      **通信できるかの判定より先に呼ぶ** ―― 下の確認ダイアログも netState.raid を見て
      「1人で遊ぶ / 1人で挑む」を出し分けるため。 */
   syncNetStateToLobbyMode();
+  enterRoomNetMode();
   if(!window.__aramonCreateRoom){
     askPlaySoloInstead(netState.raid
       ? '通信できないため、仲間と挑む部屋を作れません。1人で挑みますか？'
+      : netState.explore ? '通信できないため、仲間と探検する部屋を作れません。1人で探検しますか？'
       : '通信できないため、みんなと対戦する部屋を作れません。1人で遊びますか？');
     return;
   }
@@ -5020,7 +5038,7 @@ async function createRoomFlow(){
     /* 最後の mapPick は部屋一覧に「どのマップか」を出すためだけの表示用。
        'random' はそのまま渡し、一覧側で「ランダム」と出す(ここで実マップに確定させると
        部屋を見た人には決まって見えるのに、実際は開始時のシードで引き直されるため嘘になる)。 */
-    result = await window.__aramonCreateRoom(netState.capacity, displayName, game.selectedElement, currentMastermonInfo(), currentEquippedSkinId(), netState.raid?'raid':'br', netState.teamSize||1, netState.sub||null, roomMapPickLabelKey());
+    result = await window.__aramonCreateRoom(netState.capacity, displayName, game.selectedElement, currentMastermonInfo(), currentEquippedSkinId(), roomModeKey(), netState.teamSize||1, netState.sub||null, roomMapPickLabelKey());
   }catch(err){
     console.error(err);
     document.getElementById('lobbyScreen').classList.add('hidden');
@@ -5042,13 +5060,14 @@ async function createRoomFlow(){
 }
 
 async function openFindRoomScreen(){
-  // 探す部屋の種類もロビーの選択から決める(一覧は netState.raid で 'raid'/'br' に分かれる)
+  // 探す部屋の種類もロビーの選択から決める(一覧は roomModeKey() で分かれる)
   syncNetStateToLobbyMode();
+  enterRoomNetMode();
   document.getElementById('roomListScreen').classList.remove('hidden');
   // レイド経由(netState.raid)ならタイトルを変えて、どちらの部屋を探しているか分かるようにする
   // 探している部屋の種類が分かる見出しにする(待機画面の見出しと同じ考え方)
   document.getElementById('roomListTitle').textContent =
-    netState.raid ? '🐉 レイドの部屋を探す' : (lobbyMode==='team' ? 'チーム戦の部屋を探す' : '部屋を探す');
+    netState.raid ? '🐉 レイドの部屋を探す' : netState.explore ? '🧭 探検の部屋を探す' : (lobbyMode==='team' ? 'チーム戦の部屋を探す' : '部屋を探す');
   startRoomListAutoRefresh();      // 開いている間だけ自動で更新する(閉じたら必ず止める)
   await refreshRoomList();
 }
@@ -5114,7 +5133,7 @@ async function refreshRoomList(opts){
     showRoomListMessage('noNet', '通信できません。電波の届く場所でもう一度お試しください', '通信できません', true);
     return;
   }
-  const rooms = await window.__aramonListOpenRooms(netState.raid?'raid':'br');
+  const rooms = await window.__aramonListOpenRooms(roomModeKey());
   if(!roomListVisible() || roomJoinBusy) return;   // 待っている間に閉じた/参加を始めていたら触らない
   /* 【F-9】圏外でも「現在募集中の部屋はありません」と出ていた。
      失敗した戻り値には印が付いているので、0件と区別して文言を変える。 */
@@ -5196,7 +5215,7 @@ async function autoJoinOpenRoom(){
   stopRoomListAutoRefresh();
   let rooms = [];
   // 5秒前の一覧では満員になっている場合があるので、押したその場で取り直す
-  try{ rooms = await window.__aramonListOpenRooms(netState.raid?'raid':'br') || []; }catch(err){ rooms = []; }
+  try{ rooms = await window.__aramonListOpenRooms(roomModeKey()) || []; }catch(err){ rooms = []; }
   if(!roomListVisible()) return;
   if(typeof window.__aramonNetFailed==='function' && window.__aramonNetFailed(rooms)){
     pushToast('通信に失敗しました。電波の良い場所でもう一度お試しください');
@@ -5252,6 +5271,7 @@ async function joinSelectedRoom(roomId, lobbyKey, rowEl, opts){
      ロビーの表示もそれに合わせて動かし、「レイドの部屋に入ったのに表示は別モード」を無くす。
      sub の無い部屋は旧クライアントの従来型なので「シングル>マルチPvP」として扱う。 */
   if(result.mode==='raid'){ setLobbyMode('raid'); }
+  else if(result.mode==='explore'){ setLobbyMode('explore'); enterRoomNetMode(); }
   else if(result.sub==='br20' || result.sub==='arena'){ setLobbyMode('team'); setLobbySubMode(result.sub); }
   else { setLobbyMode('single'); setLobbySubMode('pvp4'); }
   /* 定員・チーム人数・サブは部屋の実値で上書きする(setLobbyModeのsyncがロビー値で
@@ -6158,7 +6178,7 @@ document.getElementById('raidMultiBtn').addEventListener('click', ()=>{
   createRoomFlow();
 });
 // レイドの「部屋を探す」。通常マルチと同じ#roomListScreenを使うが、netState.raidを立てて
-// おくことで__aramonListOpenRooms(netState.raid?'raid':'br')がレイドの部屋だけを検索する
+// おくことで__aramonListOpenRooms(roomModeKey())がレイドの部屋だけを検索する
 // (部屋のmode('br'/'raid')で一覧が分かれているので、通常マルチの部屋は混ざらない)。
 document.getElementById('raidFindRoomBtn').addEventListener('click', ()=>{
   if(!raidGuardReady()) return;
@@ -6314,6 +6334,7 @@ const EXPLORE_RESULT_TEXT = {
   return:  { title:'帰還成功',     tone:'win',  sub:()=> '持ち帰った素材をすべて受け取りました' },
   faint:   { title:'力尽きた',     tone:'lose', sub:(r)=> `力尽きて探検が終わりました。持ち帰れたのは${Math.round(r*100)}%(種類ごとに1個は残る)` },
   timeup:  { title:'時間切れ',     tone:'lose', sub:(r)=> `制限時間になりました。持ち帰れたのは${Math.round(r*100)}%(種類ごとに1個は残る)` },
+  hostleft:{ title:'探検終了',     tone:'win',  sub:()=> 'ホストがいなくなったため終わりました。素材はすべて受け取りました' },
   abandon: { title:'探検を中断',   tone:'lose', sub:(r)=> `途中でやめたので、持ち帰れたのは${Math.round(r*100)}%(種類ごとに1個は残る)` },
 };
 // ボスの顔(SSRスキンの絵。無ければ素の種族の絵)
@@ -6539,7 +6560,7 @@ function applyLobbyExploreLook(isExplore){
   if(ex) ex.classList.toggle('hidden', !isExplore);
   if(isExplore) renderLobbyExplorePanel();
 }
-const EXPLORE_LAST_REASON_LABEL = { return:'帰還成功', timeup:'時間切れ', faint:'力尽きた', abandon:'中断' };
+const EXPLORE_LAST_REASON_LABEL = { return:'帰還成功', timeup:'時間切れ', faint:'力尽きた', abandon:'中断', hostleft:'探検終了' };
 function renderLobbyExplorePanel(){
   const ex = document.getElementById('lobbyExplorePanel');
   if(!ex) return;
@@ -12726,7 +12747,7 @@ function requestMatchExit(){
   const warnHost = exitEndsMatchForOthers();
   showConfirmDialog({
     text: game.explore
-      ? `探検を途中でやめます。持ち帰れる素材は半分(${Math.round(EXPLORE_FAIL_KEEP_RATIO*100)}%)になります。全部持ち帰るにはベースキャンプの帰還ビーコンへ。`
+      ? (warnHost ? 'あなたはホストです。抜けると仲間の探検も終わります(仲間は素材をすべて持ち帰れます)。' : '') + `探検を途中でやめます。持ち帰れる素材は半分(${Math.round(EXPLORE_FAIL_KEEP_RATIO*100)}%)になります。全部持ち帰るにはベースキャンプの帰還ビーコンへ。`
       : warnHost
       ? 'あなたはホストです。抜けると参加中のプレイヤー全員の試合も終わります。ここまでの戦績と報酬は記録されます。'
       : 'この試合を抜けてリザルトへ進みます。ここまでの戦績と報酬はそのまま記録されます。',
