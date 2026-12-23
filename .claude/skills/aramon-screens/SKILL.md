@@ -16,6 +16,9 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・カ
 
 - 1画面完結でスクロールしない。`#lobbyLayout`が左メニュー/中央/右の3カラム。
 - 左: ミッション(デイリー+シーズン1をタブで統合。`#missionOverlay`)/ガチャ/ショップ/バッグ/ランキング/ギャラリー(`#galleryOverlay`。スキン鑑賞+着せ替え導線・SSR専用メディア再生。後述) + 最下部バナー(`LOBBY_BANNERS`に1件足すだけで増える。新SSR追加時は`tools/studio_web.html`が自動で1件先頭に追記し5件を超えたら末尾を落とす)。
+- **試合中の画面(2026-12-23に刷新)**: 欄は箱で囲わず、端から消える影+文字の縁取り(`--hud-edge`)。スタイルは`#hud:not(.explore-mode)`に閉じてあり、探検は別(`#hud.explore-mode`)。
+  上の中央は方位バー(`render.js`の`drawCompassStrip`。安置・味方・ピン)。レイドは`#statsPanel`ごと隠れるので従来の円の矢印(`drawZoneCompass`)が出る。技の3枠の絵は`moveShapeKind()`が技の形から自動で決める(色=オーラ)。
+  触ったら`node tools/hud_check.mjs`。
 - **ロビーの見た目(2026-12-23に刷新)**: マップ/プレイモードのボタンは`updateLobbyPickLabels()`が`--pick-img`へ絵を入れる(`mapThumbUrl()`/`modeThumbUrl()`)。選択画面のカードは同じ関数の絵を`--thumb`に使う。撮り比べは`node tools/ui_shot.mjs --out <dir> [--only 名前] [--port]`。
 - 中央: 小さいロゴ → `#lobbyMonsterStage`(**これ自体が`<button>`。押すとモンスター選択オーバーレイ。`div`に戻さない**) → 名前 → タップ案内。歩行は`renderLobbyMonster()`が`monsterWalkFrameDataUrls()`のdataURLを差し替える。**マスモン選択中だけ装備スキンを反映。** 未ロードなら静止画のまま0.35秒×6回リトライ。
 - 右: マップ/プレイモードの値表示ボタン(押すとオーバーレイ。実体のDOMを移しただけなのでハンドラは不変。表示更新は`updateLobbyPickLabels()`)→ `バトル開始`(`#joinBtn`。光沢スイープは無効時に止める)。

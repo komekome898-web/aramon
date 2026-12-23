@@ -3,11 +3,11 @@
      **文字(絵文字)は書き換えない。** 画面で使っている3書体へ同じ名前で字形を足してあるので、
      その書体の文字なら新しい画面でも自動でこの絵になる。範囲に無い絵文字は端末のまま。
      太さは Google Fonts で読んでいる物とぴったり同じに書く(ずらすと本来の書体が選ばれなくなる)。 */
-  @font-face{ font-family:'Rajdhani'; font-weight:500; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F409,U+1F43E,U+1F441,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48E,U+1F4A0,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
-  @font-face{ font-family:'Rajdhani'; font-weight:600; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F409,U+1F43E,U+1F441,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48E,U+1F4A0,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
-  @font-face{ font-family:'Rajdhani'; font-weight:700; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F409,U+1F43E,U+1F441,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48E,U+1F4A0,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
-  @font-face{ font-family:'Russo One'; font-weight:400; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F409,U+1F43E,U+1F441,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48E,U+1F4A0,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
-  @font-face{ font-family:'Share Tech Mono'; font-weight:400; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F409,U+1F43E,U+1F441,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48E,U+1F4A0,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
+  @font-face{ font-family:'Rajdhani'; font-weight:500; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F338,U+1F343,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F3FB,U+1F3FC,U+1F3FD,U+1F3FE,U+1F3FF,U+1F409,U+1F43E,U+1F441,U+1F44A,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48B,U+1F48E,U+1F4A0,U+1F4A2,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F590,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F91A,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
+  @font-face{ font-family:'Rajdhani'; font-weight:600; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F338,U+1F343,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F3FB,U+1F3FC,U+1F3FD,U+1F3FE,U+1F3FF,U+1F409,U+1F43E,U+1F441,U+1F44A,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48B,U+1F48E,U+1F4A0,U+1F4A2,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F590,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F91A,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
+  @font-face{ font-family:'Rajdhani'; font-weight:700; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F338,U+1F343,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F3FB,U+1F3FC,U+1F3FD,U+1F3FE,U+1F3FF,U+1F409,U+1F43E,U+1F441,U+1F44A,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48B,U+1F48E,U+1F4A0,U+1F4A2,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F590,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F91A,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
+  @font-face{ font-family:'Russo One'; font-weight:400; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F338,U+1F343,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F3FB,U+1F3FC,U+1F3FD,U+1F3FE,U+1F3FF,U+1F409,U+1F43E,U+1F441,U+1F44A,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48B,U+1F48E,U+1F4A0,U+1F4A2,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F590,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F91A,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
+  @font-face{ font-family:'Share Tech Mono'; font-weight:400; font-display:block; src:url('fonts/aramon_icons.woff2') format('woff2'); unicode-range:U+2620,U+267B,U+2692,U+2694,U+2699,U+26A0,U+26A1,U+26F0,U+2705,U+270F,U+2728,U+2744,U+274C,U+2753,U+2764,U+2B50,U+FE0F,U+1F195,U+1F30B,U+1F31F,U+1F331,U+1F334,U+1F338,U+1F343,U+1F34E,U+1F381,U+1F392,U+1F396,U+1F39A,U+1F39B,U+1F39F,U+1F3AB,U+1F3AC,U+1F3AE,U+1F3AF,U+1F3B0,U+1F3B2,U+1F3B5,U+1F3C3,U+1F3C5,U+1F3C6,U+1F3D4,U+1F3E0,U+1F3F5,U+1F3F9,U+1F3FB,U+1F3FC,U+1F3FD,U+1F3FE,U+1F3FF,U+1F409,U+1F43E,U+1F441,U+1F44A,U+1F451,U+1F455,U+1F464,U+1F465,U+1F47B,U+1F480,U+1F48B,U+1F48E,U+1F4A0,U+1F4A2,U+1F4A5,U+1F4A7,U+1F4A8,U+1F4AA,U+1F4C5,U+1F4C8,U+1F4CA,U+1F4CB,U+1F4D5,U+1F4D6,U+1F4DA,U+1F4E1,U+1F4EF,U+1F501,U+1F504,U+1F507,U+1F50A,U+1F50D,U+1F511,U+1F512,U+1F513,U+1F525,U+1F530,U+1F537,U+1F590,U+1F5BC,U+1F5D1,U+1F5E1,U+1F5FA,U+1F6AA,U+1F6D2,U+1F6E1,U+1F91A,U+1F947,U+1F948,U+1F949,U+1F9E0,U+1F9ED,U+1FA99,U+1FAA8; }
   :root{
     --bg-void:#06090f;
     --panel:rgba(10,16,26,0.82);
@@ -4229,6 +4229,14 @@
   }
   /* 試合中はマップの視認性を優先し、各フィールドを半透明にする */
   #hud .hud-panel{ background:rgba(10,16,26,0.5); }
+  /* ===== 試合中の欄の質感(探検以外。探検は下の #hud.explore-mode が別に持つ) =====
+     箱で囲わず、端から内側へ消える影の上に置く。景色を隠さないのが目的なので、枠線と角の切り欠きは付けない。
+     文字は地面の明るさに負けないよう必ず縁取り(--hud-edge)を付ける。 */
+  :root{ --hud-edge:0 0 2px rgba(0,0,0,0.95), 0 1px 3px rgba(0,0,0,0.85); --hud-glass:rgba(12,18,28,0.46); --hud-ring:rgba(255,255,255,0.34); }
+  #hud:not(.explore-mode) .hud-panel{ border:0; clip-path:none; text-shadow:var(--hud-edge); }
+  #hud:not(.explore-mode) #topLeft .hud-panel{ background:linear-gradient(90deg, rgba(6,10,18,0.66) 0%, rgba(6,10,18,0.4) 62%, rgba(6,10,18,0) 100%); }
+  #hud:not(.explore-mode) #counterPanel{ background:linear-gradient(270deg, rgba(6,10,18,0.6) 0%, rgba(6,10,18,0.34) 62%, rgba(6,10,18,0) 100%); }
+  #hud:not(.explore-mode) #statsPanel, #hud:not(.explore-mode) #movePanel{ background:none; }
   /* topLeft/topRight内のパネルはflexレイアウトに従わせる */
   #topLeft .hud-panel, #topRight .hud-panel{ position:relative; }
 
@@ -4236,6 +4244,33 @@
   #hpPanel .who{ display:flex; align-items:center; gap:8px; margin-bottom:3px; }
   #hpPanel .nm{ font-weight:700; font-size:14px; letter-spacing:1px; }
   #hpPanel .elTag{ font-size:9px; color:var(--ink-dim); letter-spacing:1px; }
+  /* 探検以外: 左がバー・右が数字の2列。体力をいちばん太く、ガッツ→状態変化の順に細くする */
+  #hud:not(.explore-mode) #hpPanel{ display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:7px; row-gap:4px; align-items:center;
+    padding:6px 10px 7px 11px; border-left:3px solid var(--accent,var(--amber)); }
+  #hud:not(.explore-mode) #hpPanel .who, #hud:not(.explore-mode) #statusIcons, #hud:not(.explore-mode) #trainBuffsLine{ grid-column:1 / -1; margin:0; }
+  #hud:not(.explore-mode) #hpPanel .who{ min-width:0; }
+  #hud:not(.explore-mode) #hpPanel .nm{ font-size:14px; line-height:1.1; letter-spacing:0.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #hud:not(.explore-mode) #hpPanel .elTag{ display:none; }   /* 名前が切れるので種族名は出さない(姿で分かる) */
+  #hud:not(.explore-mode) #hpPanel .hpbar-track{ margin:0; border:0; border-radius:2px; position:relative; background:rgba(0,0,0,0.55); box-shadow:0 0 0 1px rgba(255,255,255,0.2); }
+  #hud:not(.explore-mode) #hpTrack{ height:12px; }
+  #hud:not(.explore-mode) #gutsTrack{ height:7px; }
+  #hud:not(.explore-mode) #stateCdTrack{ height:4px; }
+  /* 目盛り。4つに割ると「あと何発」が読める */
+  #hud:not(.explore-mode) #hpTrack::after{ content:''; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(180deg, rgba(255,255,255,0.28), rgba(255,255,255,0) 45%), repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), rgba(6,10,18,0.85) calc(25% - 2px) 25%); }
+  #hud:not(.explore-mode) #hpFill{ position:relative; }
+  #hud:not(.explore-mode) #hpNum, #hud:not(.explore-mode) #gutsNum, #hud:not(.explore-mode) #stateCdLabel{ margin:0; line-height:1; text-align:right; white-space:nowrap; font-family:'Rajdhani',sans-serif; font-weight:700; letter-spacing:0; font-variant-numeric:tabular-nums; }
+  #hud:not(.explore-mode) #hpNum{ font-size:14px; color:#fff; }
+  #hud:not(.explore-mode) #gutsNum{ font-size:12px; color:#ffc894; }
+  #hud:not(.explore-mode) #stateCdLabel{ font-size:11px; color:#ffb3b3; }
+  #hud:not(.explore-mode) #statusIcons{ min-height:0; }
+  #hud:not(.explore-mode) #statusIcons:empty{ display:none; }
+  /* 減ったぶんが白く残り、少し遅れて縮む(どれだけ食らったかが一目で分かる) */
+  #hpGhost{ position:absolute; left:0; top:0; bottom:0; width:100%; background:rgba(255,255,255,0.85); transition:width .45s ease-out .3s; }
+  #hud.explore-mode #hpGhost{ display:none; }
+  #hpPanel.hp-low #hpNum{ color:#ff7a6e; animation:hpLow .7s ease-in-out infinite; }
+  #hpPanel.hp-low #hpTrack{ box-shadow:0 0 0 1px #ff5d5d, 0 0 10px rgba(255,70,60,0.8); }
+  @keyframes hpLow{ 50%{ opacity:0.45; } }
   /* バーの高さも文字と同じ倍率で動かす(5.5pxは横持ちで残量が読み取れなかった) */
   .hpbar-track{ height:5.5px; background:rgba(0,0,0,0.5); border-radius:3px; overflow:hidden; border:1px solid rgba(255,255,255,0.12);}
   .hpbar-fill{ height:100%; background:linear-gradient(90deg,#6bff8e,#2fd35a); width:100%; transition:width .15s; }
@@ -4289,6 +4324,13 @@
   #zoneStatus{ font-family:'Share Tech Mono',monospace; font-size:9px; margin-top:2px; }
   #zoneCountdown{ font-family:'Share Tech Mono',monospace; font-size:13px; font-weight:700; color:var(--amber); }
   #matchClock{ font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--ink-dim); }
+  /* 残り人数と、次の縮小までの時間だけを大きく。経過時間は添えるだけ */
+  #hud:not(.explore-mode) #counterPanel{ padding:4px 8px 5px 14px; line-height:1.15; }
+  #hud:not(.explore-mode) #aliveNum{ font-size:21px; line-height:1; color:#fff; }
+  #hud:not(.explore-mode) #aliveLabel{ font-size:11px; letter-spacing:0; color:rgba(255,255,255,0.78); }
+  #hud:not(.explore-mode) #zoneStatus{ font-family:'Rajdhani',sans-serif; font-weight:600; font-size:11px; margin-top:3px; color:rgba(255,255,255,0.86); }
+  #hud:not(.explore-mode) #zoneCountdown{ font-family:'Rajdhani',sans-serif; font-size:16px; line-height:1.05; font-variant-numeric:tabular-nums; }
+  #hud:not(.explore-mode) #matchClock{ font-family:'Rajdhani',sans-serif; font-size:11px; font-variant-numeric:tabular-nums; color:rgba(255,255,255,0.6); }
 
   /* 【上部中央は左右の先客のぶんを空ける】画面幅の割合で伸ばすと、左のHPパネルと
      右の安置欄+ミニマップに必ず重なる(#raidHudで踏んだのと同じ形)。
@@ -4308,12 +4350,14 @@
   /* 幅は left/right が決める(width:auto)。**fit-content にしてはいけない** ――
      Chromiumは絶対配置の fit-content を max-content のまま返すので、rightを無視して
      右へ伸び、右上の残り人数へ突き刺さる(実測で確認)。箱を先に決めて中身を折り返させる。 */
-  #statsPanel{ top:14px; left:var(--stats-left); right:var(--stats-right); margin:0 auto;
-    width:auto; transform:none;
-    padding:9px 14px; display:flex; flex-wrap:wrap; justify-content:center; gap:4px 18px; }
-  .stat-row{ display:flex; align-items:baseline; justify-content:center; gap:8px; }
-  .stat-lbl{ font-size:9px; letter-spacing:2px; color:var(--ink-dim); }
-  .stat-row span:last-child{ font-family:'Share Tech Mono',monospace; font-size:16px; color:var(--amber); }
+  #statsPanel{ top:6px; left:var(--stats-left); right:var(--stats-right); margin:0 auto;
+    width:auto; transform:none; max-width:340px;
+    padding:0; display:flex; flex-wrap:wrap; justify-content:center; gap:0 14px; }
+  /* 方位バー。高さは render.js の COMPASS_H と同じ値(片方だけ変えない) */
+  #compassCanvas{ display:block; flex:0 0 100%; width:100%; min-width:0; height:40px; }
+  .stat-row{ display:flex; align-items:baseline; justify-content:center; gap:5px; line-height:1.1; }
+  .stat-lbl{ font-size:11px; font-weight:600; color:rgba(255,255,255,0.78); }
+  .stat-row span:last-child{ font-weight:700; font-size:15px; color:#fff; font-variant-numeric:tabular-nums; }
 
   /* ミニマップのタップで縮尺を切り替える(render.jsのtoggleMinimapZoom)。
      全世界固定の縮尺では交戦距離の敵が全部自分の点に重なっていた。
@@ -4349,10 +4393,12 @@
      いちばん読みやすく、これを大きくすると3件で技パネルまで届いてしまうため。 */
   /* pointer-events:none は #killFeed から継承するが、**行にも明示しておく**
      (回転ボタンの上に乗る当人なので、ここが効かないと押せなくなる) */
-  .kf-item{ font-size:12px; line-height:1.25; padding:4px 9px; background:rgba(8,12,20,0.85); border-left:3px solid var(--danger); border-radius:3px; opacity:0; transform:translateY(-4px); animation:kfIn .25s forwards; max-width:100%;
+  .kf-item{ font-size:12px; line-height:1.25; padding:3px 9px 3px 14px; background:linear-gradient(270deg, rgba(8,12,20,0.78) 0%, rgba(8,12,20,0.6) 70%, rgba(8,12,20,0) 100%); border-right:2px solid rgba(255,255,255,0.35); text-shadow:var(--hud-edge); opacity:0; transform:translateY(-4px); animation:kfIn .25s forwards; max-width:100%;
     pointer-events:none;
     white-space:normal; overflow-wrap:anywhere;
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .kf-item.kf-mine{ border-right-color:var(--amber); color:#ffe08a; font-weight:700; }
+  .kf-item.kf-me{ border-right-color:#ff5d5d; color:#ffb0a8; }
   @keyframes kfIn{ to{opacity:1; transform:translateY(0);} }   /* 横スライドは右端で見切れて斜め欠けに見えた */
 
   /* #appRootの最後(#hudの外)に置いてあるので、z-indexは他の全画面(#startScreen:30含む)より
@@ -4417,7 +4463,7 @@
     50%    { box-shadow:0 0 0 7px rgba(244,196,48,0.14), 0 0 26px rgba(244,196,48,0.75); }
   }
 
-  #toast{ position:absolute; left:50%; top:16%; transform:translateX(-50%); z-index:950; pointer-events:none;
+  #toast{ position:absolute; left:50%; top:max(16%, 68px); transform:translateX(-50%); z-index:950; pointer-events:none;
     display:flex; flex-direction:column; align-items:center; gap:4px;
     max-width:calc(70 * var(--vw));
     font-size:13px; letter-spacing:1px; opacity:0; transition:opacity .2s;
@@ -4468,6 +4514,25 @@
     flex-shrink:0; transition:width .12s, height .12s; }
   .tier-dot.unlocked{ opacity:0.75; }
   .tier-dot.selected{ width:15px; height:15px; opacity:1; border-color:var(--dotColor,var(--amber)); box-shadow:0 0 7px var(--dotColor,var(--amber)); }
+  .tier-ic, .tier-cost{ display:none; font-style:normal; }
+  /* 探検以外: 技は3つの枠を横に並べる(押した枠の技に替わる)。色はその技のオーラ色(--dotColor)。
+     下からの高さの合計は --tc-bottom(トレーニングカードの逃げ)と tutorial.js の帯が前提にしているので、100px未満に収める */
+  #hud:not(.explore-mode) #movePanel{ bottom:14px; padding:0; border:0; gap:0; }
+  #hud:not(.explore-mode) #moveIcon{ display:none; }
+  #hud:not(.explore-mode) #moveInfo{ display:grid; grid-template-columns:auto auto; justify-content:center; align-items:baseline; column-gap:8px; row-gap:4px; min-width:0; }
+  #hud:not(.explore-mode) #moveName{ font-size:15px; line-height:1.1; white-space:nowrap; }
+  #hud:not(.explore-mode) #gutsCostLabel{ grid-column:2; grid-row:1; margin:0; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:11px; line-height:1.1; color:#ffc894; white-space:nowrap; }
+  #hud:not(.explore-mode) #tierDots{ grid-column:1 / -1; grid-row:2; justify-content:center; margin:0; gap:6px; }
+  #hud:not(.explore-mode) .tier-dot{ position:relative; width:52px; height:44px; border-radius:5px; opacity:1; border:0;
+    background:var(--hud-glass); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; transition:none; }
+  #hud:not(.explore-mode) .tier-dot .tier-ic{ display:block; width:26px; height:26px; margin:-6px 6px 0 0; opacity:0.35; color:#fff; }
+  .tier-ic svg{ display:block; width:100%; height:100%; }
+  #hud:not(.explore-mode) .tier-dot.unlocked .tier-ic{ opacity:0.9; color:var(--dot-ink, #fff); filter:drop-shadow(0 1px 1px rgba(0,0,0,0.8)); }
+  #hud:not(.explore-mode) .tier-dot .tier-cost{ display:block; position:absolute; right:4px; bottom:2px; font-size:11px; font-weight:700; line-height:1; color:#ffd9b0; }
+  #hud:not(.explore-mode) .tier-dot.selected{ background:linear-gradient(180deg, rgba(12,18,28,0.35), rgba(12,18,28,0.6)); box-shadow:inset 0 0 0 2px var(--dot-line, var(--dotColor,var(--amber))), inset 0 -14px 16px -10px var(--dotColor,var(--amber)), 0 0 10px -2px var(--dotColor,var(--amber)); }
+  #hud:not(.explore-mode) .tier-dot.selected .tier-ic{ opacity:1; }
+  #hud:not(.explore-mode) .tier-dot.no-guts .tier-cost{ color:#ff7a6e; }
+  #hud:not(.explore-mode) .tier-dot.no-guts .tier-ic{ opacity:0.4; }
   #gutsCostLabel{ font-family:'Share Tech Mono',monospace; font-size:10px; color:var(--ink-dim); margin-top:3px; }
   #gutsTrack{ margin-top:2px; }
   #gutsFill{ height:100%; background:linear-gradient(90deg,#ffb56b,#ff7a59); width:100%; transition:width .15s; }
@@ -4524,10 +4589,12 @@
     left:calc(50% + (var(--safe-r) - var(--safe-l)) / 2);
     top:calc(50% + (var(--safe-b) - var(--safe-t)) / 2);
     width:26px; height:26px; margin:-13px 0 0 -13px; pointer-events:none; }
-  #crosshair::before, #crosshair::after{ content:''; position:absolute; background:rgba(255,255,255,0.55); border-radius:2px; transition:background .12s; }
-  #crosshair::before{ left:11px; top:0; width:4px; height:26px; }
-  #crosshair::after{ left:0; top:11px; width:26px; height:4px; }
-  #crosshair.lock::before, #crosshair.lock::after{ background:#ff5d5d; }
+  /* 真ん中を空けた4本の線と点。狙う相手を線で隠さない。敵を捉えると赤くなって締まる */
+  #crosshair{ color:rgba(255,255,255,0.95); filter:drop-shadow(0 0 1px rgba(0,0,0,0.95)); background:radial-gradient(circle, currentColor 0 1.3px, transparent 1.9px); transition:transform .12s; }
+  #crosshair::before, #crosshair::after{ content:''; position:absolute; }
+  #crosshair::before{ left:12px; top:0; width:2px; height:26px; background:linear-gradient(180deg, currentColor 0 8px, transparent 8px 18px, currentColor 18px); }
+  #crosshair::after{ left:0; top:12px; width:26px; height:2px; background:linear-gradient(90deg, currentColor 0 8px, transparent 8px 18px, currentColor 18px); }
+  #crosshair.lock{ color:#ff4d4d; transform:scale(0.82); }
 
   /* ゲストのヒットマーカー: 見た目命中の瞬間に照準へ×印を0.15秒重ねる(showHitMarker)。
      普段は透明。hm-showが付いたときだけアニメーションで出て消える */
@@ -4536,8 +4603,8 @@
     left:calc(50% + (var(--safe-r) - var(--safe-l)) / 2);
     top:calc(50% + (var(--safe-b) - var(--safe-t)) / 2);
     width:44px; height:44px; margin:-22px 0 0 -22px; pointer-events:none; opacity:0; }
-  #hitMarker::before, #hitMarker::after{ content:''; position:absolute; left:19px; top:0; width:6px; height:44px;
-    background:rgba(255,236,180,0.95); border-radius:2px; box-shadow:0 0 6px rgba(255,200,80,0.8); }
+  #hitMarker::before, #hitMarker::after{ content:''; position:absolute; left:20.5px; top:0; width:3px; height:44px;
+    background:linear-gradient(180deg, #fff 0 13px, transparent 13px 31px, #fff 31px); filter:drop-shadow(0 0 1px rgba(0,0,0,0.9)); }
   #hitMarker::before{ transform:rotate(45deg); }
   #hitMarker::after{ transform:rotate(-45deg); }
   #hitMarker.hm-show{ animation:hmPop 0.15s ease-out forwards; }
@@ -4557,8 +4624,12 @@
 
   #joystickBase{
     position:absolute; left:22px; bottom:22px; width:124px; height:124px; border-radius:50%;
-    background:rgba(10,16,26,0.55); border:2px solid rgba(255,255,255,0.18); pointer-events:auto; touch-action:none;
+    background:radial-gradient(circle, rgba(12,18,28,0.12) 0 45%, var(--hud-glass) 100%); border:2px solid var(--hud-ring); pointer-events:auto; touch-action:none;
   }
+  /* 上下左右の小さな印 */
+  #joystickBase::before{ content:''; position:absolute; inset:7px; border-radius:50%; pointer-events:none; opacity:0.55;
+    background:conic-gradient(from -8deg, #fff 0 16deg, transparent 16deg 90deg, #fff 90deg 106deg, transparent 106deg 180deg, #fff 180deg 196deg, transparent 196deg 270deg, #fff 270deg 286deg, transparent 286deg);
+    -webkit-mask:radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask:radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
   /* オートラン発動中にジョイスティックの上へ出すラベル */
   #autoRunLabel{ position:absolute; left:22px; bottom:154px; width:124px; text-align:center; z-index:5; pointer-events:none;
     font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px; letter-spacing:0.5px; color:#1a1306;
@@ -4661,7 +4732,7 @@
   }
   #rangeBar button:active{ background:rgba(80,160,255,0.26); border-color:#8fd0ff; }
   #rangeBar #rangeExitBtn{ border-color:rgba(255,140,120,0.5); color:#ffd0c6; }
-  #rangeHint{ position:absolute; left:50%; top:54px; transform:translateX(-50%); z-index:21; pointer-events:none;
+  #rangeHint{ position:absolute; left:50%; top:68px; transform:translateX(-50%); z-index:21; pointer-events:none;
     padding:4px 12px; border-radius:11px; white-space:nowrap;
     font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11px; letter-spacing:0.5px;
     color:#cfe9ff; background:rgba(8,14,24,0.72); border:1px solid rgba(120,190,255,0.32); }
@@ -4858,23 +4929,27 @@
   .hud-editing [data-hud-drag].hud-selected::after{ background:#7fd6ff; }
   #joystickKnob{
     position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.4), rgba(244,196,48,0.55));
-    border:2px solid rgba(255,255,255,0.4); pointer-events:none;
+    background:radial-gradient(circle at 40% 32%, rgba(255,255,255,0.78), rgba(200,210,224,0.5));
+    border:0; box-shadow:0 0 0 5px rgba(255,255,255,0.13), 0 2px 8px rgba(0,0,0,0.45); pointer-events:none;
   }
   #fireBtn{
     position:absolute; right:22px; bottom:22px; width:88px; height:88px; border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, rgba(255,150,120,0.55), rgba(160,30,30,0.88));
-    border:2px solid rgba(255,255,255,0.25); color:#fff; font-family:'Russo One',sans-serif; font-size:13px;
-    letter-spacing:1px; pointer-events:auto; cursor:pointer; display:flex; align-items:center; justify-content:center;
-    touch-action:none; box-shadow:0 0 22px -4px rgba(255,80,60,0.6);
+    /* 縁の内側に技の色をにじませ、いま撃つ技が指元でも分かるようにする */
+    background:radial-gradient(circle, rgba(12,18,28,0.62) 0 52%, var(--fire-edge, rgba(12,18,28,0.62)) 100%);
+    border:0; color:#fff; font-family:'Russo One',sans-serif; font-size:11px;
+    letter-spacing:0.5px; pointer-events:auto; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    touch-action:none; box-shadow:0 0 0 1px rgba(0,0,0,0.35), 0 2px 14px rgba(0,0,0,0.35); text-shadow:var(--hud-edge);
   }
+  .btn-ico{ position:relative; z-index:1; width:46%; height:auto; flex-shrink:0; filter:drop-shadow(0 1px 2px rgba(0,0,0,0.7)); }
+  #fireBtn .cd-ring-fg{ stroke:var(--moveColor,var(--amber)); }
+  #fireBtn:active, #dashBtn:active{ transform:scale(0.94); }
   #fireBtn:active{ filter:brightness(1.3); }
   #dashBtn{
     position:absolute; right:122px; bottom:42px; width:56px; height:56px; border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.18), rgba(20,28,42,0.85));
-    border:2px solid rgba(255,255,255,0.18); color:var(--ink); font-family:'Russo One',sans-serif; font-size:10px;
-    letter-spacing:1px; pointer-events:auto; cursor:pointer; display:flex; align-items:center; justify-content:center;
-    touch-action:none;
+    background:radial-gradient(circle, rgba(12,18,28,0.62), var(--hud-glass));
+    border:0; color:#fff; font-family:'Russo One',sans-serif; font-size:9px;
+    letter-spacing:0; pointer-events:auto; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    touch-action:none; box-shadow:0 0 0 1px rgba(0,0,0,0.35); text-shadow:var(--hud-edge);
   }
   /* ピンボタン(チーム系モードのみ表示。updateHUDがhiddenを切り替える)。
      DASHの左隣・同じ高さ(FIRE/回転/技/キルフィードのどれとも重ならない位置。
@@ -4882,8 +4957,7 @@
      ダウン中も押せる(body.self-downedの無効化対象に入れない=倒れていても指示は出せる) */
   #pingBtn{
     position:absolute; right:190px; bottom:42px; width:48px; height:48px; border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, rgba(140,200,255,0.25), rgba(20,28,42,0.85));
-    border:2px solid rgba(255,255,255,0.2); font-size:19px;
+    background:var(--hud-glass); border:1px solid var(--hud-ring); font-size:19px;
     display:flex; align-items:center; justify-content:center;
     pointer-events:auto; cursor:pointer; touch-action:none;
   }
@@ -4961,8 +5035,14 @@
   #sniperCanvas{ position:absolute; top:0; left:0; display:block; pointer-events:none; z-index:3; }
   .btn-label{ position:relative; z-index:1; }
   .cd-ring{ position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); pointer-events:none; }
-  .cd-ring-bg{ fill:none; stroke:rgba(0,0,0,0.35); stroke-width:6; }
-  .cd-ring-fg{ fill:none; stroke:var(--amber); stroke-width:6; stroke-linecap:round; transition:stroke-dashoffset 0.05s linear; }
+  .cd-ring-bg{ fill:none; stroke:rgba(255,255,255,0.2); stroke-width:4; }
+  /* 暗いオーラ色(黒など)でも縁と絵が沈まないよう白を混ぜる。混色が使えない古い端末は上の素の色のまま */
+  @supports (color:color-mix(in srgb, red 50%, blue)){
+    #fireBtn{ --fire-edge:color-mix(in srgb, var(--moveColor,var(--amber)) 46%, rgba(12,18,28,0.55)); }
+    #fireBtn .cd-ring-fg{ stroke:color-mix(in srgb, var(--moveColor,var(--amber)) 68%, #fff); }
+    .tier-dot{ --dot-line:color-mix(in srgb, var(--dotColor,var(--amber)) 68%, #fff); --dot-ink:color-mix(in srgb, var(--dotColor,#fff) 55%, #fff); }
+  }
+  .cd-ring-fg{ fill:none; stroke:#fff; stroke-width:4; stroke-linecap:round; transition:stroke-dashoffset 0.05s linear; }
 
   /* 回転ボタンの寸法と居場所は**この4つの変数が正**。キルフィード(避ける側)と
      トレーニングカード(避ける側)が同じ値を読むので、数字を書き換えるのはここだけ。 */
@@ -4970,8 +5050,8 @@
   #turnLeftBtn, #turnRightBtn{
     position:absolute; width:var(--turn-size); height:var(--turn-size); border-radius:50%;
     display:flex; align-items:center; justify-content:center;
-    background:rgba(10,16,26,0.4); border:2px solid rgba(255,255,255,0.14);
-    color:rgba(255,255,255,0.5); font-size:16px; pointer-events:auto; touch-action:none;
+    background:var(--hud-glass); border:1px solid var(--hud-ring);
+    color:rgba(255,255,255,0.86); font-size:16px; text-shadow:var(--hud-edge); pointer-events:auto; touch-action:none;
     user-select:none; z-index:9;
   }
   /* 左手はジョイスティック操作中で押しにくいため、左回転ボタンも右側(右回転ボタンの左隣)に置く。
@@ -6302,7 +6382,6 @@
   html.narrow-screen #minimapWrap{ width:96px; height:96px;}
   /* 上の#raidHudと同じ計算(#hpPanel 180 / #minimapWrap 96) */
   html.narrow-screen #raidHud, html.narrow-screen #exploreHud, html.narrow-screen #expRegionCard{ --raid-hud-left:202px; --raid-hud-right:118px; }
-  html.narrow-screen #movePanel{ gap:8px; padding:8px 12px;}
   html.narrow-screen #fireBtn{ width:78px; height:78px; right:16px; bottom:16px; }
   html.narrow-screen #dashBtn{ right:104px; bottom:34px; width:50px; height:50px; }
   html.narrow-screen #pingBtn{ right:162px; bottom:36px; width:44px; height:44px; }

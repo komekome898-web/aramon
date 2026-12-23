@@ -709,7 +709,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <span class="nm" id="hudName">-</span>
       </div>
       <span class="elTag" id="hudElTag">-</span>
-      <div class="hpbar-track"><div class="hpbar-fill" id="hpFill"></div></div>
+      <div class="hpbar-track" id="hpTrack"><div id="hpGhost"></div><div class="hpbar-fill" id="hpFill"></div></div>
       <div id="hpNum">100 / 100</div>
       <div class="hpbar-track" id="gutsTrack"><div id="gutsFill"></div></div>
       <div id="gutsNum">100 / 100</div>
@@ -728,8 +728,10 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 
   <div class="hud-panel" id="statsPanel">
-    <div class="stat-row"><span class="stat-lbl">Kill</span><span id="killCountNum">0</span></div>
-    <div class="stat-row"><span class="stat-lbl">Damage</span><span id="damageDealtNum">0</span></div>
+    <!-- 方位バー(render.js の drawCompassStrip)。安置・味方・ピンの方角もここに出す -->
+    <canvas id="compassCanvas"></canvas>
+    <div class="stat-row"><span class="stat-lbl">撃破</span><span id="killCountNum">0</span></div>
+    <div class="stat-row"><span class="stat-lbl">与ダメ</span><span id="damageDealtNum">0</span></div>
   </div>
 
   <div id="topRight">
@@ -757,9 +759,9 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <div id="moveInfo">
       <div id="moveName">ひっかき</div>
       <div id="tierDots">
-        <span class="tier-dot" data-tier="1"></span>
-        <span class="tier-dot" data-tier="2"></span>
-        <span class="tier-dot" data-tier="3"></span>
+        <span class="tier-dot" data-tier="1"><i class="tier-ic"></i><b class="tier-cost"></b></span>
+        <span class="tier-dot" data-tier="2"><i class="tier-ic"></i><b class="tier-cost"></b></span>
+        <span class="tier-dot" data-tier="3"><i class="tier-ic"></i><b class="tier-cost"></b></span>
       </div>
       <div id="gutsCostLabel">ガッツ消費 0</div>
     </div>
@@ -842,6 +844,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <circle class="cd-ring-bg" cx="50" cy="50" r="46"></circle>
       <circle id="fireCdRing" class="cd-ring-fg" cx="50" cy="50" r="46"></circle>
     </svg>
+    <svg class="btn-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 4c3.500 7 3.500 16-1 24M15.500 2.500c3.500 8 3.500 19-1 27M24.500 4c3 7 3 16-1.500 24" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/></svg>
     <span class="btn-label">FIRE</span>
   </div>
   <div id="dashBtn">
@@ -849,6 +852,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <circle class="cd-ring-bg" cx="50" cy="50" r="46"></circle>
       <circle id="dashCdRing" class="cd-ring-fg" cx="50" cy="50" r="46"></circle>
     </svg>
+    <svg class="btn-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 7l9 9-9 9M16.500 7l9 9-9 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="btn-label">DASH</span>
   </div>
   <!-- ピン(シグナル)。チーム系モードの試合中だけ表示(render.jsのupdateHUDが切替)。

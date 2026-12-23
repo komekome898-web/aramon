@@ -575,6 +575,9 @@ document.getElementById('turnRightBtn').addEventListener('pointerdown', (e)=>{
     let t = player.moveTierSelected + dir;
     if(t > player.moveTierUnlocked) t = 1;                 // 右端の右フリック→左端へ
     else if(t < 1) t = player.moveTierUnlocked;            // 左端の左フリック→右端へ
+    selectMoveTier(t);
+  }
+  function selectMoveTier(t){
     player.moveTierSelected = t;
     const newMv = SIGNATURE_MOVES[player.element][t-1];
     const nm = (typeof getMoveName==='function') ? getMoveName(newMv, player) : newMv.name;
@@ -583,7 +586,9 @@ document.getElementById('turnRightBtn').addEventListener('pointerdown', (e)=>{
   panel.addEventListener('pointerdown', (e)=>{
     e.preventDefault(); e.stopPropagation();
     if(!game.started || game.over || !player || !player.alive) return;
-    moveGesture = { id:e.pointerId, x:e.clientX, y:e.clientY, moved:false };
+    // 技の枠を直接押したら、その技へ替える(探検は点が小さいので従来どおり循環だけ)
+    const slot = !game.explore && e.target.closest ? e.target.closest('.tier-dot') : null;
+    moveGesture = { id:e.pointerId, x:e.clientX, y:e.clientY, moved:false, tier: slot ? Number(slot.dataset.tier) : 0 };
   });
   window.addEventListener('pointermove', (e)=>{
     if(!moveGesture || e.pointerId!==moveGesture.id) return;
@@ -599,7 +604,8 @@ document.getElementById('turnRightBtn').addEventListener('pointerdown', (e)=>{
     if(Math.abs(L.x) > MOVE_FLICK_DIST && Math.abs(L.x) > Math.abs(L.y)){
       changeMoveTier(L.x > 0 ? 1 : -1); // 右フリック=上位tier / 左フリック=下位tier
     } else if(!g.moved){
-      changeMoveTier(1);                // タップ=従来どおり次の技へ(循環)
+      if(g.tier && g.tier<=player.moveTierUnlocked && g.tier!==player.moveTierSelected) selectMoveTier(g.tier);
+      else changeMoveTier(1);           // 選んでいる枠・枠の外=従来どおり次の技へ(循環)
     }
   });
   window.addEventListener('pointercancel', (e)=>{ if(moveGesture && e.pointerId===moveGesture.id) moveGesture = null; });

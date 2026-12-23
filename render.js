@@ -4046,6 +4046,7 @@ function drawZoneCompass(){
   if(game.trainingRange) return; // 射撃訓練場は安置なし
   // 観戦中は見ている本体基準(drawDangerVignetteと同じ理由。2026-08-19)
   const ve = (typeof currentViewEntity==='function') ? currentViewEntity() : player;
+  if(compassStripOn()) return;   // 方位バーが安置の方角と距離を出しているときは重ねない
   const d = dist(ve, zoneState.center);
   const outside = d > zoneState.radius;
   const distToEdge = Math.abs(d - zoneState.radius);
@@ -4085,6 +4086,92 @@ function drawZoneCompass(){
     ctx.fillText(`安置まで ${Math.max(1, Math.round(distToEdge/PING_UNITS_PER_M))}m`, cx, cy+r+15);
     ctx.restore();
   }
+}
+/* ===== 方位バー(画面上の中央・#compassCanvas) =====
+   向いている方角の目盛りに、安置の中心・味方・ピンの方角を重ねる。探検は専用の方位バー
+   (explore_hud.js)があり、レイドは上の中央をボスの体力が使うので、どちらも #statsPanel ごと隠れている。
+   北の決め方は探検と同じ(地図の上=北)。**中身が変わったコマだけ描き直す**(止まっている間は何もしない)。 */
+const COMPASS_SPAN_DEG = 120;          // 端から端までに入る角度(幅が狭い端末では COMPASS_SPAN_NARROW)
+const COMPASS_SPAN_NARROW = 90;
+const COMPASS_H        = 40;           // 高さ(px)。style.css の #compassCanvas の height と同じ値にする
+const COMPASS_NAMES    = { 0:'北', 45:'北東', 90:'東', 135:'南東', 180:'南', 225:'南西', 270:'西', 315:'北西' };
+function compassStripOn(){ return !!game.started && !game.raid && !game.explore; }
+function compassDeg(ang){ return ((ang*180/Math.PI + 90) % 360 + 360) % 360; }
+function drawCompassStrip(ve){
+  if(!compassStripOn()) return;
+  const cv = document.getElementById('compassCanvas');
+  if(!cv) return;
+  // 幅は置き場所が変わったときだけ測る(毎フレーム測るとHUD全体の配置計算が走る)
+  if(cv._vw !== viewW || !cv._w){ cv._vw = viewW; cv._w = cv.clientWidth; }
+  const w = cv._w, h = COMPASS_H;
+  if(!w) return;
+  const yaw = Math.round(compassDeg(camState.yaw)*4)/4;
+  const marks = [];                    // { deg, col, kind } 後ろほど手前に描く
+  let note = '';
+  if(typeof teamPings!=='undefined'){
+    for(const pg of teamPings.values()){
+      const t = pg.kind==='enemy' ? getEntity(pg.targetId) : pg;
+      if(!t || (pg.kind==='enemy' && !t.alive)) continue;
+      marks.push({ deg:compassDeg(angTo(ve, t)), col: pg.kind==='enemy' ? '#ff5d5d' : '#5fe0e6', kind:'dia' });
+    }
+  }
+  if(ve.teamId!=null && typeof isTeamMatch==='function' && isTeamMatch()){
+    for(const e of entities){ if(e!==ve && e.alive && e.teamId===ve.teamId) marks.push({ deg:compassDeg(angTo(ve, e)), col:'#58e07e', kind:'tri' }); }
+  }
+  let outside = false;
+  if(!game.trainingRange){
+    const d = dist(ve, zoneState.center);
+    outside = d > zoneState.radius;
+    marks.push({ deg:compassDeg(angTo(ve, zoneState.center)), col: outside ? '#ff7a3c' : '#f4c430', kind:'zone' });
+    if(outside) note = `安置まで ${Math.max(1, Math.round((d-zoneState.radius)/PING_UNITS_PER_M))}m`;
+  }
+  const sig = w+'|'+yaw+'|'+note+'|'+marks.map(m=> m.kind+m.col+Math.round(m.deg*2)).join(',');
+  if(cv._sig === sig) return;
+  cv._sig = sig;
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  if(cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const span = w < 240 ? COMPASS_SPAN_NARROW : COMPASS_SPAN_DEG;
+  const px = w/span, mid = w/2, nums = px*15 >= 30;   // 数字は隣の方角名とくっつかない幅があるときだけ
+  const xOf = (deg)=> mid + (((deg - yaw + 540) % 360) - 180)*px;
+  const edge = (x)=> clamp(Math.min(x, w-x)/(w*0.16), 0, 1);   // 端へ行くほど薄く
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 3;
+  const from = Math.ceil((yaw - span/2)/5)*5;
+  for(let a = from; a <= yaw + span/2; a += 5){
+    const deg = ((a%360)+360)%360, x = xOf(deg), al = edge(x);
+    if(al <= 0.02) continue;
+    const name = COMPASS_NAMES[deg], major = deg%15===0;
+    g.globalAlpha = al*(name ? 1 : (major ? 0.8 : 0.45));
+    g.fillStyle = '#fff';
+    const len = name ? 9 : (major ? 7 : 4);
+    g.fillRect(x-1.5, 11, 3, len+1); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x-1.5, 11+len, 3, 1); g.fillStyle = '#fff';
+    if(name || (nums && major && Math.abs(x-mid) > 20)){
+      g.font = name ? "700 13px 'Rajdhani', sans-serif" : "600 11px 'Rajdhani', sans-serif";
+      const t = name || String(deg);
+      g.strokeText(t, x, 34); g.fillText(t, x, 34);
+    }
+  }
+  for(const m of marks){
+    // 視界の外の物は端に張りつけて「そちら側」だけを伝える
+    const x = clamp(xOf(m.deg), 8, w-8);
+    g.globalAlpha = 1; g.fillStyle = m.col;
+    g.beginPath();
+    if(m.kind==='zone'){ g.arc(x, 15.5, 5.5, 0, Math.PI*2); g.stroke(); g.fill(); g.fillStyle = '#141a26'; g.beginPath(); g.arc(x, 15.5, 2.4, 0, Math.PI*2); g.fill(); continue; }
+    if(m.kind==='dia'){ g.moveTo(x,9.500); g.lineTo(x+5.500,15.500); g.lineTo(x,21.500); g.lineTo(x-5.500,15.500); }
+    else { g.moveTo(x-5.500,10); g.lineTo(x+5.500,10); g.lineTo(x,20); }
+    g.closePath(); g.stroke(); g.fill();
+  }
+  // 真ん中の印
+  g.globalAlpha = 1; g.fillStyle = outside ? '#ff7a3c' : '#fff';
+  g.beginPath(); g.moveTo(mid-6,1); g.lineTo(mid+6,1); g.lineTo(mid,9); g.closePath(); g.stroke(); g.fill();
+  if(note){
+    g.font = "700 13px 'Rajdhani', sans-serif"; g.fillStyle = 'rgba(8,12,20,0.78)';
+    const tw = g.measureText(note).width + 16;
+    g.fillRect(mid-tw/2, 22, tw, 17); g.fillStyle = '#ff9c5a'; g.fillText(note, mid, 35);
+  }
+  g.globalAlpha = 1;
 }
 /* バトルアリーナ中だけ、安置コンパスの下に両チームの生存数(3-2形式)と残り時間を小さく出す。
    DOMは足さずcanvasで完結させる(既存HUDのID構成を変えない)。エンティティのalive/teamIdと
@@ -8911,6 +8998,28 @@ function showHitMarker(predicted, weak){
   // 弱点は大きく金色の×印を長めに残す(style.css の hm-weak)
   hitMarkerTimer = setTimeout(()=>{ el.classList.remove('hm-show'); el.style.filter=''; }, weak ? 420 : 170);
 }
+/* 技の枠に出す「当たり方」の絵。属性は枠の色(オーラ色)で分かるので、絵は形を伝える:
+   単発 / 連射 / 直線 / 扇 / 爆発 / 門。技を足したときは形から自動で決まる(対応表に書き足さなくてよい) */
+function moveShapeKind(mv){
+  if(mv.aoeShape==='rect' || mv.aoeShape==='beams') return 'line';
+  if(mv.aoeShape==='gate') return 'gate';
+  if(mv.aoeShape) return 'fan';
+  if(mv.blast) return 'blast';
+  return mv.burst>1 ? 'burst' : 'shot';
+}
+const MOVE_SHAPE_SVG = (()=>{
+  const svg = (body)=> `<svg viewBox="0 0 32 32" aria-hidden="true">${body}</svg>`;
+  const line = (d, w)=> `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return {
+    shot:  svg('<circle cx="21" cy="11" r="7" fill="currentColor"/>' + line('M12.5 13.5L4 22M14.5 18.500L8 25M18.500 20.500L13 26', 2.600)),
+    burst: svg('<circle cx="25" cy="8" r="4.500" fill="currentColor"/><circle cx="16" cy="16.500" r="4" fill="currentColor"/><circle cx="7.500" cy="24.500" r="3.500" fill="currentColor"/>'),
+    line:  svg('<path d="M4 28L25 3.500l4 4z" fill="currentColor"/>' + line('M5 17L13 8M15 27l9-9.500', 2.400)),
+    fan:   svg('<path d="M16 29L4.500 10.500C8 6.500 12 5 16 5s8 1.500 11.500 5.500z" fill="currentColor" opacity="0.45"/>' + line('M4.500 10.500C8 6.500 12 5 16 5s8 1.500 11.500 5.500M9.500 18.500c2-1.800 4.200-2.500 6.500-2.500s4.500.7 6.500 2.500', 2.800)),
+    blast: svg('<path d="M16 2l3.200 7.300L27 6l-3.500 7.500L30 16l-6.500 2.500L27 26l-7.800-3.300L16 30l-3.200-7.300L5 26l3.500-7.500L2 16l6.500-2.500L5 6l7.800 3.300z" fill="currentColor"/>'),
+    gate:  svg(line('M6 28V14a10 10 0 0 1 20 0v14', 3) + '<path d="M11 28V14.500a5 5 0 0 1 10 0V28z" fill="currentColor" opacity="0.6"/>'),
+    lock:  svg('<rect x="7" y="14" width="18" height="13" rx="2.500" fill="currentColor"/>' + line('M11 14v-3.500a5 5 0 0 1 10 0V14', 2.800)),
+  };
+})();
 function updateHUD(){
   if(!player) return;
   // 観戦中はHUDの「技などの各フィールド」を見ている本体(ve)のものにする。
@@ -8966,6 +9075,8 @@ function updateHUD(){
   const hpPct = clamp(ve.hp/ve.maxHp,0,1)*100;
   hudSetStyle(document.getElementById('hpFill'), 'width', hpPct+'%');
   hudSetStyle(document.getElementById('hpFill'), 'background', hpPct>50?'linear-gradient(90deg,#6bff8e,#2fd35a)':(hpPct>22?'linear-gradient(90deg,#ffe06b,#f4c430)':'linear-gradient(90deg,#ff8a8a,#ff5d5d)'));
+  hudSetStyle(document.getElementById('hpGhost'), 'width', hpPct+'%');   // 減ったぶんが白く残って遅れて縮む(style.css)
+  document.getElementById('hpPanel').classList.toggle('hp-low', hpPct>0 && hpPct<=22);
   hudSetText(document.getElementById('hpNum'), `${Math.max(0,Math.round(ve.hp))} / ${ve.maxHp}`);
 
   const gutsPct = clamp(ve.guts/ve.maxGuts,0,1)*100;
@@ -8986,18 +9097,16 @@ function updateHUD(){
          nowrap+ellipsis(CSS側)にした今は短い名前だけなら折り返さない) */
       hudSetText(stateCdLabelEl, game.explore
         ? `${stateSc.name} ${Math.ceil(ve.stateUntil-matchTime)}秒`
-        : `${stateSc.name} 発動中 残り${Math.ceil(ve.stateUntil-matchTime)}秒`);
+        : `${stateSc.name}中 ${Math.ceil(ve.stateUntil-matchTime)}秒`);
     } else if(ve.stateCooldownUntil > matchTime){
       const cdPct = clamp(1-((ve.stateCooldownUntil-matchTime)/stateSc.cooldown),0,1)*100;
       hudSetStyle(stateCdFillEl, 'width', cdPct+'%');
       hudSetStyle(stateCdFillEl, 'background', 'linear-gradient(90deg,#8a5a5a,#c96b6b)');
-      hudSetText(stateCdLabelEl, game.explore
-        ? `${stateSc.name} ${Math.ceil(ve.stateCooldownUntil-matchTime)}秒`
-        : `${stateSc.name} クールタイム残り${Math.ceil(ve.stateCooldownUntil-matchTime)}秒`);
+      hudSetText(stateCdLabelEl, `${stateSc.name} ${Math.ceil(ve.stateCooldownUntil-matchTime)}秒`);
     } else {
       hudSetStyle(stateCdFillEl, 'width', '100%');
       hudSetStyle(stateCdFillEl, 'background', 'linear-gradient(90deg,#ffd76b,#ffb020)');
-      hudSetText(stateCdLabelEl, game.explore ? `${stateSc.name} 使用可` : `${stateSc.name} 発動可能`);
+      hudSetText(stateCdLabelEl, `${stateSc.name} 使用可`);
     }
   }
 
@@ -9092,7 +9201,15 @@ function updateHUD(){
     hudSetVar(dot, '--dotColor', tierColor);
     dot.classList.toggle('unlocked', t<=ve.moveTierUnlocked);
     dot.classList.toggle('selected', t===ve.moveTierSelected);
+    // 技の3枠の中身(探検では点のまま=style.css が隠す)
+    const slotMove = (typeof skinTier3Move==='function') ? skinTier3Move(tierMove, ve) : tierMove;
+    const cost = effectiveGutsCost(ve, slotMove);
+    const kind = t<=ve.moveTierUnlocked ? moveShapeKind(slotMove) : 'lock';
+    if(dot._kind !== kind){ dot._kind = kind; dot.firstElementChild.innerHTML = MOVE_SHAPE_SVG[kind]; }
+    hudSetText(dot.lastElementChild, t<=ve.moveTierUnlocked ? cost : '');
+    dot.classList.toggle('no-guts', t<=ve.moveTierUnlocked && ve.guts < cost);
   }
+  drawCompassStrip(ve);
   /* 探検だけ、技の色の丸に「技の属性の記号」(mv.icon。技ごとに元から持っている絵文字)を乗せる。
      以前は色だけの丸で「仮置きの丸」に見えていた(批評指摘)。他モードは今までの丸のまま変えない。 */
   {
