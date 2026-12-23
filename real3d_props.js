@@ -383,7 +383,7 @@ let sdTexCache = null;
    高さ場を先に作り、そこから差分でかたむきを求める(周期境界で折り返す)。      */
 const SD_SLOPE = 5.0;         // かたむきを0〜255へ詰めるときの倍率
 const SD_CRACK_TH = 0.88;     // 割れ目として残す稜線の高さ(上げるほど線が細くなる)
-function surfaceDetailTexture(){
+export function surfaceDetailTexture(){
   if(sdTexCache) return sdTexCache;
   const S = SD_TEX;
   const hgt = new Float32Array(S*S), crk = new Float32Array(S*S), mot = new Float32Array(S*S);
@@ -2331,6 +2331,23 @@ function grassTuftGeo(variant){
   return geo;
 }
 
+/* 芝の株。低く横に広い板を2枚だけ(数が多いので1株の三角形を減らす) */
+function turfGeo(variant){
+  const parts = [];
+  for(let i=0;i<2;i++){
+    const p = new THREE.PlaneGeometry(2.7 + hash2(variant*4.1, i)*0.7, 1, 1, 1);
+    p.translate(0, 0.5, 0);
+    p.rotateY(i*Math.PI*0.5 + variant*0.8 + hash2(variant, i*3.3)*0.5);
+    p.translate((hash2(variant*1.9, i*6.1) - 0.5)*0.9, 0, (hash2(variant*2.3, i*2.1) - 0.5)*0.9);
+    parts.push(p);
+  }
+  const geo = doubleSided(mergeGeos(parts), 1);
+  const nor = geo.attributes.normal;
+  for(let i=0;i<nor.count;i++) nor.setXYZ(i, 0, 1, 0);
+  nor.needsUpdate = true;
+  return geo;
+}
+
 /* 低木・下草の絵。草と同じく手続き的に描く。
    立体の板を並べて葉を作ると、どうしても「折り紙」に見える(面が大きく平らなため)。
    絵で葉の形を持たせて板は隠す方が、同じ三角形数でずっと植物らしくなる。
@@ -2684,7 +2701,8 @@ function placeLayer(layer, cx, cy, seedOff, rotate, sinkRatio, cone){
       if(layer.ex){
         exw = exploreWeights(wx, wy);
         /* 群生: 濃い所に寄せて生やし、間は地面の草色で見せる(一様に撒くと株が水玉模様に並んだ) */
-        p = VEG_FILL * Math.min(1.7, Math.max(0, (dens - EX_VEG_CLUMP)/0.26));
+        p = layer.ex.even ? VEG_FILL*(1 - patch*0.5 + patch*dens)*1.5
+                          : VEG_FILL * Math.min(1.7, Math.max(0, (dens - EX_VEG_CLUMP)/0.26));
         p *= layer.ex.dens(exw) * (1 - exploreTrail(wx, wy)*0.92);
         if(p <= 0.004) continue;
       }
@@ -2782,7 +2800,7 @@ function updateVegetation(scene, cx, cy){
   }
   if(R3.theme && R3.theme.explore){
     let k = 0;
-    for(const name in vegKinds){ k++; const L = vegKinds[name]; placeLayer(L, cx, cy, 1.7 + k*2.3, false, L.sink, coneFor(L.conf.view)); }
+    for(const name in vegKinds){ k++; const L = vegKinds[name]; placeLayer(L, cx, cy, 1.7 + k*2.3, L.rotate, L.sink, coneFor(L.conf.view)); }
     return;
   }
   placeLayer(vegKinds.grass, cx, cy, 1.7,  false, VEG_SINK.grass, coneFor(vegKinds.grass.conf.view));
@@ -2795,6 +2813,9 @@ function updateVegetation(scene, cx, cy){
    (形の頂点色は明るさの段だけ = 灰色で塗っておく)。
    n=その層がいちばん濃い地域での数。層ごとに形の数(variants)を絞って描画命令を抑える。 */
 const VEG_EXPLORE = [
+  /* 足元の芝。群生させず(even)、背の低い葉で株と株のあいだの地面を埋める。遠くまでは要らない
+     (近くの地面がのっぺりして見えるのを防ぐのが役目)。板の向きは株ごとに回す(そろうと鱗に見える) */
+  { name:'turf',   n:1500, view:460,  h:[7,13],  patch:0.50, sink:0.10, kind:'turf',   color:'grass', variants:2, shR:0, even:true, rotate:true },
   { name:'grass',  n:1350, view:900,  h:[16,44], patch:0.60, sink:0.06, kind:'grass',  color:'grass', variants:4, shR:0.62 },
   { name:'flower', n:520,  view:720,  h:[12,24], patch:0.80, sink:0.05, kind:'flower', color:null,    variants:2, shR:0 },
   { name:'fern',   n:420,  view:1450, h:[36,96], patch:0.60, sink:0.08, kind:'fern',   color:'scrub', variants:3, shR:0.85 },
@@ -2807,21 +2828,21 @@ function buildExploreVegetation(add){
   const gray = new THREE.Color(1, 1, 1);
   for(const L of VEG_EXPLORE){
     const conf = { n:L.n, view:L.view, h:L.h, patch:L.patch };
-    const grassy = (L.kind === 'grass');
+    const turf = (L.kind === 'turf'), grassy = (L.kind === 'grass' || turf);
     const map = grassy ? grassTexture() : bushTexture(L.kind);
     const mat = applyWind(new THREE.MeshLambertMaterial({ map, alphaTest:0.42, transparent:false, vertexColors:true }),
-                          grassy ? 0.30 : 0.20, grassy ? 1.0 : 0.9, L.view*0.74, L.view, amb);
+                          grassy ? 0.30 : 0.20, grassy ? 1.0 : 0.9, L.view*(turf ? 0.45 : 0.74), L.view, amb);
     const geoFn = grassy
-      ? (v)=>{ const g = grassTuftGeo(v); paintGeo(g, gray.clone().multiplyScalar(0.62), gray.clone().multiplyScalar(1.18), -0.55, 1, 0.26); return g; }
+      ? (v)=>{ const g = turf ? turfGeo(v) : grassTuftGeo(v); paintGeo(g, gray.clone().multiplyScalar(0.62), gray.clone().multiplyScalar(1.18), -0.55, 1, 0.26); return g; }
       : (v)=> shrubGeo(L.kind, v, gray.clone().multiplyScalar(0.74), gray.clone().multiplyScalar(1.22));
     add(L.name, conf, geoFn, mat, !grassy && L.kind !== 'flower', true, L.shR, grassy ? 0.55 : 0.48, grassy ? 0.72 : 0.66, L.variants);
     const layer = vegKinds[L.name];
-    layer.sink = L.sink;
+    layer.sink = L.sink; layer.rotate = !!L.rotate;
     // 地域ごとの濃さ(0〜1)と色
     const dens = EXPLORE_KEYS.map(k=> (th.regions[k].veg && th.regions[k].veg[L.name]) || 0);
     const colors = L.color ? exploreRegionColors(L.color).map(c=> liftColor(c.clone(), 0.040))
                            : EXPLORE_KEYS.map(()=> new THREE.Color(1, 1, 1));
-    layer.ex = { colors, dens:(w)=> w[0]*dens[0] + w[1]*dens[1] + w[2]*dens[2] + w[3]*dens[3] + w[4]*dens[4] };
+    layer.ex = { colors, even:!!L.even, dens:(w)=> w[0]*dens[0] + w[1]*dens[1] + w[2]*dens[2] + w[3]*dens[3] + w[4]*dens[4] };
   }
 }
 

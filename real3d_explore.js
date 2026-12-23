@@ -24,6 +24,7 @@ import { applySurfaceDetail, paintGeo, cavityShade, patchTint, chipBox,
          leafGeo, doubleSided, tintTop, mixColor } from './real3d_props.js';
 import { buildFarTerrain, syncFarTerrain } from './real3d_terrain.js';
 import { zoneMaterial, exploreTintWater } from './real3d_water.js';
+import { foliageTexture, solidUv, LeafCards } from './real3d_plants.js';
 import { cloudTexture } from './real3d_pano.js';
 
 const FAR_HAZE = [0, 0];            // (互換のため残す。霞はシーンの霧)
@@ -1473,12 +1474,41 @@ function stoneGeo(v){
   stoneGeoCache[v] = g;
   return g;
 }
+/* 遺跡の石の材質。岩と同じ表面ディテールに、石ごとの継ぎ目の影・雨だれの筋・上の面の苔を足す
+   (色だけの石は、近くで見ると灰緑の板にしか見えなかった) */
+const wallMat = ()=> shared('wall', ()=>{
+  const m = applySurfaceDetail(new THREE.MeshStandardMaterial({
+    vertexColors:true, roughness:0.96, metalness:0, envMapIntensity:ENV_INTENSITY*0.8,
+  }), { scale:46, bump:0.85, macro:300, stain:0.85, crack:0.45, rough:0.30 });
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r)=>{
+    prev(sh, r);
+    sh.vertexShader = 'varying vec3 vStP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vStP = position;');
+    sh.fragmentShader = 'varying vec3 vStP;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', [
+      '{',
+      // 箱の3軸のうち2番目に大きい値が1に近い所=石の縁
+      '  vec3 stA = abs(vStP)*2.0;',
+      '  float stE = max(min(stA.x, stA.y), max(min(stA.y, stA.z), min(stA.x, stA.z)));',
+      '  float stN = sdMot;',
+      '  diffuseColor.rgb *= 1.0 - 0.62*smoothstep(0.70 + stN*0.12, 0.98, stE);',
+      '  float stRun = texture2D(sdMap, vec2((vSdW.x + vSdW.z)/90.0, vSdW.y/620.0)).b;',
+      '  diffuseColor.rgb *= 1.0 - 0.30*smoothstep(0.50, 0.72, stRun)*(1.0 - abs(vSdN.y));',
+      '  float stM = smoothstep(0.35, 0.85, vSdN.y + (stN - 0.5)*0.9);',
+      '  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.135, 0.030)*(0.7 + stN*0.7), stM*0.85);',
+      '}',
+      '#include <roughnessmap_fragment>',
+    ].join('\n'));
+  };
+  m.customProgramCacheKey = ()=> prevKey + '|wall';
+  return m;
+});
 function buildWalls(group){
   const lay = L();
   const isOpen = window.exploreWallOpen;
   const openW = lay.wallOpenW;
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), pos = new THREE.Vector3(), sc = new THREE.Vector3();
-  const cLo = new THREE.Color(0x6a6452), cHi = new THREE.Color(0xa8a088), moss = new THREE.Color(0x4a6630), c = new THREE.Color();
+  const cLo = new THREE.Color(0x6a6456), cHi = new THREE.Color(0xbdb39a), moss = new THREE.Color(0x4a6630), c = new THREE.Color();
   let wi = 0;
   const all = [];   // 全部の壁の石(形の種類ごとに InstancedMesh を1つ=描画は形の数だけ)
   for(const st of lay.structures){
@@ -1580,14 +1610,14 @@ function buildWalls(group){
   all.forEach((v, n)=> buckets[Math.floor(hash2(n, 5.9)*STONE_VARIANTS) % STONE_VARIANTS].push(v));
   buckets.forEach((list, k)=>{
     if(!list.length) return;
-    const im = new THREE.InstancedMesh(stoneGeo(k), rockMat(), list.length);
+    const im = new THREE.InstancedMesh(stoneGeo(k), wallMat(), list.length);
     list.forEach((v, n)=>{
       e3.set(v[7], v[6], v[7]*0.4, 'YXZ');
       q.setFromEuler(e3);
       pos.set(v[0], v[1], v[2]); sc.set(v[3], v[4], v[5]);
       mtx.compose(pos, q, sc);
       im.setMatrixAt(n, mtx);
-      c.copy(cLo).lerp(cHi, 0.5 + (v[9] - 1)*1.6).lerp(moss, Math.min(0.85, v[8]));
+      c.copy(cLo).lerp(cHi, 0.5 + (v[9] - 1)*1.6).lerp(moss, Math.min(0.55, v[8]*0.6));
       im.setColorAt(n, c);
     });
     im.instanceMatrix.needsUpdate = true;
@@ -1686,26 +1716,145 @@ function giantTrunkGeo(){
   patchTint(g, new THREE.Color(0x3f6428), 0.55, 1.3, 3.0);
   return g;
 }
-function giantCanopyGeo(){
-  // 単位空間: 半径1・中心y=0。見上げる下面が主役なので、塊を平たく広げる
-  const parts = [];
-  for(let i=0;i<24;i++){
-    const a = i*2.399963, rr = Math.sqrt((i + 0.5)/24);
-    const b = new THREE.IcosahedronGeometry(1, 0);   // 平らな面の塊(低ポリの葉叢)。細かくしても遠目は同じ
-    const sz = 0.30 + hash2(i, 3.3)*0.16;
-    b.scale(sz, sz*0.82, sz);
-    b.translate(Math.cos(a)*rr*0.80, (hash2(i, 5.1) - 0.3)*0.40 + (1 - rr)*0.25, Math.sin(a)*rr*0.80);
-    parts.push(b);
+function giantCanopyGeo(){   // → { core:暗い芯と枝(影を落とすのはこちらだけ), leaf:葉の板 }
+  /* 単位空間: 半径1・中心y=0。葉の房の絵を貼った板を、平たく広げた塊の表面へ重ねる(作りは木の樹冠と同じ)。
+     塊の中には暗い芯を入れて、見上げたときに空が抜けすぎないようにする */
+  const cards = new LeafCards(), parts = [];
+  const lo = new THREE.Color(0x1c3a12), hi = new THREE.Color(0x5f8f30), c = new THREE.Color();
+  const N = 26, M = 17;
+  for(let i=0;i<N;i++){
+    const a = i*2.399963, rr = Math.sqrt((i + 0.5)/N);
+    const br = 0.24 + hash2(i, 3.3)*0.12;
+    const b = [Math.cos(a)*rr*0.80, (hash2(i, 5.1) - 0.3)*0.40 + (1 - rr)*0.25, Math.sin(a)*rr*0.80];
+    const core = new THREE.IcosahedronGeometry(br*0.78, 0);
+    core.scale(1, 0.72, 1); core.translate(b[0], b[1], b[2]);
+    paintGeo(core, new THREE.Color(0x0a1807), new THREE.Color(0x16300d), -0.35, 0.55, 0.2);
+    parts.push(solidUv(core));
+    for(let k=0;k<M;k++){
+      const y = 1 - (k + 0.5)/M*2, q = Math.sqrt(Math.max(0, 1 - y*y)), t = k*2.399963 + i*1.3;
+      const d = new THREE.Vector3(Math.cos(t)*q, y, Math.sin(t)*q);
+      const P = [b[0] + d.x*br*0.95, b[1] + d.y*br*0.78, b[2] + d.z*br*0.95];
+      const sz = br*(0.46 + hash2(k*3.1 + i, 7.7)*0.22);
+      const face = new THREE.Vector3(d.x + (hash2(k, i) - 0.5), d.y + (hash2(k + 7, i) - 0.5), d.z + (hash2(k + 13, i) - 0.5)).normalize();
+      const side = new THREE.Vector3().crossVectors(face, new THREE.Vector3(hash2(i, k) - 0.5, 1, 0.2)).normalize();
+      const up = new THREE.Vector3().crossVectors(side, face);
+      const nn = new THREE.Vector3(P[0]*0.5 + d.x*0.5, P[1]*1.2 + d.y*0.5 + 0.2, P[2]*0.5 + d.z*0.5).normalize();
+      c.copy(lo).lerp(hi, Math.max(0, Math.min(1, 0.42 + d.y*0.45 + P[1]*0.5))).multiplyScalar(0.78 + hash2(k*1.9, i*3.1)*0.44);
+      const cc = c.clone();
+      cards.strip([[P[0] - up.x*sz, P[1] - up.y*sz, P[2] - up.z*sz], [P[0] + up.x*sz, P[1] + up.y*sz, P[2] + up.z*sz]],
+                  [side.x, side.y, side.z], sz, ()=>[nn.x, nn.y, nn.z], ()=>cc);
+    }
   }
   for(let k=0;k<5;k++){
     const a = k/5*Math.PI*2 + 0.5;
     const pts = [new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(Math.cos(a)*0.25, -0.45, Math.sin(a)*0.25), new THREE.Vector3(Math.cos(a)*0.62, -0.05, Math.sin(a)*0.62)];
-    parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 5, 0.05, 4, false));
+    const br = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 5, 0.05, 5, false);
+    paintGeo(br, new THREE.Color(0x3a2c1e), new THREE.Color(0x5a4630), -0.9, 0, 0.3);
+    parts.push(solidUv(br));
   }
-  const g = mergeGeos(parts);
-  paintGeo(g, new THREE.Color(0x10240c), new THREE.Color(0x3f6a22), -0.35, 0.55, 0.35);
-  cavityShade(g, 0.3, 0.3);
-  return g;
+  return { core:mergeGeos(parts), leaf:cards.geo() };
+}
+/* ---------------------------------------------------------------------
+   遠くの森。歩けない所(尾根・山=noMesh の円の中)とフィールドの外だけに、木の絵の板を立てる。
+   入れない場所なので当たり判定は要らず、遮蔽物と見間違えることもない。
+   つるんとした緑の丘のままだと、どれだけ霞を足しても作り物の盆地に見える
+   --------------------------------------------------------------------- */
+const FOREST_CELL = 165, FOREST_OUT = 5200, FOREST_CHUNK = 9000;
+const forestTex = {};
+function forestTexture(kind){
+  if(forestTex[kind]) return forestTex[kind];
+  const t = canvasTex(256, 256, (g, w, h)=>{
+    g.clearRect(0, 0, w, h);
+    const R = (i, j)=> hash2(i*1.37 + (kind === 'pine' ? 9 : 2), j*2.11);
+    g.fillStyle = 'rgb(74,58,44)';
+    g.fillRect(w*0.48, h*0.70, w*0.04, h*0.30);
+    const blob = (x, y, r, v)=>{ g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    if(kind === 'pine'){
+      for(let k=0;k<9;k++){
+        const y = h*(0.90 - k*0.092), half = w*0.29*(1 - k/9.6);
+        for(let i=0;i<44;i++){
+          const u = R(i, k)*2 - 1, v = 88 + Math.round(R(i, k + 20)*60 + (u < 0 ? 0 : 34) + k*4);
+          g.strokeStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(w*0.5 + u*half*0.35, y - h*0.10); g.lineTo(w*0.5 + u*half, y - h*0.03*(1 - Math.abs(u)) + R(i, k + 40)*h*0.03); g.stroke();
+        }
+      }
+    }else{
+      // 奥(暗い)→手前(明るい)の順に、小さな葉の塊を重ねる。右上から日が当たる
+      for(let i=0;i<900;i++){
+        const a = R(i, 1)*6.283, q = Math.sqrt(R(i, 2)), t = i/900;
+        const x = w*0.5 + Math.cos(a)*q*w*(0.34 + 0.05*Math.sin(a*5 + 1) + 0.04*Math.sin(a*9)), y = h*0.44 + Math.sin(a)*q*h*(0.37 + 0.03*Math.sin(a*7));
+        const lit = (x/w - 0.5)*0.4 + (0.40 - y/h)*1.0 + (tileNoise(x/26, y/22, 16) - 0.5)*0.9;
+        blob(x, y, w*(0.008 + R(i, 3)*0.013), Math.round(Math.max(48, Math.min(250, 84 + t*62 + lit*150 + R(i, 4)*34))));
+      }
+    }
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    for(let q=0;q<d.length;q+=4) if(d[q+3] === 0){ d[q] = d[q+1] = d[q+2] = 130; }
+    g.putImageData(img, 0, 0);
+  }, true);
+  return (forestTex[kind] = t);
+}
+function buildForest(group, world){
+  const walls = (world.volcanoes || []).filter(v=> v.noMesh && /^(ridge|canyon|peak)$/.test(v.landmark));
+  const W = (typeof WORLD !== 'undefined' && WORLD.w) || 18100;
+  // 円を大きなマス目に振り分けておく(1本ずつ全部の円と比べない)
+  const B = 900, grid = new Map();
+  for(const v of walls){
+    const r = v.radius;
+    for(let gx=Math.floor((v.x - r)/B); gx<=Math.floor((v.x + r)/B); gx++) for(let gy=Math.floor((v.y - r)/B); gy<=Math.floor((v.y + r)/B); gy++){
+      const k = gx + ',' + gy;
+      if(!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(v);
+    }
+  }
+  const inWall = (x, y)=>{
+    const l = grid.get(Math.floor(x/B) + ',' + Math.floor(y/B));
+    if(!l) return false;
+    for(const v of l) if(Math.hypot(x - v.x, y - v.y) < v.radius - 60) return true;
+    return false;
+  };
+  // regions の順(EXPLORE_KEYS=草原・雪・火山・密林・キャンプ)。[木の種類, 濃さ, 色]
+  const KIND = [['leaf', 0.95, 0x47692a], ['pine', 0.6, 0x4a6658], null, ['leaf', 1.1, 0x33581f], ['leaf', 0.7, 0x47692a]];
+  const lists = new Map();
+  const n0 = Math.floor(-FOREST_OUT/FOREST_CELL), n1 = Math.ceil((W + FOREST_OUT)/FOREST_CELL);
+  for(let iy=n0; iy<=n1; iy++) for(let ix=n0; ix<=n1; ix++){
+    const h1 = hash2(ix*1.31, iy*2.17), h2 = hash2(ix*3.7, iy*1.13);
+    const x = (ix + h1)*FOREST_CELL, y = (iy + h2)*FOREST_CELL;
+    const w = exploreWeights(x, y);
+    let b = 0; for(let i=1;i<5;i++) if(w[i] > w[b]) b = i;
+    const K = KIND[b];
+    if(!K) continue;
+    // 林と空き地(低い周波数のムラ)
+    const dens = tileNoise(x/1500, y/1500, 64)*0.7 + tileNoise(x/480, y/480, 64)*0.3;
+    if(hash2(ix*5.9, iy*7.3) > (dens - 0.34)*3.4*K[1]) continue;
+    const out = x < -80 || y < -80 || x > W + 80 || y > W + 80;
+    if(!out && !inWall(x, y)) continue;
+    const g = window.real3dHeightGrad ? window.real3dHeightGrad(x, y) : { h:heightAt(x, y), gx:0, gy:0 };
+    if(g.gx*g.gx + g.gy*g.gy > 0.72) continue;            // 切り立った岩肌には生やさない
+    const key = K[0] + '|' + Math.floor((x + FOREST_OUT)/FOREST_CHUNK) + ',' + Math.floor((y + FOREST_OUT)/FOREST_CHUNK);
+    if(!lists.has(key)) lists.set(key, []);
+    lists.get(key).push([x, g.h, y, 150 + h2*h2*190, h1, K[2]]);
+  }
+  const parts = [];
+  for(let i=0;i<2;i++){ const p = new THREE.PlaneGeometry(1, 1); p.translate(0, 0.48, 0); p.rotateY(i*Math.PI/2); parts.push(p); }
+  const geo = doubleSided(mergeGeos(parts), 1);
+  { const nr = geo.attributes.normal; for(let i=0;i<nr.count;i++) nr.setXYZ(i, 0, 1, 0); }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+  for(const [key, list] of lists){
+    const kind = key.split('|')[0];
+    const mat = shared('forest_' + kind, ()=> new THREE.MeshStandardMaterial({ map:forestTexture(kind), alphaTest:0.5,
+      roughness:1, metalness:0, envMapIntensity:ENV_INTENSITY*0.7 }));
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((v, i)=>{
+      q.setFromAxisAngle(up, v[4]*6.283);
+      ps.set(v[0], v[1] - 6, v[2]); sc.set(v[3]*(0.85 + v[4]*0.4), v[3], v[3]*(0.85 + v[4]*0.4));
+      im.setMatrixAt(i, m4.compose(ps, q, sc));
+      im.setColorAt(i, c.set(v[5]).multiplyScalar(0.80 + v[4]*0.45));
+    });
+    im.computeBoundingSphere();
+    im.castShadow = im.receiveShadow = false;   // 入れない遠くの木。影の計算には入れない
+    im.userData.keep = true;
+    group.add(im);
+  }
 }
 /* 垂れる蔦: 枝から垂れる、曲がった帯(5枚の板をつないだ細い帯を十字に2本)。
    長さは不揃い・本数は控えめ。縦の模様は長さに合わせて繰り返す(伸ばさない) */
@@ -1742,7 +1891,7 @@ function buildGiants(group, world){
     vertexColors:true, roughness:0.95, metalness:0, envMapIntensity:ENV_INTENSITY*0.6 }),
     { scale:14, bump:0.6, macro:300, stain:0.22, crack:0.26, rough:0.24 }));
   const leaf = shared('giantLeaf', ()=> new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.9, metalness:0,
-    envMapIntensity:ENV_INTENSITY*0.55, flatShading:true }));
+    envMapIntensity:ENV_INTENSITY*0.75, map:foliageTexture('tree'), alphaTest:0.40 }));
   const vine = shared('giantVine', ()=> new THREE.MeshStandardMaterial({ map:getVineTex(), alphaTest:0.45, side:THREE.DoubleSide,
     roughness:0.85, metalness:0, envMapIntensity:ENV_INTENSITY*1.2 }));
   /* 区画(GIANT_CHUNK)ごとに InstancedMesh を分ける。1つにまとめると外接球が密林全体になり、
@@ -1760,7 +1909,7 @@ function buildGiants(group, world){
   for(const part of chunks.values()){
     const k = part.length;
     const trunkM = new THREE.InstancedMesh(geoT, bark, k);
-    const canM = new THREE.InstancedMesh(geoC, leaf, k);
+    const canM = new THREE.InstancedMesh(geoC.leaf, leaf, k), coreM = new THREE.InstancedMesh(geoC.core, bark, k);
     const vineM = new THREE.InstancedMesh(geoV, vine, k);
     part.forEach((v, i)=>{
       const G = v.giant, H = G.h, f = G.foot;
@@ -1770,12 +1919,13 @@ function buildGiants(group, world){
       mtx.compose(pos, q, sc); trunkM.setMatrixAt(i, mtx);
       const cr = H*(0.46 + (G.seed % 1)*0.12);
       pos.set(v.x, gy + H*0.97, v.y); sc.set(cr, cr*0.62, cr);
-      mtx.compose(pos, q, sc); canM.setMatrixAt(i, mtx); vineM.setMatrixAt(i, mtx);
+      mtx.compose(pos, q, sc); canM.setMatrixAt(i, mtx); coreM.setMatrixAt(i, mtx); vineM.setMatrixAt(i, mtx);
       decal.push({ v, R:cr*1.15, ox:0.25*cr, oy:0.18*cr, rings:5, segs:32 });   // segsを増やして縁を丸く(20角形が円盤の縁に見えていた)
     });
-    [trunkM, canM, vineM].forEach(m=>{ m.instanceMatrix.needsUpdate = true; m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); });
-    vineM.castShadow = false;
-    group.add(trunkM, canM, vineM);
+    [trunkM, canM, coreM, vineM].forEach(m=>{ m.instanceMatrix.needsUpdate = true; m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); });
+    // 葉の板は影の計算に入れない(板の数だけ重い)。影は芯の塊が落とす
+    canM.castShadow = vineM.castShadow = false;
+    group.add(trunkM, canM, coreM, vineM);
   }
   // 木漏れ日(乗算)をまとめて1枚に。樹冠の下、太陽の反対側へ少しずらす
   const P = [], UV = [], I = [];
@@ -2125,6 +2275,7 @@ export function buildExploreWorld(group, world){
   group.add(lg);
   // 焼き込まない物(InstancedMesh・加算・乗算・溶岩の帯・氷の板)
   buildGiants(group, world);
+  buildForest(group, world);
   buildLavaRiver(group, world);
   buildLavaRims(group, world);
   buildLavaGlow(group, world, anim);

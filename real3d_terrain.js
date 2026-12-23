@@ -38,6 +38,7 @@
         高さ・傾き・場所ごとの土質。①②の中間〜大きい模様を担当する。
    ===================================================================== */
 import * as THREE from './vendor/three.module.min.js';
+import { surfaceDetailTexture } from './real3d_props.js';
 import { R3, DEFAULT_THEME, ENV_INTENSITY, heightAt, makeTexture,
          EXPLORE_KEYS, isExplore, exploreWeights, exploreTrail } from './real3d_common.js';
 
@@ -782,6 +783,8 @@ uniform vec3 uExSnowCol;
 uniform vec3 uExSteep[4];
 vec4 exL;
 float exRk, exSn, exSlopeG;
+vec3 exRockG;
+uniform sampler2D uExRockD;
 vec3 exRockT;
 vec3 exRegion(float L, float w, vec3 ta, vec3 tb){
   vec3 t = (w > 0.0) ? ta : tb;
@@ -829,7 +832,7 @@ const EX_MAP_CHUNK = `
     exSlopeG = exSlope;   // EX_NORMAL_CHUNK(このあと実行される)へ渡す
     // 緩い丘(exploreRelief最大傾斜0.17≈exSlope0.06)では岩を出さない。本物の崖・尾根だけ岩肌にする
     exRk = smoothstep(0.38, 0.78, exSlope + exNz * 0.14);
-    exRockT = vec3(0.0);
+    exRockT = vec3(0.0); exRockG = vec3(0.0);
     if(exRk > 0.002){   // 岩の粒は岩肌の所だけ読む(平地では読まない)
       // 面の向きで(Z,Y)/(X,Y)を選ぶ。法線がX方向を向く壁=面はZ-Y平面に沿うのでZ,Yで投影する
       // (取り違えると、動かない片方の軸だけで縦に引き伸ばした模様になる。canyon/frostの縦筋の原因)
@@ -841,7 +844,15 @@ const EX_MAP_CHUNK = `
          粒の寄与(コントラスト)を弱め、高さで作る横縞(band)の寄与を強くして、
          見た目の主役を「粒のあざ」から「地層の縞」へ入れ替える。 */
       float band = 0.62 + 0.38*sin(vExP.y*0.058 + exNzLo*5.0) * (0.4 + 0.6*exNzHi);
-      exRockT = vec3(mix(0.72, rk, 0.18)) * band * 1.18;
+      /* 近くで見た岩肌: 障害物の岩と同じ表面ディテール(rg=傾き b=ムラ a=割れ目)を大小2段で横から投影する。
+         大きい段の割れ目は使わない(崖に巨大な虫食いの線が浮いた)。
+         明るさは控えめ、残りは凹みとして法線へ渡す(exRockG → EX_NORMAL_CHUNK) */
+      vec2 exQ = (an.x > an.z) ? vExP.zy : vExP.xy;
+      vec4 exD1 = texture2D(uExRockD, exQ/540.0 + exNzLo*0.6), exD2 = texture2D(uExRockD, exQ/150.0);
+      vec2 exGd = (exD1.rg*2.0 - 1.0)*0.35 + (exD2.rg*2.0 - 1.0)*0.9;
+      exRockG = (an.x > an.z) ? vec3(0.0, exGd.y, exGd.x) : vec3(exGd.x, exGd.y, 0.0);
+      exRockT = vec3(mix(0.72, rk, 0.18)) * band * 1.18
+              * (1.0 + (exD1.b - 0.5)*0.55 + (exD2.b - 0.5)*0.40) * (1.0 - exD2.a*0.14);
     }
     float exAlt = dot(vExW, uExSnowAlt);
     // 雪の境目は広めにぼかし、低周波のノイズで大きく揺らす(三角形の形にも、地域の境の等高線にもならないように)
@@ -873,6 +884,12 @@ const EX_NORMAL_CHUNK = `
   normal = normalize( tbn * mapN );
 }
 #endif
+if(exRk > 0.002){
+  vec3 exRg = exRockG * exRk;
+  float exRl = length(exRg);
+  if(exRl > 0.5) exRg *= 0.5/exRl;
+  normal = normalize(normal - (viewMatrix * vec4(exRg, 0.0)).xyz);
+}
 `;
 function buildExploreMaterial(){
   const m = buildExploreMaps();
@@ -888,6 +905,7 @@ function buildExploreMaterial(){
   const uni = {
     uExTint:{ value:m.tint }, uExNB:{ value:m.nB },
     uExTA:{ value:m.tA }, uExTB:{ value:m.tB }, uExRough:{ value:m.rough },
+    uExRockD:{ value:surfaceDetailTexture() },
     uExMacro:{ value:m.macro }, uExMacroScale:{ value:DETAIL_TILE/MACRO_TILE },
     uExSnowAlt:{ value:new THREE.Vector4() }, uExSnowCol:{ value:new THREE.Color() },
     uExSteep:{ value:[new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] },
