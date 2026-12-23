@@ -1,7 +1,7 @@
 """金継ぎの巨神(ゴーレムのSSR)。磨いた黒い石板の体を、継ぎ目の金がつないで光る。骨と動きはゴーレムと同じ。"""
 import numpy as np
 from sculpt import Part, Block, rot, smoothstep as ss
-from rock import MOTION, BONES, BONE_R, sheets, displace
+from rock_v1 import MOTION, BONES, BONE_R, sheets, displace
 
 NAME = 'kintsugi_ssr'
 EXTRA = {'glow': .55}

@@ -1,8 +1,8 @@
 """氷獄竜グラキエス(ドラゴンのSSR)。氷を切り出したような体と、青から紫へ移る腹。形はドラゴンを元にする。"""
 import numpy as np
-import fire as B
+import fire_v1 as B
 from sculpt import Part, rot, smoothstep as ss
-from fire import MOTION, BONES, BONE_R, BONE_XF, HEAD, belly_mask, displace
+from fire_v1 import MOTION, BONES, BONE_R, BONE_XF, HEAD, belly_mask, displace
 
 NAME = 'glacies_ssr'
 EXTRA = {'glow': .06}

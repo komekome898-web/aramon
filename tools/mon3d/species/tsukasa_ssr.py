@@ -1,9 +1,9 @@
 """都華咲・西(ピクシーのSSR)。金色のおかっぱに、だぼっとした編みカーディガンと格子柄のリボンの小悪魔。赤い翼としっぽ。スカートは長く仕立てる。"""
 import numpy as np
 import human as H
-import pixie as B
+import pixie_v1 as B
 from sculpt import Part, Blade, smoothstep as ss
-from pixie import MOTION, BONES, BONE_R
+from pixie_v1 import MOTION, BONES, BONE_R
 
 NAME = 'tsukasa_ssr'
 CRISP = True

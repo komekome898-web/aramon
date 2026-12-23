@@ -1,9 +1,9 @@
 """月牙の獣(ライガーのSSR)。白から淡い青の毛並みに、藍色の三日月の紋。耳の外に大きな羽毛が広がり、尾は細く長い縞。赤紫の爪。"""
 import numpy as np
-import spark as B
+import spark_v1 as B
 import human as H
 from sculpt import Part, rot, tuft, feather, smoothstep as ss
-from spark import MOTION, BONES as SB, BONE_R
+from spark_v1 import MOTION, BONES as SB, BONE_R
 
 NAME = 'garurumon_ssr'
 EXTRA = {'glow': .32, 'dim': .78, 'bound': 1.9}

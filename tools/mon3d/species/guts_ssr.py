@@ -1,10 +1,10 @@
 """黒衣の大剣使い(デュラハンのSSR)。傷だらけの銀の鎧に金の飾り、破れた黒い外套。身の丈ほどある片刃の鉄塊を持つ。
 【覚醒】(guts_ssr_awake.py)も同じ骨と剣と外套を使う。顔の傷・束ねた黒髪・肩の青い灯・背に刻みのある片刃は、このゲームだけの形。"""
 import numpy as np
-import dullahan as B
+import dullahan_v1 as B
 import human as H
 from sculpt import Part, rot, tuft, smoothstep as ss
-from dullahan import MOTION
+from dullahan_v1 import MOTION
 
 NAME = 'guts_ssr'
 CRISP = True

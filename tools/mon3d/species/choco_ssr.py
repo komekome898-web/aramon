@@ -2,7 +2,7 @@
 import numpy as np
 import human as H
 from sculpt import Part, rot, tuft, feather, smoothstep as ss
-from pixie import MOTION, BONES as PB, BONE_R
+from pixie_v1 import MOTION, BONES as PB, BONE_R
 
 NAME = 'choco_ssr'
 CRISP = True

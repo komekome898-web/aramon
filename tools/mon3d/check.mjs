@@ -6,23 +6,24 @@
    node tools/mon3d/check.mjs fire --close  立ち姿を4方向から大きく見る
    --y 1.55 --d 2.4 --deg -20,20 を足すと顔だけ寄って見る
    --map wild_real / --shot <画像> / --skin fire:blue / --only rock,hum も使える。SSRスキンも --only kintsugi_ssr のように指定できる                                    */
-import fs from 'fs'; import http from 'http'; import path from 'path';
+import fs from 'fs'; import path from 'path';
 import { createRequire } from 'module'; import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 let pw = null; for(const base of [import.meta.url, '/opt/node22/lib/node_modules/', '/usr/lib/node_modules/', '/usr/local/lib/node_modules/']){ try { pw = createRequire(base)('playwright'); break; } catch {} }
 if(!pw){ console.error('playwrightが見つかりません(npm i -g playwright)。'); process.exit(1); }
 const A = process.argv.slice(2), opt = (n, d)=>{ const i = A.indexOf('--'+n); return i < 0 ? d : A[i+1]; };
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.glb':'model/gltf-binary' };
-const srv = http.createServer((q, a)=>{
-  const f = path.resolve(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
-  if(!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ a.writeHead(404); return a.end(); }
-  a.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(a);
+// サーバーは立てず、ブラウザの読み込みをそのままファイルで返す(通信を禁じた場所でも動く)
+const url = 'http://aramon.local';
+const serve = (pg)=> pg.route(`${url}/**`, (r)=>{
+  const f = path.resolve(ROOT, decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '') || 'index.html');
+  if(!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status:404 });
+  return r.fulfill({ status:200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
 });
-await new Promise(r=> srv.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${srv.address().port}`;
 const EXEC = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
 const br = await pw.chromium.launch({ executablePath: fs.existsSync(EXEC) ? EXEC : undefined, args:['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
 const ctx = await br.newContext({ viewport:{ width:844, height:390 }, serviceWorkers:'block' }), pg = await ctx.newPage(), errs = [];
+await serve(pg);
 pg.on('pageerror', e=> errs.push('PAGEERR ' + e.message)); pg.on('console', m=>{ if(m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text().slice(0, 300)); });
 for(const h of ['fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com']) await pg.route(`**://${h}/**`, r=> r.abort());
 let bad = false;
@@ -57,6 +58,6 @@ if(opt('match')){
   const out = path.resolve(opt('shot', path.join(ROOT, `shots/mon3d_${n}.jpg`))); fs.mkdirSync(path.dirname(out), { recursive:true });
   fs.writeFileSync(out, Buffer.from((await pg.evaluate(()=> document.getElementById('c').toDataURL('image/jpeg', .9))).split(',')[1], 'base64')); console.log(out);
 }
-await br.close(); srv.close();
+await br.close();
 if(errs.length) console.log('エラー:\n  ' + [...new Set(errs)].join('\n  '));
 process.exit(errs.length || bad ? 1 : 0);

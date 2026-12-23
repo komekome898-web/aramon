@@ -1,10 +1,10 @@
 """白髪の人形師(ジョーカーのSSR)。裏が赤い紫の長衣に白いひだ飾り。真っ白な仮面、弧を描いて流れる白い髪。大きな爪の手がついた木の杖を持つ。
 仮面のほおの紋と三日月の額飾りは、このゲームだけの形。"""
 import numpy as np
-import joker as B
+import joker_v1 as B
 import human as H
 from sculpt import Part, rot, spline, smoothstep as ss
-from joker import MOTION, BONES as JB, BONE_R as JR, displace, sheets, detail as _d
+from joker_v1 import MOTION, BONES as JB, BONE_R as JR, displace, sheets, detail as _d
 
 NAME = 'joker_ssr'
 CRISP = True

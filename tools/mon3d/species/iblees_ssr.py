@@ -1,7 +1,7 @@
 """イブリース(アークのSSR)。眠る羊の悪魔。白い毛に紫の顔、頭上に紫の輪と道化の玉、背中に大きな月の玉。"""
 import numpy as np
 from sculpt import Part, rot, tuft, feather, smoothstep as ss
-from ark import MOTION, BONES as AB, BONE_R
+from ark_v1 import MOTION, BONES as AB, BONE_R
 
 NAME = 'iblees_ssr'
 PALETTE = {'skin': (250, 246, 252), 'shade': (196, 184, 224), 'purple': (150, 96, 216), 'purpled': (104, 58, 170), 'dark': (52, 44, 66), 'horn': (178, 142, 112), 'hornd': (116, 84, 66), 'halo': (156, 78, 214), 'plate': (246, 246, 255), 'moon': (226, 220, 244),

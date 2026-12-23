@@ -1,9 +1,9 @@
 """超特急ワームライナー(ワームのSSR)。列車のような装甲の虫。赤と白の甲、黒と赤の操縦席、鋼の角と牙。"""
 import numpy as np
-import warm as B
+import warm_v1 as B
 import human as H
 from sculpt import Part, rot, smoothstep as ss
-from warm import MOTION, BONES, BONE_R
+from warm_v1 import MOTION, BONES, BONE_R
 
 NAME = 'warm_ssr'
 CRISP = True

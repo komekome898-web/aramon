@@ -1,9 +1,9 @@
 """天翔ける鳥将(ケンタウロスのSSR)。鳥の顔の武将。青い小札の鎧に赤い外套、羽の尾を持つ黒馬の体。大きな矛を持つ。"""
 import numpy as np
-import centaur as B
+import centaur_v1 as B
 import human as H
 from sculpt import Part, rot, tuft, feather, smoothstep as ss
-from centaur import MOTION, BONES as CB
+from centaur_v1 import MOTION, BONES as CB
 
 NAME = 'oki_ssr'
 CRISP = True

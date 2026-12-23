@@ -2,7 +2,7 @@
 import numpy as np
 import human as H
 from sculpt import Part, rot, smoothstep as ss
-from suezo import MOTION, BONES as SB, BONE_R as SR, C0
+from suezo_v1 import MOTION, BONES as SB, BONE_R as SR, C0
 
 NAME = 'suezo_ssr'
 CRISP = True

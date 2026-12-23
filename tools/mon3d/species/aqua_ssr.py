@@ -1,9 +1,9 @@
 """人喰い女(ウンディーネのSSR)。紫の長い髪に赤い眼鏡、白い長いドレスの下から赤いうろこの尾がのぞく人魚。"""
 import numpy as np
-import aqua as B
+import aqua_v1 as B
 import human as H
 from sculpt import Part, smoothstep as ss
-from aqua import MOTION, BONES as AB, BONE_R
+from aqua_v1 import MOTION, BONES as AB, BONE_R
 
 NAME = 'aqua_ssr'
 CRISP = True
