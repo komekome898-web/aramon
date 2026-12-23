@@ -7399,6 +7399,9 @@ let gfxLevel = 0;
 let renderHeavyLoad = false;
 // 3Dレイヤーが地面を描いているか(リアルマップ)。山・しみの描き分けと遮蔽判定に使う
 let real3dActive = false;
+// 通常マップの3D描画をやめたか(重い端末だけ。この起動の間は従来の平らな絵で描く)
+let flat3dOff = false, flat3dSlow = 0;
+const FLAT3D_GIVE_UP = 3;   // 画質を下げきってもまだ重い、がこの回数続いたら従来の絵へ戻す
 /* リアルマップでは山を3Dで描くので、2Dで描くモンスター・弾・アイテムは山より必ず
    手前に描かれてしまう。そのままだと山の裏の相手が透けて見えるため、カメラから対象
    までの線が山(円錐)の内側を通るかを調べ、通るなら描かない
@@ -7855,14 +7858,16 @@ function updateRenderScale(frameMs){
   if(rsBad >= 30){
     rsBad = 0; rsSlow = 0;
     if(gfxLevel < 1) gfxLevel = 1;
-    else setRenderScale(renderScale - 0.25);
+    else if(!setRenderScale(renderScale - 0.25) && real3dActive && !isReal3dMap() && ++flat3dSlow >= FLAT3D_GIVE_UP){
+      flat3dOff = true; applyReal3DLayer();
+    }
   } else if(rsSlow >= 120){
     rsSlow = 0;
     if(gfxLevel < 1) gfxLevel = 1;
     else setRenderScale(renderScale - 0.12);
   } else if(rsFast >= 40){
     // 戻すのは速く(0.7秒ぶん余裕が続けば1段)。解像度を先に戻し、最後に影を戻す
-    rsFast = 0;
+    rsFast = 0; flat3dSlow = 0;
     if(!setRenderScale(renderScale + 0.2)) gfxLevel = 0;
   }
 }

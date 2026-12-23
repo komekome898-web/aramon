@@ -246,10 +246,13 @@ function updateWorldObjects(w){
 
 /* マップが変わったときに、空・霞・地面の色・遠景の山をそのマップのテーマへ差し替える。
    地形メッシュそのものは使い回し、色(頂点カラー)とテクスチャだけ作り直す。   */
-let appliedTheme = null;
+let appliedTheme = null, appliedLite = false;
 function applyTheme(){
-  if(!scene || appliedTheme === R3.theme) return;
-  appliedTheme = R3.theme;
+  if(!scene) return;
+  // 同じ景色のまま軽い描き方だけが変わったとき(通常マップ⇔リアルマップ)は地面の材質だけ替える
+  if(appliedTheme === R3.theme && appliedLite !== R3.lite){ appliedLite = R3.lite; applyTerrainTheme(); return; }
+  if(appliedTheme === R3.theme) return;
+  appliedTheme = R3.theme; appliedLite = R3.lite;
   renderer.setClearColor(R3.theme.skyBot, 1);
   // 探検フィールドは霧を指数型へ差し替え、日差し・雲も毎フレーム変えるので、ここで元へ戻す
   // (先に戻してから色と距離を書く。他のマップは一度も変えないので、値を書き直すだけで見た目は変わらない)
@@ -292,11 +295,14 @@ function applySize(){
 const api = {
   // マップがリアルマップかどうかで表示を切り替える。失敗時はfalseを返し、
   // 呼び出し側(render.js)は従来の2D地面を描く
-  setActive(on){
+  // lite=通常マップの軽い描き方(影の計算なし・草は半分)
+  setActive(on, lite){
     const cv = document.getElementById('glCanvas');
     if(on){
       R3.theme = window.__aramonRealTheme || DEFAULT_THEME;   // マップごとの見た目(data.jsのREAL3D_THEMES)
       if(!ensureScene()){ if(cv) cv.classList.add('hidden'); active = false; return false; }
+      R3.lite = !!lite;
+      sun.castShadow = !lite;
       applyTheme();
       if(cv) cv.classList.remove('hidden');
       resetPatch();      // 次のrenderで作り直す
