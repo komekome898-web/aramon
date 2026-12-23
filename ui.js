@@ -575,74 +575,102 @@ function describeStateEffectsText(effects){
   if(effects.lifestealPct) parts.push(`与ダメの${Math.round(effects.lifestealPct*100)}%自己回復`);
   return parts.join('・');
 }
-function buildHowtoLists(){
-  const itemsEl = document.getElementById('howtoItems');
-  if(itemsEl){
-    const cards = [];
-    HEAL_TYPES.forEach(type=>{
-      const hi = HEAL_ITEMS[type];
-      cards.push(`
-        <div class="howto-item-card">
-          <div class="howto-item-icon" style="background:${hi.color};">🧴</div>
-          <div class="howto-item-text"><div class="howto-item-name">${hi.name}</div><div class="howto-item-effect">最大HPの${healItemPctText(hi)}回復</div></div>
-        </div>`);
-    });
-    cards.push(`
-      <div class="howto-item-card">
-        <div class="howto-item-icon" style="background:${TICKET_ITEM.color};">🎫</div>
-        <div class="howto-item-text"><div class="howto-item-name">${TICKET_ITEM.name}</div><div class="howto-item-effect">技を強化(tier3後はランダムで永続強化)</div></div>
-      </div>`);
-    cards.push(`
-      <div class="howto-item-card">
-        <div class="howto-item-icon" style="background:${GUTS_ITEM.color};">🍬</div>
-        <div class="howto-item-text"><div class="howto-item-name">${GUTS_ITEM.name}</div><div class="howto-item-effect">ガッツ+${GUTS_ITEM.restore}・上限+${GUTS_ITEM.maxBoost}</div></div>
-      </div>`);
-    TRAINING_TYPES.forEach(type=>{
-      const ti = TRAINING_ITEMS[type];
-      cards.push(`
-        <div class="howto-item-card">
-          <div class="howto-item-icon" style="background:${ti.color};">${ti.emoji}</div>
-          <div class="howto-item-text"><div class="howto-item-name">${ti.name}(低確率)</div><div class="howto-item-effect">${ti.desc}</div></div>
-        </div>`);
-    });
-    itemsEl.innerHTML = cards.join('');
+/* ===== 遊び方ガイド =====
+   左=章、右=中身。**章を足すときは GUIDE_CHAPTERS へ1行**(左の並びも自動で増える)。
+   数字は必ず定数から組み立てる(二重に持たない)。写真は guide/(撮り直しは guide/README.md)。 */
+const gdShot = (name, pos)=> `<img src="guide/${name}.jpg" alt="" loading="lazy"${pos ? ` style="object-position:${pos}"` : ''}>`;
+const gdSteps = (list)=> `<div class="gd-steps">${list.map((s,i)=>`
+    <div class="gd-step"><div class="gd-photo">${gdShot(s[0], s[3])}<b>${i+1}</b></div><div class="gd-t">${s[1]}</div><div class="gd-d">${s[2]}</div></div>`).join('')}</div>`;
+const gdCards = (list, cls)=> `<div class="gd-cards ${cls||''}">${list.map(c=>`
+    <div class="gd-card"><div class="gd-card-i">${c.img}</div><div><div class="gd-t">${c.t}</div><div class="gd-d">${c.d}</div></div></div>`).join('')}</div>`;
+const gdNote = (html)=> `<div class="gd-note">${html}</div>`;
+// バトル画面の写真へ置く番号。x,y は写真の中の割合(%)。写真を撮り直したら見直す
+const GUIDE_BATTLE_MARKS = [
+  { x:3, y:6, t:'自分のHP・ガッツ', d:'緑がHP、橙が技を撃つためのガッツ' },
+  { x:38, y:14, t:'撃破と与ダメージ', d:'この試合の成績' },
+  { x:70, y:9, t:'生存数と安全圏', d:'残りの数と、円が縮むまでの時間' },
+  { x:85.5, y:8, t:'ミニマップ', d:'点線が次の安全圏。外にいるとダメージを受ける' },
+  { x:84.5, y:39, t:'視点を回す', d:'90度ずつ回る。画面をなぞっても回せる' },
+  { x:5, y:65, t:'移動', d:'スティックをなぞる。上へ2回はじくとオートラン' },
+  { x:38, y:88, t:'技', d:'押すと使う技が切り替わる' },
+  { x:78, y:75, t:'DASHとFIRE', d:'DASHでよけ、FIREで攻撃。長押しで連射' },
+];
+const GUIDE_CHAPTERS = [
+  { id:'battle', icon:'🎮', label:'操作', title:'バトルの操作', html:()=>
+    `<div class="gd-battle"><div class="gd-photo">${gdShot('battle')}${GUIDE_BATTLE_MARKS.map((m,i)=>`<b style="left:${m.x}%;top:${m.y}%">${i+1}</b>`).join('')}</div></div>
+     <div class="gd-legend">${GUIDE_BATTLE_MARKS.map((m,i)=>`<div><b>${i+1}</b><span><em>${m.t}</em>${m.d}</span></div>`).join('')}</div>`
+    + gdNote('敵を押すと、視点がその相手に合います。キーボードでは WASD=移動、F=攻撃、Space=DASH です。') },
+  { id:'start', icon:'🔰', label:'はじめ方', title:'はじめての1試合', html:()=> gdSteps([
+      ['lobby', 'モンスターを選ぶ', 'ロビー中央のモンスターを押すと、連れていく子を選べます', '30% 50%'],
+      ['mode', 'モードとマップを決める', '右の札を押します。はじめは「シングル」がおすすめ'],
+      ['battle', '生き残る', '円の中で戦い、最後の1体になれば勝ち'],
+      ['result', '報酬をもらう', 'ゴールドはショップ、ダイヤはガチャで使えます'],
+    ]) + `<button id="helpReplayTutorialBtn" class="tr-sub-btn gd-wide">🔰 はじめての説明をもう一度見る</button>` },
+  { id:'aura', icon:'🔴', label:'オーラ', title:'オーラの相性', html:()=> `
+    <div class="gd-aura">
+      <svg viewBox="0 0 300 190" role="img" aria-label="赤は緑に、緑は黄に、黄は青に、青は赤に強い。白と黒はたがいに強い">
+        <defs><marker id="gdArr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs>
+        ${[['red',95,32,'green'],['green',160,95,'yellow'],['yellow',95,158,'blue'],['blue',30,95,'red']].map(([k,x,y,to],i,a)=>{ const n = a[(i+1)%4], dx = n[1]-x, dy = n[2]-y, l = Math.hypot(dx,dy);
+          return `<line x1="${x+dx/l*28}" y1="${y+dy/l*28}" x2="${n[1]-dx/l*31}" y2="${n[2]-dy/l*31}" stroke="#fff" stroke-width="3" marker-end="url(#gdArr)"/><circle cx="${x}" cy="${y}" r="24" fill="${auraColorHex(k)}"/><text x="${x}" y="${y+6}">${AURA_JP[k]}</text>`; }).join('')}
+        <line x1="256" y1="68" x2="256" y2="122" stroke="#fff" stroke-width="3" marker-start="url(#gdArr)" marker-end="url(#gdArr)"/>
+        <circle cx="256" cy="38" r="24" fill="#eef2f8"/><text x="256" y="44">白</text><circle cx="256" cy="152" r="24" fill="#2a2d38" stroke="#8b93a6" stroke-width="2"/><text x="256" y="158" class="is-w">黒</text>
+      </svg>
+      <div class="gd-aura-r">
+        <div><b class="is-up">1.5倍</b><span>有利な技を当てた(矢印の先の相手)</span></div>
+        <div><b class="is-down">0.75倍</b><span>不利な技を当てた</span></div>
+        <div><b>1.2倍</b><span>自分と同じ色の技を撃った</span></div>
+      </div>
+    </div>` + gdNote('ダメージの数字は、相性で増えると<em class="is-up">赤</em>、減ると<em class="is-down">青</em>で大きく出ます。<br>オーラは<em>スキン</em>でも変わります。色スキンはその色、SSRスキンは決まった色になり、tier3の技も同じオーラになります。SSRスキンはさらに技の名前と威力も変わります。') },
+  { id:'items', icon:'🎒', label:'アイテム', title:'落ちているアイテム', html:()=> gdCards([
+      ...HEAL_TYPES.map(k=>({ img:`<img src="images/explore/ico_heal_${k.slice(-1).toLowerCase()}.webp" alt="">`, t:HEAL_ITEMS[k].name, d:`最大HPの${healItemPctText(HEAL_ITEMS[k])}回復` })),
+      { img:'<img src="images/training/ticket.webp" alt="">', t:TICKET_ITEM.name, d:'上の段階の技が使えるようになる。全部使えるようになったあとは、どれかがずっと強くなる' },
+      { img:'<img src="images/explore/ico_guts.webp" alt="">', t:GUTS_ITEM.name, d:`ガッツ+${GUTS_ITEM.restore}、上限+${GUTS_ITEM.maxBoost}` },
+      ...TRAINING_TYPES.map(k=>({ img:`<img src="images/training/${TRAINING_ITEMS[k].menu}.webp" alt="">`, t:TRAINING_ITEMS[k].name, d:`${TRAINING_ITEMS[k].desc}(まれに落ちている)` })),
+    ]) + gdNote('近づくだけで拾えます。HPが満タンのときに回復を拾うと、代わりにHPの上限が増えます。') },
+  { id:'states', icon:'🔥', label:'状態変化', title:'モンスターごとの状態変化', html:()=> gdNote('条件がそろうと自動で発動し、しばらくのあいだ強くなります。')
+    + gdCards(Object.keys(ELEMENTS).filter(k=> STATE_CHANGES[k]).map(k=>{ const sc = STATE_CHANGES[k];
+      return { img:monShotImgTag(k, null), t:`${ELEMENTS[k].label}<i>${sc.name}</i>`, d:`${stateTriggerText(sc)}<br>${stateDurationText(sc)}<br><em>${describeStateEffectsText(sc.effects)}</em>` }; }), 'is-mon') },
+  { id:'modes', icon:'⚔️', label:'モード', title:'遊べるモード', html:()=> gdCards([
+      ['single', 'シングル 30人バトロワ', '30体で最後の1体を目指す。1人ですぐに遊べる'],
+      ['single', 'マルチPvP', '2〜4人のプレイヤーで対戦。空いた枠はBotとマスモンが入る'],
+      ['team', '20チームバトロワ', '3人1組×20チーム。倒れても、仲間が近くにいれば蘇生できる'],
+      ['team', 'バトルアリーナ', '3対3の短い決戦'],
+      ['raid', 'レイドバトル', '期間限定の大きなボスに、みんなのダメージを積み上げて挑む'],
+      ['explore', '探検', `広いフィールドで素材を集め、装備を作って大型ボスに挑む。最大${EXPLORE_COOP_SIZE}人`],
+    ].map(([k,t,d])=>({ img:`<img src="images/mode_${k}.jpg" alt="">`, t, d })), 'is-mode') },
+  { id:'grow', icon:'💪', label:'マスモン', title:'マスモンを育てる', html:()=> gdSteps([
+      ['result', '登録する', '試合を1回終えると、使ったモンスターを相棒にできます。順位は関係ありません'],
+      ['training', 'トレーニング', 'レベルが上がるともらえるチケットで、好きな強さを伸ばします'],
+      ['dress', '着せ替え', '手に入れたスキンで見た目とオーラが変わります'],
+      ['grow', '覚醒・転生', `Lv.${REBIRTH_LEVEL_REQ}で転生、SSRスキンで覚醒。何が足りないかは画面に出ます`],
+    ]) },
+  { id:'save', icon:'🏠', label:'保存と起動', title:'記録を守る・すぐに遊ぶ', html:()=> `
+    <div class="gd-two"><div>
+      <div class="gd-h">アカウントを作る</div>
+      <ol class="gd-ol"><li>ロビー左上の<em>マイページ</em>を開き、<em>ログイン / アカウント作成</em>を押す</li><li>名前と4〜8けたのパスコードを入れる。はじめての名前なら新しく作られます</li><li>機種を変えても、同じ名前とパスコードで続きから遊べます</li></ol>
+    </div><div>
+      <div class="gd-h">ホーム画面に置く(iPhone)</div>
+      <ol class="gd-ol"><li>Safariでこのページを開き、<em>共有</em>ボタン(□に↑の印)を押す</li><li>下のほうにある<em>ホーム画面に追加</em>を押す</li><li>右上の<em>追加</em>を押す。次からは全画面で開きます</li></ol>
+      <div class="gd-photo gd-add">${gdShot('addhome')}</div>
+    </div></div>` + gdNote('ホーム画面から開いたときは、はじめに一度だけログインしてください。') },
+  { id:'words', icon:'📖', label:'用語集', title:'用語集', html:()=> GLOSSARY_CATEGORIES.map(c=> `<div class="gd-h">${c.label}</div>`
+      + glossaryEntries(c.id).map(g=> `<div class="gd-word"><b>${g.icon||''} ${g.term}</b><span>${glossaryText(g)}</span></div>`).join('')).join('') },
+];
+let guideChapter = 'battle';
+function showGuideChapter(id){
+  const c = GUIDE_CHAPTERS.find(x=> x.id===id) || GUIDE_CHAPTERS[0];
+  guideChapter = c.id;
+  const nav = document.getElementById('guideNav'), body = document.getElementById('guideBody');
+  if(!nav.childElementCount){
+    nav.innerHTML = '<div class="gd-title">遊び方</div>' + GUIDE_CHAPTERS.map(x=> `<button type="button" class="mm-tab-btn" data-ch="${x.id}"><i>${x.icon}</i><span>${x.label}</span></button>`).join('');
+    nav.addEventListener('click', (e)=>{ const b = e.target.closest('[data-ch]'); if(b) showGuideChapter(b.dataset.ch); });
+    body.addEventListener('click', (e)=>{ if(e.target.closest('#helpReplayTutorialBtn')){ closeHowToPlayScreen(); if(typeof tutorialReplayCards==='function') tutorialReplayCards(); } });
   }
-
-  /* 用語集。**表(data.jsのGLOSSARY)が正**で、ここは並べるだけ。
-     説明文は glossaryText() が定数から組み立てるので、数値を変えれば文章も変わる。 */
-  const glossEl = document.getElementById('howtoGlossary');
-  if(glossEl && typeof GLOSSARY_CATEGORIES!=='undefined' && typeof glossaryEntries==='function'){
-    glossEl.innerHTML = GLOSSARY_CATEGORIES.map(c=>
-      `<div class="howto-gloss-cat">${c.label}</div>` +
-      glossaryEntries(c.id).map(g=>
-        `<div class="howto-gloss-row">
-           <div class="howto-gloss-term">${g.icon||''} ${g.term}</div>
-           <div class="howto-gloss-desc">${glossaryText(g)}</div>
-         </div>`).join('')
-    ).join('');
-  }
-
-  const statesEl = document.getElementById('howtoStates');
-  if(statesEl){
-    const cards = Object.keys(ELEMENTS).map(key=>{
-      const el = ELEMENTS[key];
-      const sc = STATE_CHANGES[key];
-      if(!sc) return '';
-      return `
-        <div class="howto-state-card">
-          <div class="howto-state-icon">
-            <img src="${imgSrcFor(`monsters/${key}`)}" data-ext-idx="0" alt="${el.label}" onerror="handleMonsterImgError(this, 'monsters/${key}')">
-          </div>
-          <div class="howto-state-text">
-            <div class="howto-state-name">${el.label}：${sc.name}</div>
-            <div class="howto-state-trigger">${stateTriggerText(sc)}</div>
-            <div class="howto-state-duration">${stateDurationText(sc)}</div>
-            <div class="howto-state-effect">${describeStateEffectsText(sc.effects)}</div>
-          </div>
-        </div>`;
-    });
-    statesEl.innerHTML = cards.join('');
-  }
+  nav.querySelectorAll('[data-ch]').forEach(b=> b.classList.toggle('active', b.dataset.ch===c.id));
+  body.innerHTML = `<div class="tr-head"><span class="tr-head-t">${c.title}</span></div>
+    <div class="mm-content-wrap"><div class="gd-scroll">${c.html()}</div><div class="mm-scrollbar hidden"><div class="mm-scrollbar-thumb"></div></div></div>`;
+  attachVisibleScrollbar(body.querySelector('.gd-scroll'), body.querySelector('.mm-scrollbar'));
+  fillMonShots();
 }
 /* =====================================================================
    トップ画面(ロビー)
@@ -671,7 +699,6 @@ document.addEventListener('click', (e)=>{
   const pairs = [
     ['headerSettingsBtn','settingsOverlay','closeSettingsBtn'],
     ['headerMyPageBtn','myPageOverlay','closeMyPageBtn'],
-    ['headerHelpBtn','helpOverlay','closeHelpBtn'],
     ['lobbyMonsterStage','monsterPickOverlay','closeMonsterPickBtn'],
     ['openMapPickBtn','mapPickOverlay','closeMapPickBtn'],
     [null,'mapPickOverlay','mapPickOkBtn'],
@@ -684,21 +711,14 @@ document.addEventListener('click', (e)=>{
   });
   document.getElementById('headerSettingsBtn').addEventListener('click', ()=> setSettingsTab(settingsTab));
   document.querySelectorAll('.set-nav button').forEach(b=> b.addEventListener('click', ()=> setSettingsTab(b.dataset.set)));
-  document.getElementById('setHelpBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('settingsOverlay'); lobbyOpenOverlay('helpOverlay'); });
+  document.getElementById('headerHelpBtn').addEventListener('click', ()=> openHowToPlayScreen());
   document.getElementById('setTutorialBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('settingsOverlay'); document.getElementById('openHelpFromLobbyBtn').click(); });
   /* ロビーの「🔰 はじめて」→ **チュートリアルの説明をもう一度**(C-4)。
-     以前は ❓ヘルプ(headerHelpBtn)と同じ #helpOverlay を開くだけで、
-     アイコンと名前が違うだけの同じ画面が2つある状態だった。
      ❓=調べる場所 / 🔰=もう一度教わる、と役割を分ける。
      tutorial.js は ui.js より後に読み込まれるので存在を見てから呼ぶ(未読込ならヘルプへ落とす)。 */
   document.getElementById('openHelpFromLobbyBtn').addEventListener('click', ()=>{
     if(typeof tutorialReplayCards==='function') tutorialReplayCards();
-    else lobbyOpenOverlay('helpOverlay');
-  });
-  // ❓ヘルプ →「📖 遊び方ガイド」。設定の「遊び方説明」と同じ #howToPlayScreen を開く
-  document.getElementById('helpHowToPlayBtn').addEventListener('click', ()=>{
-    lobbyCloseOverlay('helpOverlay');
-    openHowToPlayScreen();
+    else openHowToPlayScreen();
   });
   // 🐾 マスモン(ロビーから育成へ直行。0体のときの案内は openMastermonScreen が出す)
   document.getElementById('openMastermonBtn').addEventListener('click', ()=> openMastermonScreen(false));
@@ -713,21 +733,6 @@ document.addEventListener('click', (e)=>{
     if(el) el.addEventListener('click', ()=> lobbyCloseOverlay('myPageOverlay'));
   });
 }
-
-// ---- ヘルプ: マニュアル画像ビューア(一覧のボタンを押すと該当画像を表示) ----
-document.querySelectorAll('.help-manual-btn').forEach(btn=>{
-  btn.addEventListener('click', ()=>{
-    document.getElementById('helpImageTag').src = btn.dataset.manual;
-    document.getElementById('helpImageTitle').textContent = btn.dataset.title || '';
-    document.getElementById('helpImageScroll').scrollTop = 0;
-    lobbyCloseOverlay('helpOverlay');
-    lobbyOpenOverlay('helpImageOverlay');
-  });
-});
-document.getElementById('closeHelpImageBtn').addEventListener('click', ()=>{
-  lobbyCloseOverlay('helpImageOverlay');
-  lobbyOpenOverlay('helpOverlay');
-});
 
 /* プレイモードのサブ選択(モードごとの中身)。ロビーで選んだものの唯一の正。
    書くのは setLobbySubMode() だけ。netState へは syncNetStateToLobbyMode() が写す。
@@ -4494,17 +4499,18 @@ if(typeof updateSeasonBadge==='function') updateSeasonBadge(); // シーズン�
 })();
 updateChangelogBadge(); // 更新履歴の未読「new」バッジ
 
-/* 遊び方ガイドを開く。**入口は2つ(⚙️設定 → 遊び方説明 / ❓ヘルプ → 遊び方ガイド)あるが
-   開け方はこの1か所**にまとめる(片方だけ startScreen を隠し忘れる事故を作らない)。 */
-function openHowToPlayScreen(){
+/* 遊び方ガイドを開く(❓・設定の「遊び方ガイド」)。章を渡せばそこから開く */
+function openHowToPlayScreen(ch){
   document.getElementById('howToPlayScreen').classList.remove('hidden');
   document.getElementById('startScreen').classList.add('hidden');
+  showGuideChapter(typeof ch==='string' ? ch : guideChapter);
 }
-document.getElementById('howToPlayBtn').addEventListener('click', openHowToPlayScreen);
-document.getElementById('closeHowToPlayBtn').addEventListener('click', ()=>{
+function closeHowToPlayScreen(){
   document.getElementById('howToPlayScreen').classList.add('hidden');
   document.getElementById('startScreen').classList.remove('hidden');
-});
+}
+document.getElementById('howToPlayBtn').addEventListener('click', ()=> openHowToPlayScreen());
+document.getElementById('closeHowToPlayBtn').addEventListener('click', closeHowToPlayScreen);
 
 const PLAYER_NAME_KEY = 'aramon_player_name_v1';
 (function restorePlayerName(){
@@ -14614,7 +14620,6 @@ function initTitleScreen(){
      走るので、先に呼ぶと #mastermonSelectCard がまだ無くて例外→初期化が止まり、
      「読み込み中」から進まなくなる(実際に起きた)。 */
   restoreLobbyPrefs();
-  buildHowtoLists();
   shareBindUi();     // Xへのシェア(常設ボタンの結線。中身は開いたときに作る)
   /* 通信の状態の購読(F-8/F-9)。**window の load を待つ** ――
      __aramonNetWatch を作るのは network.js で、読み込み順ではこのファイルより後になる。

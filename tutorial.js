@@ -569,9 +569,8 @@ function tutorialDressupDone(){
   return now !== (tutorialVars.dressBase || null);
 }
 function tutorialHelpDone(){
-  const help = document.getElementById('helpOverlay');
-  const img  = document.getElementById('helpImageOverlay');
-  const open = (help && !help.classList.contains('hidden')) || (img && !img.classList.contains('hidden'));
+  const help = document.getElementById('howToPlayScreen');
+  const open = help && !help.classList.contains('hidden');
   if(open){ tutorialVars.helpSeen = true; return false; }
   return !!tutorialVars.helpSeen;
 }
@@ -608,11 +607,6 @@ function tutorialReplayShow(){
   const sub  = document.getElementById('tutorialCardSubBtn');
   if(next) next.addEventListener('click', ()=>{ const f = tutCardNext; tutorialCardHide(); if(f) f(); });
   if(sub)  sub.addEventListener('click',  ()=>{ const f = tutCardSub;  tutorialCardHide(); if(f) f(); });
-  const replay = document.getElementById('helpReplayTutorialBtn');
-  if(replay) replay.addEventListener('click', ()=>{
-    document.getElementById('helpOverlay').classList.add('hidden');
-    tutorialReplayCards();
-  });
 })();
 
 /* ===== はじめてその画面を開いたときの1枚カード(FIRST_VISIT_CARDS) =====

@@ -759,11 +759,7 @@
     max-height:calc(92 * var(--vh)); overflow-y:auto; text-align:left; }
   .mastermon-confirm-box.lobby-wide-box{ position:relative; max-width:min(760px, calc(95 * var(--vw))); width:min(760px, calc(95 * var(--vw)));
     max-height:calc(92 * var(--vh)); overflow-y:auto; }
-  /* ヘルプ: マニュアル画像ビューア(ボックス自体はスクロールしない。画像側だけスクロール) */
-  .mastermon-confirm-box.help-image-box{ position:relative; max-width:min(900px, calc(96 * var(--vw))); width:min(900px, calc(96 * var(--vw)));
-    max-height:calc(92 * var(--vh)); display:flex; flex-direction:column; }
-  #helpImageScroll{ overflow:auto; max-height:calc(80 * var(--vh)); border-radius:10px; }
-  #helpImageTag{ display:block; width:100%; height:auto; border-radius:10px; }
+
   .lobby-menu-title{ font-family:'Russo One',sans-serif; font-size:18px; letter-spacing:1px; color:var(--ink); text-align:left;
     margin-bottom:10px; padding-right:var(--overlay-close-gap); }
   .lobby-menu-list{ display:flex; flex-direction:column; gap:7px; }
@@ -888,7 +884,7 @@
   .changelog-empty{ font-size:12px; color:var(--ink-dim); padding:20px 0; text-align:center; }
   #settingsBtnRow{ display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap; }
   /* ===== 設定(1画面。左=見出し / 右=中身) ===== */
-  #settingsOverlay > .set-box, #helpOverlay > .mastermon-confirm-box{ background:linear-gradient(90deg, rgba(8,13,23,0.93), rgba(8,13,23,0.80)), url("images/top_bg.jpg") center/cover; }
+  #settingsOverlay > .set-box { background:linear-gradient(90deg, rgba(8,13,23,0.93), rgba(8,13,23,0.80)), url("images/top_bg.jpg") center/cover; }
   .set-body{ flex:1 1 0; min-height:0; display:flex; gap:22px; }
   .set-nav{ flex:0 0 clamp(120px, calc(19 * var(--vw)), 210px); display:flex; flex-direction:column; gap:4px; }
   .set-nav button{ flex:0 1 54px; min-height:var(--tap-pick); display:flex; align-items:center; gap:11px; padding:0 14px; text-align:left; cursor:pointer;
@@ -3981,48 +3977,6 @@
   #joinBtn:active:not(:disabled){ transform:translateY(4px); box-shadow:0 2px 0 #8a6a10, 0 0 22px -6px rgba(244,196,48,0.8); }
 
   .howto{ margin-top:18px; font-size:11px; color:var(--ink-dim); letter-spacing:1px; text-align:center; line-height:1.8; max-width:520px; }
-  .howto-wrap{ margin-top:18px; max-width:760px; width:100%; display:flex; flex-direction:column; gap:16px; }
-  .howto-section{ text-align:left; }
-  .howto-title{
-    font-size:11px; letter-spacing:3px; color:var(--amber); font-weight:700; text-align:center;
-    margin-bottom:8px; text-transform:uppercase;
-  }
-  .howto-controls{ font-size:11px; color:var(--ink-dim); letter-spacing:0.5px; line-height:1.9; text-align:center; }
-  .howto-aura{ font-size:11px; color:var(--ink-dim); letter-spacing:0.3px; line-height:1.7; text-align:center; display:flex; flex-direction:column; gap:5px; }
-  .howto-aura b{ color:var(--ink); }
-  .howto-aura-ring{ font-size:13px; color:var(--ink); letter-spacing:1px; }
-  .howto-items, .howto-states{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
-  .howto-item-card{
-    display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.04);
-    border:1px solid var(--panel-line); border-radius:8px; padding:6px 10px; width:168px;
-  }
-  .howto-item-icon{
-    width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-    font-size:15px; flex-shrink:0; background:rgba(255,255,255,0.08);
-  }
-  .howto-item-text{ text-align:left; font-size:10px; line-height:1.4; }
-  .howto-item-name{ font-weight:700; color:var(--ink); }
-  .howto-item-effect{ color:var(--ink-dim); }
-  .howto-state-card{
-    display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.04);
-    border:1px solid var(--panel-line); border-radius:8px; padding:6px 10px; width:224px;
-  }
-  .howto-state-icon{
-    width:30px; height:30px; border-radius:50%; overflow:hidden; flex-shrink:0;
-    background:rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center;
-  }
-  .howto-state-icon img{ width:100%; height:100%; object-fit:cover; }
-  .howto-state-text{ text-align:left; font-size:10px; line-height:1.4; }
-  .howto-state-name{ font-weight:700; color:#ff6b6b; }
-  .howto-state-trigger{ color:var(--ink-dim); }
-  /* 用語集。文字は本文と同じ大きさで、章の見出しだけ色を変える。
-     箱の高さは中身なりでよい(遊び方ガイドはもともと縦にスクロールする画面) */
-  .howto-gloss-cat{ margin:12px 0 6px; font-weight:700; font-size:13px; color:var(--amber); letter-spacing:1px; }
-  .howto-gloss-row{ display:flex; gap:10px; padding:5px 0; border-top:1px solid var(--panel-line); }
-  .howto-gloss-term{ flex:0 0 auto; width:calc(24 * var(--vw)); max-width:150px; font-weight:700; font-size:12px; }
-  .howto-gloss-desc{ flex:1 1 auto; min-width:0; font-size:12px; color:var(--ink-dim); line-height:1.5; }
-  .howto-state-duration{ color:var(--ink-dim); }
-  .howto-state-effect{ color:var(--ink-dim); }
 
   /* ---------- HUD ----------
      セーフエリアぶんだけ内側へ寄せる(ノッチ/ホームインジケーターの下に潜らせない)。
@@ -5982,59 +5936,6 @@
   }
   .mm-move-feature{ margin-top:4px; font-size:10px; line-height:1.5; color:var(--ink-dim); }
 
-  /* ---------- HOW TO PLAY GUIDE ---------- */
-  #howToPlayScreen{
-    justify-content:flex-start; padding-top:22px; padding-bottom:20px;
-    display:flex; flex-direction:column; align-items:center;
-  }
-  #guideContent{
-    width:min(calc(94 * var(--vw)),720px); flex:1 1 auto; min-height:0; overflow-y:scroll;
-    display:flex; flex-direction:column; gap:26px; margin-top:14px; padding:2px 10px 6px;
-    touch-action:pan-y; -webkit-overflow-scrolling:touch;
-  }
-  #guideContent::-webkit-scrollbar{ width:12px; }
-  #guideContent::-webkit-scrollbar-track{ background:rgba(255,255,255,0.04); border-radius:6px; }
-  #guideContent::-webkit-scrollbar-thumb{ background:var(--amber); border-radius:6px; border:2px solid #04060a; }
-  #guideContent{ scrollbar-width:auto; scrollbar-color:var(--amber) rgba(255,255,255,0.04); }
-  .guide-section .howto-title{ text-align:left; font-size:14px; margin-bottom:10px; }
-  .guide-section-body{ display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
-  .guide-shot-wrap{
-    position:relative; flex:1 1 240px; max-width:300px; margin:0;
-    border-radius:10px; overflow:hidden; border:1px solid var(--panel-line);
-    box-shadow:0 6px 20px -8px rgba(0,0,0,0.6); align-self:flex-start;
-  }
-  .guide-shot-wrap img{ width:100%; display:block; }
-  .guide-badge{
-    position:absolute; width:22px; height:22px; border-radius:50%;
-    background:var(--amber); color:#1a1306; font-family:'Russo One',sans-serif; font-size:11px;
-    display:flex; align-items:center; justify-content:center; transform:translate(-50%,-50%);
-    box-shadow:0 0 0 3px rgba(4,6,10,0.85), 0 0 10px rgba(244,196,48,0.8);
-    border:2px solid #1a1306; z-index:2;
-  }
-  .guide-highlight{
-    position:absolute; border:2px solid var(--amber); border-radius:8px;
-    box-shadow:0 0 16px rgba(244,196,48,0.65); background:rgba(244,196,48,0.1);
-    pointer-events:none; z-index:1;
-  }
-  .guide-legend{ flex:1 1 220px; min-width:0; margin:0; display:flex; flex-direction:column; gap:8px; text-align:left; }
-  .guide-legend-item{ display:flex; gap:9px; align-items:flex-start; font-size:12px; line-height:1.55; color:var(--ink-dim); }
-  .guide-legend-num{
-    flex-shrink:0; width:20px; height:20px; border-radius:50%; margin-top:1px;
-    background:var(--amber); color:#1a1306; font-family:'Russo One',sans-serif; font-size:11px;
-    display:flex; align-items:center; justify-content:center;
-  }
-  .guide-legend-item b{ color:var(--ink); }
-  .guide-extra-note{
-    margin:10px 0 0; font-size:11.5px; line-height:1.9;
-    color:var(--ink-dim); text-align:left; letter-spacing:0.3px;
-  }
-  .guide-inline-icon{ font-size:13px; }
-  #closeHowToPlayBtn{
-    margin-top:18px; padding:13px 30px; font-family:'Russo One',sans-serif; font-size:14px; letter-spacing:2px;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
-    flex-shrink:0;
-  }
-
   /* 同上。バトルHUDも同じ条件で切り替える */
   html.narrow-screen #hpPanel{ width:180px; }
   /* 小隊バーの幅はHPパネルに追従させる(180に合わせる。#hpPanelを変えたらここも直す) */
@@ -7562,3 +7463,34 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .mm-edit-row input{ flex:1 1 0; min-width:0; min-height:var(--tap-pick); padding:0 12px; background:rgba(0,0,0,0.35); border:1px solid var(--surf-line); border-radius:3px; color:var(--ink); font-family:'Rajdhani',sans-serif; font-weight:700; font-size:16px; }
 .mm-edit-rename-btn, .mastermon-delete-btn{ flex:0 0 auto; min-height:var(--tap-pick); padding:0 16px; border-radius:3px; cursor:pointer; white-space:nowrap; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; color:var(--ink); background:rgba(150,180,225,0.16); border:1px solid var(--surf-line); }
 .mastermon-delete-btn{ color:#ff9a90; background:rgba(224,71,63,0.12); border-color:rgba(224,71,63,0.5); }
+
+/* ---------- 遊び方ガイド ---------- 左の章は育てる画面と同じ .tr-nav。中身だけが送れる */
+#howToPlayScreen{ padding:0; background:#0a0f19; }
+#guideNav{ overflow-y:auto; touch-action:pan-y; }
+#guideNav .mm-tab-btn{ min-height:36px; flex-shrink:0; }
+.gd-title{ flex:0 0 50px; padding:0 14px; display:flex; align-items:center; font-weight:800; font-size:19px; letter-spacing:1px; color:var(--ink); }
+#guideBody{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; padding:0 14px 0 18px; }
+.gd-scroll{ flex:1 1 0; min-width:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; padding:2px 14px 12px 0; }
+.gd-scroll::-webkit-scrollbar{ width:0; }
+.gd-photo{ position:relative; border:1px solid var(--surf-line); background:#05080e; } .gd-photo img{ display:block; width:100%; height:100%; object-fit:cover; }
+.gd-photo b, .gd-legend b{ width:22px; height:22px; display:flex; align-items:center; justify-content:center; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:14px; line-height:1; color:#1a1306; background:var(--amber); }
+.gd-photo b{ position:absolute; left:0; top:0; } .gd-battle .gd-photo b{ margin:-11px 0 0 -11px; box-shadow:0 0 0 2px rgba(8,12,20,0.8); }
+.gd-battle{ float:left; width:53%; margin:0 14px 8px 0; } .gd-battle .gd-photo{ aspect-ratio:844/390; }
+.gd-legend{ display:flex; flex-direction:column; gap:4px; }
+.gd-legend > div{ display:flex; gap:9px; align-items:flex-start; } .gd-legend b{ flex:0 0 22px; }
+.gd-legend span{ min-width:0; font-size:11px; line-height:1.3; color:var(--ink-dim); } .gd-legend em{ display:block; font-size:12.5px; }
+#guideBody em{ font-style:normal; font-weight:700; color:var(--ink); } #guideBody .is-up{ color:#ff7a70; } #guideBody .is-down{ color:#79b6ff; }
+.gd-t{ font-size:13.5px; font-weight:700; line-height:1.4; color:var(--ink); } .gd-t i{ margin-left:8px; font-style:normal; font-size:12px; color:var(--amber); }
+.gd-d{ font-size:11.5px; line-height:1.5; color:var(--ink-dim); }
+.gd-h{ margin:12px 0 7px; padding-left:9px; border-left:3px solid var(--amber); font-size:14px; line-height:1.4; font-weight:700; color:var(--ink); } .gd-h:first-child{ margin-top:0; }
+.gd-note{ clear:both; margin:10px 0 0; padding:8px 12px; font-size:12px; line-height:1.6; color:var(--ink-dim); background:var(--surf-row); } .gd-note:first-child{ margin:0 0 10px; }
+.gd-steps{ display:grid; grid-template-columns:1fr 1fr; gap:12px; } .gd-step .gd-photo{ aspect-ratio:2.1; margin-bottom:5px; }
+.gd-wide{ width:100%; margin-top:12px; }
+.gd-cards{ display:grid; grid-template-columns:1fr 1fr; gap:8px; } .gd-card{ min-width:0; display:flex; align-items:center; gap:11px; padding:7px 11px 7px 8px; background:var(--surf-row); border:1px solid var(--surf-line); border-radius:3px; }
+.gd-card-i{ flex:0 0 58px; height:58px; } .gd-card-i img{ width:100%; height:100%; object-fit:contain; }
+.gd-cards.is-mon .gd-card-i{ flex-basis:78px; height:86px; } .gd-cards.is-mode .gd-card-i{ flex-basis:112px; height:66px; } .gd-cards.is-mode .gd-card-i img{ object-fit:cover; }
+.gd-aura{ display:flex; align-items:center; gap:22px; } .gd-aura svg{ flex:0 1 330px; min-width:0; } .gd-aura text{ text-anchor:middle; font-weight:800; font-size:17px; fill:#10131c; } .gd-aura text.is-w{ fill:#fff; }
+.gd-aura-r{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:10px; } .gd-aura-r > div{ display:flex; align-items:center; gap:12px; } .gd-aura-r b{ flex:0 0 84px; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:25px; line-height:1.2; color:var(--ink); } .gd-aura-r span{ font-size:12px; line-height:1.5; color:var(--ink-dim); }
+.gd-two{ display:grid; grid-template-columns:1fr 1fr; gap:20px; } .gd-ol{ margin:0; padding-left:20px; font-size:12px; line-height:1.6; color:var(--ink-dim); } .gd-ol li{ margin-bottom:5px; }
+.gd-add{ margin-top:8px; }
+.gd-word{ display:flex; gap:14px; padding:8px 2px; border-bottom:1px solid var(--surf-line); } .gd-word b{ flex:0 0 27%; font-size:12.5px; line-height:1.5; color:var(--ink); } .gd-word span{ flex:1 1 0; min-width:0; font-size:12px; line-height:1.6; color:var(--ink-dim); }

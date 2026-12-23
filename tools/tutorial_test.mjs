@@ -242,9 +242,9 @@ await cardNext();
 await page.waitForTimeout(400);
 ok('ヘルプの対象が押せる', (await allowedCount()) > 0);
 await okHint();
-await page.evaluate(()=>{ document.getElementById('helpOverlay').classList.remove('hidden'); });
+await page.evaluate(()=>{ document.getElementById('howToPlayScreen').classList.remove('hidden'); });
 await page.waitForTimeout(400);
-await page.evaluate(()=>{ document.getElementById('helpOverlay').classList.add('hidden'); });
+await page.evaluate(()=>{ document.getElementById('howToPlayScreen').classList.add('hidden'); });
 await page.waitForTimeout(500);
 ok('ヘルプを見たら最後のカードへ', await step() === 'finish', `step=${await step()}`);
 
