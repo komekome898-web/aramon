@@ -132,27 +132,27 @@ def sculpt(sp, log):
     out, noise, names = [], Noise(), list(sp.PALETTE)
     pal = np.array([sp.PALETTE[k] for k in names]) / 255
     for p in sp.parts():
-        v, t = p.mesh(half=True)
+        v, t = p.mesh(half=not p.only)
         n = normals(v, t)
         C = sp.paint(p.name, v, n, p.material_weights(v, names) @ pal, noise)
         hv = v + n * sp.displace(p.name, v, n)[:, None]
         # 正中線(x=0)の縁は動かさない = 左右を合わせたときにすき間が出ない
-        seam = v[:, 0] < p.voxel * .5
+        seam = (v[:, 0] < p.voxel * .5) & (not p.only)
         hv[seam, 0] = 0
-        lv, lt = simplify(hv, t, p.tris // 2)
+        lv, lt = simplify(hv, t, p.tris if p.only else p.tris // 2)
         if seam.any():
             near = lv[:, 0] < p.voxel * 1.2
             lv[near, 0] = 0
         hn = normals(hv, t)
         hn[seam, 0] = 0; hn /= np.linalg.norm(hn, axis=1, keepdims=True) + 1e-12
-        out.append(dict(name=p.name, kind='solid', bones=getattr(p, 'bones', None), bone=p.bone, xf=p.xf,
+        out.append(dict(name=p.name, kind='solid', only=p.only, bones=getattr(p, 'bones', None), bone=p.bone, xf=p.xf,
                         hv=hv, ht=t, hn=hn, hc=np.clip(C, 0, 1), lv=lv, lt=lt))
         log(f'  {p.name}: {len(t)} → {len(lt)}')
     for s in sp.sheets():
         P, T, n, uv = build_sheet(s)
         for side, off, col in (('out', .0035, s['out']), ('in', -.0035, s['inn'])):
             sg = 1 if side == 'out' else -1
-            out.append(dict(name=s['name'], kind='sheet', side=side, bones=s.get('bones'), bone=s.get('bone'), xf=s.get('xf'),
+            out.append(dict(name=s['name'], kind='sheet', only=s.get('only', False), side=side, bones=s.get('bones'), bone=s.get('bone'), xf=s.get('xf'),
                             lv=P + n * off, lt=T if sg > 0 else T[:, ::-1], ln=n * sg, suv=uv,
                             col=np.array(sp.PALETTE[col]) / 255))
         log(f'  {s["name"]}: {len(T) * 2}')
@@ -316,7 +316,7 @@ def build(name, tex=1024, out=None, log=print):
     pose_v, pose_t, o = [], [], 0
     for p in parts:
         if p['kind'] == 'sheet': continue
-        for s in (1, -1):
+        for s in (1,) if p['only'] else (1, -1):
             pose_v.append(apply_xf(p['hv'], p['xf']) * [s, 1, 1]); pose_t.append(p['ht'] + o); o += len(p['hv'])
     Pw = P.copy()
     for i, p in enumerate(parts):
@@ -358,7 +358,8 @@ def build(name, tex=1024, out=None, log=print):
     n = len(V)
     V2 = np.vstack([Vw, Vw * [-1, 1, 1]]); N2 = np.vstack([N, N * [-1, 1, 1]]); U2 = np.vstack([uv, uv])
     J2, W2 = np.vstack([J, swap[J]]), np.vstack([W, W])
-    T2 = np.vstack([T, T[:, ::-1] + n])
+    both = lambda t: np.vstack([t, t[~np.array([p['only'] for p in parts])[pid[t[:, 0]]]][:, ::-1] + n])
+    T2 = both(T)
 
     # 7) 遠く用の軽い網(頂点は共有し、並びだけを減らす)
     import meshoptimizer as mo
@@ -369,7 +370,7 @@ def build(name, tex=1024, out=None, log=print):
         dst, T.astype(np.uint32).ravel(), Vw.astype(np.float32), attr, np.array([.4, .4, .4, 1, 1], np.float32),
         index_count=sz(T.size), vertex_count=sz(n), vertex_positions_stride=sz(12), vertex_attributes_stride=sz(20), attribute_count=sz(5),
         target_index_count=sz(int(T.size * LOD1_RATIO) // 3 * 3), target_error=fl(.08), options=1)
-    L1 = dst[:k].reshape(-1, 3).astype(int); L1 = np.vstack([L1, L1[:, ::-1] + n])
+    L1 = dst[:k].reshape(-1, 3).astype(int); L1 = both(L1)
 
     out = Path(out or ROOT / 'models' / f'{name}.glb'); out.parent.mkdir(exist_ok=True)
     zup = lambda a: np.c_[a[:, 0], a[:, 2], -a[:, 1]]

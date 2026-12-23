@@ -24,6 +24,12 @@ export const MODELS = {
   fire: { scale: 1.06 },
   rock: { scale: 1 },
   mocchi: { scale: 1 },
+  suezo: { scale: 1 },
+  warm: { scale: 1 },
+  leaf: { scale: 1.05 },
+  ark: { scale: 1.05 },
+  zan: { scale: 1.05 },
+  narga: { scale: 1.05 },
   phoenix: { scale: 1.05 },
   spark: { scale: 1.1 },
   hum: { scale: 1.15 },   // 耳のぶん体が小さく見えるので大きめ
