@@ -41,7 +41,8 @@ description: 荒野モン動の定期運営の手順書。定期点検・週次�
 ## データを見る
 
 Firebase Realtime Database の `matchLogs`(試合記録)、`scores`、`raids/{weekId}`。
-**読むだけ。書き込み・削除はしない。** 集計だけを残し、プレイヤーの名前をPR・メモ・報告に書かない。
+`https://aramon-ranking-default-rtdb.asia-southeast1.firebasedatabase.app/matchLogs.json?orderBy="$key"&limitToLast=3000`(引用符と$はURLエンコード)で読める。
+**読むだけ。書き込み・削除はしない**(マルチの点検で部屋を1つ作り、すぐ解散して残りが無いことを確かめるのは可)。`accounts` の中身は開かない。 集計だけを残し、プレイヤーの名前をPR・メモ・報告に書かない。
 接続できない環境では「見られなかった」と報告し、データが要る調整は見送る。
 
 ## 公開

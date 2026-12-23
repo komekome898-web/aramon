@@ -1408,7 +1408,7 @@ const UPDATE_HISTORY = [
     { t:'🎉 シーズン3を12/26に始めます(〜1/31)。始まるとシーズンパスのSPと段位RPがリセットされるので、シーズン2の報酬は12/25までに受け取ってください', g:['feature','general'] },
     { t:'✨ シーズン3パスの最終報酬はSSRスキン「金継ぎの巨神」です。黒曜石の体に金が流れるゴーレムで、25段目まで進めると受け取れます', g:['feature','monster'] },
     { t:'✨ シーズン2の最終報酬だったSSRスキン「怨霊ガノン鳥」は、12/26からガチャとSSRカタログでも手に入るようになります', g:['feature','monster'] },
-    { t:'🐉 レイド第4回「氷獄竜グラキエス討伐」を12/26〜1/8に開催します。舞台は極光の氷獄、技は6つすべて新しくなります。全員の与ダメージ累計が600万に届くと、SSR「氷獄竜グラキエス」がもらえます', g:['feature','multi'] },
+    { t:'🐉 レイド第4回「氷獄竜グラキエス討伐」を12/26〜1/8に開催します。舞台は極光の氷獄、技は6つすべて新しくなります。全員の与ダメージ累計が300万に届くと、SSR「氷獄竜グラキエス」がもらえます', g:['feature','multi'] },
     { t:'🎰 レイド第4回のレイドガチャは「翼の覇者」ピックアップです。怨霊ガノン鳥(与ダメージ1.5倍)、メタルグレイモンとフェニックス(1.3倍)が特効になります', g:['feature','monster'] },
     { t:'✨ 前回のレイド限定だったSSRスキン「電王ライナー」が、通常のガチャとSSRカタログで手に入るようになりました', g:['feature','monster'] },
   ]},
@@ -3853,22 +3853,23 @@ const RAID_EDITIONS = {
     boss: { element:'fire', skinId:'joker_ssr', name:'あるるかん', lead:'ジョーカー<b>あるるかん</b>が雪山に現れた。' },
   },
   /* 第4回「氷獄竜グラキエス討伐」(2026-12-26〜2027-01-08、年末年始の2週間)。
-     ・3か月ぶりの開催なので、全体最終段は第3回(1000万)より低い600万。
-       1日あたり約43万 = 1回8万なら約5〜6回/日で、終盤に届く。
-     ・個人最終段480,000 ÷ 1回の上限(3人で約84,000)≒6回。毎日遊べなくても届く量にしてある。
+     ・全体最終段は300万。第3回の実績は1601万だが、76%が1人ぶんで、残り4人の合計は384万だった。
+       その人が来なくても届くよう、4人ぶんの約8割に置く(1回6万なら約50回=1日3〜4回)。
+     ・baseHp は40,000→50,000(3人で105,000)。第3回は284回中242回(85%)が討伐で、手応えが無かった。
+     ・個人最終段480,000 ÷ 第3回の平均56,000 ≒ 9回。
      ・技の威力は第3回より控えめ(最大160→138)。1.0秒の拘束は氷柱だけに付ける。 */
   r4: {
     label: '第4回',
     startDate: '2026-12-26',
     durationDays: 14,
-    baseHp: 40000,
+    baseHp: 50000,
     keyImg: 'images/raid_glacies.jpg',
     totalTiers: [
-      { at:  120000, gold:1500, dia:20 },
-      { at:  500000, gold:3000, dia:40, item:'freeTrainTicket', n:3 },
-      { at: 1200000, gold:5000, dia:60, item:'moveTicket', n:3 },
-      { at: 3000000, gold:8000, dia:100, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
-      { at: 6000000, gold:15000, dia:200, skin:RAID_CLEAR_SKIN },   // 討伐達成: 全員に限定SSR
+      { at:   60000, gold:1500, dia:20 },
+      { at:  250000, gold:3000, dia:40, item:'freeTrainTicket', n:3 },
+      { at:  600000, gold:5000, dia:60, item:'moveTicket', n:3 },
+      { at: 1500000, gold:8000, dia:100, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 3000000, gold:15000, dia:200, skin:RAID_CLEAR_SKIN },   // 討伐達成: 全員に限定SSR
     ],
     personalTiers: [
       { at:   8000, gold:500,  dia:5 },
@@ -3878,7 +3879,7 @@ const RAID_EDITIONS = {
       { at: 480000, gold:8000, dia:80, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
     ],
     repeatPersonal: { step:  200000, gold:1000, dia:30, item:'freeTrainTicket', n:1 },
-    repeatTotal:    { step: 1500000, gold:5000, dia:70, item:'freeTrainTicket', n:5 },
+    repeatTotal:    { step: 1000000, gold:5000, dia:70, item:'freeTrainTicket', n:5 },
     exclusiveSkins: [],        // この回だけのレイド限定スキンは無い(電王ライナーは通常ガチャへ解放)
     // レイドガチャのピックアップ(版ごと。開催日に自動で切り替わる)
     gacha: { ids:['ganon_ssr','metag_ssr','phoenix_ssr'], label:'翼の覇者', promoImg:'images/promo_raid_r4.jpg' },
