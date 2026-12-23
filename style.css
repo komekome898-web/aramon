@@ -4612,6 +4612,27 @@
   #hitMarker.hm-weak{ width:68px; height:68px; margin:-34px 0 0 -34px; }
   #hitMarker.hm-weak::before, #hitMarker.hm-weak::after{ left:30px; width:8px; height:68px; background:#ffd23c; box-shadow:0 0 12px #ffb020, 0 0 3px #fff; }
   #hitMarker.hm-weak.hm-show{ animation:hmPopWeak 0.42s ease-out forwards; }
+  /* 倒した: 赤く大きく、少し長く */
+  #hitMarker.hm-kill{ width:64px; height:64px; margin:-32px 0 0 -32px; }
+  #hitMarker.hm-kill::before, #hitMarker.hm-kill::after{ left:30px; width:4px; height:64px; background:linear-gradient(180deg, #ff4438 0 21px, transparent 21px 43px, #ff4438 43px); }
+  #hitMarker.hm-kill.hm-show{ animation:hmPopWeak 0.52s ease-out forwards; }
+  /* 撃破の帯。照準の上・トーストの下。読むだけなのでタップは通す */
+  #killBanner{ position:absolute; left:calc(50% + (var(--safe-r) - var(--safe-l)) / 2); top:calc(50% - 87px); transform:translateX(-50%);
+    display:grid; grid-template-columns:auto minmax(0,auto); justify-content:center; align-items:baseline; column-gap:7px; padding:2px 16px 3px; width:max-content; max-width:27%; pointer-events:none; opacity:0;
+    background:linear-gradient(90deg, rgba(120,16,12,0) 0%, rgba(120,16,12,0.72) 26% 74%, rgba(120,16,12,0) 100%); text-shadow:var(--hud-edge); white-space:nowrap; }
+  #killBannerTitle{ font-family:'Russo One',sans-serif; font-weight:400; font-size:17px; color:#ffd35a; }
+  #killBannerName{ font-weight:700; font-size:15px; color:#fff; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #killBannerSub{ grid-column:1 / -1; text-align:center; min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:600; font-size:11px; line-height:1.1; color:#a8f5bd; }
+  #killBanner.kb-show{ animation:kbShow 2s ease-out forwards; }
+  @keyframes kbShow{ 0%{ opacity:0; transform:translateX(-50%) scale(1.35); } 8%{ opacity:1; transform:translateX(-50%) scale(1); } 80%{ opacity:1; } 100%{ opacity:0; transform:translateX(-50%); } }
+  /* 続けて当てたダメージの合計。照準の右 */
+  #dmgChain{ position:absolute; left:calc(50% + (var(--safe-r) - var(--safe-l)) / 2 + 30px); top:calc(50% + (var(--safe-b) - var(--safe-t)) / 2 - 11px); pointer-events:none; opacity:0;
+    font-weight:700; font-size:20px; line-height:22px; color:#ffe08a; text-shadow:var(--hud-edge); font-variant-numeric:tabular-nums; }
+  #dmgChain.dc-show{ animation:dcPop 1.5s ease-out forwards; }
+  @keyframes dcPop{ 0%{ opacity:1; transform:scale(1.4); } 10%{ transform:scale(1); } 75%{ opacity:1; } 100%{ opacity:0; } }
+  #hpPanel.hp-hurt{ animation:hpHurt .28s linear; }
+  @keyframes hpHurt{ 0%,100%{ transform:none; } 20%{ transform:translateX(-5px); } 45%{ transform:translateX(5px); } 70%{ transform:translateX(-3px); } }
+  body.sniper-ads #dmgChain, body.explore-cine #dmgChain, body.explore-cine #killBanner{ display:none; }
   @keyframes hmPopWeak{ 0%{ opacity:1; transform:scale(1.5); } 25%{ opacity:1; transform:scale(1); } 100%{ opacity:0; transform:scale(0.95); } }
   /* 探検: ボス登場の視点演出の間だけ操作ボタンを暗くする(explore.js が body に explore-cine を付け外しする) */
   body.explore-cine #joystickBase, body.explore-cine #fireBtn, body.explore-cine #dashBtn,

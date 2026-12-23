@@ -810,9 +810,9 @@ function killEntity(victim, killer){
     }
     if(killer.isPlayer){
       playSe(skinKillSeName(killer) || 'kill'); // ザシュッ(切り裂き音)
-      let bonusMsg = 'キルボーナス！ HP+50 ガッツ+50';
+      let bonusMsg = 'HP+50 ガッツ+50';
       if(expBonus && game.selectedMastermonKey) bonusMsg += ` 経験値+${expBonus}`;
-      pushToast(bonusMsg);
+      showKillBanner(displayNameFor(victim), bonusMsg);
     }
     const killerSc = STATE_CHANGES[killer.element];
     if(killerSc && killerSc.trigger==='onKill' && canTriggerState(killer)){
@@ -1444,11 +1444,12 @@ function tryEnterDowned(victim, killer){
     ? `${displayNameFor(killer)} が ${displayNameFor(victim)} をダウンさせた`
     : `${displayNameFor(victim)} はダウンした`;
   pushKillFeed(text);   // キルフィードは「ダウンさせた」と「とどめ(倒した)」を区別する
+  if(killer && killer===player && killer.id!==victim.id) showKillBanner(displayNameFor(victim), '', 'ダウン');
   // 自分のダウンは画面下の帯(drawSelfDownedOverlay)が唯一の表示。
   // トーストも出すと帯と物理的に重なって両方読めない(批評指摘で削除)。
   // ゲストには「ホストのループの中でしか起きないこと」が何も起きないので、フィードを配信する
   if(netState.mode==='multi' && netState.isHost){
-    window.__aramonPushEvent(netState.roomId, { kind:'down', text, victimId:victim.id, ts:Date.now() });
+    window.__aramonPushEvent(netState.roomId, { kind:'down', text, victimId:victim.id, killerId:victim.downedByKillerId, ts:Date.now() });
   }
   return true;
 }

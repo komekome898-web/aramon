@@ -8986,17 +8986,66 @@ function updateSquadPanel(){
    inline の opacity と喧嘩する(アニメーションが勝つ/!importantにすると消えなくなる)。 */
 const HIT_MARKER_PRED_DIM = 0.55;   // 予測の×印の濃さ(1=確定と同じ)
 let hitMarkerTimer = null;
-function showHitMarker(predicted, weak){
+function showHitMarker(predicted, weak, kill){
   const el = document.getElementById('hitMarker');
   if(!el) return;
   el.classList.toggle('hm-weak', !!weak);   // 弱点(探検のボスの頭)への命中は×印の色を替える
+  // 倒した×印は、同時に飛んでくる普通の当たりで消さない(出ている間は上書きしない)
+  if(!kill && el.classList.contains('hm-kill') && el.classList.contains('hm-show')) return;
+  el.classList.toggle('hm-kill', !!kill);
   el.style.filter = predicted ? `opacity(${HIT_MARKER_PRED_DIM})` : '';
   el.classList.remove('hm-show');
   void el.offsetWidth;   // アニメーションを毎回最初から再生する
   el.classList.add('hm-show');
   if(hitMarkerTimer) clearTimeout(hitMarkerTimer);
   // 弱点は大きく金色の×印を長めに残す(style.css の hm-weak)
-  hitMarkerTimer = setTimeout(()=>{ el.classList.remove('hm-show'); el.style.filter=''; }, weak ? 420 : 170);
+  hitMarkerTimer = setTimeout(()=>{ el.classList.remove('hm-show'); el.style.filter=''; }, kill ? 520 : (weak ? 420 : 170));
+}
+/* ===== 手応え(撃破の帯・続けて当てた合計・食らった揺れ) =====
+   DOMだけで見せるので試合の計算には触らない。合計と揺れは「値が変わったこと」から出すので、
+   ソロ・ホスト・ゲストのどれでも同じに出る(ホストのループにしか無い処理に頼らない)。 */
+const KILL_BANNER_SEC   = 2.0;    // 撃破の帯を出す時間(秒)
+const KILL_STREAK_SEC   = 10;     // この間に次を倒すと「2連続撃破」になる(秒)
+const DMG_CHAIN_SEC     = 1.5;    // この間に次が当たれば合計に足し続ける(秒)
+const HURT_SHAKE_RATIO  = 0.10;   // 一度に最大体力のこの割合以上減ったら欄を揺らす
+const combatFeel = { id:null, dmg:0, hp:0, chain:0, chainUntil:0, streak:0, lastKillAt:-Infinity, bannerTimer:0 };
+function replayAnim(el, cls){ el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+// title を渡すと「撃破」以外(チーム戦のダウン)の帯になる。連続数には数えない
+function showKillBanner(victimName, sub, title){
+  const el = document.getElementById('killBanner');
+  if(!el) return;
+  const now = performance.now()/1000;
+  if(!title){
+    combatFeel.streak = (now - combatFeel.lastKillAt <= KILL_STREAK_SEC) ? combatFeel.streak + 1 : 1;
+    combatFeel.lastKillAt = now;
+  }
+  document.getElementById('killBannerTitle').textContent = title || (combatFeel.streak>1 ? `${combatFeel.streak}連続撃破` : '撃破');
+  document.getElementById('killBannerName').textContent = victimName || '';
+  document.getElementById('killBannerSub').textContent = sub || '';
+  replayAnim(el, 'kb-show');
+  clearTimeout(combatFeel.bannerTimer);
+  combatFeel.bannerTimer = setTimeout(()=> el.classList.remove('kb-show'), KILL_BANNER_SEC*1000);
+  // 当たりの×印を赤く大きくして「倒した」と分ける
+  showHitMarker(false, false, true);
+}
+function resetCombatFeel(){
+  Object.assign(combatFeel, { id:null, chain:0, chainUntil:0, streak:0, lastKillAt:-Infinity });
+  document.getElementById('killBanner').classList.remove('kb-show');
+  document.getElementById('dmgChain').classList.remove('dc-show');
+}
+function updateCombatFeel(ve){
+  const f = combatFeel, dmg = Math.round(ve.damageDealt||0);
+  // 観戦相手の切り替え・次の試合: 差を取らずに基準だけ合わせ直す
+  if(f.id !== ve.id || dmg < f.dmg){ resetCombatFeel(); f.id = ve.id; f.dmg = dmg; f.hp = ve.hp; return; }
+  const el = document.getElementById('dmgChain');
+  if(dmg > f.dmg){
+    f.chain = (matchTime < f.chainUntil ? f.chain : 0) + (dmg - f.dmg);
+    f.chainUntil = matchTime + DMG_CHAIN_SEC;
+    hudSetText(el, f.chain);
+    replayAnim(el, 'dc-show');
+  } else if(f.chain && matchTime >= f.chainUntil){ f.chain = 0; el.classList.remove('dc-show'); }
+  if(f.hp - ve.hp >= ve.maxHp*HURT_SHAKE_RATIO) replayAnim(document.getElementById('hpPanel'), 'hp-hurt');
+  f.dmg = dmg; f.hp = ve.hp;
 }
 /* 技の枠に出す「当たり方」の絵。属性は枠の色(オーラ色)で分かるので、絵は形を伝える:
    単発 / 連射 / 直線 / 扇 / 爆発 / 門。技を足したときは形から自動で決まる(対応表に書き足さなくてよい) */
@@ -9210,6 +9259,7 @@ function updateHUD(){
     dot.classList.toggle('no-guts', t<=ve.moveTierUnlocked && ve.guts < cost);
   }
   drawCompassStrip(ve);
+  updateCombatFeel(ve);
   /* 探検だけ、技の色の丸に「技の属性の記号」(mv.icon。技ごとに元から持っている絵文字)を乗せる。
      以前は色だけの丸で「仮置きの丸」に見えていた(批評指摘)。他モードは今までの丸のまま変えない。 */
   {
