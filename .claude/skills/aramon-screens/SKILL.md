@@ -28,7 +28,9 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 - **タイマーは`#startScreen`のclassをMutationObserverで見て、隠れたら停止**(歩行・バナー・部屋の監視)。**新しい定期処理を足したら`refreshLobby()`で開始・隠れた側で停止の両方に足す**(試合中に通信を続けないため)。
 - **募集中の部屋の待機人数バッジ**(`updateLobbyRoomBadges` → `#raidWaitBadge`/`#multiWaitBadge`)は`__aramonListOpenRooms('br'|'raid')`を15秒ごとに見るだけ。**バッジを絶対配置でボタンの外へ出さない**(はみ出す/中の文字を覆う。実測で両方発生)。左メニューは幅が固定(最小104px)なので中身に入れると溢れる→**文字の右の空きへ`position:absolute`で重ねる**。プレイモードは縦並びなので値の下に普通に置く。
 - **ロビーの初期化ブロックはui.js末尾に置く**(`netState`等を読むためTDZで落ちる)。**このブロックで例外が出るとタイトル画面が「読み込み中」で固まる**(末尾の`initTitleScreen()`が呼ばれない)。DOMを触る初期化を足すときは、そのDOMを作る`buildXxx()`より後に置き、外部要因で失敗しうる処理はtry-catchで包む。
-- マルチのマッチング(`#lobbyScreen`)と部屋一覧(`#roomListScreen`)は**右側パネル**。背後のロビーを見せるため`#startScreen`を隠さず、`#startScreen.behind-matching`で`#lobbyLayout`/`#topHeader`を`pointer-events:none`にする(付け外しはui.js末尾のMutationObserver1か所)。
+- マルチの待機(`#lobbyScreen`)と部屋一覧(`#roomListScreen`)は**全画面**。背後の`#startScreen`は隠さず`.behind-matching`で操作だけ止める。待機の左は自分の立体(`renderLobbyHero`が`#lobbyMonster3d`を借り、閉じたら監視役が返す)、右は参加者の札(`renderLobbyPlayerList`)。**何体も並べる立体の絵は`monShotImgTag()`+`fillMonShots()`**(`mon3d.js`の`Stage.snap`で1体ずつ1枚の絵にして覚える。動く立体は画面に1体だけ)。
+- マップ・モードの選択は`.pick-full`(全画面の絵+札+決定)。絵は`tools/pick_art.mjs`で焼く。
+- 設定は`#settingsOverlay`の1画面。中身は`setSettingsTab('audio'|'look'|'control'|'other')`、訓練場からは`openLookSettings()`(操作とその他のタブは出さない)。
 
 ## モンスターを選ぶ画面(モンスター一覧 / マスモンで共用。2026-12-23に作り直し)
 

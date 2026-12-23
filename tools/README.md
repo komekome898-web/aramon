@@ -396,6 +396,8 @@ iPhone版はコミット時に自動で上げます。
 | `node tools/undef_check.mjs` | **どのスコープからも解決できない識別子**(引数の渡し忘れ・打ち間違い) |
 | `node tools/layout_test.mjs` | **全画面**の 見切れ・押しやすさ・文字切れ・重なり・スクロール・横への広がり・操作の貼り付き |
 | `node tools/result_shot.mjs` | リザルト画面の**スクリーンショット**(8場面 × 端末3種)。批評エージェントが目で見て採点するための絵を撮る。`--out <dir>` `--only <場面>` `--delay <ms>`(演出が終わった状態を撮るための待ち)。`#resultInner` の縮小(`fitResultScreen`)が発火した場面も一覧で出す |
+| `pick_art.mjs` | マップ・モードの選択画面の絵を焼く(`images/map_*.jpg`/`mode_*.jpg`)。景色は `real3d_shot.mjs`、モンスターは本物の3Dモデル |
+| `node tools/gear_shot.mjs 出力.jpg warm` | 探検の装備を着せた姿を前後から並べる。**モデルの形や骨を変えたら見て、`gear3d.js`の`FIT`を合わせる** |
 | `node tools/explore_bake.mjs` | 探検の素材・拾い物・装備の立体と背景を `images/explore/` の絵に焼く(形は `explore_items.js`。`--only forge` / `--only camp` で背景だけ) |
 | `node tools/explore_shot.mjs` | 探検モードの**スクリーンショット**(ロビー・ベースキャンプ・各地域・野生・結果 × 横持ち1624x750/縦持ち375x812)。批評家が見た目を採点するための絵。`--out <dir>` `--cuts <カット,…>` `--vps land,port` `--list`(カット一覧)。カットはファイル冒頭の `CUTS` へ1行足せば増える |
 | `node tools/tutorial_test.mjs` | 初回チュートリアルを最後まで通せるか |

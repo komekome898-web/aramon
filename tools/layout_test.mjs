@@ -149,9 +149,10 @@ const PANELS = [
   { id:'changelogOverlay',  name:'更新履歴',       open:[{btn:'changelogBtn'}], noScroll:['changelogOverlay'] },
   { id:'helpOverlay',       name:'ヘルプ',         open:[{btn:'headerHelpBtn'}], noScroll:['helpOverlay'] },
   { id:'settingsOverlay',   name:'設定',           open:[{btn:'headerSettingsBtn'}], noScroll:['settingsOverlay'] },
-  { id:'audioSettingsOverlay', name:'音量設定',    open:[{btn:'headerSettingsBtn'},{btn:'audioSettingsBtn'}], noScroll:['audioSettingsOverlay'] },
-  { id:'lookSettingsOverlay',  name:'視点設定',    open:[{btn:'headerSettingsBtn'},{btn:'lookSettingsBtn'}], noScroll:['lookSettingsOverlay'] },
-  { id:'howToPlayScreen',   name:'遊び方ガイド',   open:[{btn:'headerSettingsBtn'},{btn:'howToPlayBtn'}], noScroll:[] },
+  { id:'settingsOverlay',   name:'設定(視点)',     open:[{btn:'headerSettingsBtn'},{btn:'lookSettingsBtn'}], noScroll:['settingsOverlay'] },
+  { id:'settingsOverlay',   name:'設定(操作)',     open:[{btn:'headerSettingsBtn'},{btn:'controlSettingsBtn'}], noScroll:['settingsOverlay'] },
+  { id:'settingsOverlay',   name:'設定(その他)',   open:[{btn:'headerSettingsBtn'},{btn:'otherSettingsBtn'}], noScroll:['settingsOverlay'] },
+  { id:'howToPlayScreen',   name:'遊び方ガイド',   open:[{btn:'headerSettingsBtn'},{btn:'otherSettingsBtn'},{btn:'howToPlayBtn'}], noScroll:[] },
   /* ランキングは通信できないので、長い名前・大きい数字の記録を __rankingTestOpen(下で定義)が渡す */
   { id:'rankingScreen',     name:'ランキング',     open:[{call:['__rankingTestOpen','normal','damage']}], noScroll:['rankingScreen','rankingBody'] },
   { id:'rankingScreen',     name:'ランキング(段位)', open:[{call:['__rankingTestOpen','rank','rankPoint']}], noScroll:['rankingScreen','rankingBody'] },
@@ -164,6 +165,9 @@ const PANELS = [
   /* るすばん報告: 一覧(#ghostNewsList)だけがスクロールする作りなので、overlay本体は送れてはいけない */
   { id:'ghostNewsOverlay',  name:'るすばん報告',   open:[{call:['openGhostNewsOverlay']}], noScroll:['ghostNewsOverlay'] },
   { id:'modePickOverlay',  name:'プレイモード',         open:[{btn:'openModePickBtn'}], noScroll:['modePickOverlay'] },
+  { id:'modePickOverlay',  name:'プレイモード(マルチPvP)', open:[{btn:'openModePickBtn'},{sel:'#singleSubTabs .sub-tab',idx:1}], noScroll:['modePickOverlay'] },
+  { id:'modePickOverlay',  name:'プレイモード(チーム戦)', open:[{btn:'openModePickBtn'},{sel:'.mode-tab',idx:1}], noScroll:['modePickOverlay'] },
+  { id:'mapPickOverlay',   name:'マップ選択', open:[{btn:'openMapPickBtn'},{sel:'.map-tab',idx:3}], noScroll:['mapPickOverlay'] },
   /* レイドタブ選択時。「開催中」ポップと「🐉 レイドバトルへ」ボタンの中央寄せをここで見る */
   { id:'modePickOverlay',  name:'プレイモード(レイド)', open:[{btn:'openModePickBtn'},{sel:'.mode-tab',idx:2}], noScroll:['modePickOverlay'] },
   /* 探検タブ選択時。サブ選択の行が消えて案内文だけになる */

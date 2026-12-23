@@ -368,7 +368,7 @@ resize();
 const SCROLL_LOCK_EXEMPT_IDS = [
   "titleScreen", "startScreen", "settingsOverlay", "myPageOverlay",
   "helpOverlay", "helpImageOverlay", "monsterPickOverlay", "mapPickOverlay",
-  "modePickOverlay", "audioSettingsOverlay", "lobbyBgmOverlay", "accountOverlay",
+  "modePickOverlay", "lobbyBgmOverlay", "accountOverlay",
   "bagOverlay", "galleryOverlay", "missionOverlay", "expeditionOverlay",
   "expeditionPickOverlay", "loginBonusPopup", "season1PreviewOverlay", "gachaOverlay",
   "ssrPromoteOverlay", "skinPromoOverlay", "rockSsrPromoOverlay", "metagGaruruPromoOverlay",
@@ -377,7 +377,7 @@ const SCROLL_LOCK_EXEMPT_IDS = [
   "myStatsScreen", "howToPlayScreen", "mastermonScreen", "resultScreen",
   "monsterListScreen", "adminPassScreen", "adminScreen", "lobbyScreen",
   "roomListScreen", "spectateBar", "trainCardBar", "rangeBar",
-  "lookSettingsOverlay", "textInputOverlay", "rebirthOverlay", "awakenOverlay",
+  "textInputOverlay", "rebirthOverlay", "awakenOverlay",
   "hidenOverlay", "rebirthAnimOverlay", "awakenAnimOverlay", "hidenAnimOverlay", "raidOverlay",
   "raidRankOverlay", "shareOverlay", "mastermonDeleteConfirm", "tutorialLayer",
   "ghostNewsOverlay",

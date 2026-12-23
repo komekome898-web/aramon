@@ -26,7 +26,7 @@ const FIT = {
   mocchi_ssr: { body:/^(chest|spine|hips)$/, waist:.42, gemY:.72 },
   suezo: { gunBone:'head', backY:.45 },
   suezo_ssr: { gunBone:'head', backY:.45, hat:[-.06, 0, .74] },
-  warm: { top:true, brow:.74 },
+  warm: { top:true, brow:.74, hat:[-.17, -.03, 1], topY:-.02, topZ:-.74 },
   warm_ssr: { top:true, brow:.74 },
   satsuki_ssr: { hat:[-.10, 0, .80] },
   satsuki_ssr_awake: { hat:[-.10, 0, .80] },
@@ -286,8 +286,8 @@ export function dressGear(it, mk, o, R){
   if(o.arms) S.wrist.forEach((a, i)=>{ if(!a) return; const p = cuffParts(o.arms, kitOf(o.arms)); hang(p, i ? 'foreR' : 'foreL', a.j, 1); p.scale.set((i ? -1 : 1)*a.r, a.r, a.r); });
   if(o.weapon){
     const w = weaponParts(o.weapon, kitOf(o.weaponSet || 'scout')), len = fit.gun || 1.25;
-const Q = fit.gunBone ? H : B, mid = (Q.x0 + Q.x1)/2;      // 背中の無い体は、頭の後ろか背の上に背負う
-    if(fit.top) hang(w, bodyBone, V(mid, Q.y1 + .06, (Q.z0 + Q.z1)/2), len, [-Math.PI/2, 0, -.6]);
+    const Q = fit.gunBone ? H : B, mid = (Q.x0 + Q.x1)/2;      // 背中の無い体は、頭の後ろか背の上に背負う
+    if(fit.top) hang(w, bodyBone, V(mid, Q.y1 + (fit.topY || .06), (Q.z0 + Q.z1)/2 + (fit.topZ || 0)), len, [-Math.PI/2, 0, -.6]);
     else hang(w, fit.gunBone || bodyBone, V(mid, Q.y0 + (Q.y1 - Q.y0)*(fit.backY || .55), Q.z0 - .10 + (fit.backZ || 0)), len, [0, 0, -.72]);
   }
   for(const k in G.kits) for(const n in G.kits[k]) if(G.kits[k][n].isMaterial) G.mats.add(G.kits[k][n]);

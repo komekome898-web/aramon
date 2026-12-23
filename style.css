@@ -544,27 +544,6 @@
   /* 舞台の楕円(下から16%)に足が乗る高さ */
   #resultScreen .rs-hero-art #lobbyMonster3d{ height:86%; bottom:11%; }
   #resultScreen[data-tone="lose"] #lobbyMonster3d{ filter:grayscale(0.45) brightness(0.86); }
-  /* チーム戦の部屋にいる間だけ出す、自分の斜め後ろ左右のチームメンバー(2026-08-19)。
-     主役より一回り小さく・少し暗くして「後ろにいる」印象にする。クリックは主役ボタンへ素通し。
-     bottomを主役よりわずかに高くして「少し上側(奥)」に立たせる。
-     【発注者要望 2026-08-20】主役にもっと寄せる(**被ってよい。むしろ奥にいる感じが出る**)。
-     あわせて**外端ぞろえ(left/right の%)をやめ、主役の中心からの距離で置く**。
-     %はステージの幅に比例するのに主役の大きさは --vh で頭打ちなので、画面が広い端末ほど
-     味方だけが外へ流れていた(実測: 中心間の距離が iPhone SE 80px → iPhone 11 124px)。
-     中心ぞろえにすると、どの端末でも同じ寄り具合になる。 */
-  .lobby-mate-img{
-    position:absolute; bottom:calc(5 * var(--vh)); z-index:0; pointer-events:none;
-    max-height:52%; max-width:32%; object-fit:contain;
-    filter:drop-shadow(0 6px 12px rgba(0,0,0,0.75)) brightness(0.72);
-    opacity:0.9;
-  }
-  /* 主役の中心から味方の中心までの距離。**寄り具合はこの1つの数字だけで決まる。**
-     主役の横幅は max-width:min(90%, 60*var(--vh)) で決まっていて、実際には
-     ほぼ常に --vh 側が効くので、こちらも --vh でそろえて画面サイズに追従させる。 */
-  #lobbyMonsterStage{ --lobby-mate-gap: calc(17 * var(--vh)); }
-  #lobbyMateImgLeft { left:50%; transform:translateX(calc(-50% - var(--lobby-mate-gap))); }
-  #lobbyMateImgRight{ left:50%; transform:translateX(calc(-50% + var(--lobby-mate-gap))); }
-  .lobby-mate-img.hidden{ display:none !important; }
   /* 未選択のときの案内。ここをタップして選択させるのでボタンらしく見せる */
   #lobbyMonsterEmpty{
     align-self:center; font-family:'Russo One',sans-serif; letter-spacing:1px;
@@ -909,13 +888,40 @@
   }
   .changelog-empty{ font-size:12px; color:var(--ink-dim); padding:20px 0; text-align:center; }
   #settingsBtnRow{ display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap; }
-  /* 音量設定オーバーレイ(大きめ表示+±ボタン) */
-  /* 基底.mastermon-confirm-box(max-width:340px)より後段・同詳細度に負けないよう複合セレクタで指定 */
-  .mastermon-confirm-box.audio-settings-box{ max-width:min(760px, calc(96 * var(--vw))); width:min(760px, calc(96 * var(--vw))); padding:26px 38px; }
-  .audio-settings-box .mastermon-confirm-text{ font-size:17px; }
-  .audio-slider-row{ display:flex; align-items:center; gap:10px; margin:16px 0; }
-  .audio-slider-label{ width:44px; text-align:left; font-size:15px; font-weight:700; color:var(--ink); flex-shrink:0; }
-  .audio-slider-val{ width:36px; text-align:right; font-family:'Share Tech Mono',monospace; font-size:15px; color:var(--amber); flex-shrink:0; }
+  /* ===== 設定(1画面。左=見出し / 右=中身) ===== */
+  #settingsOverlay > .set-box, #helpOverlay > .mastermon-confirm-box{ background:linear-gradient(90deg, rgba(8,13,23,0.93), rgba(8,13,23,0.80)), url("images/top_bg.jpg") center/cover; }
+  .set-body{ flex:1 1 0; min-height:0; display:flex; gap:22px; }
+  .set-nav{ flex:0 0 clamp(120px, calc(19 * var(--vw)), 210px); display:flex; flex-direction:column; gap:4px; }
+  .set-nav button{ flex:0 1 54px; min-height:var(--tap-pick); display:flex; align-items:center; gap:11px; padding:0 14px; text-align:left; cursor:pointer;
+    font-family:'Rajdhani',sans-serif; font-size:19px; color:var(--ink-dim); background:none; border:0; border-left:3px solid transparent; }
+  .set-nav button span{ font-size:15px; font-weight:700; letter-spacing:1px; }
+  .set-nav button.active{ color:#fff; border-left-color:var(--amber); background:linear-gradient(90deg, rgba(244,196,48,0.20), rgba(244,196,48,0)); }
+  .is-in-range .set-nav button[data-set="control"], .is-in-range .set-nav button[data-set="other"]{ display:none; }
+  .set-pane{ flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column; gap:calc(1.6 * var(--vh)); }
+  .set-pane.hidden{ display:none; }
+  .set-pane .audio-slider-row, .set-pane .look-toggle-row{ margin:0; min-height:var(--tap-pick); flex:0 1 auto; padding:calc(1.2 * var(--vh)) 14px; background:var(--surf-row); border-radius:6px; }
+  .set-pane .look-toggle-label{ letter-spacing:0; font-size:14px; color:var(--ink); }
+  .set-look{ flex-direction:row; gap:16px; }
+  .set-look .set-rows{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:calc(1.2 * var(--vh)); }
+  .set-look .audio-slider-row, .set-look .look-toggle-row{ padding:0 12px; min-height:calc(12.4 * var(--vh)); }
+  .set-look .look-toggle-row{ min-height:calc(10.6 * var(--vh)); }
+  .set-side{ flex:0 0 31%; min-width:0; display:flex; flex-direction:column; gap:8px; }
+  .set-preview{ position:relative; flex:0 1 auto; width:100%; aspect-ratio:16/9; border-radius:6px; overflow:hidden; border:1px solid var(--surf-line); }   /* 絵そのものを切り抜く窓(中に文字は入れない) */
+  .set-preview i{ position:absolute; inset:0; background:url("images/map_wild_l.jpg") center/cover; transition:transform .12s; }
+  .set-preview b{ position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px; border-radius:50%; border:2px solid rgba(255,255,255,0.9); box-shadow:0 0 0 1px rgba(0,0,0,0.5); }
+  #lookResetBtn, .set-card-txt button{ min-height:var(--tap-pick); flex-shrink:0; padding:0 18px; border-radius:6px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px;
+    color:var(--ink); background:var(--surf); border:1px solid var(--surf-line); }
+  .set-card{ display:flex; gap:18px; align-items:center; padding:14px; border-radius:6px; background:var(--surf-row); }
+  .set-hudart{ position:relative; flex:0 0 40%; aspect-ratio:16/8; border-radius:5px; border:1px solid var(--surf-line); background:linear-gradient(rgba(5,9,16,0.35),rgba(5,9,16,0.35)), url("images/map_wild_l.jpg") center/cover; }
+  .set-hudart i{ position:absolute; border:2px solid rgba(255,255,255,0.85); border-radius:3px; background:rgba(255,255,255,0.16); }
+  .set-card-txt{ flex:1 1 0; min-width:0; } .set-card-txt b{ font-size:16px; } .set-card-txt p{ margin:5px 0 11px; font-size:12.5px; line-height:1.55; color:var(--ink-dim); }
+  .set-card-txt button{ color:#1a1306; background:var(--cta); border:0; font-weight:800; }
+  .set-pane .lobby-menu-btn{ min-height:calc(14 * var(--vh)); }
+  .set-pane #adminEntryBtn{ align-self:flex-end; margin-top:auto; }
+  .audio-slider-row{ display:flex; align-items:center; gap:10px; }
+  .audio-slider-label{ flex:0 0 clamp(74px, calc(13 * var(--vw)), 150px); text-align:left; font-size:15px; font-weight:700; color:var(--ink); line-height:1.25; }
+  .audio-slider-label i{ display:block; font-style:normal; font-weight:500; font-size:10.5px; color:var(--ink-dim); }
+  .audio-slider-val{ width:30px; text-align:right; font-size:17px; font-weight:700; color:#fff; flex-shrink:0; }
   .audio-step-btn{
     width:42px; height:42px; flex-shrink:0; border-radius:8px; cursor:pointer;
     display:flex; align-items:center; justify-content:center; padding:0; text-align:center;
@@ -3583,26 +3589,56 @@
     min-height:var(--tap-pick); flex-shrink:0;
   }
   .mode-tab.active, .cap-tab.active, .map-tab.active, .sub-tab.active{ color:#1a1306; background:var(--amber); border-color:var(--amber); }
-  /* ===== 絵つきのカード(マップ選択・プレイモード) =====
-     絵は ui.js が --thumb に入れる。文字は絵の下の暗い帯に載せて、どの絵でも読めるようにする。
-     升目の数は固定・高さは画面(--vh)から決める(中身の文字数で箱を変えない)。 */
-  #mapTabs{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
-  #modeTabs{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
-  #modeTabs .mode-tab-wrap{ display:flex; min-width:0; }
+  /* ===== マップ選択・プレイモード(全画面) =====
+     選んでいる物の絵を画面いっぱいに敷き、名前と説明をその上に、札と「決定」を下に置く。
+     見出しと下の帯は高さを変えず、残りを絵(モードは大きな札)が使う。 */
+  .mastermon-confirm-overlay.pick-full{ padding:0; align-items:stretch; background:#060a12; }
+  .pick-full > .mastermon-confirm-box{ position:relative; width:100%; max-width:none; height:100%; max-height:none; margin:0; border:0; border-radius:0; box-shadow:none; overflow:visible;
+    display:flex; flex-direction:column; gap:calc(2 * var(--vh)); text-align:left; clip-path:none;
+    padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 16px);
+    background:linear-gradient(180deg, rgba(4,8,15,0.78), transparent 26%, transparent 46%, rgba(4,8,15,0.92) 92%), var(--pf-img) center/cover; transition:background-image .25s; }
+  .pick-full > .mastermon-confirm-box::before{ display:none; }
+  .pick-full .overlay-close-btn{ top:calc(8px + var(--safe-t)); right:calc(12px + var(--safe-r)); }
+  .pf-head{ flex:0 0 auto; display:flex; align-items:center; gap:18px; min-height:var(--tap-pick); padding-right:var(--overlay-close-gap); }
+  .pf-head .lobby-menu-title{ margin:0; padding:0; font-size:clamp(18px, calc(5.6 * var(--vh)), 28px); text-shadow:0 2px 10px #000; white-space:nowrap; }
+  .pf-head #mapModeToggle{ margin:0; flex:0 0 auto; }
+  .pf-head #mapModeNote{ margin:0; font-size:12px; color:var(--ink); text-shadow:0 1px 5px #000; }
+  .pf-info{ flex:1 1 0; min-height:0; display:flex; flex-direction:column; justify-content:flex-end; text-shadow:0 2px 12px rgba(0,0,0,0.95); }
+  #mapPreviewName{ font-family:'Russo One',sans-serif; font-size:clamp(26px, calc(11 * var(--vh)), 56px); line-height:1.15; color:#fff; letter-spacing:2px; }
+  #mapPreviewDesc{ font-size:13px; line-height:1.5; color:var(--ink); max-width:46em; }
+  .pf-foot{ flex:0 0 auto; display:flex; align-items:stretch; gap:14px; }
+  #mapTabs{ flex:1 1 0; min-width:0; display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:7px; }
+  .pf-ok{ flex:0 0 auto; align-self:flex-end; min-height:var(--tap-main); padding:0 calc(4.4 * var(--vw)); border:0; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:18px; letter-spacing:3px; color:#1a1306;
+    background:var(--cta); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
   .map-tab, .mode-tab{
-    position:relative; width:100%; min-width:0; height:calc(17 * var(--vh)); padding:0 8px 6px;
-    display:flex; align-items:flex-end; justify-content:flex-start; text-align:left;
-    font-size:14px; font-weight:700; letter-spacing:0.5px; line-height:1.2; color:#fff; text-shadow:0 1px 3px #000, 0 0 6px rgba(0,0,0,0.8);
-    background:linear-gradient(180deg, transparent 40%, rgba(6,10,18,0.88) 100%), var(--thumb, none) center/cover, #1a2436;
-    white-space:nowrap;
+    position:relative; min-width:0; padding:0 7px 5px;
+    display:flex; align-items:flex-end; justify-content:flex-start; text-align:left; letter-spacing:0; line-height:1.2; font-weight:700; color:#fff; text-shadow:0 1px 3px #000, 0 0 6px rgba(0,0,0,0.8);
+    background:linear-gradient(180deg, transparent 40%, rgba(6,10,18,0.90) 100%), var(--thumb, none) center/cover, #1a2436;
   }
-  .mode-tab{ height:calc(27 * var(--vh)); font-size:16px; }
-  .map-tab.active, .mode-tab.active{
-    color:#fff; border-color:var(--amber); box-shadow:0 0 0 2px var(--amber), 0 0 18px -2px rgba(244,196,48,0.6);
-    background:linear-gradient(180deg, transparent 40%, rgba(60,42,4,0.92) 100%), var(--thumb, none) center/cover, #1a2436;
-  }
-  .map-tab:not(.active), .mode-tab:not(.active){ filter:brightness(0.82); }
-  #multiOptions{ margin-top:4px; }
+  .map-tab{ height:calc(17 * var(--vh)); font-size:12px; border-radius:4px; }
+  .map-tab.active, .mode-tab.active{ color:#fff; border-color:#fff; box-shadow:0 0 0 2px var(--amber);
+    background:linear-gradient(180deg, transparent 40%, rgba(6,10,18,0.86) 100%), var(--thumb, none) center/cover, #1a2436; }
+  .map-tab:not(.active){ filter:brightness(0.8); }
+  .map-tab:not(.active)::after{ content:none; }
+  /* モードは縦に長い札を並べ、選んでいる1枚だけ横へ広がる */
+  #modeTabs{ flex:1 1 0; min-height:0; display:flex; flex-wrap:nowrap; gap:8px; }
+  #modeTabs > *{ flex:1 1 40px; min-width:0; transition:flex-grow .28s ease-out; }
+  #modeTabs > .is-wide{ flex-grow:2.4; }
+  #modeTabs .mode-tab-wrap{ display:flex; }
+  .mode-tab{ width:100%; height:100%; padding:0 10px 9px; font-size:clamp(15px, calc(5 * var(--vh)), 26px); white-space:nowrap; border-radius:6px; }
+  .mode-tab:not(.active){ filter:brightness(0.62) saturate(0.85); }
+  #modePickOverlay > .mastermon-confirm-box{ background:linear-gradient(180deg, rgba(4,8,15,0.88), rgba(4,8,15,0.94)), var(--pf-img) center/cover; }
+  #modeTabs .raid-soon-pop{ right:8px; top:8px; }
+  .pf-opts{ flex:0 0 auto; display:flex; align-items:flex-end; gap:18px; min-height:calc(var(--tap-pick) + 44px); }
+  .pf-opts > div{ flex:1 1 0; min-width:0; align-self:flex-start; }
+  .pf-opts .pick-label{ margin:0 0 5px; font-size:12px; letter-spacing:1px; color:var(--ink-dim); }
+  .pf-opts .sub-mode-tabs, .pf-opts #capacityTabs{ justify-content:flex-start; flex-wrap:nowrap; gap:7px; margin:0; }
+  .pf-opts .sub-tab, .pf-opts .cap-tab{ padding-left:12px; padding-right:12px; white-space:nowrap; letter-spacing:0; }
+  .pf-opts .mode-tab-wrap .sub-tab{ padding-right:40px; }
+  .pf-opts .team-size-note, .pf-opts .raid-mode-note{ font-size:11.5px; line-height:1.4; color:var(--ink-dim); text-align:left; margin:5px 0 0; }
+  .pf-opts #raidModeOptions:not(.hidden), .pf-opts #exploreModeOptions:not(.hidden){ display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:16px; align-items:center; }
+  .pf-opts #raidModeOptions .raid-go-btn, .pf-opts #exploreModeOptions .raid-go-btn{ grid-column:2; grid-row:1 / 3; margin:0; width:auto; }
+
 
   /* 視点設定の中のON/OFFの行(上下反転・FIREを滑らせて視点を動かす)。
      **2行で共通のクラスにする** ── 片方だけ #id で整えると、項目を増やしたときに
@@ -3625,121 +3661,83 @@
   .toggle-switch[aria-checked="true"]{ background:var(--amber); border-color:var(--amber); }
   .toggle-switch[aria-checked="true"] .toggle-switch-knob{ transform:translateX(20px); background:#1a1306; }
 
-  #mapPreview{
-    margin-top:9px; width:100%; max-width:100%;
-    display:flex; align-items:center; gap:14px;
-    background:rgba(255,255,255,0.04); border:1px solid var(--panel-line); border-radius:6px;
-    padding:6px 12px;
-  }
-  #mapPreviewImage{
-    flex:0 0 auto; width:44px; height:44px; border-radius:6px;
-    display:flex; align-items:center; justify-content:center;
-    font-size:26px; font-family:'Rajdhani',sans-serif; border:1px solid rgba(255,255,255,0.12);
-    box-shadow:inset 0 0 18px rgba(0,0,0,0.35);
-    transition:background 0.25s ease;
-  }
-  #mapPreviewInfo{ flex:1 1 auto; min-width:0; text-align:left; }
-  #mapPreviewName{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px; letter-spacing:1px; color:var(--amber); }
-  #mapPreviewDesc{ margin-top:4px; font-size:11.5px; line-height:1.5; letter-spacing:0.4px; color:var(--ink-dim); }
-
-  /* マッチング/部屋一覧は全面に出さず画面右側のパネルにする。
-     背後のロビー(選択中モンスター)が見えたままになるので、待っている間も自分の
-     モンスターを眺められる。左右のメニューは薄くし、タップは通らないようにしている
-     (#startScreen.behind-matching を参照)。 */
+  /* 待機部屋と部屋一覧。全画面で、背景は選んだマップの絵を大きく敷いて沈める。
+     【箱を先に決める】見出し・下の操作は何人いても動かさず、あふれるぶんは札の一覧だけが送れる。 */
   #lobbyScreen, #roomListScreen{
-    position:absolute; top:var(--top-header-h); right:0; bottom:0; left:auto; z-index:35;
-    /* 【発注者要望 2026-08-19】前回はここではなく#lobbyRightを狭くしてしまっていた。
-       実際に「チームメンバーが見えない」原因はこちら(対戦相手を探しています…のパネル)の
-       横幅だったので、ここを狭くする。文言はもともと折り返し前提の縦並びなので、
-       このぶん狭くしても中身は崩れない(.lobby-player-rowは幅100%に追従するだけ)。 */
-    width:min(calc(34 * var(--vw)), 320px);
-    background: linear-gradient(180deg, rgba(10,15,24,0.95) 0%, rgba(6,9,17,0.97) 100%);
-    border-left:1px solid var(--panel-line);
-    box-shadow:-14px 0 34px -18px rgba(0,0,0,0.95);
-    display:flex; align-items:center; justify-content:center;
-    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch;
-    animation:matchPanelIn 0.22s ease-out;
+    position:absolute; inset:0; z-index:35; display:flex; touch-action:pan-y;
+    padding:calc(var(--safe-t) + 10px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 14px);
+    background:linear-gradient(90deg, rgba(5,9,16,0.42), rgba(5,9,16,0.90) 46%), linear-gradient(0deg, rgba(4,7,13,0.94), transparent 55%, rgba(4,7,13,0.72)),
+      var(--wr-img, url("images/top_bg.jpg")) center/cover, #070b13;
+    animation:matchPanelIn 0.28s ease-out;
   }
-  @keyframes matchPanelIn{ from{ transform:translateX(18px); opacity:0; } to{ transform:none; opacity:1; } }
-  /* パネルが出ている間、背後のロビーは操作させない(左右メニューは薄くして中央を目立たせる) */
+  @keyframes matchPanelIn{ from{ opacity:0; } to{ opacity:1; } }
+  /* 出ている間、背後のロビーは操作させない */
   #startScreen.behind-matching #lobbyLayout,
   #startScreen.behind-matching #topHeader{ pointer-events:none; }
-  #startScreen.behind-matching #lobbyLeft,
-  #startScreen.behind-matching #lobbyRight{
-    opacity:0.22;
-    /* 【発注者要望 2026-08-19】待機中は中央のチームメンバー表示(斜め後ろ左右)が
-       右列に隠れて1人見えなくなっていたため、待機中だけ右列を狭くして中央を広げる。
-       通常時の幅(「チーム戦・20チームバトロワ」が切れない値)はここでは変えない。 */
-    width:clamp(80px, calc(16 * var(--vw)), 150px);
-  }
-  /* 【箱を先に決める】定員8人ぶんの行が出るとパネルからあふれていた
-     (実測 iPhone SE 縦持ち+51px / iPhone12 +35 / iPhone11 +23 / iPad縦は lobbyInner が2pxはみ出し)。
-     箱の高さはパネルから決め、**あふれるぶんは参加者の一覧だけが送れる**ようにする。
-     こうすると見出し・状態の行・ボタンは何人いても必ず見えたままになる
-     (箱ごとスクロールにすると、8人目が来た瞬間に「開始」ボタンが画面の外へ出る)。 */
-  #lobbyInner{ display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 10px; width:100%;
-    max-height:100%; min-height:0; }
-  .lobby-title{ font-family:'Russo One',sans-serif; font-size:14px; color:var(--amber); letter-spacing:0.5px; text-align:center; white-space:nowrap; }
-  .lobby-sub{ font-size:10px; color:var(--ink-dim); letter-spacing:0.5px; white-space:nowrap; }
-  /* 状態の行(「いつ始まるのか」)。パネルの内寸は約206px(iPhone SE級)しかないのに
-     以前は nowrap の1行だったため、34文字の説明が画面の外へ出て読めなかった
-     (#lobbyScreen は touch-action:pan-y なので横スクロールもできない)。**必ず折り返す。** */
-  .lobby-note{ font-size:10px; line-height:1.6; color:var(--ink-dim); letter-spacing:0.3px;
-    white-space:normal; overflow-wrap:anywhere; text-align:center; width:100%; }
+  .lobby-title{ font-family:'Russo One',sans-serif; font-size:clamp(17px, calc(5.6 * var(--vh)), 28px); line-height:1.25; color:#fff; letter-spacing:1px;
+    text-shadow:0 2px 12px rgba(0,0,0,0.9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  #lobbyHero{ position:relative; flex:0 0 32%; min-width:0; }
+  #lobbyHeroStage{ position:absolute; inset:0 0 calc(12 * var(--vh)); }
+  #lobbyHeroStage > img{ position:absolute; left:50%; bottom:0; transform:translateX(-50%); max-width:92%; max-height:74%; object-fit:contain; }
+  #lobbyHeroStage.is-3d > img{ display:none; }
+  #lobbyHeroStage #lobbyMonster3d{ height:100%; }
+  .wr-ring{ position:absolute; left:50%; bottom:calc(8 * var(--vh)); transform:translateX(-50%); width:min(96%, calc(60 * var(--vh))); height:calc(14 * var(--vh)); border-radius:50%;
+    background:radial-gradient(ellipse 34% 34% at 50% 45%, rgba(0,0,0,0.6), transparent 100%),
+      radial-gradient(ellipse 50% 50% at 50% 50%, rgba(120,170,240,0.32) 0 58%, rgba(255,214,110,0.95) 62% 65%, rgba(20,30,48,0.8) 68% 84%, rgba(150,190,240,0.5) 86% 88%, transparent 100%); }
+  #lobbyHeroName{ position:absolute; left:0; right:0; bottom:0; text-align:center; text-shadow:0 1px 6px #000; }
+  #lobbyHeroName b, #lobbyHeroName span{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lobbyHeroName b{ font-size:15px; } #lobbyHeroName span{ font-size:11px; color:var(--ink-dim); }
+
+  #lobbyInner{ flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column; gap:calc(2 * var(--vh)); padding-left:10px; }
+  .wr-head{ flex:0 0 auto; display:flex; align-items:flex-start; gap:12px; }
+  .wr-head-main{ flex:1 1 0; min-width:0; }
+  .wr-tags{ display:flex; gap:6px; margin-top:4px; min-width:0; }
+  .wr-tags span{ min-width:0; padding:2px 9px; font-size:11px; font-weight:600; border-radius:3px; background:rgba(150,180,225,0.16); border-left:2px solid #9db8e0;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lobby-sub{ font-size:12px; color:var(--ink-dim); white-space:nowrap; }
+  #lobbySubText{ flex:0 0 auto; font-weight:700; font-size:13px; color:#fff; padding-top:4px; }
+  #lobbySubText b{ font-family:'Russo One',sans-serif; font-weight:400; font-size:clamp(20px, calc(7 * var(--vh)), 34px); line-height:1; margin-right:2px; }
+
+  /* **スクロールするのはここだけ。** 札の高さは一覧の高さから決める(4体までは1段、それより多ければ2段) */
+  #lobbyPlayerList{ flex:1 1 0; min-height:0; display:grid; gap:8px; grid-template-columns:repeat(var(--wr-cols,4), minmax(0, 1fr)); grid-auto-rows:100%;
+    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+  #lobbyPlayerList.is-two{ grid-auto-rows:max(92px, calc(50% - 4px)); }
+  .wr-slot{ position:relative; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; padding:0 8px 6px; border-radius:6px; text-align:center;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--wr-c) 10%, rgba(14,20,33,0.55)), color-mix(in srgb, var(--wr-c) 46%, rgba(10,15,26,0.92)));
+    border:1px solid color-mix(in srgb, var(--wr-c) 55%, transparent); border-bottom:3px solid var(--wr-c); }
+  .wr-slot.is-me{ border-color:var(--amber); }
+  .wr-slot-art{ position:absolute; inset:20px 4px 38px; display:flex; align-items:flex-end; justify-content:center; }
+  .wr-slot-art img{ width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 5px 7px rgba(0,0,0,0.55)); }
+  .wr-slot-name, .wr-slot-sub{ position:relative; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 4px #000; line-height:1.3; }
+  .wr-slot-name{ font-size:13px; font-weight:700; color:#fff; } .wr-slot-sub{ font-size:10.5px; color:rgba(233,230,220,0.86); }
+  .wr-slot-tags{ position:absolute; z-index:1; left:5px; top:5px; display:flex; gap:4px; }
+  .wr-slot-tags em{ font-style:normal; font-size:10px; font-weight:700; line-height:1.5; padding:0 6px; border-radius:3px; color:#e9f1ff; background:rgba(8,13,24,0.82); }
+  .wr-slot.is-me .wr-slot-tags em:last-child{ color:#1a1306; background:var(--amber); }
+  .wr-slot.is-own-mm{ filter:saturate(0.75); }
+  .wr-slot.is-open{ background:rgba(12,18,30,0.5); border:1px dashed rgba(170,196,235,0.42); }
+  .wr-slot.is-open .wr-slot-art{ align-items:center; }
+  .wr-plus{ width:min(46px, 46%); aspect-ratio:1; border-radius:50%; border:2px solid rgba(190,212,245,0.75); animation:wrPulse 1.8s ease-in-out infinite;
+    background:linear-gradient(currentColor,currentColor) center/45% 2px no-repeat, linear-gradient(currentColor,currentColor) center/2px 45% no-repeat; color:#d5e4fb; }
+  @keyframes wrPulse{ 50%{ opacity:0.35; } }
+
+  .wr-foot{ flex:0 0 auto; display:flex; align-items:center; gap:12px; }
+  .wr-notes{ flex:1 1 0; min-width:0; }
+  /* 状態の行(「いつ始まるのか」)は文が長いので**必ず折り返す** */
+  .lobby-note{ font-size:12px; line-height:1.45; color:var(--ink-dim); overflow-wrap:anywhere; }
   .lobby-note.is-ready{ color:var(--amber); font-weight:700; }
-  /* **スクロールするのはここだけ。** 余りを吸って伸び縮みする(#lobbyScreen は
-     スクロールロックの除外に入っているので、この中も指で送れる) */
-  #lobbyPlayerList{ display:flex; flex-direction:column; gap:5px; width:100%; margin-top:2px;
-    flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
-  .lobby-player-row{
-    display:flex; align-items:center; gap:7px; padding:6px 10px; background:rgba(255,255,255,0.04);
-    border:1px solid var(--panel-line); border-radius:6px; font-size:10.5px;
-  }
-  .lobby-player-row .lp-dot{ width:7px; height:7px; border-radius:50%; background:var(--amber); flex-shrink:0; }
-  .lobby-player-row.is-bot .lp-dot{ background:var(--ink-dim); }
-  /* 文言が長くても2行に折れて気持ち悪くならないよう、1行に収めて「…」で切る(発注者指摘 2026-08-19) */
-  .lobby-player-row > span:last-child{
-    flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-  }
-  /* Bot待機枠のうち「自分のマスモン」枠は淡く色を付けて他のBot枠と区別する(2026-08-19) */
-  .lobby-player-row.is-own-mm{ background:rgba(255,196,48,0.07); border-color:rgba(255,196,48,0.35); }
-  .lobby-player-row.is-own-mm .lp-dot{ background:var(--amber); }
-  /* 名前の無いBot枠は1行にまとめる(人の行と間違えないよう、点も枠も沈める) */
-  .lobby-player-row.is-bot-sum{ background:rgba(255,255,255,0.02); border-style:dashed; color:var(--ink-dim); }
-  #lobbyCountdown{ font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--amber); min-height:13px; }
-  /* 待機画面のボタンは押せる大きさの下限を守る(実測31pxしかなかった)。
-     パネルには余白があり(667x375で内容260px / 枠339px)、上げてもスクロールは出ない。 */
+  #lobbyCountdown{ font-size:15px; font-weight:700; color:#fff; }
+  #lobbyHostBtnRow{ display:flex; gap:9px; flex:0 0 auto; }
   #lobbyCancelBtn, #lobbyStartBtn, #lobbyDisbandBtn, #lobbyGuestLeaveBtn{
-    min-height:var(--tap-pick); flex-shrink:0;
+    flex:0 0 auto; min-height:var(--tap-main); padding:0 20px; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px; letter-spacing:1px; white-space:nowrap;
+    color:var(--ink); background:var(--surf); border:1px solid var(--surf-line); border-radius:6px; cursor:pointer;
   }
-  #lobbyCancelBtn{
-    margin-top:2px; padding:7px 16px; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:11px; letter-spacing:0.5px;
-    color:var(--ink); background:rgba(255,255,255,0.06); border:1px solid var(--panel-line); border-radius:6px; cursor:pointer;
-    white-space:nowrap;
-  }
-  #lobbyHostBtnRow{ display:flex; gap:7px; margin-top:2px; }
-  #lobbyStartBtn{
-    padding:7px 14px; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:11px; letter-spacing:0.5px;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
-    white-space:nowrap;
-  }
+  #lobbyStartBtn{ padding:0 calc(5 * var(--vw)); font-size:18px; color:#1a1306; background:var(--cta); border:none;
+    clip-path:polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
   /* 【自動では始めない】人がそろっても勝手に開始しない(ホストが席を外している間に
      始まってしまうため)。代わりに「押していい」ことを光らせて伝える。 */
   #lobbyStartBtn.is-ready{ animation:lobbyStartReady 1.4s ease-in-out infinite; }
-  @keyframes lobbyStartReady{
-    0%,100%{ box-shadow:0 0 0 0 rgba(244,196,48,0.0); }
-    50%{ box-shadow:0 0 12px 3px rgba(244,196,48,0.75); }
-  }
-  #lobbyDisbandBtn{
-    padding:7px 14px; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:11px; letter-spacing:0.5px;
-    color:var(--ink); background:rgba(255,80,80,0.12); border:1px solid rgba(255,80,80,0.4); border-radius:6px; cursor:pointer;
-    white-space:nowrap;
-  }
-  #lobbyGuestLeaveBtn{
-    margin-top:2px; padding:7px 16px; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:11px; letter-spacing:0.5px;
-    color:var(--ink); background:rgba(255,255,255,0.06); border:1px solid var(--panel-line); border-radius:6px; cursor:pointer;
-    white-space:nowrap;
-  }
+  @keyframes lobbyStartReady{ 50%{ filter:brightness(1.22) saturate(1.15); } }
 
   /* ロビーの右列は**横並び**。縦に積むと最小の高さ(--tap-main)×2で90px超になり、
      低い画面では出撃ボタンと合わせて入らない。文字は幅に合わせて縮める。 */
@@ -3772,49 +3770,42 @@
      ショップの品・トレ実行に付いている。 */
   .is-blocked-btn{ opacity:0.45; filter:grayscale(0.65); box-shadow:none; }
 
-  /* 【箱を先に決める】使える縦幅(88vh)から、見出し・自動入室・ボタン行・すき間を引いた残りが
-     一覧の高さになる。逆に一覧の高さを先に決めると、ボタンを1つ足しただけで枠から出る
-     (実測: 667x375 で padding18+gap12 のままボタン行を足すと 88vh を 30px 超えた)。 */
-  /* 上限は**この枠(#roomListScreen)そのもの**。画面の高さの割合(88vh)で決めていたが、
-     枠はヘッダー(--top-header-h)の下から始まるので、低い画面ではヘッダーのぶんだけ
-     はみ出していた(667x320 で実測2px)。割合の決め打ちをやめれば端末によらず必ず収まる。 */
-  #roomListInner{ display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px; width:100%; max-height:100%; }
-  #roomListItems{
-    display:flex; flex-direction:column; gap:8px; width:100%; margin-top:2px;
-    max-height:calc(34 * var(--vh)); overflow-y:scroll; padding-right:8px;
-    touch-action:pan-y; -webkit-overflow-scrolling:touch;
-  }
-  #roomListItems::-webkit-scrollbar{ width:12px; }
-  #roomListItems::-webkit-scrollbar-track{ background:rgba(255,255,255,0.04); border-radius:6px; }
-  #roomListItems::-webkit-scrollbar-thumb{ background:var(--amber); border-radius:6px; border:2px solid #04060a; }
-  #roomListItems{ scrollbar-width:auto; scrollbar-color:var(--amber) rgba(255,255,255,0.04); }
-  /* 行は <button>(押せることが見た目でも読み上げでも伝わる)。押せるので高さの下限を守る。
-     中の文字は**その要素自身**で1行に切る(枠を overflow:hidden で隠さない)。
-     切らないと、長い名前のときだけ行が3行に伸びて一覧が数件しか入らなくなる
-     (実測: 667x375 で 1行あたり126px)。 */
-  .room-row{
-    display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px;
-    min-height:var(--tap-pick); flex-shrink:0; width:100%; text-align:left;
-    font-family:'Rajdhani',sans-serif; color:var(--ink);
-    background:rgba(255,255,255,0.04); border:1px solid var(--panel-line); border-radius:8px; cursor:pointer;
-  }
-  .room-row:active{ background:rgba(244,196,48,0.1); }
-  .room-row .rm-main{ flex:1 1 auto; min-width:0; }
-  .room-row .rm-host{ display:block; font-size:13px; font-weight:600;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .room-row .rm-sub{ display:block; font-size:10px; color:var(--ink-dim); margin-top:2px;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .room-row .rm-count{ font-family:'Share Tech Mono',monospace; font-size:15px; color:var(--amber); flex-shrink:0; }
-  /* 参加中(F-5)。押した行だけを残して他を沈め、「今この部屋に入ろうとしている」を見せる。
+  /* 部屋一覧。左=探している種類と操作、右=部屋の札(マップの絵)。送れるのは札だけ */
+  #roomListScreen{ gap:16px; }
+  #roomListSide{ flex:0 0 30%; min-width:0; min-height:0; display:flex; flex-direction:column; gap:8px; }
+  #roomListSide .lobby-title{ white-space:normal; }
+  #roomListSubText{ text-align:center; }
+  /* 円の大きさは --rl-r 1つ。回る帯の四角が欄の外へ出ない大きさにしておく */
+  .rl-radar{ --rl-r:min(calc(40 * var(--vh)), calc(19 * var(--vw))); position:relative; flex:1 1 0; min-height:0; width:100%; }
+  .rl-radar::before, .rl-radar i, .rl-radar b{ content:''; position:absolute; left:50%; top:50%; width:var(--rl-r); height:var(--rl-r); border-radius:50%; transform:translate(-50%,-50%); }
+  .rl-radar::before{ background:radial-gradient(circle, rgba(130,180,255,0.20), rgba(130,180,255,0.03) 70%); border:1px solid rgba(150,190,250,0.35); }
+  .rl-radar i{ width:calc(var(--rl-r) * 0.62); height:calc(var(--rl-r) * 0.62); border:1px solid rgba(150,190,250,0.28); }
+  .rl-radar i + i{ width:calc(var(--rl-r) * 0.24); height:calc(var(--rl-r) * 0.24); background:rgba(150,190,250,0.25); }
+  .rl-radar b{ background:conic-gradient(from 0deg, transparent 0 74%, rgba(160,205,255,0.55)); animation:rlSweep 2.6s linear infinite; }
+  @keyframes rlSweep{ to{ transform:translate(-50%,-50%) rotate(360deg); } }
+  #roomListInner{ flex:1 1 0; min-width:0; min-height:0; display:flex; }
+  #roomListItems{ flex:1 1 0; min-width:0; display:grid; align-content:start; gap:10px; grid-template-columns:repeat(2, minmax(0, 1fr)); padding-right:6px;
+    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:var(--surf-line) transparent; }
+  /* 札は <button>。長い名前は**その文字自身**で1行に切る */
+  .room-row{ display:flex; flex-direction:column; justify-content:flex-end; gap:6px; width:100%; min-width:0; min-height:calc(27 * var(--vh)); padding:8px 12px 9px; text-align:left;
+    font-family:'Rajdhani',sans-serif; color:var(--ink); border:1px solid var(--surf-line); border-radius:6px; cursor:pointer;
+    background:linear-gradient(180deg, rgba(6,10,18,0.05), rgba(6,10,18,0.90) 78%), var(--rm-img) center/cover, #141c2b; }
+  .room-row:active{ border-color:var(--amber); }
+  .room-row .rm-main{ min-width:0; width:100%; }
+  .room-row .rm-host{ display:block; font-size:15px; font-weight:700; color:#fff; text-shadow:0 1px 5px #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .room-row .rm-sub{ display:block; font-size:11.5px; color:var(--ink); text-shadow:0 1px 4px #000; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rm-seats{ display:flex; align-items:center; gap:4px; width:100%; }
+  .rm-seats i{ flex:1 1 0; max-width:26px; height:5px; border-radius:2px; background:rgba(190,210,240,0.26); }
+  .rm-seats i.on{ background:var(--ink); }
+  .room-row .rm-count{ margin-left:auto; font-size:15px; font-weight:700; color:#fff; flex-shrink:0; }
+  /* 参加中(F-5)。押した札だけを残して他を沈め、「今この部屋に入ろうとしている」を見せる。
      押しても画面が変わらないと、無反応だと思って何度も押してしまう。 */
   #roomListItems.is-room-joining .room-row{ opacity:0.35; }
-  #roomListItems.is-room-joining .room-row.is-joining{
-    opacity:1; border-color:var(--amber); background:rgba(244,196,48,0.12);
-  }
+  #roomListItems.is-room-joining .room-row.is-joining{ opacity:1; border-color:var(--amber); }
   .room-row.is-joining .rm-sub{ color:var(--amber); }
-  #roomListItems .rank-empty{ font-size:12px; color:var(--ink-dim); text-align:center; padding:16px 6px; line-height:1.6; }
+  #roomListItems .rank-empty{ grid-column:1 / -1; font-size:14px; color:var(--ink); text-align:center; padding:calc(26 * var(--vh)) 6px 0; line-height:1.8; }
   #roomListItems .rank-empty.is-net-error{ color:var(--danger); }
-  #roomListBtnRow{ display:flex; gap:10px; margin-top:2px; width:100%; }
+  #roomListBtnRow{ display:flex; gap:8px; width:100%; flex:0 0 auto; }
   /* 押せる物の高さの下限(実測で約36pxしかなく --tap-pick=44px を割っていた)。
      幅は枠から決める(flex:1)。667x375 では内寸198pxしかないので、
      文字を折り返させず padding で押し広げない。 */
@@ -3826,8 +3817,8 @@
   }
   #roomListAutoJoinBtn{
     width:100%; min-height:var(--tap-pick); flex-shrink:0;
-    padding:0 8px; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px; letter-spacing:0.5px;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
+    padding:0 8px; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:15px; letter-spacing:0.5px;
+    color:#1a1306; background:var(--cta); border:none; border-radius:6px; cursor:pointer;
     white-space:nowrap;
   }
   #roomListAutoJoinBtn:active{ filter:brightness(0.9); }
@@ -4772,18 +4763,12 @@
     padding:4px 12px; border-radius:11px; white-space:nowrap;
     font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11px; letter-spacing:0.5px;
     color:#cfe9ff; background:rgba(8,14,24,0.72); border:1px solid rgba(120,190,255,0.32); }
-  .look-settings-box{ max-width:min(560px, calc(92 * var(--vw))); width:min(560px, calc(92 * var(--vw))); position:relative; }
-  .look-settings-note{ font-size:11px; color:var(--ink-dim); letter-spacing:0.5px; margin-bottom:6px; }
   /* 行が7つ(視野角/左右感度/上下感度/上下反転/FIREドラッグ/文字サイズ/ボタン)になったので、
      いちばん低い画面(iPhone SE 横持ち=実効375px)でもスクロールしないよう
      **この画面だけ**余白を詰める。詰める前は387pxで1.1画面ぶんはみ出していた。
      文字サイズの行を足した時点で 370px(置ける351px)まで戻り19pxはみ出したので、
      枠の余白と行間をもう一段詰めてある。**行をこれ以上足すなら詰め直すのではなく
      並べ方を変えること**(数字の詰め直しは次に何か足せばまた破綻する)。 */
-  .mastermon-confirm-box.look-settings-box{ padding:8px 30px; }
-  .look-settings-box .audio-slider-row{ margin:4px 0; }
-  .look-settings-box .look-toggle-row{ margin-top:4px; }
-  .look-settings-box .audio-slider-label{ width:56px; font-size:13px; }
 
   /* ===== 試合中に足した帯・ボタンの居場所 =====
      【上の帯の下端はここが正】#statsPanel(撃破/ダメージ)は文字サイズ「大」で
@@ -4958,36 +4943,30 @@
   }
 
   /* ===== 画面カスタマイズ(HUD配置編集)モード ===== */
-  /* ヘッダーは廃止し、操作UIは画面中央に小さく固定(移動・サイズ変更不可) */
-  #hudCustomizeBar{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:40;
-    display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 14px;
-    background:rgba(6,10,18,0.9); border:1px solid var(--panel-line); border-radius:12px; box-shadow:0 8px 30px -6px rgba(0,0,0,0.7);
-    pointer-events:none; max-width:min(88 * var(--vw), 420px); }
+  /* 操作の帯は画面の中ほどに1段で置く(上下と左右の端は動かす部品があるので空けておく) */
+  #hudCustomizeBar{ position:absolute; top:46%; left:44%; transform:translate(-50%,-50%); z-index:40; width:min(calc(74 * var(--vw)), 600px); max-width:calc(100 * var(--vw) - 230px);
+    display:flex; align-items:center; gap:14px; padding:8px 12px; background:rgba(8,13,24,0.90); border:1px solid var(--surf-line); border-radius:6px; box-shadow:0 8px 30px -6px rgba(0,0,0,0.7); pointer-events:none; }
   /* パネル自体は素通し。ボタン類だけ受け付ける(パネルの裏にあるパーツも掴めるように) */
-  #hudCustomizeBar button{ pointer-events:auto; }
+  #hudCustomizeBar button{ pointer-events:auto; min-height:var(--tap-pick); flex-shrink:0; border-radius:5px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px;
+    color:var(--ink); background:var(--surf); border:1px solid var(--surf-line); }
   #hudCustomizeBar.hidden{ display:none; }
-  .hud-cust-title{ font-family:'Russo One',sans-serif; font-size:13px; color:var(--amber); letter-spacing:1px; }
-  .hud-cust-hint{ font-family:'Rajdhani',sans-serif; font-weight:600; font-size:10.5px; color:var(--ink-dim); letter-spacing:0.3px; text-align:center; }
-  .hud-cust-size{ display:flex; align-items:center; gap:8px; margin-top:2px; }
-  #hudCustSel{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11px; color:var(--ink); min-width:70px; text-align:right; }
-  .hud-cust-size-lbl{ font-size:10px; color:var(--ink-dim); }
-  #hudCustSizeUp, #hudCustSizeDown{ width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:17px; font-weight:800; line-height:1;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:1px solid #e0af1e; display:flex; align-items:center; justify-content:center; }
-  #hudCustSizeUp:active, #hudCustSizeDown:active{ filter:brightness(0.92); }
-  .hud-cust-btns{ display:flex; gap:8px; margin-top:2px; }
-  .hud-cust-btns button{ padding:7px 14px; border-radius:8px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px;
-    color:var(--ink); background:rgba(255,255,255,0.08); border:1px solid var(--panel-line); }
-  #hudCustSaveBtn{ color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border-color:#e0af1e; }
-  .hud-cust-btns button:active{ filter:brightness(0.92); }
+  .hud-cust-hint{ flex:1 1 0; min-width:0; font-size:11px; line-height:1.4; color:var(--ink-dim); }
+  .hud-cust-hint b{ display:block; font-size:15px; color:#fff; }
+  .hud-cust-size{ display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+  #hudCustSel{ font-weight:700; font-size:12px; color:#7fd6ff; width:66px; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hud-cust-size-lbl{ font-size:11px; color:var(--ink-dim); }
+  #hudCustSizeUp, #hudCustSizeDown{ width:var(--tap-pick); font-size:18px; }
+  .hud-cust-btns{ display:flex; gap:6px; flex:0 0 auto; } .hud-cust-btns button{ padding:0 11px; }
+  #hudCustomizeBar #hudCustSaveBtn{ color:#1a1306; background:var(--cta); border:0; padding:0 18px; }
   /* 編集中: 暗幕を敷き、対象を触れる状態にして枠とラベルを出す */
   .hud-editing #hud{ pointer-events:auto; }
-  .hud-editing #hud::before{ content:''; position:absolute; inset:0; background:rgba(4,8,14,0.72); z-index:0; pointer-events:none; }
+  .hud-editing #hud::before{ content:''; position:absolute; inset:0; background:linear-gradient(rgba(4,8,14,0.45),rgba(4,8,14,0.45)), url("images/map_wild_l.jpg") center/cover; z-index:0; pointer-events:none; }
   .hud-editing #crosshair{ display:none; }
   .hud-editing [data-hud-drag]{ pointer-events:auto !important; cursor:grab; outline:2px dashed rgba(244,196,48,0.95); outline-offset:2px;
     opacity:1 !important; z-index:6; touch-action:none; }
   .hud-editing [data-hud-drag].hud-dragging{ cursor:grabbing; outline-color:#fff; outline-style:solid; z-index:8; }
   .hud-editing [data-hud-drag].hud-selected{ outline-color:#7fd6ff; outline-style:solid; z-index:7; }
-  .hud-editing [data-hud-drag]::after{ content:attr(data-hud-label); position:absolute; left:50%; top:1px; transform:translateX(-50%);
+  .hud-editing [data-hud-drag]::after{ text-shadow:none; content:attr(data-hud-label); position:absolute; left:50%; top:1px; transform:translateX(-50%);
     background:rgba(244,196,48,0.96); color:#1a1306; font-family:'Rajdhani',sans-serif; font-size:10px; font-weight:800; letter-spacing:0.3px;
     padding:1px 6px; border-radius:8px; white-space:nowrap; pointer-events:none; z-index:8; box-shadow:0 1px 4px rgba(0,0,0,0.5); }
   .hud-editing [data-hud-drag].hud-selected::after{ background:#7fd6ff; }
@@ -6217,7 +6196,6 @@
     font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; letter-spacing:1px;
     background:rgba(255,255,255,0.08); color:var(--ink); border:1px solid var(--panel-line);
   }
-  #closeAudioSettingsBtn, #closeLookSettingsBtn{ background:var(--amber); color:#1a1306; border:none; }
   #mastermonDeleteNoBtn{ background:rgba(255,255,255,0.08); color:var(--ink); border:1px solid var(--panel-line); }
   #mastermonDeleteYesBtn{ background:#e0473f; color:#fff; border:none; }
   .mastermon-detail-body{ display:flex; gap:14px; align-items:stretch; flex-wrap:nowrap; flex:1 1 auto; min-height:0; }
