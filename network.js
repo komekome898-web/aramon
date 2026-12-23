@@ -365,6 +365,7 @@ function handleRoomEvent(evt, evtKey){
   // キルフィードはキル発生元(常にホスト)がkillEntity()で即座に一度表示済みなので、
   // 自分が送ったイベントがそのまま自分にも返ってくるホスト側では二重表示しない。
   // ゲスト側はこのイベント経由でしか受け取らないため、これで両者とも1回だけになる。
+  if(game.exploreCoop) exploreCoopEvent(evt);   // 探検の協力: 力尽き・終わり・倒した野生の素材(explore_coop.js)
   if(evt.kind==='kill' && !netState.isHost){
     if(evt.text) pushKillFeed(evt.text);
     // 自分が倒した場合のキルボーナス演出(HP/ガッツの実値はauthStateで届く)。
@@ -577,8 +578,10 @@ async function beginMultiplayerMatchInner(){
      **この保険を効かせるには resolveMapKey() 側の除外が必須**で、そこが抜けていたため
      「ランダム+リアルマップ」で竜の火口が当たると通常マルチがレイドに化けていた。 */
   const wantRaid = !!netState.raid || mapKey==='raid';
+  // 探検の協力かどうかも部屋のモード(netState.explore)が正。組み立ては explore_coop.js
+  const wantExplore = !!netState.explore && !wantRaid;
   raidResetState();          // 前の試合の持ち越しを断ってから立て直す
-  exploreResetState();       // 探検モードの状態も持ち越さない(探検は1人用なのでマルチでは常に偽)
+  exploreResetState();       // 探検モードの状態も持ち越さない(協力なら下の exploreCoopBuild が立て直す)
   teamResetState();          // チーム戦の状態も入口で消す(必要ならこの後assignTeamsで立て直す)
   arenaResetState();         // アリーナの状態も入口で消す
   /* 難易度がマルチでも効く条件(発注者決定 2026-09-07)。
@@ -597,6 +600,7 @@ async function beginMultiplayerMatchInner(){
   if(game.raid){ matchTeamSize = 1; matchSub = null; }
   netState.sub = matchSub;   // 確定したサブモードを部屋の状態にも反映(ホスト/ゲストで一致する)
   if(game.raid) mapKey = 'raid';
+  if(wantExplore){ mapKey = 'explore'; matchTeamSize = 1; matchSub = null; hostMastermonBots = []; ghostBots = []; netState.sub = null; netState.mode = 'multi'; game.explore = true; }
   /* この試合がバトルアリーナかは**部屋のサブモード(netState.sub==='arena')が正**。
      部屋metaへのsubの配線はモード再編側の担当で、ホスト・ゲストとも部屋に入った時点で
      netState.subに入っている前提(未配線の旧部屋ではundefined=通常戦のまま)。
@@ -618,7 +622,7 @@ async function beginMultiplayerMatchInner(){
   if(typeof applyReal3DLayer==='function') applyReal3DLayer();  // リアルマップならWebGL地形を有効化
 
   // レイドは狭い円形の闘技場。通常のマルチは少人数想定でソロより一回り狭いマップにする
-  applyWorldScale(game.raid ? RAID_WORLD_SCALE : MULTI_MAP_SCALE);
+  applyWorldScale(game.raid ? RAID_WORLD_SCALE : wantExplore ? EXPLORE_WORLD_SCALE : MULTI_MAP_SCALE);
 
   // サブシステムごとに独立した派生rngを使う。こうすることで、ある生成の消費数が
   // 環境差でズレても他(スポーン/アイテム/装飾)まで連鎖して崩れない。
@@ -630,7 +634,11 @@ async function beginMultiplayerMatchInner(){
   const lootRng  = deriveRng(0x7C);     // アイテム
 
   if(game.raid) initRaidZone(); else if(game.arena) initArenaZone(); else initZone();
-  if(sharedWorld){
+  let explorePack = null;   // 探検の協力: 敵・箱の並び(ホストが作って配る)
+  if(wantExplore){
+    if(!netState.isHost && !(sharedWorld && sharedWorld.explore)) throw new Error('探検の並びを受け取れませんでした');
+    explorePack = exploreCoopBuild(netState.isHost ? null : sharedWorld.explore, Object.keys(fixedPlayers||{}).length);
+  } else if(sharedWorld){
     // ゲスト: ホストが生成・配信した障害物をそのまま反映(座標一致で見えない岩ハマりを防ぐ)
     applyWorldFromSync(sharedWorld, obRng);
   } else {
@@ -641,7 +649,7 @@ async function beginMultiplayerMatchInner(){
     seededGenRocks(obRng);
     seededGenCrystals(obRng);
   }
-  seededGenTerrain(decorRng);
+  if(!wantExplore) seededGenTerrain(decorRng);
 
   // ホストは生成した障害物一式を含めてシード等を配信する(ゲストはこれを正とする)
   if(netState.isHost){
@@ -649,7 +657,7 @@ async function beginMultiplayerMatchInner(){
        購読を貼るので、ここで消しておけば全員が空の状態で2試合目を始められる。
        残っていると、貼った瞬間に前の試合の matchEnd が流れてその場で試合が終わる。 */
     if(window.__aramonClearRoomTransient) await window.__aramonClearRoomTransient(netState.roomId);
-    const worldData = packWorldForSync();
+    const worldData = wantExplore ? { explore: explorePack } : packWorldForSync();
     console.log('[aramon] HOST: publishing seed+world', seed, mapKey);
     await window.__aramonSetRoomSeed(netState.roomId, seed, fixedPlayers, mapKey, hostMastermonBots, worldData, matchTeamSize, matchSub, ghostBots);
   }
@@ -668,14 +676,15 @@ async function beginMultiplayerMatchInner(){
      チーム戦のサブモード: 20チームバトロワ=3人1組×20チーム=総勢60体(人間は1小隊・残りbot)。
      バトルアリーナは部屋の定員に関係なく常に3v3=6体(ARENA_TEAM_SIZE)。
      sub/teamSize はシード配信の値なので両側で必ず同じ頭数になる。 */
-  const wantTotal = matchSub==='br20' ? Math.max(1, matchTeamSize) * TEAM_BR_TEAM_COUNT
+  const wantTotal = wantExplore ? usedSlots   // 探検の協力は人だけ(Botで埋めない)
+                  : matchSub==='br20' ? Math.max(1, matchTeamSize) * TEAM_BR_TEAM_COUNT
                   : (game.arena || matchSub==='arena') ? ARENA_TEAM_SIZE*2
                   : netState.capacity;
   const botCount = Math.max(0, wantTotal - usedSlots);
   const totalEntityCount = usedSlots + botCount;
   // チーム戦は同チームを隣接スポーンにする(ソロ用pickTeamSpawnPointsBatchと対のシード付き)。
   // 返り値は「チーム0→チーム1→…」の平坦な並びで、下の生成順(人間→bot)=チーム割当順と一致する
-  const spawnPoints = game.arena
+  const spawnPoints = wantExplore ? exploreCoopSpawnPoints(totalEntityCount) : game.arena
     ? seededPickArenaSpawnPointsBatch(spawnRng, matchTeamSize)   // 対面配置(ソロ用pickArenaSpawnPointsBatchと対)
     : (matchTeamSize>1)
     ? seededPickTeamSpawnPointsBatch(spawnRng, Math.ceil(totalEntityCount/matchTeamSize), matchTeamSize)
@@ -808,6 +817,8 @@ async function beginMultiplayerMatchInner(){
     document.getElementById('raidHud').classList.remove('hidden');
     // バトルロイヤル専用のHUD(順位・安全圏の案内)は隠す。重なって読めなくなる
     document.getElementById('hud').classList.add('raid-mode');
+  } else if(wantExplore){
+    exploreCoopReady();   // 装備・技・向き・小隊(品と敵は exploreCoopBuild で置き済み)
   } else if(game.arena){
     // アリーナは少数を中央帯(安置内)だけに撒く(ソロ用spawnLoot側と対)
     seededSpawnLoot(lootRng, ARENA_LOOT_COUNT, ZONE_CENTER0, ARENA_ZONE_RADIUS*ARENA_LOOT_SPREAD);
@@ -823,7 +834,7 @@ async function beginMultiplayerMatchInner(){
      「既に全解放なら何もしない」ので、チケットを無駄に消費しない。
      解放するのは**自分の分だけ**でよい。相手の技は「何を撃ったか」が発射イベントに
      載って届き、ホストはその技をそのまま撃たせる(tierで撃ち直さない)。 */
-  if(typeof applyMatchStartTierBoost==='function') applyMatchStartTierBoost();
+  if(!wantExplore && typeof applyMatchStartTierBoost==='function') applyMatchStartTierBoost();
   updateCamera();
 
   // トランスポート: 常にrtdbで開始し、WebRTC直結が確立した相手からrtcへ自動昇格する
@@ -884,6 +895,8 @@ async function beginMultiplayerMatchInner(){
   document.getElementById('startScreen').classList.add('hidden');
   if(typeof applyHudLayout==='function') applyHudLayout(); // カスタマイズしたHUD配置を反映
   game.started=true;
+  hostAuthSeenAt = performance.now();   // 組み立てに掛かった時間を「ホストの沈黙」に数えない
+  if(wantExplore){ exploreCoopStartShow(); return; }
   beginSummonIntro();   // 5秒の召喚演出 → 演出後に本戦開始(バトル開始SE/BGM)
 }
 
@@ -911,10 +924,11 @@ function checkHostSilenceAsGuest(now){
   if(hostSilenceHandled || game.over) return;
   // 復帰直後(バックグラウンドでRAFごと止まっていた)は測り直す。通信が本当に切れていれば次の5秒で出る
   if(lastFrameGapMs > HOST_SILENCE_RESUME_GAP_MS){ hostAuthSeenAt = now; return; }
-  if(now - hostAuthSeenAt < HOST_SILENCE_TIMEOUT*1000) return;
+  if(now - hostAuthSeenAt < (game.explore ? EXPLORE_COOP_HOST_SILENCE : HOST_SILENCE_TIMEOUT)*1000) return;
   hostSilenceHandled = true;
   pushToast('ホストとの接続が切れました');
   if(game.raid){ finishRaid(false); return; }
+  if(game.explore){ exploreFinish('hostleft'); return; }
   showResult(false, (player && player.placement) || (entities.filter(e=>e.alive).length+1));
 }
 
@@ -929,6 +943,7 @@ function applyRemoteInputsLocally(){
     ent.inputMoveX = clamp(inp.mx||0,-1,1);
     ent.inputMoveY = clamp(inp.my||0,-1,1);
     ent.facingAngle = typeof inp.facing==='number' ? inp.facing : ent.facingAngle;
+    if(game.exploreCoop) exploreCoopApplyInput(ent, inp);   // 装備と、拾って使った品
     if(typeof inp.moveTierSelected==='number') ent.moveTierSelected = inp.moveTierSelected;
     // 「どのseqの入力まで反映したか」を覚えてauthStateで返す(ゲストの位置突き合わせ用)
     if(typeof inp.seq==='number') ent.netAckInputSeq = inp.seq;
@@ -957,8 +972,10 @@ function processRemoteFireEvents(){
     const ent = entities.find(e=>e.netPlayerId===evt.sourceNetId);
     if(!ent || !ent.alive) continue;
     if(ent.freezeUntil > matchTime) continue; // 凍結中は撃てない(ホスト自身と同じ条件)
+    if(ent.exploreAsleep) continue;           // 探検の協力: 力尽きて倒れている間も撃てない
     if(entityDowned(ent)) continue;           // ダウン中も撃てない(tryPlayerFireと同じ条件)
     ent.facingAngle = evt.facing;
+    if(evt.sn){ spawnRemoteSniperShot(ent, evt); continue; }
     if(typeof evt.moveTier==='number') ent.moveTierSelected = evt.moveTier;
     const mv = activeMove(ent);
     if(ent.guts < effectiveGutsCost(ent, mv)) continue;
@@ -1006,6 +1023,27 @@ function processRemoteFireEvents(){
   }
 }
 
+/* 探検の協力: ゲストの狙撃。狙い(向き・傾き)は撃った本人の画面が正で、威力と当たりはホストが決める */
+function sendSniperFireIfMultiplayer(yaw, slope, z, weapon){
+  if(netState.mode!=='multi' || !netState.roomId || netState.isHost) return;
+  window.__aramonSendFireEvent(netState.roomId, { sourceNetId: netState.myPlayerId, sn: weapon, facing: yaw, slope,
+    fx: Math.round(player.x), fy: Math.round(player.y), fz: Math.round(z), viewSeq: guestCurViewSeq, ts: Date.now() });
+}
+function spawnRemoteSniperShot(ent, evt){
+  const w = SNIPER_WEAPONS[evt.sn];
+  if(!game.explore || !w || matchTime < (ent.sniperNextAt || 0)) return;
+  ent.sniperNextAt = matchTime + w.cycleSec*0.7;   // 届き方のゆらぎぶんだけ緩める(連射は通さない)
+  const z = typeof evt.fz==='number' ? evt.fz : sniperEyeZ(ent);
+  projectiles.push({
+    id:nextId++, ownerId:ent.id, x:evt.fx, y:evt.fy, z,
+    vx:Math.cos(evt.facing)*w.speed, vy:Math.sin(evt.facing)*w.speed, vz:evt.slope*w.speed, grav:sniperBallistics(w).grav, terrain3d:true,
+    dmg:w.dmg*(ent.sniperDmgMult||1), color:w.tracer, hitR:w.hitR, splash:0, traveled:0, maxRange:w.range, delay:0,
+    sniper:evt.sn, critMult:w.critMult, trail:[{ x:evt.fx, y:evt.fy, z, d:0 }],
+    lagDelaySeq: typeof evt.viewSeq==='number' ? Math.max(0, Math.min(HOST_HISTORY_CAP-1, authPublishSeq - evt.viewSeq)) : 0,
+  });
+  exploreMakeNoise(evt.fx, evt.fy, SNIPER_NOISE_RANGE);
+}
+
 function sendLocalInputIfMultiplayer(now){
   if(netState.mode!=='multi' || !netState.roomId) return;
   if(now-lastInputSendAt >= inputSendInterval()*1000){
@@ -1019,14 +1057,16 @@ function sendLocalInputIfMultiplayer(now){
       if(selfPredHistory.length > SELF_HISTORY_CAP) selfPredHistory.shift();
     }
     window.__aramonSendInput(netState.roomId, {
-      mx: player? player.inputMoveX:0,
-      my: player? player.inputMoveY:0,
+      // 探検の協力で倒れている/出発の札の間は動けないので、ホストにも動かないと伝える
+      mx: player && !player.exploreAsleep ? player.inputMoveX:0,
+      my: player && !player.exploreAsleep ? player.inputMoveY:0,
       facing: player? player.facingAngle:0,
       moveTierSelected: player? player.moveTierSelected:1,
       seq: selfInputSeq,
       dashSeq: selfDashSeq, // ダッシュは連続値ではなく回数で伝える(ホストは増えた分だけ実行する)
       cardSeq: selfCardSeq, // トレーニングカードの選択も回数で伝える(取りこぼし・二重適用を防ぐ)
       cardPick: selfCardPick,
+      ...exploreCoopInput(),   // 探検の協力だけ: 装備と、拾って使った品
     });
   }
 }
@@ -1054,6 +1094,8 @@ function sendFireEventIfMultiplayer(aimAngle, mv, aimSlope, seVarIndex){
 // 非ホスト専用: ダメージ・ガッツの確定計算はホストに任せつつ、
 // クールダウン管理と「発射しました」イベント送信、体感のための見た目の弾だけを担当する
 function tryNonHostPlayerFireVisual(dt){
+  if(sniperOwnsTrigger(dt)) return;      // 探検の協力: 構えている間はFIREを狙撃銃が受け持つ(tryPlayerFireと同じ)
+  if(player.exploreAsleep) return;
   if(!player.alive || player.fireCooldown>0) return;
   // 凍結中は撃てない(ホストのtryPlayerFireと同じ条件にそろえる)。
   // ここを見ていないと、ゲストだけ凍結中に撃てる/撃ったのにホストが実行せず
@@ -1459,6 +1501,7 @@ function buildAuthStatePayload(){
     if(prev){ const dtp = nowT - prev.t; if(dtp > 0.0001){ vx=(e.x-prev.x)/dtp; vy=(e.y-prev.y)/dtp; } }
     lastPubPos[e.id] = { x:e.x, y:e.y, t:nowT };
     hist[e.id] = { x: Math.round(e.x), y: Math.round(e.y) };
+    if(exploreCoopSkipEntity(e, full)) continue;   // 探検の協力: 眠っている敵はフル配信のときだけ送る
     // 毎tick載せる「ホット」フィールド(位置・向き・速度・HP・ガッツ・生存・キル等)
     const o = {
       id: e.id,
@@ -1525,8 +1568,10 @@ function buildAuthStatePayload(){
       // 撃破EXPボーナスはゲスト側では計算されないので、リザルトで反映できるよう同期する
       o.mmKillExp = Math.round(e.mastermonKillExpBonus||0);
     }
+    if(game.exploreCoop) exploreCoopPackEntity(o, e, full);
     payload.entities.push(o);
   }
+  if(game.exploreCoop) payload.ex = exploreCoopPackWorld(full);
   hostPosHistory.push({ seq, ents: hist });
   if(hostPosHistory.length > HOST_HISTORY_CAP) hostPosHistory.shift();
   return payload;
@@ -1557,7 +1602,10 @@ function applyAuthState(authState){
   for(const a of list){
     const ent = entities.find(e=>e.id===a.id);
     if(!ent) continue;
-    if(ent.isPlayer){
+    if(ent.isPlayer && exploreCoopHoldSelf()){
+      // 探検の協力: 力尽きて運ばれる間は、手元の演出が位置を決める
+      selfCorrX = 0; selfCorrY = 0;
+    } else if(ent.isPlayer){
       // 自分の位置: ホストが「このseqの入力まで反映した」と返してきた時点の
       // 自分の予測位置と比べ、その誤差だけを補正量として溜める。
       // 現在位置と比べると遅延ぶんがそのまま誤差になり、移動中ずっと後ろへ
@@ -1604,6 +1652,7 @@ function applyAuthState(authState){
     // 位置以外の権威フィールドは受信時に即反映する(補間しない)
     const prevHp = ent.hp;   // ゲストの被弾フィードバック用(下)
     ent.hp = a.hp; ent.guts = a.guts;
+    if(game.exploreCoop) exploreCoopApplyEntity(ent, a, isFull);
     // 計測ハーネス用: HPが画面に反映された時刻を記録(通常は素通り)
     if(window.__netProbe) __netProbe.hp(a.id, a.hp);
     /* ゲストの戦闘フィードバック即時化: HPが下がった瞬間に「攻撃を受けた」合図を出す(確定値ベース)。
@@ -1616,7 +1665,8 @@ function applyAuthState(authState){
       // 自分の被弾はSEも鳴らす(ホストのapplyDamageと同じ)。数字は全エンティティに出す
       // (ホスト画面では周囲の戦闘もダメージ数字で見えているので、ゲストも同じ絵にする)
       if(ent.isPlayer) playSe(skinHitSeName(ent) || 'hitTaken');
-      spawnDmgText(ent.x, ent.y, ent.z, Math.round(hpDrop));
+      if(ent.isExploreBoss) exploreBodyPop(ent, ent.z + exploreBodyHeight(ent)*0.55, hpDrop);
+      else spawnDmgText(ent.x, ent.y, ent.z, Math.round(hpDrop));
     }
     /* 被弾方向マーカー(B-1)の材料。ホストが載せてきた発射元の座標をそのまま控える。
        時刻はゲスト自身のmatchTimeで打ち直す(絶対時刻はホストとズレるため、
@@ -1684,12 +1734,14 @@ function applyAuthState(authState){
     }
     if(ent.alive && !a.alive){
       ent.alive = false; ent.hp = 0;
+      if(ent.isExploreBoss) exploreBossVanish(ent, exploreBossDef(ent));
       if(ent.isPlayer && !game.over) onPlayerDown();
     }
     if(!ent.isPlayer){
       snapEnts[a.id] = { x:a.x, y:a.y, z:a.z||0, f:a.f, vx:a.vx||0, vy:a.vy||0, alive:a.alive };
     }
   }
+  if(game.exploreCoop) exploreCoopApplyWorld(authState.ex);
   // ① スナップショットをバッファに積む。時間軸はホストの試合時刻(ht)を使う。
   const rtNow = performance.now();
   const ht = (typeof authState.t==='number') ? authState.t : null;
@@ -1810,6 +1862,7 @@ function loop(now){
           if(e.dashCooldown>0) e.dashCooldown -= dt;
           if(e.hitFlash>0) e.hitFlash -= dt;
         }
+        if(game.explore) updateExplore(dt);   // 探検の協力: 見え方・箱・拾う・帰還の表示(判断はホスト)
         updateInterpDelay(dt);       // rtc接続中は描画遅延を実測に合わせて縮める(急変させない)
         interpolateRemoteEntities(); // ①② 自分以外は補間バッファから描画時刻の位置を再構成
         predictLootPickupsAsGuest(); // 重なったアイテムは即座に見た目を消す(確定はホスト)
@@ -1820,6 +1873,7 @@ function loop(now){
         // 自分が撃った見た目専用の弾だけをローカルで移動させる(当たり判定はホストが確定する)
         for(let i=projectiles.length-1;i>=0;i--){
           const p = projectiles[i];
+          if(p.sniper && !p.visualOnly){ if(sniperStepProjectile(p, dt)) projectiles.splice(i,1); continue; }
           if(!p.visualOnly) continue;
           if(p.lobbed){
             p.flightT += dt;
@@ -1873,7 +1927,7 @@ function loop(now){
             projectiles.splice(i,1);
           }
         }
-        updateCamera();
+        updateCamera(game.explore ? dt : undefined);
         matchTime += dt;
         if(game.tipTimer>0) game.tipTimer -= dt;
         for(let i=particles.length-1;i>=0;i--){

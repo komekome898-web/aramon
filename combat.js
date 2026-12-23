@@ -751,7 +751,7 @@ function playerMaxKillStreak(windowSec){
 function killEntity(victim, killer){
   if(!victim.alive) return;
   // 探検モード: プレイヤーは死なずに「力尽きた」扱い(キャンプで復活/上限で終了)。通常の敗北処理へ進めない
-  if(game.explore && victim.isPlayer){ exploreOnPlayerFaint(victim, killer); return; }
+  if(game.explore && exploreIsHunter(victim)){ exploreOnPlayerFaint(victim, killer); return; }
   // 探検モード: ボスはすぐには消えず、倒れる演出(スローモーション・討伐完了)のあと消える(explore.js)
   if(game.explore && victim.isExploreBoss){ exploreOnBossFelled(victim, killer); return; }
   // 安全圏外ダメージや溶岩などキラー不在の死亡は、直前に攻撃していた相手にキルを付与する
@@ -1370,7 +1370,7 @@ function assignTeams(teamSize){
   teamMembersById = new Map();
   let idx = 0;
   for(const e of entities){
-    if(e.isRaidBoss) continue;
+    if(e.isRaidBoss || e.isExploreWild || e.isExploreBoss) continue;   // 探検の協力: 敵は小隊に入れない
     e.teamId = Math.floor(idx/teamSize); idx++;
     e.downed = false; e.downedUntil = 0; e.reviveProgress = 0;
     if(!teamMembersById.has(e.teamId)) teamMembersById.set(e.teamId, []);

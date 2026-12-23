@@ -265,7 +265,8 @@ function exploreObjectives(){
   const ret = { id:'return', icon:'⇪', text: hold > 0 ? '帰還中' : 'ビーコンで帰還',
     count: hold > 0 ? `${Math.max(0, EXPLORE_BEACON_HOLD_SEC*(1-hold)).toFixed(1)}秒` : exploreHudDist(beaconD),
     done:false, urgent, hold, x: beacon ? beacon.x : null, y: beacon ? beacon.y : null,
-    sub: hold > 0 ? '輪の中にとどまる' : (urgent ? (lastLife ? 'あと1回力尽きると半分しか持ち帰れない' : '時間切れだと半分しか持ち帰れない') : 'いつでも全部持ち帰れる') };
+    sub: (game.exploreCoop && exploreState.coopIn > 0) ? `輪の中 ${exploreState.coopIn}/${exploreState.coopAll}人${exploreState.coopIn < exploreState.coopAll ? '(全員そろうと速い)' : ''}`
+      : hold > 0 ? '輪の中にとどまる' : (urgent ? (lastLife ? 'あと1回力尽きると半分しか持ち帰れない' : '時間切れだと半分しか持ち帰れない') : 'いつでも全部持ち帰れる') };
   let prio = 'hunt';
   if(hold > 0) prio = 'return';
   else if(engaged) prio = 'hunt';
@@ -593,6 +594,8 @@ function exploreCompassMarkers(){
   crates.sort((a,b)=> a.d - b.d);
   for(const it of crates.slice(0, EXPLORE_COMPASS_CRATE_MAX))
     out.push({ kind:'crate', x:it.c.x, y:it.c.y, color:exploreRarityColor(it.c.rarity), label: it.d < 1200 });
+  // 協力の仲間
+  if(game.exploreCoop) for(const e of exploreHunters()) if(e !== p) out.push({ kind:'mate', x:e.x, y:e.y, color:'#58d47e', always:true, label:true });
   // 追ってくる野生(気づかれている)
   for(const w of st.wild){
     const e = getEntity(w.id);
@@ -1270,6 +1273,14 @@ function exploreMapDrawDynamic(g, M, opts){
   // ランドマークは全体地図だけ(ミニマップは自分の周りの道・崖・水と動く物だけにする)
   if(big) for(const lm of exploreMapLandmarks()){ const q = M(lm.x, lm.y); if(inView(q, 10)) exploreMapGlyph(g, lm.kind, q.x, q.y, 13*ms); }
   if(st.camp){ const q = M(st.camp.x, st.camp.y); if(inView(q, 10)) exploreMapGlyph(g, 'camp', q.x, q.y, (big ? 13 : 10)*ms); }
+  // 協力の仲間(小隊の緑。ミニマップの外なら縁に矢印)
+  if(game.exploreCoop) for(const e of exploreHunters()){
+    if(e === p) continue;
+    const q = M(e.x, e.y);
+    if(!inView(q, 4)){ edgeArrow(e.x, e.y, '#58d47e'); continue; }
+    g.beginPath(); g.arc(q.x, q.y, (big ? 5 : 4)*ms, 0, Math.PI*2);
+    g.fillStyle = '#58d47e'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.stroke();
+  }
   // 補給箱(近いものだけ・レア度の色)
   const cr = big ? EXPLORE_MAP_CRATE_RANGE : EXPLORE_MINIMAP_CRATE_RANGE;
   for(const c of st.crates){

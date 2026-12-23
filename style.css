@@ -4233,6 +4233,11 @@
     background:rgba(10,14,20,0.88); display:flex; align-items:center; justify-content:center; }
   .exp-gear-ic svg{ width:20px; height:20px; }
   #squadPanel{ width:210px; padding:4px 12px 6px; pointer-events:none; border-top:2px solid #58d47e; }
+  /* 探検の協力: 装備の行のぶん下がるので細くする(幅は拾った通知 #expLootFeed の左端156pxより手前で止める) */
+  #hud.explore-mode #squadPanel{ width:140px; padding:1px 8px 3px; }
+  #hud.explore-mode #squadPanel .sq-hp-num{ display:none; }
+  #hud.explore-mode #squadPanel .sq-hp-track{ height:5px; }
+  #hud.explore-mode #squadPanel .sq-state{ margin-left:auto; }
   .sq-row{ padding:2px 0 1px; }
   .sq-row + .sq-row{ border-top:1px solid rgba(255,255,255,0.08); }
   .sq-top{ display:flex; align-items:baseline; gap:5px; }

@@ -6606,6 +6606,20 @@ function glossaryEntries(catId){ return catId ? GLOSSARY.filter(g=> g.cat === ca
    ===================================================================== */
 const EXPLORE_TIME_LIMIT          = 900;   // 制限時間(秒)。過ぎたら「時間切れ」で持ち帰り半分
 const EXPLORE_MAX_FAINTS          = 3;     // 力尽きてよい回数。この回数に達したら終了(持ち帰り半分)
+/* ---- 協力(最大3人。explore_coop.js) ---- */
+const EXPLORE_COOP_PUBLIC         = false; // 全員に見せるか。false の間は ?coop=1 を付けて開いた端末にだけ入口が出る(2台以上での確認が済んだら true)
+const EXPLORE_COOP_SIZE           = 3;     // 1部屋の人数
+const EXPLORE_COOP_ID_BASE        = 10;    // 敵・箱の番号の始まり(1〜3番は人)
+const EXPLORE_COOP_HP             = [{ boss:1, wild:1 }, { boss:1.7, wild:1.25 }, { boss:2.3, wild:1.5 }];   // 人数ごとの敵の体力の倍率
+const EXPLORE_COOP_SPAWN_GAP      = 90;    // 出発地点で横に並ぶ間隔
+const EXPLORE_COOP_SHARE_RANGE    = 2500;  // この距離にいる仲間が倒した野生は、自分の分の素材も出る
+const EXPLORE_COOP_SHOW_RANGE     = 2600;  // この距離のボスだけ、登場の寄りや大きい札を自分の画面に出す
+const EXPLORE_COOP_STICKY         = 0.7;   // 敵は、今の相手よりこの割合まで近い人が現れたら相手を変える
+const EXPLORE_COOP_SWITCH         = 0.35;  // ボスが大技のとき別の仲間へ向き直る確率
+const EXPLORE_COOP_PART_RETURN    = 1/3;   // 全員でなく半分より多い人数で帰るときの、帰還の進む速さ
+const EXPLORE_COOP_GONE_SEC       = 6;     // 通信がこの秒数途絶えた人は人数に入れない
+const EXPLORE_COOP_HOST_SILENCE   = 12;    // ホストの配信がこの秒数途絶えたら終わる(読み込みの引っかかりで切らないよう長め)
+const EXPLORE_COOP_ITEM_KEEP      = 6;     // 拾って使った品を何件まで送り続けるか(取りこぼし対策)
 const EXPLORE_FAIL_KEEP_RATIO     = 0.5;   // 力尽き/時間切れで持ち帰れる割合(素材ごとに切り捨て)
 const EXPLORE_FAIL_KEEP_MIN       = 1;     // ただし素材の種類ごとに最低この数は残す(1個しか無い素材が0にならない。統括の判断)
 // 演出の尺(秒)。出発の札とカメラの一周 / 終わった直後のフィールドの札 / 力尽き(札→暗転→キャンプで明転)

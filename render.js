@@ -8940,13 +8940,14 @@ function updateSquadPanel(){
     return;
   }
   el.classList.remove('hidden');
-  const stateOf = (m)=> !m.alive ? 'dead' : (entityDowned(m) ? 'down' : 'ok');
+  // 探検の協力: 力尽きて運ばれている間・通信が切れている間も「ダウン」と同じ見た目で知らせる
+  const stateOf = (m)=> !m.alive ? 'dead' : (m.exFaintAt != null || m.exGone) ? (m.exGone ? 'down gone' : 'down faint') : (entityDowned(m) ? 'down' : 'ok');
   const sig = mates.map(m=> m.id+':'+displayNameFor(m)+':'+stateOf(m)).join('|');
   if(el._sqSig !== sig){
     el._sqSig = sig;
     el.innerHTML = mates.map(m=>{
       const st = stateOf(m);
-      const stLabel = st==='dead' ? '倒された' : (st==='down' ? 'ダウン中' : '');
+      const stLabel = st==='dead' ? '倒された' : st==='down gone' ? '通信切れ' : st==='down faint' ? '力尽きた' : (st==='down' ? 'ダウン中' : '');
       const mark = st==='dead' ? '💀' : '▽';   // 死亡はドクロで一目で分かるように(ダウンとの区別)
       return `<div class="sq-row sq-${st}" data-ent="${m.id}">
         <div class="sq-top"><span class="sq-mark">${mark}</span><span class="sq-name">${displayNameFor(m)}</span><span class="sq-hp-num"></span><span class="sq-state">${stLabel}</span></div>

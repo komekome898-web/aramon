@@ -54,6 +54,15 @@ description: 荒野モン動のマルチプレイ同期(network.js・ホスト�
 - **部屋は`mode`で分ける**(`lobby`と`rooms/{id}/meta`の`mode`。`'br'`=バトルロイヤル / `'raid'`)。旧クライアントの部屋は`mode`が無いので`'br'`とみなす。**`netState.raid`は必ず部屋の`mode`と一致させる**(ずれるとホストとゲストで別の試合を組み立ててしまう)。
 - **部屋を作る/探すはどちらも`netState.raid`を見て`mode`を出し分ける1本の経路**(`createRoomFlow`/`openFindRoomScreen`→`refreshRoomList`→`__aramonListOpenRooms(netState.raid?'raid':'br')`)。レイド側の入口は`#raidOverlay`の3ボタン(1人で挑む/部屋を作る/部屋を探す。`raidMultiBtn`/`raidFindRoomBtn`)で、通常マルチと同じ`#roomListScreen`/`#lobbyScreen`をそのまま使う。
 
+## 探検の協力(最大3人。`explore_coop.js`)
+
+- 部屋の`mode`は`'explore'`(`roomModeKey()`が正)。`netState.explore`は`syncNetStateToLobbyMode()`が立て、部屋を作る/探す/入るときだけ`enterRoomNetMode()`で`netState.mode='multi'`にする(1人の出発は従来の`exploreStart()`)。
+- **ひとり/協力の分岐は`game.exploreCoop`1つ。** 探検のコードは`exploreTargetFor()`(敵の相手)/`exploreHunters()`/`exploreIsGuest()`を通す。`player`を直接「敵の相手」として使わない。
+- フィールドは決まった種から全員が自分で作る。**敵と箱の並びだけホストがシードの`world.explore`で配る**(`exploreCoopBuild`)。
+- authState: 敵は`xw`(野生)/`xb`(ボス)、人は`xf`(力尽き)/`xe`(装備)、全体は`ex`。眠っている敵はフル配信のときだけ送る。ゲストはボスの**状態が変わった瞬間に、ひとりのときと同じ演出の関数を呼ぶ**(`exploreCoopApplyBoss`)。
+- ゲストの狙撃は発射イベントの`sn`。弾はホストが撃ち、巻き戻し(`lagDelaySeq`)で当てる。拾った回復などは入力の`xi`(番号つきで直近数件を送り続ける)。
+- 検査は`node tools/explore_coop_test.mjs`(`--end return|faint|hostleft|silence`、`--players 2 --oneway 150 --loss 0.05`、`--shot 名前`で絵)。
+
 ## プレイモードの持ち方(ここを崩すと「つもりと違うモード」で試合が始まる)
 
 **役割の違う2つを混ぜない。**

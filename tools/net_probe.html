@@ -21,6 +21,8 @@
     loss    … 欠落率0〜1(最新値上書き型のチャンネル=input/authStateのみ落とす。
                RTDBはTCPなので実際のパケット欠落は起きず、これは「更新が飛ばされて
                次の値にまとめられる」= 配信の間引きの近似。既定0)
+    scene=explore … 探検モードの協力(既定3人。players=2 で2人)。部屋を作って出発させるところまでで、
+               その先は tools/explore_coop_test.mjs が各iframeを操作して確かめる
     seed    … ワールド生成シード(固定して毎回同じマップ・スポーンにする)
 
   バスのモデル:
@@ -146,13 +148,13 @@ function watchChild(chan, role, cb, rev){
 
 /* ===== window.__aramon* スタブ(firebase.jsの代役)を各iframeへ注入 ===== */
 function installStubs(W, role){
-  const myId = role==='host' ? 'p_host' : 'p_guest';
+  const myId = 'p_' + role;
   const mmOf = (mmInfo)=> ({ mmLevel: (mmInfo && mmInfo.level) || null,
     mm: (mmInfo && mmInfo.stats) ? cp(mmInfo) : null });
   W.__aramonMyPlayerId = myId;
   W.__aramonLobbyEntryId = LOBBY_KEY;
   W.__aramonCreateRoom = async function(capacity, playerName, elementKey, mmInfo, skinId, mode){
-    bus.store.meta = { hostId: myId, capacity, status:'waiting', mode: mode==='raid'?'raid':'br',
+    bus.store.meta = { hostId: myId, capacity, status:'waiting', mode: (mode==='raid'||mode==='explore') ? mode : 'br',
                        createdAt: Date.now(), hostName: playerName };
     bus.store.players[myId] = { name: playerName, element: elementKey, ...mmOf(mmInfo),
                                 skin: skinId||null, joinedAt: Date.now(), isHost: true, input:{} };
@@ -472,10 +474,10 @@ async function boot(){
 
   // 試合条件を固定(モンスター=ドラゴン、マップ=荒野、シード固定、定員2)
   hostWin.eval(`game.selectedElement='fire'; game.selectedMap='wild'; game.realMapMode=false;
-    setLobbyMode('multi'); netState.capacity=${CFG.capacity}; window.__netProbeSeed=${CFG.seed};
+    setLobbyMode('single'); setLobbySubMode('pvp4'); netState.capacity=${CFG.capacity}; window.__netProbeSeed=${CFG.seed};
     document.getElementById('playerNameInput').value='ホスト';`);
   guestWin.eval(`game.selectedElement='fire'; game.selectedMap='wild'; game.realMapMode=false;
-    setLobbyMode('multi');
+    setLobbyMode('single'); setLobbySubMode('pvp4');
     document.getElementById('playerNameInput').value='ゲスト';`);
 
   setStatus('create room');
@@ -522,7 +524,36 @@ async function boot(){
       + ' delivered=' + bus.stats.delivered + ' dropped=' + bus.stats.dropped);
 }
 
-boot().catch(err=>{
+/* 探検の協力。人数ぶんのiframeで同じ部屋に入り、出発するまで */
+async function bootExplore(){
+  const roles = ['host', 'guest', 'guest2'].slice(0, Number(qs.get('players') || 3));
+  document.getElementById('frames').innerHTML = roles.map(r=>`<iframe id="${r}Frame"></iframe>`).join('');
+  setStatus('loading frames');
+  const wins = await Promise.all(roles.map(r=> loadFrame(r + 'Frame')));
+  wins.forEach((w, i)=>{
+    w.addEventListener('error', e=> busErrors.push(roles[i] + ': ' + (e.message || e)));
+    const cerr = w.console.error; w.console.error = (...a)=>{ if(/aramon/.test(String(a[0]))) busErrors.push(roles[i] + ': ' + a.map(x=> (x && x.stack) || x).join(' ')); cerr.apply(w.console, a); };
+    installStubs(w, roles[i]);
+    w.eval('window.__render = render; render = function(){}');   // 絵が要るときだけ呼ぶ側が戻す
+    w.eval(`game.selectedElement='${['fire','ice','wind'][i]}'; if(!ELEMENTS[game.selectedElement]) game.selectedElement='fire'; setLobbyMode('explore');
+      document.getElementById('playerNameInput').value='${['ホスト','ゲスト','ゲスト2'][i]}';`);
+  });
+  const [host, ...guests] = wins;
+  host.eval('createRoomFlow()');
+  await waitFor(()=> host.eval('netState.roomId') === ROOM_ID, 10000, 'host room created');
+  for(const g of guests){
+    g.eval(`joinSelectedRoom('${ROOM_ID}','${LOBBY_KEY}')`);
+    await waitFor(()=> g.eval('netState.roomId') === ROOM_ID, 10000, 'guest joined');
+  }
+  await waitFor(()=> host.eval('Object.keys(netState.humanPlayers||{}).length') >= wins.length, 10000, 'host sees guests');
+  window.__lobbyText = wins.map(w=> w.document.getElementById('lobbyScreen').innerText);
+  host.document.getElementById('lobbyStartBtn').click();
+  await waitFor(()=> wins.every(w=> w.eval('game.started')), 40000, 'match started');
+  setStatus('running');
+  window.__exploreReady = true;
+}
+
+(qs.get('scene')==='explore' ? bootExplore() : boot()).catch(err=>{
   window.__probeResult = { ok:false, error: String(err && err.stack || err), busErrors };
   setStatus('ERROR: ' + (err && err.message || err));
   log(String(err && err.stack || err));

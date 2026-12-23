@@ -494,7 +494,7 @@
   };
   async function createRoomInner(capacity, playerName, elementKey, mmInfo, skinId, mode, teamSize, sub, mapPick){
     await releaseLobbySeat();   // 新しい席を取る前に、持っている席は必ず返す(取りっぱなしを作らない)
-    const roomMode = mode==='raid' ? 'raid' : 'br';
+    const roomMode = (mode==='raid' || mode==='explore') ? mode : 'br';
     const roomTeamSize = (teamSize|0) > 1 ? (teamSize|0) : 1;
     const roomSub = (sub==='br20' || sub==='arena') ? sub : null;
     const roomId = genId();
@@ -523,7 +523,7 @@
 
   // 募集中の部屋一覧を取得する(部屋を探す画面用)
   window.__aramonListOpenRooms = async function(mode){
-    const wantMode = mode==='raid' ? 'raid' : 'br';
+    const wantMode = (mode==='raid' || mode==='explore') ? mode : 'br';
     try{
       const lobbyRef = ref(fbDb, 'lobby');
       const q = query(lobbyRef, orderByChild('status'), limitToLast(30));
@@ -595,7 +595,7 @@
   // mode は 'br'(バトルロイヤル)か 'raid'。募集一覧で混ざらないよう分けて数える。
   // 旧クライアントの募集には mode が無いので 'br' とみなす。
   window.__aramonFindOrCreateRoom = async function(capacity, playerName, elementKey, mmInfo, skinId, mode, teamSize, sub){
-    const wantMode = mode==='raid' ? 'raid' : 'br';
+    const wantMode = (mode==='raid' || mode==='explore') ? mode : 'br';
     const wantTeamSize = (teamSize|0) > 1 ? (teamSize|0) : 1;   // チーム人数も一致する部屋だけに入る
     const wantSub = (sub==='br20' || sub==='arena') ? sub : null; // サブモードも一致する部屋だけに入る
     const lobbyRef = ref(fbDb, 'lobby');

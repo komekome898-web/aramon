@@ -121,7 +121,7 @@ function sniperHidesSelf(){ return sniperModeOn() && sniperView.blend > 0.35; }
 // 頭上のHPバーを隠すか(render.js の drawMonster から)。照準の先の1体だけスコープの中の帯で見せる
 function sniperHidesOverhead(){ return sniperModeOn() && sniperView.blend > 0.35; }
 // 弱点命中のヒットストップ(combat.js の update が dt に掛ける)。実時間で必ず1へ戻る
-function sniperTimeScale(){ return performance.now() < sniperView.hitStopUntil ? SNIPER_HITSTOP_SCALE : 1; }
+function sniperTimeScale(){ return !game.exploreCoop && performance.now() < sniperView.hitStopUntil ? SNIPER_HITSTOP_SCALE : 1; }
 /* 狙撃の命中で的が反応する(render.js の drawMonster が読む。探検だけ)。
    { x, y } = 絵を揺らす量(画面px。数px・0.25秒で収まる)、flash = 体の白の濃さ(弱く・一瞬)。
    揺れはボス担当の姿勢(exploreComputePose)の外側で足し合わせる(姿勢を上書きしない)。時計は命中の演出と同じ */
@@ -196,6 +196,7 @@ function sniperFire(me){
     traveled:0, maxRange:w.range, delay:0,
     sniper:s.weapon, critMult:w.critMult, trail:[{ x:me.x, y:me.y, z, d:0 }],
   });
+  if(typeof sendSniperFireIfMultiplayer==='function') sendSniperFireIfMultiplayer(yaw, slope, z, s.weapon);   // 協力のゲスト: 本物の弾はホストが撃つ
   // 銃声は遠くまで届く(野生・ボスが気づく)
   if(typeof exploreMakeNoise==='function') exploreMakeNoise(me.x, me.y, SNIPER_NOISE_RANGE);
   // 撃った瞬間の距離(1秒残して見せる)
@@ -295,7 +296,9 @@ function sniperSegmentHit(p, x0, y0, z0, x1, y1, z1){
     if(!e.alive || e.id === p.ownerId) continue;
     if(typeof projTeamBlocked === 'function' && projTeamBlocked(p, e)) continue;
     const R = (e.radius||26) * SNIPER_HIT_RADIUS_MULT + hr;
-    const fx = x0-e.x, fy = y0-e.y;
+    // 協力: ゲストの弾は、ゲストが狙っていた時点の位置で当てる(network.js の巻き戻し)
+    const rp = (p.lagDelaySeq && entityRewoundPos(e.id, p.lagDelaySeq)) || e;
+    const fx = x0-rp.x, fy = y0-rp.y;
     const b = 2*(fx*dx + fy*dy), c = fx*fx + fy*fy - R*R;
     let disc = b*b - 4*a*c;
     if(disc < 0) continue;
@@ -326,10 +329,13 @@ function sniperOnHit(p, hit, owner){
   const mult = crit ? (p.critMult || 1) * (game.explore ? 1 : (wp.mult || 1)) : 1;
   const hp0 = e.hp;
   const n0 = particles.length;
-  applyDamage(e, p.dmg * mult, owner, { weakPoint:crit });
+  // 協力のゲストは見え方だけ先に出す(確定はホスト。数字は同じ式で見積もる)
+  const guest = exploreIsGuest();
+  if(guest) e.hitFlash = 0.18;
+  else applyDamage(e, p.dmg * mult, owner, { weakPoint:crit });
   /* 数字はスコープの中で大きく出し直すので、applyDamage が出した素の数字だけ取り除く
      (回復・ガッツ削りなど記号付きの数字は残す)。出した値=確定したダメージをそのまま使う。 */
-  let shown = null;
+  let shown = guest ? Math.max(1, Math.round(p.dmg * mult * exploreDmgTakenMult(e, owner, { weakPoint:crit }))) : null;
   for(let i=particles.length-1; i>=n0; i--){
     const pt = particles[i];
     if(pt && pt.type === 'text' && /^\d+$/.test(pt.text)){ shown = +pt.text; particles.splice(i,1); }
@@ -338,7 +344,7 @@ function sniperOnHit(p, hit, owner){
   /* 探検: 狙撃の命中で体全体が白く飛ぶと、遠くの的が幽霊に見える(批評)。体の白は1フレームだけにして、
      光は当たった点の周りだけ(スコープの絵が出す)。hitFlash は全モード共通の描画なので、ここだけで短くする */
   if(game.explore && e.hitFlash > SNIPER_BODY_FLASH_SEC) e.hitFlash = SNIPER_BODY_FLASH_SEC;
-  if(crit && typeof wp.onHit === 'function'){
+  if(crit && !guest && typeof wp.onHit === 'function'){
     try{ wp.onHit(e, { dmg:dealt, ratio, x:hit.x, y:hit.y, z:hit.z, source:owner }); }catch(_){}
   }
   spawnHit(hit.x, hit.y, hit.z, crit ? '#ffb02e' : '#fff0d0');

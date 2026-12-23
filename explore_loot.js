@@ -181,6 +181,7 @@ function exploreOpenCrate(c){
     const a = baseA + (i / nIt) * Math.PI*2 + rand(-0.25, 0.25);
     exploreSpawnDrop(fx, fy, k, null, { n, fromZ:fz, angle:a, delay:launch, fromCrate:c });
   });
+  if(player && Math.hypot(player.x - c.x, player.y - c.y) > EXPLORE_COOP_SHARE_RANGE) return;   // 仲間が遠くで開けた箱(品だけ残る)
   exploreCrateOpenFx(c);
   playSe('expCrateOpen');
   if(c.rarity==='legendary') playSe('expLootLegend');
@@ -273,40 +274,11 @@ function exploreTakeDrop(d){
   const info = exploreItemInfo(d.key);
   const p = player;
   if(!info || !p) return;
-  let note = '';
   if(info.kind==='mat'){
     exploreGainMaterial(d.key, d.n, null, null);   // 数え方と通知は素材の入口1か所
   } else {
-    if(info.kind==='heal'){
-      const hi = HEAL_ITEMS[info.ref];
-      if(hi){
-        if(p.hp >= p.maxHp){ p.maxHp += hi.maxBoost; p.hp += hi.maxBoost; note = `HP上限+${hi.maxBoost}`; }
-        else { const h = Math.min(healItemAmount(hi, p), p.maxHp - p.hp); p.hp += h; note = `HP+${Math.round(h)}`; }
-        spawnDmgText(p.x, p.y, p.z, note, '#7fffa0');
-      }
-    } else if(info.kind==='guts'){
-      p.maxGuts += GUTS_ITEM.maxBoost;
-      const r = Math.min(GUTS_ITEM.restore, p.maxGuts - p.guts);
-      p.guts = Math.min(p.maxGuts, p.guts + GUTS_ITEM.restore);
-      note = `ガッツ+${Math.round(r)}`;
-      spawnDmgText(p.x, p.y, p.z, note, '#ffd9e3');
-    } else if(info.kind==='weapon'){
-      /* 今の狙撃銃(工房で作った物を含む)より弱い物は持ち替えない。弾の補充だけにする */
-      const cur = (typeof sniperWeapon==='function') ? sniperWeapon(p) : null;
-      const nw = (typeof SNIPER_WEAPONS==='object') ? SNIPER_WEAPONS[info.ref] : null;
-      if(cur && nw && nw.dmg <= cur.dmg){
-        p.sniper.ammo = cur.mag; p.sniper.reloadLeft = 0;
-        note = '弾を補充(今の武器のほうが強い)';
-      } else if(typeof window.sniperGive==='function' && window.sniperGive(p, info.ref) !== false){
-        note = '装備した';
-      }
-    } else if(info.kind==='scope'){
-      /* 今より低い倍率のスコープには付け替えない */
-      const cur = (typeof SNIPER_SCOPES==='object' && p.sniperScope) ? SNIPER_SCOPES[p.sniperScope] : null;
-      const ns = (typeof SNIPER_SCOPES==='object') ? SNIPER_SCOPES[info.ref] : null;
-      if(cur && ns && ns.mag <= cur.mag) note = '今のスコープのほうが高倍率';
-      else if(typeof window.sniperAttachScope==='function' && window.sniperAttachScope(p, info.ref)) note = '取り付けた';
-    }
+    const note = exploreApplyItem(p, d.key);
+    if(exploreIsGuest()) exploreCoopReportItem(d.key);   // 協力のゲスト: 効き目の確定はホスト(同じ関数で同じ結果になる)
     exploreLootNotify(d.key, d.n, note);
     exploreLootPickupSe(info.rarity);
   }
@@ -317,6 +289,43 @@ function exploreTakeDrop(d){
     const a = rand(0, Math.PI*2), sp = rand(30, 90);
     addParticle({ type:'spark', x:d.x, y:d.y, z:d.z + 20, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:0.4, maxLife:0.4, color:col, size:rand(2,3) });
   }
+}
+// その場で使う品(回復・ガッツ・狙撃銃・スコープ)を p に効かせる。返り値は通知の一言
+function exploreApplyItem(p, key){
+  const info = exploreItemInfo(key);
+  let note = '';
+  if(!info) return note;
+  if(info.kind==='heal'){
+    const hi = HEAL_ITEMS[info.ref];
+    if(hi){
+      if(p.hp >= p.maxHp){ p.maxHp += hi.maxBoost; p.hp += hi.maxBoost; note = `HP上限+${hi.maxBoost}`; }
+      else { const h = Math.min(healItemAmount(hi, p), p.maxHp - p.hp); p.hp += h; note = `HP+${Math.round(h)}`; }
+      spawnDmgText(p.x, p.y, p.z, note, '#7fffa0');
+    }
+  } else if(info.kind==='guts'){
+    p.maxGuts += GUTS_ITEM.maxBoost;
+    const r = Math.min(GUTS_ITEM.restore, p.maxGuts - p.guts);
+    p.guts = Math.min(p.maxGuts, p.guts + GUTS_ITEM.restore);
+    note = `ガッツ+${Math.round(r)}`;
+    spawnDmgText(p.x, p.y, p.z, note, '#ffd9e3');
+  } else if(info.kind==='weapon'){
+    /* 今の狙撃銃(工房で作った物を含む)より弱い物は持ち替えない。弾の補充だけにする */
+    const cur = (typeof sniperWeapon==='function') ? sniperWeapon(p) : null;
+    const nw = (typeof SNIPER_WEAPONS==='object') ? SNIPER_WEAPONS[info.ref] : null;
+    if(cur && nw && nw.dmg <= cur.dmg){
+      p.sniper.ammo = cur.mag; p.sniper.reloadLeft = 0;
+      note = '弾を補充(今の武器のほうが強い)';
+    } else if(typeof window.sniperGive==='function' && window.sniperGive(p, info.ref) !== false){
+      note = '装備した';
+    }
+  } else if(info.kind==='scope'){
+    /* 今より低い倍率のスコープには付け替えない */
+    const cur = (typeof SNIPER_SCOPES==='object' && p.sniperScope) ? SNIPER_SCOPES[p.sniperScope] : null;
+    const ns = (typeof SNIPER_SCOPES==='object') ? SNIPER_SCOPES[info.ref] : null;
+    if(cur && ns && ns.mag <= cur.mag) note = '今のスコープのほうが高倍率';
+    else if(typeof window.sniperAttachScope==='function' && window.sniperAttachScope(p, info.ref)) note = '取り付けた';
+  }
+  return note;
 }
 // 拾ったときの音(レア度で変える。金は特別な音)。素材は exploreGainMaterial から同じ関数を呼ぶ
 function exploreLootPickupSe(rarity){
@@ -331,12 +340,15 @@ function exploreLootUpdate(dt){
   exploreCineUpdate();   // 出発のカメラ・力尽きの暗転(全画面の札)
   const p = player;
   const pOk = p && p.alive;
+  const guest = exploreIsGuest();
   // 補給箱: 近くにとどまると開く(離れると進みは倍の速さで戻る)
   for(const c of exploreState.crates){
     if(c.opened) continue;
-    if(pOk && Math.hypot(p.x-c.x, p.y-c.y) < EXPLORE_CRATE_OPEN_RANGE){
+    if(pOk && (Math.hypot(p.x-c.x, p.y-c.y) < EXPLORE_CRATE_OPEN_RANGE || (!guest && game.exploreCoop && exploreHunterDist(c.x, c.y) < EXPLORE_CRATE_OPEN_RANGE))){
       c.hold += dt;
-      if(c.hold >= EXPLORE_CRATE_OPEN_SEC) exploreOpenCrate(c);
+      // 協力: 開いたことを決めるのはホスト(仲間の誰が近づいても開く)。中身は人ごとに別々に出る
+      if(guest) c.hold = Math.min(c.hold, EXPLORE_CRATE_OPEN_SEC);
+      else if(c.hold >= EXPLORE_CRATE_OPEN_SEC){ exploreOpenCrate(c); if(game.exploreCoop) hostForceFullNext = true; }
     } else if(c.hold > 0){
       c.hold = Math.max(0, c.hold - dt*2);
     }
@@ -1368,7 +1380,8 @@ function exploreFaintTimes(){
 /* 今の倒れ具合。null = 立っている。
    phase: 'fall'(崩れ落ちる u=0→1) / 'down'(倒れたまま) / 'rise'(キャンプで起き上がる u=0→1)
    最後の力尽き(探検終了)は札が実時間(real)なので、そちらの時計で崩れ落ちたままになる */
-function explorePlayerFaintState(){
+function explorePlayerFaintState(e){
+  if(e && e !== player) return exploreMateFaintState(e);   // 協力の仲間(explore_coop.js)
   const c = exploreState.card;
   if(!c || !game.explore) return null;
   const S = EXPLORE_FAINT_SEQ;
@@ -1386,7 +1399,7 @@ function explorePlayerFaintState(){
   return null;
 }
 function explorePlayerPose(e){
-  const st = explorePlayerFaintState();
+  const st = explorePlayerFaintState(e);
   if(!st || !e.alive) return null;
   const r = e.radius;
   let sy = 1, sx = 1, tilt = 0, bob = 0;
@@ -1416,8 +1429,8 @@ function explorePlayerPose(e){
   return { sx, sy, tilt, bob, shx:0, alpha:1 };
 }
 // 色が抜ける具合(0=元の色 1=灰色)
-function explorePlayerGrey(){
-  const st = explorePlayerFaintState();
+function explorePlayerGrey(e){
+  const st = explorePlayerFaintState(e);
   if(!st) return 0;
   if(st.phase === 'fall') return clamp(st.u*1.2, 0, 1);
   if(st.phase === 'down') return 1;
@@ -1426,7 +1439,7 @@ function explorePlayerGrey(){
 function explorePlayerTint(e, img, L){
   if(!img || !L) return;
   const cd = exploreState.card;
-  if(cd && cd.kind === 'outro' && cd.reason === 'return'){
+  if(e === player && cd && cd.kind === 'outro' && cd.reason === 'return'){
     /* 帰還: 光の柱の中で体が薄く光る。真っ白に飛んでいた(批評指摘)ので、上限を大きく下げて
        輪郭が最後まで見えるようにする(0.8秒で立ち上がった後は穏やかに息づく程度で留める) */
     const age = exploreCineNow() - cd.t0;
@@ -1437,9 +1450,9 @@ function explorePlayerTint(e, img, L){
     if(t && k > 0){ ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.2*k; ctx.drawImage(t, -L.dw/2, -L.dh/2+L.dy, L.dw, L.dh); ctx.restore(); }
     return;
   }
-  const st = explorePlayerFaintState();
+  const st = explorePlayerFaintState(e);
   if(!st) return;
-  const k = explorePlayerGrey();
+  const k = explorePlayerGrey(e);
   const need = Math.max(L.dw, L.dh) * _monDrawScale * (typeof dpr!=='undefined' ? dpr : 1);
   const spr = scaledSpriteFor(img, need);
   ctx.save();
@@ -1512,7 +1525,7 @@ function exploreDrawGearAura(e, p){
   const def = EXPLORE_GEAR_SETS[ms.set];
   if(!def) return;
   const col = def.color;
-  const fade = 1 - explorePlayerGrey();
+  const fade = 1 - explorePlayerGrey(e);
   if(fade <= 0.02) return;
   const s = Math.max(0.01, p.scale), fy = exploreFootY(e), z = e.z || 0;
   const lit = ms.active > 0;
@@ -1693,7 +1706,7 @@ function exploreDrawWornGear(g, equip, box, back, pass, alpha){
 }
 // フィールドの自分(render.js の drawMonster → explore.js の姿勢の入口から。姿勢の変形の内側で描く)
 function exploreDrawWornOnPlayer(e, pass){
-  if(!e || !e.isPlayer || !game.explore || !e.exploreGear) return;
+  if(!e || !exploreIsHunter(e) || !game.explore || !e.exploreGear) return;
   const img = (typeof getDisplayImage==='function') ? getDisplayImage(e) : null;
   if(!img) return;
   const L = portraitLayoutFor(e, img);
@@ -1703,7 +1716,7 @@ function exploreDrawWornOnPlayer(e, pass){
      工房・報酬画面の「着けた姿」(exploreRenderWornFigure。静止画のプレビューで sniper.js は動かない)では武器を出す */
   const equip = e.exploreGear.equip;
   const fieldEquip = (typeof sniperDrawSlungRifle === 'function' && equip.weapon) ? { ...equip, weapon:null } : equip;
-  exploreDrawWornGear(ctx, fieldEquip, box, !!e._walkBack, pass, 1 - 0.75*explorePlayerGrey());
+  exploreDrawWornGear(ctx, fieldEquip, box, !!e._walkBack, pass, 1 - 0.75*explorePlayerGrey(e));
 }
 // 画面(工房・報酬画面・完成の演出)用のモンスターの絵(装備中のスキン込み。正面の姿)
 function exploreFigureImage(element){
@@ -1751,9 +1764,10 @@ function exploreRenderWornFigure(cv, element, equip, opts){
    効果の合計は data.js の exploreGearTotals 1か所(工房の表示と同じ数字)。
    掛ける先は既存の倍率(trainDmgTakenMult / trainSpeedMult / trainDmgMult / mastermonGutsRegenMult)なので、
    ダメージ計算・移動・ガッツ回復の側に新しい分岐は要らない。探検のプレイヤーは毎回作り直すので持ち越さない。 */
-function exploreApplyGear(p){
+// equip を渡すとその装備を掛ける(協力の仲間の分。渡さなければ自分の保存から)
+function exploreApplyGear(p, equip){
   if(!p || !game.explore) return null;
-  const gear = loadExploreGear();
+  const gear = equip ? { equip } : loadExploreGear();
   const tot = exploreGearTotals(gear.equip);
   const fx = tot.fx;
   if(fx.hpPct){ p.maxHp = Math.round(p.maxHp * (1 + fx.hpPct)); p.hp = p.maxHp; }
@@ -1772,7 +1786,7 @@ function exploreApplyGear(p){
     if(!ok){ try{ window.sniperGive(p, 'longbow'); }catch(err){} }
   }
   const txt = exploreGearFxText(fx);
-  if(txt){
+  if(txt && p === player){
     const n = Object.keys(gear.equip).length;
     exploreFeedPush({ icon:'⚒️', name:`装備${n}部位 ${txt}`, tag:'工房', rarity:'legendary', color:'#ffb347', band:'#b0621c', showN:false, sec:5 });
   }
@@ -1818,7 +1832,7 @@ function exploreFaintStart(){
   exploreState.card = { kind:'faint', clock:'match', t0:matchTime, n:exploreState.faints, max:EXPLORE_MAX_FAINTS, moved:false };
   exploreCineHud(true);
   // 倒れた瞬間の一瞬のスロー(ボス討伐の間と同じ仕組み。討伐の間が走っていればそちらを優先)
-  if(!exploreState.slowmo) exploreState.slowmo = { t0:performance.now(), S:EXPLORE_FAINT_SLOWMO };
+  if(!exploreState.slowmo && !game.exploreCoop) exploreState.slowmo = { t0:performance.now(), S:EXPLORE_FAINT_SLOWMO };
 }
 function exploreOutroStart(reason, done){
   const fin = exploreState.finished || {};
@@ -2086,6 +2100,7 @@ function exploreCineDraw(){
       return:  { t:'帰還成功',   c0:'#fff6c8', c1:'#ffd35a', c2:'#c77a12', glow:'rgba(255,200,80,0.8)', sub:(c)=> `持ち帰った素材 ${c.kept}個` },
       timeup:  { t:'時間切れ',   c0:'#ffe7c8', c1:'#ff9a3c', c2:'#9a4a0c', glow:'rgba(255,140,60,0.7)', sub:(c)=> `持ち帰れるのは半分(種類ごとに1個は残る)` },
       faint:   { t:'力尽きた',   c0:'#ffd0c4', c1:'#ff5a44', c2:'#a4160c', glow:'rgba(255,40,20,0.8)', sub:(c)=> `${c.n} / ${c.max} ・ 探検終了(持ち帰れるのは半分)` },
+      hostleft:{ t:'探検終了',   c0:'#e6ecf2', c1:'#a9b8c6', c2:'#56626e', glow:'rgba(160,190,220,0.5)', sub:(c)=> `ホストが離れました ・ 持ち帰った素材 ${c.kept}個` },
       abandon: { t:'探検を中断', c0:'#e6ecf2', c1:'#a9b8c6', c2:'#56626e', glow:'rgba(160,190,220,0.5)', sub:(c)=> `持ち帰れるのは半分` },
     }[c.reason] || null;
     const ret = c.reason === 'return';
