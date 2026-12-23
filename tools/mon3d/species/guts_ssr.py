@@ -3,9 +3,10 @@ import numpy as np
 from scipy.spatial import cKDTree
 from sculpt import Part, Blade, rot, smoothstep as ss, tuft
 from dullahan import Armour, mix, unit
-from guts_ssr_v1 import MOTION, BONES as BASE, BONE_R, face as base_face
+from guts_ssr_v1 import BONES as BASE, BONE_R, face as base_face
 
 NAME = 'guts_ssr'
+MOTION = 'greatsword'
 CRISP = True
 EXTRA = {'glow': .22, 'dim': .73, 'bound': 1.95}
 SHADE = (.29, .26, .25)
