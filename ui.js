@@ -3026,7 +3026,7 @@ function incrementRaidGachaCount(n){
   for(let i=0;i<n;i++){
     if(c.done) break;
     c.count++;
-    // 付与するのは専用の「レイドSSRスキンカタログ」(狂戦士ガッツを含む)
+    // 付与するのは専用の「レイドSSRスキンカタログ」(鉄塊の剣士を含む)
     if(c.count>=RAID_GACHA_CATALOG_AT){ c.done=true; addCatalog('raidSsr',1); granted.push('raidSsr'); }
   }
   saveRaidGachaCount(c);
@@ -3186,7 +3186,7 @@ function showRockSsrPromoPopup(){
     img.alt = `${gachaPickupName()}ピックアップ`;
   }
   /* 宣伝文。**箱の高さは中身で決めない**ので、文が有るときだけ画像側に
-     キャプション用のクラスを付けて画像の上限を下げる(メタルグレイモンの告知と同じ作り)。 */
+     キャプション用のクラスを付けて画像の上限を下げる(メタルドラゴンの告知と同じ作り)。 */
   const cap = document.getElementById('rockSsrPromoCaption');
   const lines = promoPickupLines();
   if(cap){
@@ -3205,7 +3205,7 @@ function showRockSsrPromoPopup(){
    曜日が変わるたびに「新しい告知」としてポップアップが毎日出てしまうため。
    「日替わりピックアップというローテーションが始まったこと」自体を1つの告知として扱う
    ——**中身を作り直したら署名を上げる**と、新しい告知として1回だけ出る
-   (メタルグレイモン・ガルルモンの固定署名と同じ考え方)。 */
+   (メタルドラゴン・シママライガーの固定署名と同じ考え方)。 */
 const GACHA_PICKUP_ROTATION_PROMO_SIG = 'gacha:daily-rotation-v1';
 function rockSsrPromoSignature(){
   if(promoIsRaidPickup()){
@@ -3219,7 +3219,7 @@ function dismissRockSsrPromoPopup(){
   try{ localStorage.removeItem(ROCK_SSR_PROMO_PENDING_KEY); }catch(e){}
   const el = document.getElementById('rockSsrPromoOverlay');
   if(el) el.classList.add('hidden');
-  /* 【連鎖しない】以前はここで次の告知(メタルグレイモン・ガルルモン)を続けて出していたので、
+  /* 【連鎖しない】以前はここで次の告知(メタルドラゴン・シママライガー)を続けて出していたので、
      閉じた瞬間にもう1枚出て、2枚続けて閉じさせていた。残りの告知は次にロビーへ来たときに出る。 */
 }
 function maybeShowRockSsrPromo(){
@@ -3247,7 +3247,7 @@ document.getElementById('rockSsrPromoGachaBtn').addEventListener('click', ()=>{
 });
 // SW自動リロード等で消えても、未確認(保留中)ならロビー表示時に再表示する(maybeFlushPendingPromoPopups)
 
-/* ===== SSRメタルグレイモン・ガルルモン実装記念ポップアップ =====
+/* ===== SSRメタルドラゴン・シママライガー実装記念ポップアップ =====
    ダイヤ等の付与は無い告知だけ。**一度閉じたら二度と出さない。**
    告知の中身が固定なので署名も固定の文字列にしてある。**中身を作り直したら署名を上げる**と、
    新しい告知として1回だけ出る(更新履歴の未読判定と同じ考え方)。 */
@@ -3282,7 +3282,7 @@ document.getElementById('metagGaruruPromoGachaBtn').addEventListener('click', ()
    ダイヤ等の付与は無い告知だけ。**一度閉じたら二度と出さない。**
    ガチャではなくシーズンパスへ誘導する(ミッション画面のシーズンタブを開く)。
    告知の中身が固定なので署名も固定の文字列にしてある。**中身を作り直したら署名を上げる**と、
-   新しい告知として1回だけ出る(メタルグレイモン・ガルルモンの告知と同じ作り)。 */
+   新しい告知として1回だけ出る(メタルドラゴン・シママライガーの告知と同じ作り)。 */
 const GANON_PROMO_PENDING_KEY = 'aramon_promo_ganon_pending_v1'; // 未確認=表示中
 const GANON_PROMO_SEEN_KEY = 'aramon_promo_ganon_seen_v1';       // 既読の署名
 const GANON_PROMO_SIG = 'ganon_v1';                              // 告知の中身を変えたら上げる
@@ -3652,7 +3652,7 @@ function ssrPromotionSkinMedia(skinId){
    指定が無くても「自分専用のlastBattle曲を持っているならそれを使う」を既定にする
    (専用動画の有無やSKIN_MEDIAの書き方に関わらず必ずここを通るので、
    新しいSSRを追記した際にbgmOnRevealを書き忘れても、前に流れていた別SSRのBGMが
-   鳴り続けたままになる事故が起きない。実際にメタルグレイモンでこの書き忘れが起きた)。
+   鳴り続けたままになる事故が起きない。実際にメタルドラゴンでこの書き忘れが起きた)。
    専用BGMを何も持たないSSRはnullを返し、呼び出し元がリビール前のトラックへ戻す。 */
 function ssrRevealBgmTrack(skinId){
   const media = (typeof skinMediaOf==='function' && skinMediaOf(skinId)) || null;
@@ -5933,7 +5933,7 @@ function renderRaidOverlay(){
   const skinBonuses = (typeof RAID_GACHA_PICKUP_IDS!=='undefined' ? RAID_GACHA_PICKUP_IDS : [])
     .map(id=> RAID_EFFECT_SKINS[id]).filter(Boolean);
   const preview = raidRecordsDisabled();
-  // レイド画面の絵は版ごとに持てる(RAID_EDITIONS[].keyImg)。無ければ既定の不死のゾッドの絵
+  // レイド画面の絵は版ごとに持てる(RAID_EDITIONS[].keyImg)。無ければ既定の不死の黒角獣の絵
   const keyImg = RAID_ED.keyImg || 'images/raid_key.jpg';
   const bossLead = (RAID_ED.boss || RAID_EDITIONS.r1.boss).lead;
   box.innerHTML = `
@@ -13845,7 +13845,7 @@ function renderAdminRaidAnalysis(){
   // --- ③ 特効スキン(装備率と、実測の与ダメージ倍率) ---
   // 2026-09-04以降ピックアップは複数体(RAID_GACHA_PICKUP_IDS)なので、
   // 「特効スキンのどれか」を装備 vs していないで比べる。設定倍率はどれを装備したかで
-  // 変わる(超特急ワームライナー1.5 / メタルグレイモン・機械樹竜1.3)ので、
+  // 変わる(超特急ワームライナー1.5 / メタルドラゴン・機械樹竜1.3)ので、
   // withSkin側の平均を「設定」として実測と突き合わせる。
   const withSkin = logs.filter(r=> isRaidGachaPickup(r.skin) && typeof r.raidDamage==='number');
   const withoutSkin = logs.filter(r=> !isRaidGachaPickup(r.skin) && typeof r.raidDamage==='number');
@@ -13988,7 +13988,7 @@ const SE_TEST_LABELS = {
   venomEdge:'イルミネ ヴェノムエッジ', assaultArrow:'イルミネ アサルトアロー(3連射)', requiemBlast:'イルミネ レクイエムエンド 爆風',
   gokongo:'番長・轟 超番長ボーナス', gokongoWin:'番長・轟 勝利', gokongoKill:'番長・轟 キル',
   rize:'人喰い女 鱗赫', rizeKill:'人喰い女 勝利', rizeHit:'人喰い女 被弾', aquaKill:'人喰い女 キル',
-  gutsTier3:'狂戦士ガッツ ドラゴンころし',
+  gutsTier3:'鉄塊の剣士 ドラゴンころし',
   emoteJoy:'エモート よろこぶ', emoteSad:'エモート しょんぼり',
   emoteAngry:'エモート おこる', emoteLove:'エモート だいすき',
 };

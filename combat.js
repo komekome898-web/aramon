@@ -294,7 +294,7 @@ function fireMove(attacker, target, move){
         pendingAoeCasts.push({ at: matchTime + i*burstGap, attackerId:attacker.id, aimAngle, build: buildAe });
       }
     }
-    // メタルグレイモン「ギガデストロイヤー」: 扇の炎ブレスとは別に、黒い核弾頭を横並びで実体の弾として飛ばし、
+    // メタルドラゴン「ギガデストロイヤー」: 扇の炎ブレスとは別に、黒い核弾頭を横並びで実体の弾として飛ばし、
     // 着弾/最大射程到達で大きいドームAoEを起こす(spawnGroundBlastはprojectiles側のblast処理を流用)
     if(move.warheads){
       const wh = move.warheads;

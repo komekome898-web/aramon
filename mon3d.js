@@ -65,6 +65,10 @@ export const MODELS = {
   satsuki_ssr: { scale: 1.12 },
   satsuki_ssr_awake: { scale: 1.14 },
   tsukasa_ssr: { scale: 1.12 },
+  zod_ssr: { scale: 1.1 },
+  garurumon_ssr: { scale: 1 },
+  metag_ssr: { scale: 1.08 },
+  joker_ssr: { scale: 1.08 },
 };
 const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
