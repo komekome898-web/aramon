@@ -264,8 +264,8 @@ function installStubs(W, role){
   W.__aramonPublishState = async function(){};
   // アカウント/ランキング等は試合の計測に不要。無害な空実装(呼ばれても落ちない)
   W.__aramonAccountKey = function(n){ return String(n||'anon'); };
-  W.__aramonGetAccount = async function(){ return null; };
-  W.__aramonSetAccount = async function(){ return true; };
+  W.__aramonOpenAccount = async function(){ return { status:'none' }; };
+  W.__aramonCreateAccount = async function(){ return true; };
   W.__aramonUpdateAccountData = async function(){ return true; };
   W.__aramonSubmitScore = async function(){ return true; };
   W.__aramonFetchRanking = async function(){ return []; };

@@ -49,24 +49,133 @@
     return `${safeName}__${element}`;
   }
 
-  // ===== プレイヤーアカウント(accounts/{nameKey}) =====
-  // ※Firebaseコンソールのセキュリティルールに accounts パスの追加が必要
+  /* ===== プレイヤーアカウント =====
+     accounts/{nameKey}              … { name, pass, ver, createdAt, updatedAt, data }
+     accountDevices/{nameKey}/{uid}  … ver。この端末(匿名ログインのuid)が本人だという印
+     accountTries/{nameKey}          … { uid, at, n, guess } 直近の照合。続けて間違えるほど待ち時間が延びる
+     **パスコードの照合は、この端末ではなくデータベースのルール側で行う**(firebase/database.rules.json)。
+     本人の印がある端末だけが自分のアカウントを読み書きできる。
+     ルールが以前のままでも動くように、直接読めたときは従来どおり手元で比べる。
+     経緯と手順は .claude/plans/account-security.md */
   window.__aramonAccountKey = function(name){
     return String(name||'').replace(/[.#$/\[\]\s]/g,'_').slice(0,24).toLowerCase() || 'anon';
   };
-  /* アカウント系は**例外をそのまま投げる**(呼び出し側が try/catch している)。
-     ここでは成否を記録するだけにして、投げ方は従来どおりにする ――
-     戻り値や例外の形を変えると ui.js 側の分岐が変わってしまうため。 */
-  window.__aramonGetAccount = async function(nameKey){
+  const isDenied = (err)=> /permission.?denied/i.test(`${err && err.code} ${err && err.message}`);
+
+  /* 匿名ログイン。**アカウントを使うときだけ**読み込む(ゲストには要らない)。
+     失敗しても投げずに null を返す ―― コンソールで匿名ログインを有効にする前でも従来どおり遊べるように。 */
+  let authPromise = null;
+  function ensureAuthUid(){
+    if(!authPromise){
+      authPromise = (async ()=>{
+        const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+        const auth = A.initializeAuth(fbApp, { persistence:[A.indexedDBLocalPersistence, A.browserLocalPersistence] });
+        await auth.authStateReady();
+        if(!auth.currentUser) await A.signInAnonymously(auth);
+        return auth.currentUser.uid;
+      })().catch(err=>{
+        console.warn('anonymous sign-in unavailable', err && err.code);
+        authPromise = null;   // 圏外などの一時的な失敗なら次回やり直す
+        return null;
+      });
+    }
+    return authPromise;
+  }
+  // 新しいルールが入っているか。存在しないアカウントを読んで、拒否されるなら入っている
+  async function accountRulesActive(){
+    try{ await get(ref(fbDb, 'accounts/-')); return false; }
+    catch(err){ if(isDenied(err)) return true; throw err; }
+  }
+  // 拒否されたら undefined、無ければ null
+  async function readAccount(nameKey){
     try{
       const snap = await get(ref(fbDb, `accounts/${nameKey}`));
+      return snap.exists() ? snap.val() : null;
+    }catch(err){ if(isDenied(err)) return undefined; throw err; }
+  }
+  const readValue = async (path)=> (await get(ref(fbDb, path))).val();
+
+  /* パスコードをデータベース側で照合し、合っていればこの端末を本人として登録する。
+     戻り値: 'ok' / 'wrong' / { waitMs } */
+  async function claimAccount(nameKey, pass, uid){
+    const tryRef = ref(fbDb, `accountTries/${nameKey}`);
+    const n = (await readValue(`accountTries/${nameKey}/n`)) || 0;
+    try{
+      await set(tryRef, { uid, at: serverTimestamp(), n: n+1, guess: String(pass) });
+    }catch(err){
+      if(!isDenied(err)) throw err;
+      const at = (await readValue(`accountTries/${nameKey}/at`)) || 0;
+      // 待ち時間はルールの accountTries と同じ数字(直すときは両方直す)
+      const waitMs = at + (n<5 ? 3000 : n<20 ? 600000 : 3600000) - Date.now();
+      return { waitMs: Math.max(3000, waitMs) };
+    }
+    const ver = (await readValue(`accounts/${nameKey}/ver`)) || 0;
+    try{
+      await set(ref(fbDb, `accountDevices/${nameKey}/${uid}`), ver);
+    }catch(err){ if(isDenied(err)) return 'wrong'; throw err; }
+    remove(tryRef).catch(()=>{});   // 間違えた回数を戻す
+    return 'ok';
+  }
+
+  /* アカウント系は**通信の失敗をそのまま投げる**(呼び出し側が try/catch している)。
+     戻り値: { status:'ok', acc, secure } / { status:'none' } / { status:'wrong' } / { status:'wait', waitMs }
+     secure=新しいルールが効いている */
+  window.__aramonOpenAccount = async function(nameKey, pass){
+    try{
+      const uid = await ensureAuthUid();
+      let acc = await readAccount(nameKey);
+      let result;
+      if(acc === undefined){
+        if((await readValue(`accounts/${nameKey}/createdAt`)) == null) result = { status:'none' };
+        else {
+          if(!uid) throw new Error('auth unavailable');
+          const c = await claimAccount(nameKey, pass, uid);
+          if(c === 'wrong') result = { status:'wrong' };
+          else if(c !== 'ok') result = { status:'wait', waitMs:c.waitMs };
+          else {
+            acc = await readAccount(nameKey);
+            if(!acc) throw new Error('account read failed');
+          }
+        }
+      }
+      if(!result){
+        if(acc === null) result = { status:'none' };
+        else if(String(acc.pass) !== String(pass)) result = { status:'wrong' };
+        else result = { status:'ok', acc, secure: await accountRulesActive() };
+      }
       netMark('account', true);
-      return snap.exists() ? snap.val() : null;   // null=そのアカウントが無い(通信は成功)
+      return result;
     }catch(err){ netMark('account', false, err); throw err; }
   };
-  window.__aramonSetAccount = async function(nameKey, obj){
+  window.__aramonCreateAccount = async function(nameKey, obj){
     try{
-      await set(ref(fbDb, `accounts/${nameKey}`), obj);
+      const uid = await ensureAuthUid();
+      const secure = await accountRulesActive();
+      if(secure){
+        if(!uid) throw new Error('auth unavailable');
+        await update(ref(fbDb), {
+          [`accounts/${nameKey}`]: { ...obj, ver:1 },
+          [`accountDevices/${nameKey}/${uid}`]: 1,
+        });
+      } else {
+        await set(ref(fbDb, `accounts/${nameKey}`), obj);
+      }
+      netMark('account', true);
+      return { secure };
+    }catch(err){ netMark('account', false, err); throw err; }
+  };
+  /* パスコードの変更。ver を上げるので、**ほかの端末は新しいパスコードで入り直しになる**
+     (古いパスコードで入り込んだ端末を締め出すため)。 */
+  window.__aramonChangeAccountPass = async function(nameKey, pass){
+    try{
+      const uid = await ensureAuthUid();
+      if(!uid) throw new Error('auth unavailable');
+      const ver = ((await readValue(`accounts/${nameKey}/ver`)) || 0) + 1;
+      await update(ref(fbDb), {
+        [`accounts/${nameKey}/pass`]: String(pass),
+        [`accounts/${nameKey}/ver`]: ver,
+        [`accountDevices/${nameKey}/${uid}`]: ver,
+      });
       return netMark('account', true);
     }catch(err){ netMark('account', false, err); throw err; }
   };
@@ -756,7 +865,7 @@
      他の人が育てたマスモンの写しを、ソロの敵botとして出すために置く。
      ※ 新しいパスなので、Firebaseコンソールのセキュリティルールに ghosts の
         .read / .write を足す必要がある(未定義パスは既定で拒否される)。
-     ※ accounts を直接読む案は採らない(同じオブジェクトに4桁パスコードが入っているため)。 */
+     ※ accounts を直接読む案は採らない(本人の端末しか読めないうえ、パスコードが入っているため)。 */
   window.__aramonPutGhost = async function(accountKey, obj){
     await set(ref(fbDb, `ghosts/${accountKey}`), obj);
     return true;

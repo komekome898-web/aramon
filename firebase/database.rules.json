@@ -1,0 +1,50 @@
+{
+  "rules": {
+    "scores": { ".read": true, "$id": { ".write": true } },
+    "matchLogs": { ".read": true, "$id": { ".write": true } },
+    "lobby": { ".read": true, ".indexOn": ["status"], "$id": { ".write": true } },
+    "rooms": { "$id": { ".read": true, ".write": true } },
+    "ghosts": { ".read": true, "$id": { ".write": true } },
+    "ghostReports": { "$id": { ".read": true, ".write": true } },
+    "raids": {
+      "$week": {
+        ".read": true,
+        "total": { ".write": true },
+        "players": { "$id": { ".write": true } }
+      }
+    },
+
+    "accounts": {
+      "$key": {
+        ".read": "auth != null && root.child('accountDevices/' + $key + '/' + auth.uid).val() === (data.child('ver').exists() ? data.child('ver').val() : 0)",
+        ".write": "auth != null && newData.exists() && (data.exists() ? root.child('accountDevices/' + $key + '/' + auth.uid).val() === (data.child('ver').exists() ? data.child('ver').val() : 0) : (newData.child('ver').val() === 1 && newData.parent().parent().child('accountDevices/' + $key + '/' + auth.uid).val() === 1))",
+        ".validate": "newData.hasChildren(['name', 'pass', 'createdAt'])",
+        "createdAt": { ".read": true, ".validate": "newData.isNumber()" },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 24" },
+        "pass": { ".validate": "newData.val() === data.val() || (newData.isString() && newData.val().matches(/^[0-9]{4,8}$/))" },
+        "ver": { ".read": true, ".validate": "newData.isNumber() && newData.val() >= 1 && (!data.exists() || newData.val() >= data.val())" }
+      }
+    },
+
+    "accountDevices": {
+      "$key": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && newData.parent().parent().parent().child('accounts/' + $key).exists() && (!root.child('accounts/' + $key).exists() || data.val() === (root.child('accounts/' + $key + '/ver').exists() ? root.child('accounts/' + $key + '/ver').val() : 0) || (root.child('accountTries/' + $key + '/uid').val() === auth.uid && root.child('accountTries/' + $key + '/at').val() > now - 60000 && root.child('accountTries/' + $key + '/guess').val() === '' + root.child('accounts/' + $key + '/pass').val()))",
+          ".validate": "newData.val() === (newData.parent().parent().parent().child('accounts/' + $key + '/ver').exists() ? newData.parent().parent().parent().child('accounts/' + $key + '/ver').val() : 0)"
+        }
+      }
+    },
+
+    "accountTries": {
+      "$key": {
+        ".write": "auth != null && root.child('accounts/' + $key).exists() && (newData.exists() ? (!data.exists() || now >= data.child('at').val() + (data.child('n').val() < 5 ? 3000 : (data.child('n').val() < 20 ? 600000 : 3600000))) : root.child('accountDevices/' + $key + '/' + auth.uid).val() === (root.child('accounts/' + $key + '/ver').exists() ? root.child('accounts/' + $key + '/ver').val() : 0))",
+        ".validate": "newData.hasChildren(['uid', 'at', 'n', 'guess'])",
+        "uid": { ".validate": "newData.val() === auth.uid" },
+        "at": { ".read": true, ".validate": "newData.val() === now" },
+        "n": { ".read": true, ".validate": "newData.val() === (data.exists() ? data.val() + 1 : 1)" },
+        "guess": { ".validate": "newData.isString() && newData.val().length <= 8" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

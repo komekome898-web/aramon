@@ -1997,7 +1997,10 @@ const ACCOUNT_SYNC_KEYS = ['aramon_mastermons_v1','aramon_local_stats_v1','aramo
    同期すると画面の大きさが違う端末どうしで黙って上書きし合い、しかも原因が分からない
    (HUDの大きさは固定pxへの倍率なので、タブレットの配置がスマホでは画面の半分を覆う)。
    機種変のやり直しより「知らないうちに壊れる」ほうが直しにくいので、同期しない。 */
-const accountState = { loggedIn:false, name:null, key:null, pass:null, syncTimer:null };
+const accountState = { loggedIn:false, name:null, key:null, pass:null, syncTimer:null,
+  secure:false,       // 新しいルールが効いているか(firebase.js の __aramonOpenAccount が返す)
+  changingPass:false, // アカウント画面が「パスコードを変更」の表示か
+};
 
 function loadAccountCreds(){ try{ return JSON.parse(localStorage.getItem(ACCOUNT_CRED_KEY)); }catch(err){ return null; } }
 function saveAccountCreds(c){ try{ localStorage.setItem(ACCOUNT_CRED_KEY, JSON.stringify(c)); }catch(err){} }
@@ -2083,29 +2086,76 @@ function accountShowMsg(text, ok){
   el.classList.toggle('ok', !!ok);
   el.classList.remove('hidden');
 }
-document.getElementById('accountLoginBtn').addEventListener('click', ()=>{
-  document.getElementById('accountNameInput').value = accountState.name || document.getElementById('playerNameInput').value.trim();
-  document.getElementById('accountPassInput').value = '';
+/* アカウント画面の2つの顔(ログイン / パスコードの変更)の切替。
+   変更は secure(新しいルールが効いている)ときだけ出す。 */
+function accountSetMode(changing){
+  accountState.changingPass = !!changing;
+  const passEl = document.getElementById('accountPassInput');
+  const label = changing ? '新しいパスコード(4〜8桁の数字)' : 'パスコード(4〜8桁の数字)';
+  passEl.value = '';
+  passEl.placeholder = label;
+  passEl.dataset.kbTitle = label;
+  document.getElementById('accountNameInput').classList.toggle('hidden', accountState.changingPass);
+  document.getElementById('accountNote').textContent = changing
+    ? `「${accountState.name}」のパスコードを変えます。6桁以上がおすすめです。ほかの端末では、新しいパスコードでログインし直しになります。`
+    : accountState.loggedIn ? `「${accountState.name}」でログイン中です。別のアカウントに入るときは、名前とパスコードを入れてください。`
+    : ACCOUNT_NOTE_LOGIN;
+  document.getElementById('accountSubmitBtn').textContent = changing ? '変更する' : 'ログイン / 新規作成';
+  document.getElementById('accountLogoutBtn').classList.toggle('hidden', changing || !accountState.loggedIn);
+  document.getElementById('accountChangePassBtn').classList.toggle('hidden', changing || !accountState.loggedIn || !accountState.secure);
   document.getElementById('accountMsg').classList.add('hidden');
-  document.getElementById('accountLogoutBtn').classList.toggle('hidden', !accountState.loggedIn);
+}
+const ACCOUNT_NOTE_LOGIN = document.getElementById('accountNote').textContent;
+function openAccountOverlay(changing){
+  document.getElementById('accountNameInput').value = accountState.name || document.getElementById('playerNameInput').value.trim();
+  accountSetMode(changing);
   document.getElementById('accountOverlay').classList.remove('hidden');
-});
+}
+document.getElementById('accountLoginBtn').addEventListener('click', ()=> openAccountOverlay(false));
+document.getElementById('accountChangePassBtn').addEventListener('click', ()=> accountSetMode(true));
+async function accountSubmitNewPass(pass){
+  if(pass === accountState.pass){ accountShowMsg('今と同じパスコードです。別の数字にしてください'); return; }
+  accountShowMsg('変更中…', true);
+  try{
+    await window.__aramonChangeAccountPass(accountState.key, pass);
+    accountState.pass = pass;
+    saveAccountCreds({ name: accountState.name, key: accountState.key, pass });
+    accountSetMode(false);
+    accountShowMsg('パスコードを変更しました。忘れないように控えておいてください', true);
+  }catch(err){
+    accountShowMsg('変更できませんでした。電波の良いところでもう一度お試しください');
+  }
+}
+/* 以前からのパスコード(ver が無い)を使っている人へ、変更をすすめる。
+   起動のたびに1回だけ。試合中やチュートリアル中には割り込まない。 */
+let accountPassNoticeShown = false;
+function accountSuggestNewPass(acc){
+  if(accountPassNoticeShown || !accountState.secure || acc.ver) return;
+  if((game.started && !game.over) || (typeof tutorialBlocksPopups==='function' && tutorialBlocksPopups())) return;
+  accountPassNoticeShown = true;
+  showConfirmDialog({
+    text:'パスコードの守りを強くしました。安全のため、新しいパスコードに変えてください。',
+    yes:'変更する', no:'あとで', danger:false,
+    onYes:()=> openAccountOverlay(true),
+  });
+}
 document.getElementById('accountCancelBtn').addEventListener('click', ()=>{
   document.getElementById('accountOverlay').classList.add('hidden');
 });
 function accountDoLogout(){
   accountState.loggedIn = false; accountState.name = null; accountState.key = null; accountState.pass = null;
+  accountState.secure = false;
   try{ localStorage.removeItem(ACCOUNT_CRED_KEY); }catch(err){}
   document.getElementById('accountOverlay').classList.add('hidden');
   updateAccountBar();
   pushToast('ログアウトしました');
 }
-/* ログアウトは1タップで済ませない。**押し間違えると次のログインに4桁のパスコードが要る**
+/* ログアウトは1タップで済ませない。**押し間違えると次のログインにパスコードが要る**
    (忘れると戻せない)ので、必ず1枚はさむ。この端末のデータ自体は消えないこともここで伝える。 */
 document.getElementById('accountLogoutBtn').addEventListener('click', ()=>{
   const who = accountState.name ? `「${accountState.name}」` : 'このアカウント';
   showConfirmDialog({
-    text:`${who}からログアウトします。この端末のデータはそのまま残りますが、次に入るときは4桁のパスコードが必要です。`,
+    text:`${who}からログアウトします。この端末のデータはそのまま残りますが、次に入るときはパスコードが必要です。`,
     yes:'ログアウト', no:'やめる',
     onYes:accountDoLogout,
   });
@@ -2125,7 +2175,8 @@ function localProgressSummary(){
 }
 /* 既存アカウントへのログイン本体。applyAccountData が ACCOUNT_SYNC_KEYS を丸ごと
    置き換えるので、**呼ぶ前に確認を取る**(呼び出し側の accountSubmitBtn を参照)。 */
-function accountFinishLogin(acc, key, pass){
+function accountFinishLogin(acc, key, pass, secure){
+  accountState.secure = !!secure;
   accountState.loggedIn = true; accountState.name = acc.name; accountState.key = key; accountState.pass = pass;
   saveAccountCreds({ name: acc.name, key, pass });
   applyAccountData(acc.data);
@@ -2138,26 +2189,34 @@ function accountFinishLogin(acc, key, pass){
   if(typeof tutorialOnAccount==='function') tutorialOnAccount('login');
   promoOryouResetIfNeeded(acc.name);
   maybeShowLoginPromos();
+  accountSuggestNewPass(acc);
 }
 document.getElementById('accountSubmitBtn').addEventListener('click', async ()=>{
   const name = document.getElementById('accountNameInput').value.trim();
   const pass = document.getElementById('accountPassInput').value.trim();
-  if(!name){ accountShowMsg('プレイヤー名を入力してください'); return; }
-  if(!/^\d{4}$/.test(pass)){ accountShowMsg('パスコードは4桁の数字で入力してください'); return; }
-  if(!window.__aramonGetAccount){ accountShowMsg('通信の準備中です。少し待ってからもう一度お試しください'); return; }
+  if(!accountState.changingPass && !name){ accountShowMsg('プレイヤー名を入力してください'); return; }
+  if(!/^\d{4,8}$/.test(pass)){ accountShowMsg('パスコードは4〜8桁の数字で入力してください'); return; }
+  if(!window.__aramonOpenAccount){ accountShowMsg('通信の準備中です。少し待ってからもう一度お試しください'); return; }
+  if(accountState.changingPass){ await accountSubmitNewPass(pass); return; }
   const key = window.__aramonAccountKey(name);
   accountShowMsg('確認中…', true);
   try{
-    const acc = await window.__aramonGetAccount(key);
-    if(!acc){
+    const res = await window.__aramonOpenAccount(key, pass);
+    const acc = res.acc;
+    if(res.status==='wait'){
+      const min = Math.ceil(res.waitMs/60000);
+      accountShowMsg(res.waitMs<=5000 ? '少し待ってからもう一度お試しください'
+        : `パスコードの間違いが続いたため、このアカウントは一時的にログインできません。約${min}分後にもう一度お試しください`);
+    } else if(res.status==='none'){
       // 新規作成: 現在のローカルデータをサーバーに保存
       // 名前入力欄もアカウント名に合わせておく(ランキング表示名と一致させる)
       document.getElementById('playerNameInput').value = name;
       try{ localStorage.setItem('aramon_player_name_v1', name); }catch(err){}
-      await window.__aramonSetAccount(key, {
+      const made = await window.__aramonCreateAccount(key, {
         name, pass, createdAt: Date.now(), updatedAt: Date.now(), data: collectAccountData(),
       });
       accountState.loggedIn = true; accountState.name = name; accountState.key = key; accountState.pass = pass;
+      accountState.secure = !!(made && made.secure);
       saveAccountCreds({ name, key, pass });
       updateAccountBar();
       accountShowMsg('アカウントを作成しました！今後は自動でログインします', true);
@@ -2165,7 +2224,7 @@ document.getElementById('accountSubmitBtn').addEventListener('click', async ()=>
       if(typeof tutorialOnAccount==='function') tutorialOnAccount('create');
       promoOryouResetIfNeeded(name);
       maybeShowLoginPromos();
-    } else if(String(acc.pass) === pass){
+    } else if(res.status==='ok'){
       /* ログイン: サーバーのデータを取り込む(=この端末のデータは全部置き換わる)。
          **黙って上書きしない。** ゲストで遊んだ端末から家族のアカウントに入っただけで
          マスモン・通貨・スキンが消えるので、消える中身を数字で見せて必ず確認する。 */
@@ -2175,12 +2234,12 @@ document.getElementById('accountSubmitBtn').addEventListener('click', async ()=>
         showConfirmDialog({
           text:`この端末のデータ(${local})は消えて、「${acc.name}」の内容に置き換わります。ログインしますか？`,
           yes:'ログインする', no:'やめる',
-          onYes:()=>{ accountFinishLogin(acc, key, pass); },
+          onYes:()=>{ accountFinishLogin(acc, key, pass, res.secure); },
           onNo:()=>{ accountShowMsg('ログインをやめました。この端末のデータはそのままです'); },
         });
         return;
       }
-      accountFinishLogin(acc, key, pass);
+      accountFinishLogin(acc, key, pass, res.secure);
     } else {
       // 名前の重複検知: 別人のアカウントが存在する
       accountShowMsg('この名前は既に使われています。別の名前に変えるか、心当たりがあれば正しいパスコードを入力してください');
@@ -2202,13 +2261,18 @@ document.getElementById('accountSubmitBtn').addEventListener('click', async ()=>
   updateAccountBar();
   let tries = 0;
   const attempt = async ()=>{
-    if(!window.__aramonGetAccount){
+    if(!window.__aramonOpenAccount){
       if(++tries < 240) setTimeout(attempt, 500); // 最大約2分リトライ
       return;
     }
     try{
-      const acc = await window.__aramonGetAccount(creds.key);
-      if(acc && String(acc.pass) === String(creds.pass)){
+      const res = await window.__aramonOpenAccount(creds.key, creds.pass);
+      if(accountState.key !== creds.key) return;   // 待っている間にログアウト/別アカウントへ入った
+      // ほかの端末の照合と重なっただけなら、少し待ってやり直す
+      if(res.status==='wait' && res.waitMs<=5000 && ++tries<240){ setTimeout(attempt, res.waitMs+500); return; }
+      const acc = res.acc;
+      if(res.status==='ok'){
+        accountState.secure = res.secure;
         accountState.name = acc.name;
         const localTs = +(localStorage.getItem(ACCOUNT_LOCAL_TS_KEY)||0);
         if((acc.updatedAt||0) >= localTs){
@@ -2220,12 +2284,14 @@ document.getElementById('accountSubmitBtn').addEventListener('click', async ()=>
         updateAccountBar();
         promoOryouResetIfNeeded(acc.name);
         maybeShowLoginPromos();   // 記念ダイヤの付与と告知(未読のものだけ・1回に1枚)
-      } else if(acc && String(acc.pass) !== String(creds.pass)){
+        accountSuggestNewPass(acc);
+      } else if(res.status==='wrong'){
         // パスコードが変更された等でサーバーと不一致→ログイン解除
         accountState.loggedIn = false; accountState.key = null; accountState.pass = null;
         updateAccountBar();
+        pushToast('パスコードが変わりました。もう一度ログインしてください');
       }
-      // acc が取得できなかった(通信失敗・一時的にnull)場合は、端末の認証情報を信じてログイン状態を維持
+      // acc が取得できなかった(通信失敗・一時的にnull・照合の待ち時間中)場合は、端末の認証情報を信じてログイン状態を維持
     }catch(err){}
   };
   attempt();
