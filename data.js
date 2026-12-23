@@ -400,6 +400,7 @@ const WALK_ANIM = {
     ssr: [
       { skinId:'zod_ssr', front:_loadWalk('zod_ssr_walk_f'), back:_loadWalk('zod_ssr_walk_b') }, /*@zod_ssr*/
       { skinId:'metag_ssr', front:_loadWalk('metag_ssr_walk_f'), back:_loadWalk('metag_ssr_walk_b') }, /*@metag_ssr*/
+      { skinId:'glacies_ssr', front:_loadWalk('glacies_ssr_walk_f'), back:_loadWalk('glacies_ssr_walk_b') }, /*@glacies_ssr*/
     ],
   },
   leaf: {
@@ -412,6 +413,7 @@ const WALK_ANIM = {
     base: { front:_loadWalk('rock_walk_f'), back:_loadWalk('rock_walk_b') },              // ゴーレム(色スキン対応)
     ssr: [
       { skinId:'rock_ssr', front:_loadWalk('rock_ssr_walk_f'), back:_loadWalk('rock_ssr_walk_b') }, /*@rock_ssr*/
+      { skinId:'kintsugi_ssr', front:_loadWalk('kintsugi_ssr_walk_f'), back:_loadWalk('kintsugi_ssr_walk_b') }, /*@kintsugi_ssr*/
     ],
   },
   illumine: {
@@ -928,6 +930,8 @@ const SSR_SKIN_AURA = {
   joker_ssr:      'white', /*@joker_ssr*/
   warm_ssr:       'red', /*@warm_ssr*/
   ganon_ssr:      'black', /*@ganon_ssr*/
+  glacies_ssr:    'white', /*@glacies_ssr*/
+  kintsugi_ssr:   'yellow', /*@kintsugi_ssr*/
   // <<AUTO:SSR_SKIN_AURA>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
 // スキンなし時のモンスターのデフォルトオーラ(体色由来)
@@ -1201,6 +1205,8 @@ const SSR_SKIN_TIER3 = {
                 style:'ganonHellfireBlast' },
     selfSlowSec:0.5,
   } }, /*@ganon_ssr*/
+  glacies_ssr:    { name:'白銀のニヴルヘイム', dmgMult:1.15 }, /*@glacies_ssr*/
+  kintsugi_ssr:   { name:'黎明の金嵐', dmgMult:1.15 }, /*@kintsugi_ssr*/
   // <<AUTO:SSR_SKIN_TIER3>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
 // スキン装備時の技を「専用技」に解決する(名前と、moveがあれば数値も上書き)。
@@ -1354,10 +1360,15 @@ function ssrTier3DmgMult(move, attacker){
 // open は押したときに開く画面('gacha' / 'season' / 'shop' / 'raid')。
 // 【自動更新】tools/studio_web.html のSSRスキン追加(<<AUTO:LOBBY_BANNERS>>)が新しい1件を
 // 先頭へ足し、5件を超えたら末尾を落とす。手動で増やすときもこの形式に合わせること。
+// from / to(任意・'YYYY-MM-DD')を書くとその期間だけ出る。**期間のある催しには必ず書く**
+// (書かないと、終わったレイドの札がロビーに残り続ける)。画面側は lobbyBannersNow() を読む。
 const LOBBY_BANNERS = [
   // 先頭が起動直後に表示される(lobbyBannerIdx=0 から始まる)。新しい順。
   // レイド第3回「あるるかん討伐」の告知(2026-09-04)。5件超のため末尾のバジリスエゾーを落とした
-  { rar:'SSR', name:'あるるかん討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid' },
+  { rar:'SSR', name:'あるるかん討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid', from:'2026-09-04', to:'2026-09-17' },
+  { rar:'SSR', name:'氷獄竜グラキエス討伐', tag:'レイド', img:'images/raid_glacies.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2026-12-26', to:'2027-01-08' },
+  { rar:'SSR', name:'金継ぎの巨神', tag:'シーズン3', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2026-12-26', to:'2027-01-31' }, /*@kintsugi_ssr*/
+  { rar:'SSR', name:'怨霊ガノン鳥', tag:'ガチャに登場', img:'monsters/ganon_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2026-12-26', to:'2027-01-31' }, /*@ganon_ssr*/
   { rar:'SSR', name:'西野ピかさ', tag:'新登場・ガチャ', img:'monsters/tsukasa_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@tsukasa_ssr*/
   { rar:'SSR', name:'秦の怪鳥', tag:'新登場・ガチャ', img:'monsters/oki_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@oki_ssr*/
   { rar:'SSR', name:'メカビオギドラ', tag:'新登場・ガチャ', img:'monsters/leaf_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@leaf_ssr*/
@@ -1365,6 +1376,12 @@ const LOBBY_BANNERS = [
   // <<AUTO:LOBBY_BANNERS>> ここから下へ tools/studio_web.html が新しいSSRの行を先頭挿入する(5件超は末尾を削除)
 ];
 const LOBBY_BANNER_MS = 3000;
+const LOBBY_BANNER_MAX = 5;
+function lobbyBannersNow(){
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return LOBBY_BANNERS.filter(b=> (!b.from || b.from <= today) && (!b.to || today <= b.to)).slice(0, LOBBY_BANNER_MAX);
+}
 
 /* Xへのシェア。**URLとタグはここだけに書く**(文面を作る場所が増えても二重に持たない)。
    Xは本文をURL=23・日本語=2・ASCII=1で数えて上限280。 */
@@ -1387,6 +1404,14 @@ const CHANGELOG_TAGS = [
 ];
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
+  { date:'2026-12-23', items:[
+    { t:'🎉 シーズン3を12/26に始めます(〜1/31)。始まるとシーズンパスのSPと段位RPがリセットされるので、シーズン2の報酬は12/25までに受け取ってください', g:['feature','general'] },
+    { t:'✨ シーズン3パスの最終報酬はSSRスキン「金継ぎの巨神」です。黒曜石の体に金が流れるゴーレムで、25段目まで進めると受け取れます', g:['feature','monster'] },
+    { t:'✨ シーズン2の最終報酬だったSSRスキン「怨霊ガノン鳥」は、12/26からガチャとSSRカタログでも手に入るようになります', g:['feature','monster'] },
+    { t:'🐉 レイド第4回「氷獄竜グラキエス討伐」を12/26〜1/8に開催します。舞台は極光の氷獄、技は6つすべて新しくなります。全員の与ダメージ累計が600万に届くと、SSR「氷獄竜グラキエス」がもらえます', g:['feature','multi'] },
+    { t:'🎰 レイド第4回のレイドガチャは「翼の覇者」ピックアップです。怨霊ガノン鳥(与ダメージ1.5倍)、メタルグレイモンとフェニックス(1.3倍)が特効になります', g:['feature','monster'] },
+    { t:'✨ 前回のレイド限定だったSSRスキン「電王ライナー」が、通常のガチャとSSRカタログで手に入るようになりました', g:['feature','monster'] },
+  ]},
   { date:'2026-09-25', items:[
     { t:'⚡ 探検モードで、野生モンスターの群れやボスと戦っているときの動作を軽くしました。あわせて、丘の向こうの敵が透けて見える・見えているはずの敵が映らないことがある不具合を直しました', g:['fix','solo'] },
   ]},
@@ -2930,6 +2955,14 @@ const REAL3D_THEMES = {
     low:0xa8bccd, high:0xeef5ff, steep:0x6f8195, gravel:0xbccadb, scrub:0x9ab0c4,
     ridgeRock:0x7c8b9d, ridgeFoot:0xb7c6d6, ridgeSnow:0xffffff, snowLine:0.28,
   },
+  /* レイド第4回「極光の氷獄」。雪原と同じ地面を、極光の夜の色にする。
+     空は暗く、地平は青緑。白銀のボスが背景に溶けないよう雪も青く沈めてある */
+  aurora: {
+    tex:'snow', bump:0.20,
+    skyTop:0x0b1640, skyBot:0x3f9f9c, haze:0x5d93a8,
+    low:0x58769c, high:0xa9c6e2, steep:0x3a4a6c, gravel:0x6f8bb0, scrub:0x5f82a8,
+    ridgeRock:0x34466a, ridgeFoot:0x5a7a9c, ridgeSnow:0xcfe6f6, snowLine:0.28,
+  },
   palepale: {
     tex:'jungle', bump:0.30,
     /* 密林。**空まで緑にしない。** 前は空・霞・地面・草が全部同じ緑で、
@@ -3678,8 +3711,9 @@ const RAID_PREVIEW = false;
 const RAID_PREVIEW_ACCOUNTS = ['おりょう', 'さびょう'];
 const RAID_ACTIVE = true;                 // レイド機能そのものの有効/無効
 /* レイド最終報酬(参加者全員へ配布)のスキン。**版の報酬表から参照するのでここで先に定義する。**
+   **指すのは一番新しい版のもの。** 終わった版の報酬表には、切り替えるときにidを直に書いて固定する。
    (モンスター作成スタジオはこの行を行頭一致で書き換えるので、位置が変わっても差し支えない) */
-const RAID_CLEAR_SKIN = 'joker_ssr';
+const RAID_CLEAR_SKIN = 'glacies_ssr';
 
 /* 日付で「版」を選ぶ共通関数(シーズン・レイド共通、1か所。編集はここだけでよい)。
    端末のローカル日付(YYYY-MM-DD)を作り、startDate<=today の版のうち startDate が
@@ -3735,7 +3769,7 @@ const RAID_EDITIONS = {
       { at: 500000, gold:5000, dia:60, item:'moveTicket', n:3 },
       // レイドでしか手に入らない基礎値アイテム(生命の果実・加速剤)を目玉にする
       { at:1200000, gold:8000, dia:100, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
-      { at:2500000, gold:12000, dia:150, skin:RAID_CLEAR_SKIN },   // 討伐達成: 全員に限定SSR
+      { at:2500000, gold:12000, dia:150, skin:'zod_ssr' },   // 討伐達成: 全員に限定SSR
     ],
     personalTiers: [
       { at:   4000, gold:500,  dia:5 },
@@ -3772,7 +3806,7 @@ const RAID_EDITIONS = {
       { at:  800000, gold:3000, dia:40, item:'freeTrainTicket', n:3 },
       { at: 2000000, gold:5000, dia:60, item:'moveTicket', n:3 },
       { at: 4800000, gold:8000, dia:100, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
-      { at:10000000, gold:15000, dia:200, skin:RAID_CLEAR_SKIN },   // 討伐達成: 全員に限定SSR
+      { at:10000000, gold:15000, dia:200, skin:'joker_ssr' },   // 討伐達成: 全員に限定SSR
     ],
     personalTiers: [
       { at:   8000, gold:500,  dia:5 },
@@ -3818,6 +3852,58 @@ const RAID_EDITIONS = {
     // 見た目はSSRスキン「あるるかん」のまま素体は据え置き(=fire)で問題ない。
     boss: { element:'fire', skinId:'joker_ssr', name:'あるるかん', lead:'ジョーカー<b>あるるかん</b>が雪山に現れた。' },
   },
+  /* 第4回「氷獄竜グラキエス討伐」(2026-12-26〜2027-01-08、年末年始の2週間)。
+     ・3か月ぶりの開催なので、全体最終段は第3回(1000万)より低い600万。
+       1日あたり約43万 = 1回8万なら約5〜6回/日で、終盤に届く。
+     ・個人最終段480,000 ÷ 1回の上限(3人で約84,000)≒6回。毎日遊べなくても届く量にしてある。
+     ・技の威力は第3回より控えめ(最大160→138)。1.0秒の拘束は氷柱だけに付ける。 */
+  r4: {
+    label: '第4回',
+    startDate: '2026-12-26',
+    durationDays: 14,
+    baseHp: 40000,
+    keyImg: 'images/raid_glacies.jpg',
+    totalTiers: [
+      { at:  120000, gold:1500, dia:20 },
+      { at:  500000, gold:3000, dia:40, item:'freeTrainTicket', n:3 },
+      { at: 1200000, gold:5000, dia:60, item:'moveTicket', n:3 },
+      { at: 3000000, gold:8000, dia:100, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 6000000, gold:15000, dia:200, skin:RAID_CLEAR_SKIN },   // 討伐達成: 全員に限定SSR
+    ],
+    personalTiers: [
+      { at:   8000, gold:500,  dia:5 },
+      { at:  32000, gold:1200, dia:10, item:'freeTrainTicket', n:1 },
+      { at:  90000, gold:2500, dia:20, item:'moveTicket', n:1 },
+      { at: 210000, gold:4000, dia:35, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 480000, gold:8000, dia:80, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+    ],
+    repeatPersonal: { step:  200000, gold:1000, dia:30, item:'freeTrainTicket', n:1 },
+    repeatTotal:    { step: 1500000, gold:5000, dia:70, item:'freeTrainTicket', n:5 },
+    exclusiveSkins: [],        // この回だけのレイド限定スキンは無い(電王ライナーは通常ガチャへ解放)
+    // レイドガチャのピックアップ(版ごと。開催日に自動で切り替わる)
+    gacha: { ids:['ganon_ssr','metag_ssr','phoenix_ssr'], label:'翼の覇者', promoImg:'images/promo_raid_r4.jpg' },
+    bossMoves: [
+      { key:'blizzard', tier:1, name:'白魔の吐息',   shape:'fan',    range:1950, fanAngleDeg:70, dmg:70, telegraph:1.30, color:'#9fe8ff',
+        warn:'⚠ 白魔の吐息 — 正面から離れろ！' },
+      { key:'tail',     tier:1, name:'霜刃の尾',     shape:'circle', range:950,  dmg:62, telegraph:1.10, color:'#c8f4ff', selfCentered:true,
+        warn:'⚠ 霜刃の尾 — 竜から離れろ！' },
+      { key:'icicle',   tier:2, name:'氷柱落とし',   shape:'meteor', range:500,  dmg:82, telegraph:1.50, color:'#6fd0ff', count:4, bind:{ freezeSec:1.0 },
+        warn:'⚠ 氷柱落とし — 足元の輪から逃げろ！凍りつくぞ！' },
+      { key:'aurora',   tier:2, name:'極光の一閃',   shape:'fan',    range:2500, fanAngleDeg:26, dmg:92, telegraph:1.35, color:'#5ff0c8',
+        warn:'⚠ 極光の一閃 — 横へ跳べ！' },
+      { key:'zero',     tier:3, name:'絶対零度',     shape:'circle', range:2100, dmg:116, telegraph:2.10, color:'#7aa8ff', selfCentered:true,
+        warn:'☠ 絶対零度 — 全力で外周へ！' },
+      { key:'niflheim', tier:3, name:'白銀のニヴルヘイム', shape:'fan', range:2900, fanAngleDeg:160, dmg:138, telegraph:2.10, color:'#b48cff',
+        warn:'☠ 白銀のニヴルヘイム — 竜の背後へ回り込め！' },
+    ],
+    map: {
+      label:'極光の氷獄', real3dTerrain:'drift', real3dTheme:'aurora',
+      mountainStyle:'snow', groundColor:'#8fa9c6',
+      previewIcon:'❄️', previewColors:['#1b3a6b','#7fe0d0'],
+      desc:'極光の下、氷獄竜が待ち構える円形の闘技場。逃げ場は狭い。',
+    },
+    boss: { element:'fire', skinId:'glacies_ssr', name:'氷獄竜グラキエス', lead:'極光の夜、<b>氷獄竜グラキエス</b>が目を覚ました。' },
+  },
 };
 // 版は日付で自動選択(開催前後で自動的に切り替わる)。手で固定したいときはここへ id の文字列を書く
 const RAID_EDITION = editionByDate(RAID_EDITIONS, 'r1');
@@ -3831,6 +3917,14 @@ const RAID_LATEST_EDITION = latestEditionId(RAID_EDITIONS, 'r1');
 // 「今のレイド限定」のSSRスキンID一覧(=最新の版のexclusiveSkinsだけ)
 function raidExclusiveSkinIds(){
   return (RAID_EDITIONS[RAID_LATEST_EDITION] || {}).exclusiveSkins || [];
+}
+
+/* まだ始まっていない次の版(無ければ null)。「次回は12/26開幕」の案内と、版切れの検査が読む */
+function nextEditionOf(editions){
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return Object.keys(editions).map(id=>editions[id]).filter(e=>e.startDate > today)
+    .sort((a,b)=> a.startDate < b.startDate ? -1 : 1)[0] || null;
 }
 
 const RAID_START_DATE = RAID_ED.startDate;
@@ -3969,6 +4063,9 @@ const RAID_EFFECT_SKINS = {
   // レイド第3回ピックアップの残り2体。電王ライナー(1.5/0.75)より弱い特効にしてある
   metag_ssr:      { dmgDealt:1.3, dmgTaken:0.85, name:'メタルグレイモン' },
   leaf_ssr:       { dmgDealt:1.3, dmgTaken:0.85, name:'メカビオギドラ' },
+  // レイド第4回ピックアップ。メタルグレイモンは上の行をそのまま使う
+  ganon_ssr:      { dmgDealt:1.5, dmgTaken:0.75, name:'怨霊ガノン鳥' }, /*@ganon_ssr*/
+  phoenix_ssr:    { dmgDealt:1.3, dmgTaken:0.85, name:'フェニックス' },
   // <<AUTO:RAID_EFFECT_SKINS>> ここから上へ tools/studio_web.html がレイド特効スキンの行を追記する
 };
 function raidSkinBonus(skinId){ return (skinId && RAID_EFFECT_SKINS[skinId]) || null; }
@@ -3976,10 +4073,12 @@ function raidSkinBonus(skinId){ return (skinId && RAID_EFFECT_SKINS[skinId]) || 
    (スキンガチャの GACHA_PICKUP_SSR_IDS と同じ形。2026-09-04導入)。
    ピックアップ全体でSSR枠の1%を等分し、残りは他SSRで等分する(pickRaidGachaSsrSkinId)。 */
 const RAID_GACHA_PICKUP_IDS = ['warm_ssr', 'metag_ssr', 'leaf_ssr']; /*@raidpickup*/
+// 版が gacha を持てばそちらが勝つ(開催日に自動で切り替わる)。上の行と下の既定値は持たない版だけが使う
+if(RAID_ED.gacha) RAID_GACHA_PICKUP_IDS.splice(0, RAID_GACHA_PICKUP_IDS.length, ...RAID_ED.gacha.ids);
 // PICK UPの札に出す文字。null なら1体目のスキン名をそのまま出す(GACHA_PICKUP_LABELと同じ扱い)
-const RAID_GACHA_PICKUP_LABEL = '機械モンスター';
+const RAID_GACHA_PICKUP_LABEL = RAID_ED.gacha ? RAID_ED.gacha.label : '機械モンスター';
 // ガチャ画面・記念ポップアップに出す告知画像。null なら1体目のスキンのpromoImgを使う
-const RAID_GACHA_PROMO_IMG = 'images/promo_raid_s2.jpg';
+const RAID_GACHA_PROMO_IMG = RAID_ED.gacha ? RAID_ED.gacha.promoImg : 'images/promo_raid_s2.jpg';
 function isRaidGachaPickup(id){ return RAID_GACHA_PICKUP_IDS.indexOf(id) >= 0; }
 // ※ RAID_CLEAR_SKIN は版の報酬表から参照するため、このファイルの前の方で定義してある
 
@@ -4663,9 +4762,8 @@ function expeditionTimeLabel(sec){
       mutators(曜日ごとの変則ルール) / rewards(25段のシーズンパス報酬) /
       prevFinalSkin(★前の版の rewards 最終段が指していたスキンid。ここに書いておけば
       切替時に「どのスキンをガチャへ解放するか」を探さずに済む)
-   2. 前の版の prevFinalSkin が指す SSR_SKINS のエントリから seasonExclusive:true を外し、
-      ガチャ・SSRカタログへ解放する(2026-08-12、ラガモッチーで実施した対応と同じ)。
-      次回(s2→s3)はs2の最終報酬「怨霊ガノン鳥」(ganon_ssr)が対象になる
+   2. 前の版の最終報酬の解放は**自動**(seasonExclusiveNow)。次の版が始まった日に、
+      ガチャ・SSRカタログへ出る。SSR_SKINS の seasonExclusive:true は外さなくてよい
    3. LOBBY_BANNERS を見直す(解放したスキンを「新登場・ガチャ」枠へ足すか検討)
    4. SEASON_EDITION は editionByDate() で日付から自動選択される(startDate<=today の
       最新の版が選ばれる)。手で固定したいときだけ呼び出し側を id の文字列に書き換える。
@@ -4719,9 +4817,29 @@ const SEASON_EDITIONS = {
     // 前シーズン(s1)の最終報酬。2026-09-04にseasonExclusiveを外してガチャ・SSRカタログへ解放済み
     prevFinalSkin:'aqua_ssr',
   },
+  s3: {
+    id:'s3',
+    label:'シーズン3',
+    startDate:'2026-12-26',   // レイド第4回と同時開幕
+    endDate:'2027-01-31',
+    mutators: WEEKDAY_MUTATORS,
+    rewards: [...SEASON_REWARDS_BASE24, { skin:'kintsugi_ssr' }],
+    prevFinalSkin:'ganon_ssr',   // s3 が始まると自動でガチャ・カタログへ解放される(seasonExclusiveNow)
+  },
 };
 // 版は日付で自動選択(開催前後で自動的に切り替わる)。手で固定したいときはここへ id の文字列を書く
 const SEASON_EDITION = editionByDate(SEASON_EDITIONS, 's1');
+
+/* シーズン限定のスキンか。印(seasonExclusive)があっても、終わったシーズンの最終報酬なら限定ではない。
+   **入手経路はここを通す**(印を直接読むと、開始日より前に解放されたり解放し忘れたりする) */
+function seasonExclusiveNow(skinId){
+  if(!(SSR_SKINS[skinId] && SSR_SKINS[skinId].seasonExclusive)) return false;
+  const now = SEASON_EDITIONS[SEASON_EDITION].startDate;
+  return !Object.keys(SEASON_EDITIONS).some(id=>{
+    const e = SEASON_EDITIONS[id];
+    return e.startDate < now && (e.rewards[e.rewards.length-1]||{}).skin === skinId;
+  });
+}
 
 // 版は読み込み時の日付で凍結される。開きっぱなしの端末が日付を跨いだかを見る(下のリロード判定で使う)
 function editionsChangedSinceLoad(){
@@ -5290,6 +5408,10 @@ const SSR_SKINS = {
   joker_ssr:      { element:'joker', name:'あるるかん', iconImg:'joker_ssr', playerImg:'joker_player_ssr', raidClearOnly:true }, /*@joker_ssr*/
   warm_ssr:       { element:'warm', name:'電王ライナー', iconImg:'warm_ssr', playerImg:'warm_player_ssr' }, /*@warm_ssr*/ // レイドガチャ・SSRレイドカタログ限定かどうかは RAID_EDITIONS[版].exclusiveSkins で決まる(r3=最新の版に指定済み)
   ganon_ssr:      { element:'phoenix', name:'怨霊ガノン鳥', iconImg:'ganon_ssr', playerImg:'ganon_player_ssr', seasonExclusive:true }, /*@ganon_ssr*/
+  // 氷獄竜グラキエス: レイド第4回のボス=討伐報酬。どのガチャ・どのカタログにも出さない
+  glacies_ssr:    { element:'fire', name:'氷獄竜グラキエス', iconImg:'glacies_ssr', playerImg:'glacies_player_ssr', raidClearOnly:true }, /*@glacies_ssr*/
+  // 金継ぎの巨神: シーズン3の最終報酬
+  kintsugi_ssr:   { element:'rock', name:'金継ぎの巨神', iconImg:'kintsugi_ssr', playerImg:'kintsugi_player_ssr', seasonExclusive:true }, /*@kintsugi_ssr*/
   // <<AUTO:SSR_SKINS>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
 
@@ -5541,14 +5663,14 @@ function gachaSsrSkinIds(){
   const raidOnly = raidExclusiveSkinIds();
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !s.seasonExclusive && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
+    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
   });
 }
 // レイドガチャ・レイドSSRスキンカタログに出るSSR(シーズンパス報酬と討伐報酬だけを除く)
 function raidGachaSsrSkinIds(){
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !s.seasonExclusive && !s.raidClearOnly && !s.awakenOf;
+    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf;
   });
 }
 /* 覚醒スキンの対応表。**SSR_SKINS の awakenOf から自動で作る**ので、
