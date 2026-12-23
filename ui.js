@@ -688,12 +688,18 @@ document.addEventListener('click', (e)=>{
     ['headerHelpBtn','helpOverlay','closeHelpBtn'],
     ['lobbyMonsterStage','monsterPickOverlay','closeMonsterPickBtn'],
     ['openMapPickBtn','mapPickOverlay','closeMapPickBtn'],
+    [null,'mapPickOverlay','mapPickOkBtn'],
     ['openModePickBtn','modePickOverlay','closeModePickBtn'],
+    [null,'modePickOverlay','modePickOkBtn'],
   ];
   pairs.forEach(([openId, ovId, closeId])=>{
-    document.getElementById(openId).addEventListener('click', ()=> lobbyOpenOverlay(ovId));
+    if(openId) document.getElementById(openId).addEventListener('click', ()=> lobbyOpenOverlay(ovId));
     document.getElementById(closeId).addEventListener('click', ()=> lobbyCloseOverlay(ovId));
   });
+  document.getElementById('headerSettingsBtn').addEventListener('click', ()=> setSettingsTab(settingsTab));
+  document.querySelectorAll('.set-nav button').forEach(b=> b.addEventListener('click', ()=> setSettingsTab(b.dataset.set)));
+  document.getElementById('setHelpBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('settingsOverlay'); lobbyOpenOverlay('helpOverlay'); });
+  document.getElementById('setTutorialBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('settingsOverlay'); document.getElementById('openHelpFromLobbyBtn').click(); });
   /* ロビーの「🔰 はじめて」→ **チュートリアルの説明をもう一度**(C-4)。
      以前は ❓ヘルプ(headerHelpBtn)と同じ #helpOverlay を開くだけで、
      アイコンと名前が違うだけの同じ画面が2つある状態だった。
@@ -708,13 +714,10 @@ document.addEventListener('click', (e)=>{
     lobbyCloseOverlay('helpOverlay');
     openHowToPlayScreen();
   });
-  // ⚙️設定 →「🎚️ 視点設定」。射撃訓練場の rangeLookBtn と**同じ openLookSettings を呼ぶだけ**で、
-  // オーバーレイもスライダーも1つのまま(感度の正が2か所に分かれない)。
-  document.getElementById('lookSettingsBtn').addEventListener('click', ()=> openLookSettings());
   // 🐾 マスモン(ロビーから育成へ直行。0体のときの案内は openMastermonScreen が出す)
   document.getElementById('openMastermonBtn').addEventListener('click', ()=> openMastermonScreen(false));
   // 設定・マイページの中のボタンは、押したらそのオーバーレイを閉じてから目的の画面を開く
-  ['howToPlayBtn','openHudCustomizeBtn','lookSettingsBtn','audioSettingsBtn','adminEntryBtn'].forEach(id=>{
+  ['howToPlayBtn','openHudCustomizeBtn','adminEntryBtn'].forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.addEventListener('click', ()=> lobbyCloseOverlay('settingsOverlay'));
   });
@@ -756,6 +759,8 @@ let lobbyCapacity = 3;
    マップを足したら tools/real3d_shot.mjs で撮った絵を同じ名前で置く。無ければ絵なしの面になる。 */
 function mapThumbUrl(key){ return `url("images/map_${key || 'random'}.jpg")`; }
 function modeThumbUrl(mode){ return `url("images/mode_${mode}.jpg")`; }
+// 画面いっぱいに出す大きいほうの絵(選んでいる1枚だけ読む)
+function pickArtLarge(thumbUrl){ return thumbUrl.replace('.jpg', '_l.jpg'); }
 // リザルトの背景: 戦ったマップの景色(リアル版も同じ絵)。レイドは専用の絵
 function applyResultScenery(){
   const scr = document.getElementById('resultScreen');
@@ -1288,12 +1293,6 @@ function refreshLobby(){
   updateLobbyPickLabels();
   updateLobbyBgmLabel();
   renderLobbyMonster();
-  /* 斜め後ろのチームメンバーも主役と同じ流れで描き直す(2026-08-20)。
-     computeLobbyTeammates() が「チーム戦の部屋にいなければ空」を返すので、
-     **試合が終わってロビーへ戻ったときや他の画面から戻ったときは自動的に消える。**
-     以前は参加者が変わったとき(renderLobbyPlayerList)しか呼んでおらず、
-     試合後に直前の味方が出たまま残っていた。 */
-  renderLobbyTeammates();
   startLobbyBannerLoop();
   startLobbyRoomPoll();
   refreshGhosts();   // 他の人が育てたマスモン(ソロの敵に混ぜる)を間隔を空けて取り直す
@@ -1548,6 +1547,7 @@ const LOOK_SLIDERS = [
   { key:'sensY',  slider:'sensYSlider', val:'sensYVal', minus:'sensYMinus', plus:'sensYPlus', scale:10000, step:2 },
 ];
 function syncLookSliders(){
+  syncLookPreview();
   for(const s of LOOK_SLIDERS){
     const v = Math.round(lookSettings[s.key]*s.scale);
     document.getElementById(s.slider).value = v;
@@ -1593,26 +1593,27 @@ document.getElementById('lookResetBtn').addEventListener('click', ()=>{
   applyLookSettings(); syncLookSliders(); syncLookToggles(); saveLookSettings();
   pushToast('視点設定を初期値に戻しました');
 });
-function openLookSettings(){
-  syncLookSliders();
-  syncLookToggles();
-  document.getElementById('lookSettingsOverlay').classList.remove('hidden');
+/* 設定画面。中身の切り替えはここ1か所。訓練場から開いたときは、試合を抜ける物(操作の配置・その他)を出さない */
+let settingsTab = 'audio';
+function setSettingsTab(tab){
+  settingsTab = tab;
+  document.querySelectorAll('.set-nav button').forEach(b=>{ b.classList.toggle('active', b.dataset.set===tab); b.setAttribute('aria-selected', b.dataset.set===tab); });
+  document.querySelectorAll('.set-pane').forEach(p=> p.classList.toggle('hidden', p.dataset.set!==tab));
+  document.getElementById('settingsOverlay').classList.toggle('is-in-range', !!game.trainingRange);
+  if(tab==='audio'){ syncAudioSliders(); syncMuteToggle(); }
+  else if(tab==='look'){ syncLookSliders(); syncLookToggles(); }
+  else if(tab==='control') syncNetHudToggle();
 }
-document.getElementById('closeLookSettingsBtn').addEventListener('click', ()=>{
-  document.getElementById('lookSettingsOverlay').classList.add('hidden');
-  saveLookSettings();
-});
+function openLookSettings(){
+  setSettingsTab('look');
+  lobbyOpenOverlay('settingsOverlay');
+}
+// 視野角の見本。試合のカメラと同じ比(tan)で景色を寄せたり引いたりする
+function syncLookPreview(){
+  const el = document.querySelector('#lookPreview > i');
+  if(el) el.style.transform = `scale(${(Math.tan(LOOK_LIMITS.fovDeg[1]*Math.PI/360)/Math.tan(lookSettings.fovDeg*Math.PI/360)).toFixed(3)})`;
+}
 loadLookSettings();
-
-document.getElementById('audioSettingsBtn').addEventListener('click', ()=>{
-  syncAudioSliders();
-  syncMuteToggle();
-  document.getElementById('audioSettingsOverlay').classList.remove('hidden');
-});
-document.getElementById('closeAudioSettingsBtn').addEventListener('click', ()=>{
-  document.getElementById('audioSettingsOverlay').classList.add('hidden');
-  saveAudioSettings();
-});
 
 /* ===== 一括ミュート(C-9) =====
    公共の場でとっさに音を消す手段が無かった。**新しい音量の概念は作らない** ――
@@ -1676,7 +1677,6 @@ document.getElementById('netHudToggle').addEventListener('click', ()=>{
   window.__aramonSetNetHud(!window.__aramonGetNetHud());
   syncNetHudToggle();
 });
-document.getElementById('headerSettingsBtn').addEventListener('click', syncNetHudToggle);
 syncNetHudToggle();
 
 /* =====================================================================
@@ -1753,7 +1753,7 @@ function hudSelect(id){
   hudSelectedId = id;
   for(const k of HUD_DRAGGABLE_IDS){ const el=document.getElementById(k); if(el) el.classList.toggle('hud-selected', k===id); }
   const selEl = document.getElementById('hudCustSel');
-  if(selEl) selEl.textContent = id ? (HUD_DRAGGABLE[id]||'パーツ') : '(パーツを選択)';
+  if(selEl) selEl.textContent = id ? (HUD_DRAGGABLE[id]||'パーツ') : '部品を選ぶ';
 }
 // 選択中パーツのサイズを±調整(0.6〜2.0倍)。当たり判定もscaleで一緒に拡縮されるためズレない。
 function hudResizeSelected(delta){
@@ -4666,7 +4666,8 @@ function updateModePickPanels(){
   const isTeam = lobbyMode==='team';
   const isExplore = lobbyMode==='explore';
   const isPvp4 = lobbyMode==='single' && lobbySubMode==='pvp4';
-  document.querySelectorAll('.mode-tab').forEach(t=> t.classList.toggle('active', t.dataset.mode===lobbyMode));
+  document.querySelectorAll('.mode-tab').forEach(t=>{ const on = t.dataset.mode===lobbyMode; t.classList.toggle('active', on); (t.closest('.mode-tab-wrap') || t).classList.toggle('is-wide', on); });
+  document.getElementById('modePickOverlay').style.setProperty('--pf-img', modeThumbUrl(lobbyMode));   // ぼかして敷くので小さいほうで足りる
   document.querySelectorAll('#singleSubTabs .sub-tab').forEach(t=> t.classList.toggle('active', !isTeam && !isRaid && !isExplore && t.dataset.sub===lobbySubMode));
   document.querySelectorAll('#teamSubTabs .sub-tab').forEach(t=> t.classList.toggle('active', isTeam && t.dataset.sub===lobbySubMode));
   document.getElementById('singleSubRow').classList.toggle('hidden', isTeam || isRaid || isExplore);
@@ -4769,25 +4770,17 @@ function roomMapPickLabelKey(){
   return isSelectableMap(k) ? k : 'random';
 }
 function updateMapPreview(){
-  const imgEl = document.getElementById('mapPreviewImage');
-  const iconEl = document.getElementById('mapPreviewIcon');
   const nameEl = document.getElementById('mapPreviewName');
   const descEl = document.getElementById('mapPreviewDesc');
-  if(!imgEl) return;
+  if(!nameEl) return;
+  document.getElementById('mapPickOverlay').style.setProperty('--pf-img', pickArtLarge(mapThumbUrl(game.selectedMap)));
   if(game.selectedMap==='random'){
-    imgEl.style.background = 'linear-gradient(135deg, #4a3a6a, #1a1030)';
-    iconEl.textContent = '🎲';
-    nameEl.textContent = game.realMapMode ? 'ランダム(リアル)' : 'ランダム';
-    descEl.textContent = game.realMapMode
-      ? 'リアルマップの中からランダムで選ばれる。報酬2倍'
-      : '全てのマップからランダムで選ばれる。ドキドキ';
+    nameEl.textContent = 'ランダム';
+    descEl.textContent = '出発のたびに、すべてのマップの中から1つが選ばれる';
     return;
   }
   const map = MAPS[mapKeyForMode(game.selectedMap)] || MAPS.wild;
-  const colors = map.previewColors || [map.groundColor||'#333', map.groundColor||'#111'];
-  imgEl.style.background = `linear-gradient(135deg, ${colors[0]}, ${colors[1]})`;
-  iconEl.textContent = map.previewIcon || '🗺️';
-  nameEl.textContent = map.label;
+  nameEl.textContent = (MAPS[game.selectedMap] || map).label;   // リアルか通常かは上の切替に出ているので、名前だけ
   descEl.textContent = map.desc || '';
 }
 // 通常/リアルの切替。選んでいるマップはそのままで、地形の種類だけ入れ替える
@@ -4807,7 +4800,7 @@ function setRealMapMode(on){
 document.querySelectorAll('#mapModeToggle .map-mode-btn').forEach(btn=>{
   btn.addEventListener('click', ()=> setRealMapMode(btn.dataset.mode==='real'));
 });
-document.querySelectorAll('.mode-tab').forEach(t=> t.style.setProperty('--thumb', modeThumbUrl(t.dataset.mode)));
+document.querySelectorAll('.mode-tab').forEach(t=> t.style.setProperty('--thumb', pickArtLarge(modeThumbUrl(t.dataset.mode))));
 document.querySelectorAll('.map-tab').forEach(tab=>{
   tab.style.setProperty('--thumb', mapThumbUrl(tab.dataset.map));
   tab.addEventListener('click', ()=>{
@@ -4863,81 +4856,77 @@ function getHostMastermonBotOrder(){
   if(!hostMastermonBotOrder) hostMastermonBotOrder = computeHostMastermonBotOrder();
   return hostMastermonBotOrder;
 }
-/* チーム戦の部屋で、自分の斜め後ろ左右にチームメンバーのモンスターを表示する。
-   【発注者要望 2026-08-19】
-   ・出すのは lobbyMode==='team' の部屋にいる間だけ(シングルのマルチPvP・レイドは対象外)
-   ・中身は人間の参加者(netState.humanPlayers、自分以外)→ 残り枠はホストが連れてくる
-     自分の他マスモン(getHostMastermonBotOrder。ゲストからは見えないので出さない)の順
-   ・renderLobbyPlayerList() と同じタイミング(参加者が変わるたび)で描き直すので、
-     他のプレイヤーが入って中身が変わればここも自動で変わる */
-function computeLobbyTeammates(){
-  if(lobbyMode!=='team' || !netState.roomId) return [];
-  const human = netState.humanPlayers || {};
-  const humanIds = Object.keys(human).filter(id=>id!==netState.myPlayerId).sort();
-  const mates = humanIds.map(id=>{
-    const p = human[id];
-    return (p && p.element) ? { element:p.element, skinId:p.skin||null } : null;
-  }).filter(Boolean);
-  const maxMates = Math.max(0, (netState.capacity||0) - 1);
-  if(mates.length < maxMates && netState.isHost && typeof getHostMastermonBotOrder==='function'){
-    const mmData = loadMastermons();
-    const botCount = Math.max(0, netState.capacity - (Object.keys(human).length));
-    const order = getHostMastermonBotOrder().slice(0, botCount);
-    for(const k of order){
-      if(mates.length >= maxMates) break;
-      if(mmData[k]) mates.push({ element:k, skinId: (typeof getEquippedSkin==='function') ? getEquippedSkin(k) : null });
+/* ===== モンスターの立ち姿の絵(札・一覧用) =====
+   3Dモデルを1枚だけ描いて覚えておく。動く立体(stageLend)は画面に1体しか出せないので、
+   何体も並べる場所はこちらを使う。描けるまで・モデルが無いときは今までの絵のまま。 */
+const MON_SHOT_W = 420, MON_SHOT_H = 420, MON_SHOT_YAW = -0.34;
+const monShots = new Map();        // '属性|スキン' → data URL
+let monShotTimer = 0;
+function monShotImgTag(element, skinId){
+  const url = monShots.get(`${element}|${skinId||''}`);
+  if(url) return `<img src="${url}" alt="">`;
+  return skinPreviewImgTag(element, skinId || null).replace('<img ', `<img data-shot-el="${element}" data-shot-skin="${skinId||''}" `);
+}
+function fillMonShots(tries){   // 1体ずつ描く(まとめて描くと画面が止まる)
+  clearTimeout(monShotTimer);
+  const imgs = [...document.querySelectorAll('img[data-shot-el]')], m3 = window.__aramonMon3D;
+  const next = imgs.find(im=> m3 ? m3.has(im.dataset.shotEl) : true);
+  if(!next || tries > 60) return;
+  let url = 'loading';
+  if(m3){
+    const cv = stageCanvas();
+    if(!lobbyStage3D && cv) lobbyStage3D = m3.stage(cv);
+    if(!lobbyStage3D) return;
+    const el = next.dataset.shotEl, skin = next.dataset.shotSkin || '';
+    url = monShots.get(`${el}|${skin}`) || lobbyStage3D.snap(el, skin || null, MON_SHOT_W, MON_SHOT_H, MON_SHOT_YAW);
+    if(url && url !== 'loading'){
+      monShots.set(`${el}|${skin}`, url);
+      imgs.filter(im=> im.dataset.shotEl===el && im.dataset.shotSkin===skin).forEach(im=>{
+        im.removeAttribute('data-shot-el'); im.onerror = null; im.src = url;
+      });
     }
   }
-  return mates.slice(0, 2);   // 斜め後ろは左右2枠だけ(チーム戦は3人1組=自分+2)
+  monShotTimer = setTimeout(fillMonShots, url==='loading' ? 200 : 40, url==='loading' ? (tries||0)+1 : 0);
 }
-// チームメンバーの歩行モーション(中央の主役と同じ仕組み。lobbyWalkTimer/renderLobbyMonster参照)。
-// 各<img>ごとにタイマーをぶら下げるので、複数体を同時に・別々のコマ数でも回せる
-function stopMateWalkAnim(img){ if(img._mateWalkTimer){ clearInterval(img._mateWalkTimer); img._mateWalkTimer=null; } }
-function startMateWalkAnim(img, element, skinId, retry){
-  stopMateWalkAnim(img);
-  const still = skinId && typeof skinnedIconDataUrl==='function' ? skinnedIconDataUrl(skinId) : null;
-  img.src = still || imgSrcFor(`monsters/${element}`);
-  const frames = (typeof monsterWalkFrameDataUrls==='function') ? monsterWalkFrameDataUrls(element, skinId, 'front') : null;
-  if(!frames || !frames.length){
-    // 画像の読み込み待ちのことがあるので少しリトライする(renderLobbyMonsterと同じ考え方)
-    if((retry||0) < 6){
-      setTimeout(()=>{ if(!img.classList.contains('hidden')) startMateWalkAnim(img, element, skinId, (retry||0)+1); }, 350);
-    }
-    return;
-  }
-  let i = 0;
-  img.src = frames[0];
-  const dur = (typeof WALK_FRAME_DUR==='number' ? WALK_FRAME_DUR : 0.11) * 1000;
-  img._mateWalkTimer = setInterval(()=>{
-    i = (i + 1) % frames.length;
-    img.src = frames[i];
-  }, dur);
+/* 待機画面。左に自分のモンスターを立体で立たせ、右に集まった人を札で並べる。
+   札は人 → ホストが連れてくる自分のマスモン → 空き(Botで埋まる数)の順。 */
+function lobbyRoomTags(){
+  const kind = netState.explore ? '探検' : netState.raid ? 'レイドバトル'
+    : netState.sub==='br20' ? '20チームバトロワ' : netState.sub==='arena' ? 'バトルアリーナ' : 'マルチPvP';
+  const mapKey = netState.isHost ? roomMapPickLabelKey() : roomMapPicks[netState.roomId];
+  const map = netState.explore ? '探検フィールド' : netState.raid ? '竜の火口'
+    : mapKey==='random' ? 'マップはランダム' : (mapKey && MAPS[mapKey] ? MAPS[mapKey].label : '');
+  return { tags:[kind, map].filter(Boolean),
+    img: pickArtLarge(netState.explore ? mapThumbUrl('explore') : netState.raid ? modeThumbUrl('raid') : roomMapImg(mapKey)) };
 }
-function hideLobbyTeammates(){
-  const left = document.getElementById('lobbyMateImgLeft'), right = document.getElementById('lobbyMateImgRight');
-  [left, right].forEach(img=>{
-    if(!img) return;
-    stopMateWalkAnim(img);
-    img.classList.add('hidden'); img.removeAttribute('src');
-    /* 「同じ相手なら描き直さない」の目印も消す。残すと、同じ相手で再表示したときに
-       renderLobbyTeammates() が早期returnして**srcが空のまま出る**(2026-08-20) */
-    delete img.dataset.mateSubject;
-  });
+// 部屋のマップの絵(リアル版も同じ絵。分からない部屋はランダムの絵)
+function roomMapImg(mapKey){
+  const k = String(mapKey||'').replace(new RegExp(REAL_MAP_SUFFIX+'$'), '');
+  return mapThumbUrl(k !== 'random' && isSelectableMap(k) ? k : 'random');
 }
-function renderLobbyTeammates(){
-  const left = document.getElementById('lobbyMateImgLeft'), right = document.getElementById('lobbyMateImgRight');
-  if(!left || !right) return;
-  const mates = computeLobbyTeammates();
-  [left, right].forEach((img, i)=>{
-    const mate = mates[i];
-    if(!mate || !ELEMENTS[mate.element]){ stopMateWalkAnim(img); img.classList.add('hidden'); img.removeAttribute('src'); return; }
-    // 同じ相手のままなら描き直さない(歩行タイマーを毎回作り直してカクつかせない)
-    const subject = `${mate.element}|${mate.skinId||''}`;
-    img.classList.remove('hidden');
-    if(img.dataset.mateSubject === subject) return;
-    img.dataset.mateSubject = subject;
-    startMateWalkAnim(img, mate.element, mate.skinId);
-  });
+function renderLobbyHero(){
+  const host = document.getElementById('lobbyHeroStage'), scr = document.getElementById('lobbyScreen');
+  if(!host || !scr) return;
+  const me = (netState.humanPlayers||{})[netState.myPlayerId];
+  const key = (me && me.element) || game.selectedElement;
+  if(scr.classList.contains('hidden') || !key || !ELEMENTS[key]) return;
+  const skin = me ? (me.skin||null) : currentEquippedSkinId() || null;
+  const room = lobbyRoomTags();
+  scr.style.setProperty('--wr-img', room.img);
+  document.getElementById('lobbyRoomTags').innerHTML = room.tags.map(t=>`<span>${t}</span>`).join('');
+  document.getElementById('lobbyHeroName').innerHTML = `<b>${roomListEscape((me && me.name) || getDisplayNameFromInput() || '名無しのモンスター')}</b><span>${ELEMENTS[key].label}</span>`;
+  const subject = `${key}|${skin||''}`;
+  if(host.dataset.subject === subject && stageLoans.some(l=> l.host === host)) return;   // 人が増えるたびに立ち直させない
+  host.dataset.subject = subject;
+  host.innerHTML = skinPreviewImgTag(key, skin);
+  stageLend(host, key, skin, { spin:true, act:'roar' });
+}
+function lobbySlotHtml(o){
+  const tag = (o.tags||[]).map(t=>`<em>${t}</em>`).join('');
+  return `<div class="wr-slot ${o.cls||''}" style="--wr-c:${o.color||'#8fa6c8'}">
+    ${tag ? `<span class="wr-slot-tags">${tag}</span>` : ''}
+    <span class="wr-slot-art">${o.art}</span>
+    <span class="wr-slot-name">${o.name}</span><span class="wr-slot-sub">${o.sub}</span></div>`;
 }
 function renderLobbyPlayerList(){
   const listEl = document.getElementById('lobbyPlayerList');
@@ -4946,8 +4935,10 @@ function renderLobbyPlayerList(){
   const humanIds = Object.keys(human);
   humanIds.forEach(id=>{
     const p = human[id];
-    const hostTag = id===netState.hostId ? '（ホスト）' : '';
-    rows.push(`<div class="lobby-player-row"><span class="lp-dot"></span><span>${p.name||'名無しのモンスター'}${hostTag}（${ELEMENTS[p.element]?.label||'?'}）${id===netState.myPlayerId?'（あなた）':''}</span></div>`);
+    const el = ELEMENTS[p.element];
+    rows.push(lobbySlotHtml({ cls: id===netState.myPlayerId ? 'is-me' : '', color: el && el.color,
+      tags:[id===netState.hostId && 'ホスト', id===netState.myPlayerId && 'あなた'].filter(Boolean),
+      art: el ? monShotImgTag(p.element, p.skin||null) : '', name: roomListEscape(p.name||'名無しのモンスター'), sub: el ? el.label : '?' }));
   });
   const botCount = netState.explore ? 0 : Math.max(0, netState.capacity - humanIds.length);   // 探検は人だけ(Botで埋めない)
   /* 【発注者要望 2026-08-19】部屋作成者(ホスト)がbot待機枠へ連れてくる自分の他のマスモンを
@@ -4956,10 +4947,10 @@ function renderLobbyPlayerList(){
      考え方はここと同じにしてあるので、表示と実際の結果がズレない。
      他プレイヤーが参加してbotCountが減れば、この一覧の行も自動的に減る=「弾かれる」がそのまま見た目になる。
      レイドはこの枠組みを使わない(別のあずかり方をする)ので出さない。 */
-  let ownMmNames = [];
+  let ownMms = [];
   if(netState.isHost && !netState.raid && typeof loadMastermons==='function'){
     const mmData = loadMastermons();
-    ownMmNames = getHostMastermonBotOrder().map(k=>mmData[k].name);
+    ownMms = getHostMastermonBotOrder().filter(k=>mmData[k]).map(k=>({ key:k, name:mmData[k].name }));
   }
   /* 【名前の無いBot枠は1行にまとめる】以前は枠の数だけ行を出していたので、定員が大きいと
      「Bot 待機枠」だけで29行(約812px)になり、誰が来ているのかも人が増えたことも
@@ -4967,22 +4958,29 @@ function renderLobbyPlayerList(){
      ―― 誰が参戦するのかが分かることに意味があるため(2026-08-19の仕様)。
      その枠も数が増えれば同じことが起きるので、出す行数には上限を設ける。 */
   const LOBBY_MM_ROW_MAX = 6;
-  const mmNames = ownMmNames.slice(0, Math.min(botCount, LOBBY_MM_ROW_MAX));
-  for(const mmName of mmNames){
-    rows.push(`<div class="lobby-player-row is-bot is-own-mm"><span class="lp-dot"></span><span>${mmName}（Bot待機枠）</span></div>`);
+  const mms = ownMms.slice(0, Math.min(botCount, LOBBY_MM_ROW_MAX));
+  for(const m of mms){
+    rows.push(lobbySlotHtml({ cls:'is-own-mm', color: ELEMENTS[m.key].color, tags:['マスモン'],
+      art: monShotImgTag(m.key, getEquippedSkin(m.key) || null), name: roomListEscape(m.name), sub:'空き枠で参戦' }));
   }
-  const plainBots = botCount - mmNames.length;
-  if(plainBots > 0){
-    rows.push(`<div class="lobby-player-row is-bot is-bot-sum"><span class="lp-dot"></span><span>＋ Bot ${plainBots}体（待機枠）</span></div>`);
+  const open = netState.explore ? Math.max(0, (netState.capacity||0) - humanIds.length) : botCount - mms.length;
+  if(open > 0){
+    rows.push(lobbySlotHtml({ cls:'is-open', art:'<i class="wr-plus"></i>', name:`あと${open}枠`,
+      sub: netState.explore ? '仲間を募集中' : '来なければBot' }));
   }
-  listEl.innerHTML = rows.join('');
+  listEl.style.setProperty('--wr-cols', rows.length > 4 ? 4 : Math.max(2, rows.length));
+  listEl.classList.toggle('is-two', rows.length > 4);
+  // 人が1人増えるたびに全員の絵を作り直さない(同じ中身なら触らない)
+  const html = rows.join('');
+  if(listEl.dataset.sig !== html || !listEl.firstChild){ listEl.innerHTML = html; listEl.dataset.sig = html; }
+  fillMonShots(0);
   // 人数の行。**状態(いつ始まるのか)はここに書かない**(書くと参加者が更新されるたびに消える)
   const cap = netState.capacity || 0;
   const full = cap > 0 && humanIds.length >= cap;
-  document.getElementById('lobbySubText').textContent =
-    `${humanIds.length} / ${cap} 人が参加中` + (full ? '（満員）' : '');
+  document.getElementById('lobbySubText').innerHTML =
+    `<b>${humanIds.length}</b> / ${cap} 人` + (full ? '・満員' : '');
   updateLobbyWaitState();
-  renderLobbyTeammates();   // 参加者が変わるたびに、斜め後ろのチームメンバー表示も更新する(2026-08-19)
+  renderLobbyHero();
 }
 /* 待機画面の「状態」の行。人数の行(#lobbySubText)とは別に持つ。
    **満員でも自動では始めない**(発注者判断・下記の理由)。代わりに、
@@ -5084,7 +5082,6 @@ async function handleRoomDisbanded(){
   pushToast('ホストが部屋を解散しました');
   joinInProgress = false;
   updatePlayButtonsEnabled();
-  hideLobbyTeammates();   // 部屋を離れたので斜め後ろのチームメンバー表示も消す(2026-08-19)
   await openFindRoomScreen();
 }
 
@@ -5092,7 +5089,6 @@ function enterLobbyForRoom(){
   document.getElementById('lobbyScreen').classList.remove('hidden');
   resetLobbyCountdownDisplay();
   document.getElementById('lobbyPlayerList').innerHTML='';
-  hideLobbyTeammates();   // 最初のスナップショットが届くまでの一瞬、前の部屋の表示が残らないようにする(2026-08-19)
   hostCountdownTimer=null; hostCountdownSnapshot=null;
   showLobbyButtonsForRole();
 
@@ -5252,6 +5248,7 @@ const ROOM_LIST_TOUCH_HOLD_MS = 1500;      // 一覧に触れた直後は入れ�
 const ROOM_AUTO_JOIN_TRIES = 3;            // 「空いてる部屋に入る」で試す部屋の数(満員なら次へ)
 let roomListAutoTimer = null;
 let roomListTouchAt = 0;                   // 最後に一覧へ触れた時刻
+const roomMapPicks = {};                   // 部屋ID → 選ばれているマップ(入ったあとの待機画面でも出す)
 let roomListSig = '';                      // いま出している一覧の中身。同じなら描き直さない
 let roomJoinBusy = false;                  // 参加中の二重タップガード
                                            // (joinInProgress は一覧を開いた時点で既にtrueなので別に持つ)
@@ -5331,19 +5328,22 @@ async function refreshRoomList(opts){
     const m = (typeof MAPS!=='undefined') && MAPS[r.mapPick];
     return m && m.label ? `・${m.label}` : '';
   };
-  const roomKindLabel = (r)=> r.sub==='br20' ? '・20チームバトロワ'
-    : r.sub==='arena' ? '・バトルアリーナ'
-    : r.teamSize>1 ? `・スクワッド(${r.teamSize}人1組)` : '';
+  const roomKindLabel = (r)=> netState.explore ? '探検' : netState.raid ? 'レイドバトル'
+    : r.sub==='br20' ? '20チームバトロワ'
+    : r.sub==='arena' ? 'バトルアリーナ'
+    : r.teamSize>1 ? `スクワッド(${r.teamSize}人1組)` : 'マルチPvP';
+  const roomImg = (r)=> netState.explore ? mapThumbUrl('explore') : netState.raid ? modeThumbUrl('raid') : roomMapImg(r.mapPick);
+  rooms.forEach(r=>{ roomMapPicks[r.roomId] = r.mapPick; });
   /* 行は <button>。div のままだと読み上げでは押せることが伝わらず、
      見た目でも「押せる物」に見えない(F-4)。 */
   listEl.classList.remove('is-room-joining');
   listEl.innerHTML = rooms.map(r=>`
-    <button type="button" class="room-row" data-room-id="${roomListEscape(r.roomId)}" data-lobby-key="${roomListEscape(r.lobbyKey)}">
+    <button type="button" class="room-row" data-room-id="${roomListEscape(r.roomId)}" data-lobby-key="${roomListEscape(r.lobbyKey)}" style='--rm-img:${roomImg(r)}'>
       <span class="rm-main">
         <span class="rm-host">${roomListEscape(r.hostName)}の部屋</span>
-        <span class="rm-sub">定員 ${r.capacity}人${roomKindLabel(r)}${roomMapLabel(r)}</span>
+        <span class="rm-sub">${roomKindLabel(r)}${roomMapLabel(r)}</span>
       </span>
-      <span class="rm-count">${r.count} / ${r.capacity}</span>
+      <span class="rm-seats">${r.capacity <= 8 ? Array.from({length:r.capacity}, (_,i)=>`<i class="${i<r.count?'on':''}"></i>`).join('') : ''}<b class="rm-count">${r.count} / ${r.capacity}</b></span>
     </button>
   `).join('');
   listEl.scrollTop = keepScroll;           // 自動更新でスクロール位置を飛ばさない
@@ -5486,7 +5486,6 @@ document.getElementById('lobbyDisbandBtn').addEventListener('click', async ()=>{
   updatePlayButtonsEnabled();
   netState.roomId=null; netState.isHost=false; netState.humanPlayers={}; netState.hostId=null;
   matchBeginning = false;
-  hideLobbyTeammates();   // 部屋を離れたので斜め後ろのチームメンバー表示も消す(2026-08-19)
   if(roomId){
     await window.__aramonLeaveRoom(roomId); // 自分のリスナー解除+players登録解除
     await window.__aramonDisbandRoom(roomId, lobbyEntryId); // 部屋自体を削除
@@ -5499,7 +5498,6 @@ document.getElementById('lobbyGuestLeaveBtn').addEventListener('click', async ()
   joinInProgress = false;
   updatePlayButtonsEnabled();
   if(netState.roomId) await window.__aramonLeaveRoom(netState.roomId);
-  hideLobbyTeammates();   // 部屋を離れたので斜め後ろのチームメンバー表示も消す(2026-08-19)
   document.getElementById('lobbyScreen').classList.add('hidden');
   document.getElementById('startScreen').classList.remove('hidden');
 });
@@ -5512,7 +5510,6 @@ document.getElementById('lobbyCancelBtn').addEventListener('click', async ()=>{
     await window.__aramonLeaveRoom(netState.roomId);
     await window.__aramonCleanupLobbyEntry();
   }
-  hideLobbyTeammates();   // 部屋を離れたので斜め後ろのチームメンバー表示も消す(2026-08-19)
   document.getElementById('lobbyScreen').classList.add('hidden');
   document.getElementById('startScreen').classList.remove('hidden');
 });
@@ -7262,7 +7259,7 @@ function exitShootingRange(){
   document.getElementById('rangeBar').classList.add('hidden');
   document.getElementById('rangeHint').classList.add('hidden');
   document.getElementById('hud').classList.remove('range-mode');
-  document.getElementById('lookSettingsOverlay').classList.add('hidden');
+  lobbyCloseOverlay('settingsOverlay');
   document.getElementById('startScreen').classList.remove('hidden');
   bgmSetTrack('title');
 }
@@ -14666,10 +14663,12 @@ function initTitleScreen(){
   const scr = document.getElementById('startScreen');
   const sync = ()=>{
     // 画面が隠れている間はタイマーを回さない(歩行アニメ・バナー切り替え・部屋の監視)
-    if(scr.classList.contains('hidden')){ stopLobbyWalkAnim(); hideLobbyTeammates(); stopLobbyBannerLoop(); stopLobbyRoomPoll(); stopExpeditionTick(); }
+    if(scr.classList.contains('hidden')){ stopLobbyWalkAnim(); stopLobbyBannerLoop(); stopLobbyRoomPoll(); stopExpeditionTick(); }
     else refreshLobby();
   };
   new MutationObserver(sync).observe(scr, { attributes:true, attributeFilter:['class'] });
+
+  updateModePickPanels();   // 前回の選択が無い人でも、選んでいるモードの札を最初から広げておく
 
   // マッチング/部屋一覧パネルが出ている間は、背後のロビーを操作させない
   {
@@ -14678,6 +14677,9 @@ function initTitleScreen(){
       const open = panels.some(p=>!p.classList.contains('hidden'));
       scr.classList.toggle('behind-matching', open);
     };
+    // 待機画面が閉じたら、貸していた立体をロビーへ返す(閉じる場所が6か所あるので、ここ1か所で受ける)
+    const wait = document.getElementById('lobbyScreen');
+    new MutationObserver(()=>{ if(wait.classList.contains('hidden')) stageReturn(document.getElementById('lobbyHeroStage')); else renderLobbyHero(); }).observe(wait, { attributes:true, attributeFilter:['class'] });
     panels.forEach(p=> new MutationObserver(syncBehind).observe(p, { attributes:true, attributeFilter:['class'] }));
     syncBehind();
   }

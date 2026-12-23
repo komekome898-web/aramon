@@ -329,6 +329,19 @@ function topOf(it){
   const g = it.lod[0].geometry; if(!g.boundingBox) g.computeBoundingBox();
   return g.boundingBox.max.y;
 }
+// 描いた1体のまわりの余白を落とした絵(data URL)。翼の広い子も丸い子も、並べたときに同じくらいの大きさに見える
+function trimShot(src){
+  const w = src.width, h = src.height, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently:true });
+  c.width = w; c.height = h; g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for(let y=0;y<h;y+=2) for(let x=0;x<w;x+=2) if(d[(y*w + x)*4 + 3] > 24){ if(x<x0) x0 = x; if(x>x1) x1 = x; if(y<y0) y0 = y; if(y>y1) y1 = y; }
+  if(x1 < 0) return c.toDataURL('image/png');
+  x0 = Math.max(0, x0 - 3); y0 = Math.max(0, y0 - 3); x1 = Math.min(w, x1 + 4); y1 = Math.min(h, y1 + 4);
+  const o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0;
+  o.getContext('2d').drawImage(c, -x0, -y0);
+  return o.toDataURL('image/png');
+}
 class Stage {
   constructor(canvas){
     this.canvas = canvas;
@@ -362,6 +375,26 @@ class Stage {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if(!w || !h) return;
     if(now - this.last < 30) return;                      // 見せるだけの画面なので毎秒30コマまで
     this.draw(w, h, Math.min(.1, (now - this.last)/1000)); this.last = now;
+  }
+  /* いま出している1体はそのままに、別の1体の立ち姿を1枚の絵(data URL)にして返す。読み込み中は 'loading'、モデルが無ければ false。
+     描く先は同じキャンバスだが、同じ処理の中で元の1体を描き戻すので画面には出ない */
+  snap(element, skinId, w, h, yaw){
+    if(!MODELS[element]) return false;
+    const k = { want:this.want, it:this.it, mk:this.mk, gearWant:this.gearWant, yaw:this.yaw, spin:this.spin, fit:this.fit, on:this.on };
+    const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight;
+    this.it = null; this.mk = null; this.gearWant = null; this.on = true;      // on を立てておくと show() がループを増やさない
+    if(k.it) k.it.root.visible = false;
+    let out = this.show(element, skinId);
+    if(out === true){
+      this.yaw = yaw; this.spin = 0; this.fit = true;
+      this.it.rig.update(.5, {});
+      this.draw(w, h, 0);
+      out = trimShot(this.canvas);
+    }else out = 'loading';
+    if(this.it) dispose(this.it);
+    Object.assign(this, k);
+    if(k.it){ k.it.root.visible = true; if(k.on && cw && ch) this.draw(cw, ch, 0); }
+    return out;
   }
   draw(w, h, dt){
     const px = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w*px), H = Math.round(h*px);
