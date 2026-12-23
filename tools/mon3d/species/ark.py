@@ -41,7 +41,7 @@ BONE_R = {'hips': .425, 'spine': .32, 'chest': .32, 'neck': .25, 'head': .36,
           'clav': .15, 'arm': .16, 'fore': .148, 'hand': .126,
           'wingA': .29, 'wingB': .26, 'wing1': .27}
 TEXEL = {'head': 1.74, 'body': 1.9, 'arm': .88, 'leg': .76, 'halo': .9,
-         'wing': 1.13, 'sprout': 1.2, 'petal': 1.7, 'fan': .93, 'tail': .97}
+         'wing': 1.13, 'sprout': 1.2, 'petal': 1.7, 'tail': .97}
 
 
 class Oval:
@@ -228,15 +228,6 @@ def sheets():
          [(.002, .127, 1.781), (.061, .103, 1.921), (.166, .069, 1.985), (.32, .03, 1.985)],
          [(.006, .127, 1.777), (.122, .124, 1.799), (.24, .103, 1.873), (.32, .033, 1.982)],
          (6, 9), .04, (0, -.91, .4), bone='crest2')
-
-    # 花の後ろにのぞく大きな一枚葉。外縁に切れ込みがある。
-    leaf('fan',
-         [(.092, .271, .781), (.147, .386, 1.19), (.364, .376, 1.487),
-          (.703, .31, 1.611), (.955, .263, 1.603)],
-         [(.177, .235, .727), (.455, .295, .694), (.732, .285, .692),
-          (.909, .238, .973), (.953, .221, 1.225), (.859, .25, 1.356),
-          (.948, .24, 1.355), (.957, .268, 1.582)],
-         (6, 21), .059, (.2, -.98, .1), bone='chest', only=True)
 
     # 尾は腰から後ろへ折り返した横広の葉。先だけ軽く持ち上げる。
     leaf('tail',
@@ -457,17 +448,7 @@ def paint_sheet(name, side, P, UV, base, noise):
 
     # 主脈から外縁へ、扇状に流れる側脈。表と裏は同じ位置で発色を変える。
     outer = side == 'out'
-    if name == 'fan':
-        # 外縁に切れ込みがあっても主脈は途切れず先端までつながる。
-        x, z = P[:, 0] - .13, P[:, 2] - .735
-        v = (.69 * x + .724 * z) / 1.195
-        u = .5 + .724 * x - .69 * z
-        center = .5 - .107 * np.sin(np.pi * v) * (v * 1.43 - .33)
-        c[:] = np.array([102, 157, 67]) / 255
-        c = mix(c, 'leafd', .47 * ss(.49, .04, v) + .28 * (not outer))
-        c = mix(c, 'leafl', .115 * ss(.25, 1., u))
-        count = 5
-    elif name == 'tail':
+    if name == 'tail':
         center = .49 + .02 * np.sin(np.pi * v)
         c[:] = np.array([168, 211, 68]) / 255
         c = mix(c, 'lime', .68 * ss(.39, .78, v))
@@ -488,7 +469,7 @@ def paint_sheet(name, side, P, UV, base, noise):
     dist = np.abs(a)
     arc = v - .285 * dist - .212 * dist**2 + .015 * a
     branch = np.abs(np.sin(np.pi * (arc * count + .21)))
-    scale = {'fan': 1., 'sprout': 2.9, 'tail': 1.45}[name]
+    scale = {'sprout': 2.9, 'tail': 1.45}[name]
     main = ss(.014 * scale, .003 * scale, dist)
     twig = ss(.095, .008, branch) * ss(.56, .21, dist)
     light = ss(.014 * scale, .003 * scale, np.abs(a + .014 * scale))
