@@ -2460,43 +2460,93 @@ document.getElementById('skinPreviewSelectBtn').addEventListener('click', ()=>{
   if(fn) fn();
 });
 
-// 所持スキン一覧(レアリティ順)。ギャラリー「スキン」タブ(旧バッグのスキンタブを移設)
+/* スキン図鑑。ギャラリー「スキン」タブ。
+   **持っていないスキンも影で並べる**(何が手に入るか・どこで手に入るかが分かる場所にする)。
+   一覧は allSsrSkinIds() / allColorSkinIds() から作るので、スキンを足しても直す所は無い。 */
+let gallerySkinSel = null, gallerySkinFilterKey = 'all', _gallerySkinIo = null;
+const GALLERY_SKIN_FILTERS = [
+  ['all', 'すべて', ()=> true],
+  ['own', '所持', (m, has)=> has],
+  ['ssr', 'SSR', m=> m.rarity==='SSR'],
+  ['sr', 'SR', m=> m.rarity==='SR'],
+];
+// 入手先の一言。判定は data.js の入手経路の関数だけを使う(印を直接読む所を増やさない)
+function skinSourceText(id){
+  const m = skinMeta(id);
+  if(m.rarity==='SR') return 'ガチャ・SRスキンカタログ';
+  if(isAwakenedSkinId(id)) return `「${skinMeta(SSR_SKINS[id].awakenOf).name}」を装備したマスモンの覚醒`;
+  if(gachaSsrSkinIds().includes(id)) return 'ガチャ・SSRスキンカタログ';
+  if(raidGachaSsrSkinIds().includes(id)) return 'レイドガチャ';
+  return SSR_SKINS[id].raidClearOnly ? 'レイド討伐の達成報酬' : 'シーズンパスの報酬';
+}
 function renderGallerySkins(){
   const grid = document.getElementById('gallerySkinGrid');
-  const owned = loadSkins().owned;
   // 覚醒スキンはowned(所持)ではなくマスモン側のmm.awakenで決まるので別途集めて合流する
-  const ids = [...new Set([
-    ...Object.keys(owned).filter(id=>owned[id] && skinMeta(id)),
-    ...ownedAwakenedSkinIds().filter(id=>skinMeta(id)),
-  ])];
-  if(ids.length===0){
-    grid.innerHTML = '<div class="bag-skin-empty">所持しているスキンはありません。ガチャで手に入れよう！</div>';
-    return;
-  }
-  // 並び順: レアリティ(SSR→SR)を優先しつつ、同レアリティ内は種族順→色順で並べる
+  const owned = loadSkins().owned;
+  const have = new Set([...Object.keys(owned).filter(id=>owned[id]), ...ownedAwakenedSkinIds()]);
+  const all = [...allSsrSkinIds(), ...allColorSkinIds()];
+  document.getElementById('gallerySkinCount').textContent = `所持 ${all.filter(id=>have.has(id)).length} / ${all.length}`;
+  const filterEl = document.getElementById('gallerySkinFilter');
+  filterEl.innerHTML = GALLERY_SKIN_FILTERS.map(([k, label])=>
+    `<button class="gal-filter${k===gallerySkinFilterKey?' active':''}" data-f="${k}">${label}</button>`).join('');
+  filterEl.querySelectorAll('.gal-filter').forEach(b=> b.addEventListener('click', ()=>{
+    gallerySkinFilterKey = b.dataset.f; gallerySkinSel = null; renderGallerySkins(); grid.scrollTop = 0;
+  }));
+  // 並び順: 所持 → レアリティ(SSR→SR) → 種族順 → 色順
   const elemOrder = Object.keys(ELEMENTS);
   const colOrder = (typeof SKIN_COLOR_ORDER!=='undefined') ? SKIN_COLOR_ORDER : [];
-  ids.sort((a,b)=>{
+  const pass = GALLERY_SKIN_FILTERS.find(f=> f[0]===gallerySkinFilterKey)[2];
+  const ids = all.filter(id=> pass(skinMeta(id), have.has(id))).sort((a,b)=>{
     const ma=skinMeta(a), mb=skinMeta(b);
-    const rr = (RARITY_RANK[mb.rarity]||0)-(RARITY_RANK[ma.rarity]||0);
-    if(rr!==0) return rr;
-    const ea=elemOrder.indexOf(ma.element), eb=elemOrder.indexOf(mb.element);
-    if(ea!==eb) return ea-eb;
-    return colOrder.indexOf(ma.colorId||'') - colOrder.indexOf(mb.colorId||'');
+    return (have.has(b)?1:0)-(have.has(a)?1:0)
+        || (RARITY_RANK[mb.rarity]||0)-(RARITY_RANK[ma.rarity]||0)
+        || elemOrder.indexOf(ma.element)-elemOrder.indexOf(mb.element)
+        || colOrder.indexOf(ma.colorId||'')-colOrder.indexOf(mb.colorId||'');
   });
+  if(!ids.includes(gallerySkinSel)) gallerySkinSel = ids[0] || null;
+  renderGallerySkinStage(have);
+  if(ids.length===0){
+    grid.innerHTML = '<div class="bag-skin-empty">まだスキンを持っていません。ガチャやシーズンパスで手に入ります</div>';
+    return;
+  }
   grid.innerHTML = ids.map(id=>{
     const m = skinMeta(id);
-    const url = skinnedIconDataUrl(id);
-    const img = url ? `<img src="${url}" alt="">` : `<span class="gacha-cell-emoji">✨</span>`;
-    return `<div class="bag-skin-cell" data-skin="${id}">${img}<span class="bag-skin-rar rar-${m.rarity}">${m.rarity}</span><span class="bag-skin-name">${m.name}</span></div>`;
+    return `<button class="bag-skin-cell gal-cell is-${m.rarity.toLowerCase()}${have.has(id)?'':' is-locked'}${id===gallerySkinSel?' selected':''}" data-skin="${id}">
+      <img alt=""><span class="bag-skin-rar rar-${m.rarity}">${m.rarity}</span><span class="bag-skin-name">${m.name}</span></button>`;
   }).join('');
-  grid.querySelectorAll('.bag-skin-cell').forEach(cell=>{
+  /* 絵は見えた物から作る。色違いは1体ずつ塗り替えて作るので、100体ぶんを一度に作ると開くときに固まる */
+  if(_gallerySkinIo) _gallerySkinIo.disconnect();
+  _gallerySkinIo = new IntersectionObserver(es=> es.forEach(e=>{
+    if(!e.isIntersecting) return;
+    _gallerySkinIo.unobserve(e.target);
+    e.target.querySelector('img').src = skinPreviewSrc(e.target.dataset.skin, 'front');
+  }), { root:grid, rootMargin:'60px' });
+  grid.querySelectorAll('.gal-cell').forEach(cell=>{
+    _gallerySkinIo.observe(cell);
     cell.addEventListener('click', ()=>{
-      const id = cell.dataset.skin;
-      const m = skinMeta(id);
-      showSkinPreview(id, { selectable:true, selectLabel:'着せ替え画面へ', onSelect:()=> jumpToDressup(m.element) });
+      gallerySkinSel = cell.dataset.skin;
+      grid.querySelectorAll('.gal-cell.selected').forEach(c=> c.classList.remove('selected'));
+      cell.classList.add('selected');
+      renderGallerySkinStage(have);
     });
   });
+}
+// 図鑑の左側: 選んだスキンの大きな姿と、そこからできること
+function renderGallerySkinStage(have){
+  const el = document.getElementById('gallerySkinStage');
+  const id = gallerySkinSel;
+  if(!id){ el.innerHTML = ''; return; }
+  const m = skinMeta(id), has = have.has(id);
+  el.className = `gal-stage is-${m.rarity.toLowerCase()}${has?'':' is-locked'}`;
+  el.innerHTML = `<img class="gal-stage-img" src="${skinPreviewSrc(id, 'front')}" alt="">
+    <div class="gal-stage-info">
+      <div class="gal-stage-name"><span class="rar-${m.rarity}">${m.rarity}</span>${m.name}</div>
+      <div class="gal-stage-src">${has ? `${ELEMENTS[m.element].label}のスキン` : `入手: ${skinSourceText(id)}`}</div>
+      <div class="gal-stage-btns"><button class="gal-stage-btn" data-act="view">動きを見る</button>${has ? '<button class="gal-stage-btn main" data-act="wear">着せ替えへ</button>' : ''}</div>
+    </div>`;
+  el.querySelector('[data-act="view"]').addEventListener('click', ()=> showSkinPreview(id));
+  const wear = el.querySelector('[data-act="wear"]');
+  if(wear) wear.addEventListener('click', ()=> jumpToDressup(m.element));
 }
 // ギャラリーのスキンプレビューから「着せ替え画面へ」。その種族のマスモンが未作成なら
 // 着せ替え自体ができないので、遷移せずトーストだけ出す
@@ -2665,12 +2715,15 @@ function galleryPlaySe(skinId, slot){
 
 let bagUseQty = 1;
 let bagPicker = { itemKey:null, targetKey:null };
+// 空きの枠。持ち物が少なくても「入れ物」に見えるように、足りないぶんを枠だけで埋める
+const BAG_MIN_SLOTS = 24;
+function bagEmptySlots(used){ return '<div class="bag-icon-cell is-empty" aria-hidden="true"></div>'.repeat(Math.max(0, BAG_MIN_SLOTS - used)); }
 function renderBag(){
   const bag = loadBag();
   const gridEl = document.getElementById('bagIconGrid');
   const keys = Object.keys(PLAYER_ITEMS).filter(k=>bag[k]>0);
   if(keys.length===0){
-    gridEl.innerHTML = '<div class="bag-empty">アイテムはありません。ガチャやショップで手に入れよう！</div>';
+    gridEl.innerHTML = '<div class="bag-empty">アイテムはありません。ガチャやショップで手に入ります</div>' + bagEmptySlots(0);
     bagSelectedItem = null;
     renderBagDesc();
     bagAttachScrollbars();
@@ -2688,7 +2741,8 @@ function renderBag(){
       <span class="bag-icon-count">×${bag[k]}</span>
     </button>`;
   }).join('');
-  gridEl.querySelectorAll('.bag-icon-cell').forEach(b=>{
+  gridEl.insertAdjacentHTML('beforeend', bagEmptySlots(keys.length));
+  gridEl.querySelectorAll('button.bag-icon-cell').forEach(b=>{
     b.addEventListener('click', ()=>{
       if(bagSelectedItem===b.dataset.key) return; // 常に何か選択された状態を維持
       bagSelectedItem = b.dataset.key;
@@ -3002,7 +3056,7 @@ function rarityCssColor(rarity, now){
    演出の中心がずれるのを避けるため。 */
 function setGachaIdleUiVisible(on){
   const v = on ? 'visible' : 'hidden';
-  ['gachaButtons','gachaCatalogRow'].forEach(id=>{
+  ['gachaButtons','gachaCatalogRow','gachaPickup','gachaBottom'].forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.style.visibility = v;
   });
@@ -3425,16 +3479,7 @@ function gachaAnimFrame(now){
     // 表示中のタブ(スキン/レイド)のピックアップ告知画像を出す
     const promoImg = (typeof gachaPromoImgFor==='function') ? gachaPromoImgFor(gachaMode) : gachaPickupPromoImg;
     if(imgIsReady(promoImg)){
-      // ピックアップ告知画像を背景として表示(下のボタン/ゲージ等はDOM側なので位置は変わらない)
-      const iw = promoImg.naturalWidth || 1364, ih = promoImg.naturalHeight || 768;
-      const pulse = 1 + 0.012*Math.sin(now/700);
-      const scale = Math.min((w*0.94)/iw, (h*0.78)/ih) * pulse;
-      const dw = iw*scale, dh = ih*scale;
-      g.save();
-      g.shadowBlur = 26 + 8*Math.sin(now/700); g.shadowColor = 'rgba(244,196,48,0.55)';
-      g.globalAlpha = 0.96;
-      g.drawImage(promoImg, cx-dw/2, cy-dh/2, dw, dh);
-      g.restore();
+      drawGachaKeyArt(g, promoImg, w, h, now);
     } else {
       // 画像未読込時の保険: 従来の白く光る円盤石+「回せ！」を出す
       const pulse = 0.4+0.3*Math.sin(now/380);
@@ -3494,6 +3539,73 @@ function gachaAnimFrame(now){
     if(elapsed>=total && gachaAnim.onReveal){ const cb=gachaAnim.onReveal; gachaAnim.onReveal=null; cb(); }
   }
   if(gachaAnim.raf) gachaAnim.raf = requestAnimationFrame(gachaAnimFrame);
+}
+/* 待機中の主役の絵。画面いっぱいに、奥から順に「ぼかした同じ絵 → 光の筋と床の輪 → 絵 → 火の粉」を重ねる。
+   左下は説明とカウンターが乗るので暗く落とす。
+   横長の告知画像は縁を溶かして背景になじませ、切り抜きの絵(正方形に近い)は光の中に立たせる。 */
+let _gachaBlur = null;
+function drawGachaKeyArt(g, img, w, h, now){
+  const iw = img.naturalWidth || 1364, ih = img.naturalHeight || 768, wide = iw/ih > 1.4;
+  if(!_gachaBlur || _gachaBlur.img !== img || _gachaBlur.w !== w || _gachaBlur.h !== h){
+    // ぼかしは1回だけ作る(小さく描いて引き伸ばす)。縁を溶かした絵もここで作っておく
+    const s = document.createElement('canvas'); s.width = 24; s.height = 12;
+    const sg = s.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(img, 0, 0, 24, 12);
+    const k = wide ? h/ih : Math.min(h*0.86/ih, w*0.50/iw);
+    const a = document.createElement('canvas'); a.width = Math.max(1, Math.round(iw*k)); a.height = Math.max(1, Math.round(ih*k));
+    const ag = a.getContext('2d'); ag.drawImage(img, 0, 0, a.width, a.height);
+    if(wide){
+      ag.globalCompositeOperation = 'destination-in';
+      const m = ag.createLinearGradient(0, 0, a.width, 0);
+      m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.16, '#000'); m.addColorStop(0.90, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
+      ag.fillStyle = m; ag.fillRect(0, 0, a.width, a.height);
+    }
+    _gachaBlur = { img, w, h, s, a };
+  }
+  const { s, a } = _gachaBlur;
+  const cx = wide ? w - a.width/2 : w*0.60, cy = wide ? h/2 : h*0.47;
+  g.save();
+  g.globalAlpha = wide ? 0.55 : 0.30; g.imageSmoothingQuality = 'high';
+  g.drawImage(s, 0, 0, w, h);
+  g.globalAlpha = 1;
+  if(!wide){
+    // 光の筋(ゆっくり回る)と床の輪
+    g.save(); g.translate(cx, cy); g.globalCompositeOperation = 'lighter';
+    for(let i=0;i<14;i++){
+      g.rotate(Math.PI*2/14);
+      g.save(); g.rotate(now*0.00004*(i%2?1:-1));
+      const r = h*(0.72 + 0.14*Math.sin(i*2.1)), hw = r*(0.045 + 0.03*Math.sin(i*1.7));
+      const lg = g.createLinearGradient(0, 0, r, 0);
+      lg.addColorStop(0, 'rgba(255,214,120,0.20)'); lg.addColorStop(1, 'rgba(255,214,120,0)');
+      g.fillStyle = lg; g.beginPath(); g.moveTo(0, 0); g.lineTo(r, -hw); g.lineTo(r, hw); g.closePath(); g.fill();
+      g.restore();
+    }
+    g.restore();
+    g.save(); g.translate(cx, h*0.88); g.scale(1, 0.20); g.globalCompositeOperation = 'lighter';
+    const fr = h*0.52, fg = g.createRadialGradient(0, 0, fr*0.2, 0, 0, fr);
+    fg.addColorStop(0, 'rgba(255,208,110,0.42)'); fg.addColorStop(1, 'rgba(255,208,110,0)');
+    g.fillStyle = fg; g.fillRect(-fr, -fr, fr*2, fr*2);
+    g.strokeStyle = 'rgba(255,224,150,0.60)'; g.lineWidth = 2;
+    [0.62, 0.78].forEach((k2, i)=>{ g.beginPath(); const a0 = now*0.0003*(i?-1:1); g.arc(0, 0, fr*k2, a0, a0+Math.PI*1.6); g.stroke(); });
+    g.restore();
+  }
+  const bob = wide ? 0 : Math.sin(now/900)*h*0.010;
+  g.drawImage(a, cx - a.width/2, cy - a.height/2 + bob);
+  // 左と下を落として文字を読めるようにする
+  const lg = g.createLinearGradient(0, 0, w*0.62, 0);
+  lg.addColorStop(0, 'rgba(6,9,16,0.90)'); lg.addColorStop(0.55, 'rgba(6,9,16,0.42)'); lg.addColorStop(1, 'rgba(6,9,16,0)');
+  g.fillStyle = lg; g.fillRect(0, 0, w, h);
+  const bg = g.createLinearGradient(0, h*0.58, 0, h);
+  bg.addColorStop(0, 'rgba(6,9,16,0)'); bg.addColorStop(1, 'rgba(6,9,16,0.86)');
+  g.fillStyle = bg; g.fillRect(0, h*0.58, w, h*0.42);
+  // 火の粉
+  g.globalCompositeOperation = 'lighter';
+  for(let i=0;i<26;i++){
+    const q = (now*0.00006*(0.6 + (i%5)*0.22) + i*0.381) % 1;
+    const x = w*(0.30 + 0.68*((i*0.618)%1)) + Math.sin(now*0.0008 + i)*10, y = h*(1.02 - q*1.05);
+    g.fillStyle = `rgba(255,${190+(i%3)*20},110,${(0.75*Math.sin(q*Math.PI)).toFixed(3)})`;
+    g.beginPath(); g.arc(x, y, 0.8 + (i%3)*0.6, 0, Math.PI*2); g.fill();
+  }
+  g.restore();
 }
 function buildGachaOrbs(w,h,cx,cy,diskR){
   const n = gachaAnim.count;
@@ -3865,7 +3977,7 @@ function skinCellInner(skinId){
   return `<span class="gacha-cell-emoji">✨</span>`;
 }
 function showGachaResults(results, granted){
-  const cells = results.map(r=>{
+  const cells = results.map((r, i)=>{
     let inner, rarCls, name, dup='';
     if(r.kind==='item'){
       const it=PLAYER_ITEMS[r.key];
@@ -3878,7 +3990,7 @@ function showGachaResults(results, granted){
       if(r.dup) dup=`<span class="gacha-dup-dia">${SHARD_ICON}${r.shardGain}</span>`;
     }
     const skinAttr = r.kind==='skin' ? ` data-skin="${r.skinId}"` : '';
-    return `<div class="gacha-cell ${rarCls}"${skinAttr}>
+    return `<div class="gacha-cell ${rarCls}"${skinAttr} style="--i:${i}">
       <span class="gacha-rar-tag rar-${r.rarity}">${r.rarity}</span>${dup}
       ${inner}<span class="gacha-cell-name">${name}</span></div>`;
   }).join('');
@@ -3895,7 +4007,7 @@ function showGachaResults(results, granted){
   if(brag) setLastSkinShare(brag.skinId);
   const shareBtn = brag ? '<button id="shareGachaBtn" class="share-label-btn gacha-share-btn"><span class="share-ico"></span> SNSでシェア</button>' : '';
   const res = document.getElementById('gachaResult');
-  res.innerHTML = `<div class="gacha-result-grid" style="grid-template-columns:repeat(${cols},1fr)">${cells}</div>
+  res.innerHTML = `<div class="gacha-result-grid${cols===1?' is-single':''}" style="grid-template-columns:repeat(${cols},1fr)">${cells}</div>
     ${grantMsg}${shareBtn}<div class="gacha-result-tap">タップで閉じる</div>`;
   res.classList.remove('hidden');
   playSe('jakiin');
@@ -4008,7 +4120,7 @@ let shopTab = 'gold';
 function renderShop(){
   const w = loadWallet();
   // 所持は両方いつも出す(交換所にいるときもゴールドが見えていてよい)
-  document.getElementById('shopGold').textContent = `🪙 ${w.gold}　${SHARD_ICON} ${w.shard}`;
+  document.getElementById('shopGold').innerHTML = `<span class="gacha-chip">🪙 ${w.gold}</span><span class="gacha-chip">${SHARD_ICON} ${w.shard}</span>`;
   const bag = loadBag();
   document.querySelectorAll('.shop-tab').forEach(t=>t.classList.toggle('active', t.dataset.shoptab===shopTab));
   document.getElementById('shopList').classList.toggle('hidden', shopTab!=='gold');

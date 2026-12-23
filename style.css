@@ -7469,3 +7469,137 @@ html.narrow-screen .exf-lower{ gap:6px; }
   font-family:'Rajdhani',sans-serif; font-weight:800; font-size:15px; letter-spacing:1px; }
 .exf-fx-later{ color:#e8eef5; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.35); }
 .exf-fx-equip{ color:#2a1402; background:linear-gradient(180deg,#ffe0a8,#ff9a3c); border:1px solid #ff9a3c; box-shadow:0 0 16px -3px rgba(255,150,60,0.95); }
+
+/* ===== 画面いっぱいのページ(ショップ・バッグ・ギャラリー) =====
+   小窓ではなく1つの場所として見せる。箱は画面そのもの、見出しの帯は固定、中身だけが指で送れる(R1・R2)。
+   左右の余白は端末の切り欠きぶん(--safe-*)を必ず足す。 */
+.mastermon-confirm-overlay.page-full{ padding:0; align-items:stretch;
+  background:radial-gradient(120% 90% at 22% 12%, #22304a 0%, #101827 48%, #070b13 100%); }
+.page-full > .mastermon-confirm-box{ --page-x:16px;
+  width:100%; max-width:none; height:100%; max-height:none; border:0; border-radius:0; box-shadow:none;
+  background:repeating-linear-gradient(115deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 9px);
+  display:flex; flex-direction:column; overflow:hidden; text-align:left;
+  padding:var(--safe-t, 0px) calc(var(--page-x) + var(--safe-r, 0px)) calc(12px + var(--safe-b, 0px)) calc(var(--page-x) + var(--safe-l, 0px)); }
+.page-full .overlay-close-btn{ top:calc(7px + var(--safe-t, 0px)); right:calc(10px + var(--safe-r, 0px)); }
+.page-full .bag-header, .page-full .shop-header{ flex:0 0 auto; min-height:58px; margin:0 0 10px; padding:0 var(--overlay-close-gap) 0 0;
+  display:flex; align-items:center; justify-content:flex-start; flex-wrap:nowrap; gap:18px; border-bottom:1px solid var(--surf-line); }
+.page-full .shop-header{ justify-content:space-between; }
+.page-full .bag-title, .page-full .shop-header-title{ margin:0; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:21px; line-height:1; letter-spacing:1px; color:var(--ink); white-space:nowrap; }
+.page-full .shop-header-gold{ display:flex; gap:8px; }
+/* タブは下線で選ぶ。黄色い塗りは「主役の操作」だけに使う */
+.page-full .bag-tab, .page-full .gallery-tab{ position:relative; min-height:var(--tap-pick); flex-shrink:0; padding:0 16px; font-size:15px;
+  color:var(--ink-dim); background:none; border:0; border-radius:0; }
+.page-full .bag-tab.active, .page-full .gallery-tab.active{ color:var(--ink); background:linear-gradient(0deg, rgba(244,196,48,0.20), rgba(244,196,48,0)); }
+.page-full .bag-tab.active::after, .page-full .gallery-tab.active::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--amber); }
+.page-full .shop-nav-btn{ min-height:var(--tap-pick); border-radius:6px; font-size:13px; color:var(--ink); background:var(--surf-row); border-color:var(--surf-line); }
+
+/* レアリティの地の色。枠ではなく下からの光で見分ける */
+.page-full .bag-item, .page-full .bag-icon-cell, .gal-cell{ --rar:150,180,225; border-radius:6px; border:1px solid var(--surf-line);
+  background:linear-gradient(0deg, rgba(var(--rar),0.20), rgba(var(--rar),0.03) 70%), rgba(12,18,30,0.72); }
+.page-full .is-sr{ --rar:255,190,60; } .page-full .is-ssr{ --rar:196,120,255; }
+
+/* ショップ: 左に店主、右に棚 */
+.page-full .shop-inner{ flex:1 1 0; min-height:0; align-items:stretch; gap:16px; }
+.page-full .shop-npc{ position:relative; flex:0 0 30%; max-width:290px; justify-content:flex-end; gap:0; }
+.page-full .shop-npc-img{ position:absolute; inset:0 0 34px; width:100%; height:calc(100% - 34px); object-fit:contain; object-position:50% 100%;
+  background:radial-gradient(50% 46% at 50% 56%, rgba(255,205,100,0.26), rgba(255,205,100,0) 100%); box-shadow:none; border-radius:0; }
+.page-full .shop-dialogue{ background:rgba(10,14,23,0.90); border:0; border-left:3px solid var(--amber); border-radius:2px; padding:9px 12px; }
+.page-full .shop-dialogue::before{ display:none; }
+.page-full .shop-npc-name{ font-size:13px; } .page-full .shop-npc-text{ font-size:12px; }
+.page-full .shop-tabs{ justify-content:flex-start; gap:4px; margin-bottom:8px; }
+.page-full .shop-main .bag-list{ max-height:none; }
+.page-full .bag-list.shop-list-2col{ grid-template-columns:repeat(auto-fill, minmax(168px,1fr)); gap:10px; }
+.page-full .bag-item{ position:relative; justify-content:space-between; padding:10px; }
+.page-full .shop-item-top{ gap:8px; }
+.page-full .bag-item-icon{ font-size:36px; line-height:1; width:42px; text-align:center; filter:drop-shadow(0 4px 8px rgba(0,0,0,0.6)); }
+.page-full .bag-item-name{ font-size:14px; } .page-full .bag-item-desc{ font-size:11px; } .page-full .shop-item-owned{ font-size:11px; color:var(--ink-dim); }
+.page-full .shop-buy-btn{ min-height:var(--tap-pick); font-size:15px; border-radius:4px; }
+
+/* バッグ: 空きの枠も並べる */
+.page-full .bag-icon-grid{ grid-template-columns:repeat(auto-fill, minmax(62px,1fr)); grid-auto-rows:64px; align-content:start; gap:8px; }
+.page-full .bag-icon-cell{ aspect-ratio:auto; height:auto; min-height:0; }
+.page-full .bag-icon-cell.is-empty{ background:rgba(150,180,225,0.035); border-color:rgba(170,196,235,0.09); }
+.page-full .bag-icon-emoji{ font-size:30px; }
+.page-full .bag-hint{ text-align:left; }
+
+/* ギャラリー: 左に選んだスキン、右に一覧 */
+#gallerySkinPane{ flex:1 1 0; min-height:0; display:flex; gap:16px; }
+#gallerySkinPane.hidden{ display:none; }
+.gal-stage{ position:relative; flex:0 0 36%; min-width:0; display:flex; flex-direction:column; --rar:150,180,225;
+  background:radial-gradient(60% 50% at 50% 44%, rgba(var(--rar),0.36), rgba(var(--rar),0) 100%),
+    radial-gradient(46% 9% at 50% 74%, rgba(var(--rar),0.50), rgba(var(--rar),0) 100%); }
+.gal-stage-img{ flex:1 1 0; min-height:0; width:100%; object-fit:contain; padding:6px 0; filter:drop-shadow(0 14px 16px rgba(0,0,0,0.55)); }
+.gal-stage-info{ flex:0 0 auto; padding:10px 12px; background:rgba(8,12,20,0.78); border-left:3px solid rgb(var(--rar)); }
+.gal-stage-name{ display:flex; gap:8px; align-items:baseline; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:18px; line-height:1.2; color:var(--ink); }
+.gal-stage-src{ font-size:12px; line-height:1.4; color:var(--ink-dim); }
+.gal-stage-btns{ display:flex; gap:8px; margin-top:8px; }
+.gal-stage-btn{ flex:1 1 0; min-height:var(--tap-pick); border-radius:4px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:14px;
+  color:var(--ink); background:var(--surf-row); border:1px solid var(--surf-line); }
+.gal-stage-btn.main{ color:#1a1306; background:var(--cta); border-color:transparent; }
+.gal-side{ flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column; gap:8px; }
+.gal-filter-row{ flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.gal-filters{ display:flex; gap:6px; }
+.gal-filter{ min-height:var(--tap-pick); min-width:52px; padding:0 12px; border-radius:4px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:13px;
+  color:var(--ink-dim); background:var(--surf-row); border:1px solid var(--surf-line); }
+.gal-filter.active{ color:var(--ink); border-color:var(--amber); background:rgba(244,196,48,0.16); }
+.gal-count{ font-family:'Share Tech Mono',monospace; font-size:14px; color:var(--ink); white-space:nowrap; }
+.gal-side .bag-skin-grid{ flex:1 1 0; min-height:0; max-height:none; grid-template-columns:repeat(auto-fill, minmax(92px,1fr)); align-content:start; }
+.gal-cell{ position:relative; cursor:pointer; padding:8px 4px 6px; font-family:inherit; }
+.gal-cell img{ width:68px; height:68px; }
+.gal-cell .bag-skin-rar{ position:absolute; top:4px; left:6px; }
+.gal-cell .bag-skin-name{ width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.gal-cell.selected{ border-color:var(--amber); box-shadow:inset 0 0 0 1px var(--amber); }
+/* 未所持は影。形は分かるが色は手に入れてのお楽しみ */
+.gal-cell.is-locked{ --rar:120,140,170; }
+.gal-cell.is-locked img{ filter:brightness(0.16) contrast(0.9); opacity:0.9; }
+.gal-cell.is-locked .bag-skin-name{ color:var(--ink-dim); }
+.gal-stage.is-locked .gal-stage-img{ filter:brightness(0.22) drop-shadow(0 0 14px rgba(var(--rar),0.55)); }
+#galleryMuseumPane:not(.hidden){ flex:1 1 0; min-height:0; display:flex; }
+.page-full .gallery-museum-body{ flex:1 1 0; min-height:0; align-items:stretch; gap:16px; }
+.page-full .gallery-museum-list{ max-height:none; flex-basis:30%; }
+.page-full .gallery-museum-detail{ overflow-y:auto; touch-action:pan-y; }
+
+/* ===== ガチャ: 主役の絵を画面いっぱいに =====
+   絵(canvas)は画面そのもの。左上=タブ、左下=ピックアップ名とカウンター、右下=引くボタン。 */
+.gacha-screen{ padding:calc(7px + var(--safe-t, 0px)) calc(14px + var(--safe-r, 0px)) 12px calc(14px + var(--safe-l, 0px)); }
+.gacha-top{ position:relative; z-index:3; }
+.gacha-field{ position:absolute; inset:0; }
+.gacha-tab{ border-radius:0; border:0; background:none; font-size:16px; padding:0 14px; position:relative; text-shadow:0 1px 4px rgba(0,0,0,0.8); }
+.gacha-tab.active{ color:var(--ink); background:linear-gradient(0deg, rgba(244,196,48,0.24), rgba(244,196,48,0)); box-shadow:none; }
+.gacha-tab.active::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--amber); }
+.gacha-chip, .gacha-rates-btn{ background-color:rgba(8,12,20,0.66); }
+.gacha-rates-btn{ color:var(--ink); border-color:var(--surf-line); border-radius:6px; }
+.gacha-bottom{ position:absolute; z-index:3; left:calc(18px + var(--safe-l, 0px)); bottom:calc(14px + var(--safe-b, 0px)); width:46%; max-width:440px; }
+.gacha-pickup{ top:auto; bottom:calc(124px + var(--safe-b, 0px)); left:calc(18px + var(--safe-l, 0px)); transform:none; max-width:46%; flex-direction:column; align-items:flex-start; gap:6px;
+  padding:0; background:none; border:0; border-radius:0; z-index:3; }
+.gacha-pickup-tag{ border-radius:2px; font-size:11px; }
+.gacha-pickup-name{ max-width:100%; font-size:32px; line-height:1.3; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.85)); }
+.gacha-milestone-note{ text-align:left; }
+.gacha-btn-row{ left:auto; right:calc(18px + var(--safe-r, 0px)); bottom:calc(16px + var(--safe-b, 0px)); transform:none; }
+.gacha-btn{ min-width:148px; min-height:60px; border-radius:6px; }
+.gacha-btn-label{ font-size:18px; }
+.gacha-catalog-row{ top:calc(62px + var(--safe-t, 0px)); right:calc(18px + var(--safe-r, 0px)); }
+.gacha-catalog-btn{ border-radius:6px; }
+
+/* 結果: 1枚ずつめくれ、SR以上は後ろに光の柱が立つ */
+.gacha-result{ background:radial-gradient(70% 80% at 50% 45%, rgba(34,46,76,0.86), rgba(5,8,14,0.96)); }
+.gacha-result-grid{ gap:10px; }
+.gacha-cell{ --rar:150,120,90; width:calc(15 * var(--vw)); max-width:118px; height:calc(29 * var(--vh)); max-height:118px; border-radius:6px; border-width:1px;
+  background:linear-gradient(0deg, rgba(var(--rar),0.46), rgba(var(--rar),0.05) 75%), #0d1422;
+  animation:gachaCardIn 0.42s cubic-bezier(0.2,0.9,0.3,1.15) both; animation-delay:calc(var(--i, 0) * 55ms); }
+.gacha-cell.r{ --rar:150,175,215; } .gacha-cell.sr{ --rar:255,190,60; } .gacha-cell.ssr{ --rar:196,120,255; border-color:rgba(226,190,255,0.95);
+  background:linear-gradient(0deg, rgba(196,120,255,0.62), rgba(90,170,255,0.18) 75%), #14102a; }
+.gacha-cell .gacha-cell-emoji{ font-size:44px; }
+.gacha-cell .gacha-cell-name{ font-size:11px; padding:3px 4px; }
+.gacha-cell.sr::before, .gacha-cell.ssr::before{ content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(105deg, transparent 38%, rgba(255,255,255,0.55) 50%, transparent 62%) no-repeat -120% 0 / 60% 100%;
+  animation:gachaShine 2.6s ease-in-out infinite; animation-delay:calc(0.7s + var(--i, 0) * 90ms); }
+.gacha-result-grid.is-single .gacha-cell{ width:calc(52 * var(--vh)); max-width:240px; height:calc(56 * var(--vh)); max-height:250px; }
+.gacha-result-grid.is-single .gacha-cell-emoji{ font-size:92px; }
+.gacha-result-grid.is-single .gacha-cell-name{ font-size:17px; padding:8px; }
+.gacha-result-grid.is-single .gacha-rar-tag{ font-size:18px; top:6px; left:9px; }
+@keyframes gachaCardIn{ from{ opacity:0; transform:translateY(26px) scale(0.72) rotateY(70deg); } to{ opacity:1; transform:none; } }
+@keyframes gachaShine{ 0%{ background-position:-120% 0; } 45%,100%{ background-position:260% 0; } }
+.page-full .bag-icon-cell.active{ border-color:var(--amber); box-shadow:inset 0 0 0 1px var(--amber); }
+.gacha-cell .gacha-rar-tag.rar-SSR{ text-shadow:none; filter:drop-shadow(0 1px 1px #000); }
+.gacha-bottom{ --gacha-ms-band:30px; }
