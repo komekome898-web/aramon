@@ -1,6 +1,6 @@
 ---
 name: aramon-screens
-description: 荒野モン動の各画面の作り(タイトル・ロビー・カードカルーセル・モンスター一覧・マスモン詳細・射撃訓練場・視点設定・更新履歴・管理者画面)。ui.jsやindex.htmlで画面のUIを直す・足すときに読む。
+description: 荒野モン動の各画面の作り(タイトル・ロビー・モンスターを選ぶ画面・マスモン詳細・射撃訓練場・視点設定・更新履歴・管理者画面)。ui.jsやindex.htmlで画面のUIを直す・足すときに読む。
 ---
 
 # 画面まわり(ui.js / index.html)
@@ -30,18 +30,14 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・カ
 - **ロビーの初期化ブロックはui.js末尾に置く**(`netState`等を読むためTDZで落ちる)。**このブロックで例外が出るとタイトル画面が「読み込み中」で固まる**(末尾の`initTitleScreen()`が呼ばれない)。DOMを触る初期化を足すときは、そのDOMを作る`buildXxx()`より後に置き、外部要因で失敗しうる処理はtry-catchで包む。
 - マルチのマッチング(`#lobbyScreen`)と部屋一覧(`#roomListScreen`)は**右側パネル**。背後のロビーを見せるため`#startScreen`を隠さず、`#startScreen.behind-matching`で`#lobbyLayout`/`#topHeader`を`pointer-events:none`にする(付け外しはui.js末尾のMutationObserver1か所)。
 
-## カードカルーセル(モンスター一覧 / マスモンで共用)
+## モンスターを選ぶ画面(モンスター一覧 / マスモンで共用。2026-12-23に作り直し)
 
-- **エンジンは`createCardCarousel(cfg)`(ui.js)1つだけ。挙動の修正は必ずエンジン側で行う。**
-- 位置は全部JSがtransformで書く。`st.pos`(小数)が唯一の状態。**`.ml-card`にtransitionを付けない**(ドラッグが鈍る)。吸着は`startAnim()`のrAF。閉じるときは`stopAnim()`必須。
-- **無限ループは環状の最短距離`ringDelta(i,pos)`で成立。`pos`を0〜nに正規化すると境界でカードが飛ぶ。**
-- 見た目定数は`CARO_*`。カード寸法/間隔はCSSの`--ml-card-h/-w/--ml-step`が正で、JSはプローブ要素(`.caro-step-probe`)の`offsetWidth`で読む(`getComputedStyle`は未登録カスタムプロパティを`calc()`文字列で返す)。**JS側に間隔の数字を書かない。**
-- `#mlStage`幅は`calc(var(--ml-step) * 4.4)` + `overflow:hidden`で「少しだけ見切れる」ようにしてある(スワイプできると伝えるため)。
-- 1スワイプで2枚飛ばない: 離した位置の最寄りへ吸着し、フリック加算は`target === Math.round(dragStartPos)`のときだけ。
-- ドラッグ直後のclickは`st.suppressClick`で**1回だけ**無視する(フラグを残すと詳細が開かなくなる)。
-- **送りSE(`cardSwipe`)は`render()`の1か所だけ**で中央インデックス変化時に鳴らす。`reset(key)`は`lastCenterIdx=null`で鳴らさない。送りボタンはaudio.jsの共通タップ音から`.ml-nav`/`.ml-card-nav`を除外して二重鳴り防止。
-- 強制横向き対応2か所: ドラッグ量は`toLogicalDelta()`、FLIP演出(`caroFlipCard`)は`isForcedLandscape()`で幅高さを入れ替え`toLogicalPoint()`で論理座標へ。
-- 詳細ビューは一覧カードの`cloneNode`。インラインのtransform等を`#mlDetailCardSlot .ml-card`側で`!important`で打ち消している。**`z-index:1 !important`を外すと`≪ ≫`ボタンが隠れる。**
+- **エンジンは`createRosterSelect(cfg)`(ui.js)1つだけ。挙動の修正は必ずエンジン側で行う。** 左=顔の一覧 / 中央=選んだ1体(3D) / 右=強さと技+ボタン。見た目は`style.css`末尾の`.mp-*`。変数名は昔のまま`mlCarousel`/`mmCarousel`。
+- **中央の3Dはロビーの`#lobbyMonster3d`を借りる**(WebGLを画面ごとに作らない)。`rosterStageShow()`が`.mp-model`へ移し、`stopAnim()`→`rosterStageRelease()`でロビーへ返す。**画面を閉じる道を足したら`stopAnim()`を必ず呼ぶ**(呼ばないとロビーのモンスターが消える)。ロビーへ戻るときは`renderLobbyMonster()`も呼ぶ。
+- **画面を出してから`reset(key)`する。** 隠れている間は3Dを借りないので、先に呼ぶと絵が出ない。
+- 送りの音(`cardSwipe`)は`select()`の1か所だけ。札と`‹ ›`はaudio.jsの共通タップ音から除外して二重鳴りを防いでいる。
+- スワイプは`toLogicalDelta()`で強制横向きを直す。
+- 詳細ビューの大きいカードは`.ml-card`(`mlCardInnerHtml`/`mmCardInnerHtml`)。**`z-index:1 !important`を外すと`≪ ≫`ボタンが隠れる。**
 - 詳細のカードは「絵が余りを埋める/本文は必要な高さだけ」のフレックス。`≪ ≫`(`.ml-card-nav`)は背景・枠なしで記号のみ(視認性は`text-shadow`)。
 
 ## モンスター一覧 / マスモン詳細

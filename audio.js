@@ -852,7 +852,7 @@ document.addEventListener('click', (e)=>{
   if(e.target.closest('#adminSePane')) return;
   // モンスター選択/マスモン選択の送りボタン(下段の‹›と、カード上の≪≫)は専用の
   // カード送りSEを鳴らすので、共通タップ音は重ねない
-  if(e.target.closest('.ml-nav') || e.target.closest('.ml-card-nav')) return;
+  if(e.target.closest('.mp-tile, .mp-arrow') || e.target.closest('.ml-card-nav')) return;
   if(e.target.closest('button')) playSe('tap');
 }, true);
 

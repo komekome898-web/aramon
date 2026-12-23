@@ -6,7 +6,7 @@ Claude Codeは必要になったスキルだけを自動で読み込むので、
 | スキル | 中身 | 主に触るファイル |
 |---|---|---|
 | `aramon-layout` | CSS・レイアウトの共通規則、スクロールロック除外、ポップアップの定型、文字入力ポップアップ、強制横向き/タッチ | `style.css` `input.js` `world.js` |
-| `aramon-screens` | タイトル / ロビー / カードカルーセル / モンスター一覧 / マスモン詳細 / 射撃訓練場 / 視点設定 / 更新履歴 / 管理者画面 | `ui.js` `index.html` |
+| `aramon-screens` | タイトル / ロビー / モンスターを選ぶ画面 / モンスター一覧 / マスモン詳細 / 射撃訓練場 / 視点設定 / 更新履歴 / 管理者画面 | `ui.js` `index.html` |
 | `aramon-render` | 3D風投影・カメラ・depthソート・カリング・地面に貼る円、技エフェクトの立体化(炎/結晶/雷/ビーム/ドーム/弾) | `render.js` |
 | `aramon-real3d` | リアルマップのWebGL地形・空・遠景の山・水/溶岩・障害物(岩/木/水晶)・弾道(上下のねらい) | `real3d.js` `data.js` `render.js` |
 | `aramon-multiplayer` | ホスト権威型の同期、ゲスト側の演出漏れ対策、ラバーバンド対策、フリーズ対策、観戦、Firebase・アカウント | `network.js` `firebase.js` |
