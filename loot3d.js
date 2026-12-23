@@ -39,7 +39,7 @@ function ticketTexture(back){
     g.save(); g.translate(w*.855, h*.5); g.fillStyle = '#ffdf7a'; g.strokeStyle = '#a8741a'; g.lineWidth = 5; g.beginPath(); for(let i=0;i<10;i++){ const r = i%2 ? 20 : 46, a = i*Math.PI/5 - Math.PI/2; g.lineTo(Math.cos(a)*r, Math.sin(a)*r); } g.closePath(); g.fill(); g.stroke(); g.restore();
   });
 }
-const MODELS = {
+export const MODELS = {   // tools/explore_items.js も使う
   oilS: ()=> bottle([[0, -.85], [.50, -.85], [.72, -.62], [.78, -.30], [.66, .06], [.34, .30], [.24, .42], [.24, .62], [.30, .66]], .30, 0x9c5410, 0),
   oilM: ()=>{ const g = bottle([[0, -.95], [.60, -.95], [.72, -.82], [.72, .02], [.56, .32], [.30, .50], [.24, .60], [.24, .82], [.31, .86]], .60, 0xc46f0a, 1); g.add(mesh(new THREE.CylinderGeometry(.735, .735, .10, 40, 1, true), gold(), 0, -.72, 0), mesh(new THREE.CylinderGeometry(.735, .735, .07, 40, 1, true), gold(), 0, -.02, 0)); return g; },
   oilL: ()=>{ const g = bottle([[0, -.98], [.42, -.98], [.46, -.90], [.62, -.66], [.86, -.20], [.84, .14], [.58, .44], [.32, .58], [.26, .68], [.26, .90], [.35, .95]], .70, 0xe88a06, 1);

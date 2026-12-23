@@ -1413,6 +1413,20 @@ function explorePoint(p){
   if(typeof p === 'string'){ const q = EXPLORE_FIELD_LAYOUT.passes[p]; return { x:q[0], y:q[1] }; }
   return { x:p[0], y:p[1] };
 }
+// 置き物の向こう側を隠すときの輪郭(正面から見た右半分の [横, 高さ]。render.js が読む)。向こうが透けて見える物(屋台の上・灯り・洗濯物)は入れない
+const EXPLORE_PROP_SIL = {
+  well:[[42,0],[42,44]], stall:[[60,0],[60,60]], cart:[[50,24],[50,66]], hay:[[48,0],[48,48],[22,88]], barrels:[[36,0],[34,38]],
+  woodpile:[[56,0],[18,62]], smithy:[[60,0],[58,50]],
+};
+/* 村の置き物と人の場所(EXPLORE_FIELD_LAYOUT.villages を座標に直す)。当たり(下の world 生成)と見た目(real3d_village.js)が両方ここを読む */
+function exploreVillagePlaces(){
+  return (EXPLORE_FIELD_LAYOUT.villages || []).map(v=>{
+    const c = Math.cos(v.ang), s = Math.sin(v.ang), at = (a, b)=> ({ x:v.x + a*c - b*s, y:v.y + a*s + b*c });
+    return { x:v.x, y:v.y,
+      props: v.props.map(([kind, a, b, rot, foot])=> ({ kind, foot, rot:v.ang + rot, ...at(a, b) })),
+      folk: v.folk.map(f=> ({ role:f.role, ring:f.ring || 0, rot:v.ang + (f.rot || 0), to: f.to ? at(f.to[0], f.to[1]) : null, ...at(f.at[0], f.at[1]) })) };
+  });
+}
 // 点から折れ線までの距離
 function exploreDistToPolyline(x, y, pts){
   let best = Infinity;
@@ -1596,6 +1610,7 @@ function exploreGenWorld(){
   }
   for(const t of (L.camp.props || [])) block(L.camp.x + t.dx, L.camp.y + t.dy, t.foot, 'camp');
   block(L.camp.beacon.x, L.camp.beacon.y, L.camp.beacon.foot, 'beacon');
+  for(const v of exploreVillagePlaces()) for(const p of v.props) if(p.foot) block(p.x, p.y, p.foot, 'camp');
 
   /* ---- 3) 溶岩・湖・川 ---- */
   for(const z of L.lava) lavaZones.push({ x:z.x, y:z.y, radius:z.r });
@@ -1631,7 +1646,7 @@ function exploreGenWorld(){
     smoothPts(lr.pts.map(explorePoint), 110).forEach(p=> lavaZones.push({ x:p.x, y:p.y, radius:lr.r, noMesh:true, lavaRiver:true }));
   }
 
-  /* ---- 6) 人工物の並び(廃村・参道・回廊・野営地・前哨) ---- */
+  /* ---- 6) 人工物の並び(村・参道・回廊・野営地・前哨) ---- */
   const grid = new Map(), CELL = 220;
   const gkey = (cx, cy)=> cx*100003 + cy;
   const addObst = (o)=>{

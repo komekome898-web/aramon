@@ -153,6 +153,8 @@ description: 荒野モン動のリアルマップ(real3d.js / Three.js)。WebGL�
 - 足元の芝は `VEG_EXPLORE` の `turf`(濃さは regions の `veg.turf`)。`even`=群生させない、`rotate`=株ごとに向きを変える(そろうと鱗に見える)。
 - 遺跡の石壁は `wallMat()`(継ぎ目の影・雨だれ・上面の苔)。崖の岩肌は障害物の岩と同じ `surfaceDetailTexture()` を横から投影。**大きい縮尺では割れ目(a)を使わない**(巨大な虫食いの線になる)。
 - 巨木の樹冠は芯(影を落とす)と葉の板(影なし)の2つに分ける。葉の板まで影に入れると密林だけ1.5倍重くなった。
+- **村と人(`real3d_village.js`)**: 置き場所は `data.js` の `villages`(村の向きでのずれ)、座標への直しは `world.js` の `exploreVillagePlaces()` 1か所。人は部品ごとの InstancedMesh で当たり・通信なし。
+  2Dの絵(モンスター・箱)を家の向こうで隠すのは `render.js` の `pushVillageErasers()`。家は面ごとに切り分けた板で奥行きに並べる(1軒を1つの奥行きにすると壁ぎわの手前のモンスターが欠ける)。**家の寸法を変えたら `villageHousePlates` も直す。** 撮影は `explore_shot` の `village*`・`camp_folk`。
 - 空気: 探検のあいだだけ霧を `FogExp2` に差し替え(`resetExplore` が元の `Fog` へ戻す。**applyTheme では霧の色・距離を書く前に呼ぶ**)。地域ごとの `fogD`/`sunK`/`clouds`/`cloudTint` を `updateExplore` が混ぜる。雲は積雲モード(`uCloudMode=1`・`ensureCumulusTex`)で、他マップは 0 のまま。
 - ランドマークの足元・テント・ビーコン・家・石壁・巨木は `noMesh:true` の山として円の判定だけ持つ(家・巨木の形は `v.house`/`v.giant` を real3d_explore.js が読む)。半径は `mountainRadiusForGround(地面での半径)` で逆算する。石壁の抜けは `exploreWallOpen()` と `wallOpenW` を両方が読む。
 - 描画命令を抑えるため、探検だけ地面のしみを「材質」、動かないランドマークを「材質×区画」でまとめ、巨木は区画ごとの InstancedMesh にしている(1つにすると外接球が密林全体になり、どこからでも全部描いた)。障害物はその地域の霞が完全に掛かる距離で切る。

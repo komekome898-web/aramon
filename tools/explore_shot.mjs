@@ -84,6 +84,11 @@ const CUTS = [
   { name:'camp_out', kind:'field', desc:'ベースキャンプから外(草原の盆地の方角)を望む',
     at: ()=>{ const s = exploreState.spawn, r = exploreRegionCircle(exploreRegion('meadow'));
               return { x:s.x, y:s.y, yaw:Math.atan2(r.y-s.y, r.x-s.x), pitch:0.08, warm:0.3 }; } },
+  /* 村と人。沿い・横・向きは data.js の villages の中の座標(i=何番目の村か) */
+  ...[['village',0,-930,30,0.05,0.14],['village_well',0,-330,40,-0.05,0.10],['village_smith',0,-520,-20,-2.4,0.10],['village_snow',1,-250,330,-0.75,0.14],['camp_folk',2,-250,60,3.0,0.12],['village_behind',0,-500,420,-0.9,0.10]].map(([name, i, a, b, yaw, pitch])=>({
+    name, kind:'field', desc:'村と人: ' + name,
+    at: new Function(`const v = EXPLORE_FIELD_LAYOUT.villages[${i}], c = Math.cos(v.ang), s = Math.sin(v.ang);
+      return { x:v.x + ${a}*c - ${b}*s, y:v.y + ${a}*s + ${b}*c, yaw:v.ang + ${yaw}, pitch:${pitch}, warm:0.3 };`) })),
   // 各地域: 中心の少しキャンプ寄りに立ち、地域の奥(外側)へ向かって見渡す
   ...['meadow','frost','volcano','jungle'].map(id=>({
     name:'field_'+id, kind:'field', desc:`地域「${id}」の中心付近から奥を見渡す`,
@@ -1033,7 +1038,8 @@ for(const vpName of vpNames){
           if(t && t.iterations !== Infinity){ try{ a.finish(); }catch(e){} }
         }
       });
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(700);
+      await page.evaluate(()=>{ /* コマ送りの予約を捨てているので、画面の立体は手で描く */ const t = typeof lobbyStage3D!=='undefined' && lobbyStage3D; if(t && t.it && t.canvas.clientWidth) for(let i=0;i<4;i++) t.draw(t.canvas.clientWidth, t.canvas.clientHeight, 0.03); });
       await settleFrame(page);
       const file = path.join(OUT, `${c.name}_${vpName}.png`);
       await shoot(page, file, vp);
