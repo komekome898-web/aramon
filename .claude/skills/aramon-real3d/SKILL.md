@@ -13,7 +13,8 @@ description: 荒野モン動のリアルマップ(real3d.js / Three.js)。WebGL�
 |---|---|
 | `real3d.js` | シーンの土台・カメラ・毎フレームの進行・山としみの組み立て・テーマ適用 |
 | `real3d_common.js` | ノイズ/テクスチャ生成の共通部品・テーマの箱(`R3`)・`SUN_DIR`・`ENV_INTENSITY` |
-| `real3d_sky.js` | 空・雲・太陽/月・遠景の山並み・環境光(PMREM) |
+| `real3d_sky.js` | テーマ色の計算・環境光(PMREM)。空・雲・遠景の山は**探検フィールドだけ**で使う |
+| `real3d_pano.js` | 焼き込みの全天景(立体の雲・起伏のある遠景の山)。**探検以外の空はこちら** |
 | `real3d_terrain.js` | 地面パッチとPBRテクスチャ |
 | `real3d_water.js` | 海・川・オアシス・溶岩 |
 | `real3d_props.js` | 山・障害物・植生・接地影 |
@@ -35,6 +36,14 @@ description: 荒野モン動のリアルマップ(real3d.js / Three.js)。WebGL�
   水・溶岩を集める `collectHazards` にも**同じ `view` を渡す**こと(0を渡すと
   カメラが中に立っている水域しか除外されない)。
 - 山に地面用の `roughnessMap` を貼ると一部が艶面になり、空の映り込みで**黒い火山が砂色に飛ぶ**。
+
+## 焼き込みの全天景(real3d_pano.js・2026-12-23)
+
+- 試合開始時に1回だけ、雲(光が雲の中を進む計算)と遠景の山(高さの表を遠くまでたどる計算)をGPUで2枚の絵に焼き、毎フレームはそれを引くだけ。従来の空より1コマが約2割軽い(ソフト描画の実測 284→218ms)。
+- 切り替えは `real3d.js` の `applyTheme()` 1か所(`R3.theme.explore` なら従来の空)。下の「遠景の山」の `RIDGE_LAYERS`/`ridgeProfile` の決まりは探検用。
+- マップごとの違いは `REAL3D_THEMES` の `sun`(日差し)と `sky`(`seed`/`cover`/`cirrus`/`vivid`/`ash`)だけで決める。
+- **three の霧はトーンマッピングを通らず、`theme.haze` がそのまま画面に出る。** 空の地平線を同じ色にするには逆算が要る(`hazeForAces`)。山の自前の霞(`mcHaze`)も sRGB 値で渡す。
+- 焼いた絵はWebGLの記憶が失われると消える。`webglcontextrestored` で焼き直す。
 
 ## 撮影ハーネス(tools/real3d_shot.mjs)
 

@@ -64,6 +64,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `firebase.js` | Firebase初期化・API。`window.__aramon*`で公開(ESモジュールの橋渡し) |
 | `firebase/database.rules.json` | データベースのルールの正本。コンソールへ貼るのは発注者。変えたら`tools/account_rules_test.mjs`を通す |
 | `real3d.js` | リアルマップのWebGL描画(`window.__aramonReal3D`) |
+| `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
 | `fx_vol.js` | 技の立体エフェクト(炎)。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |

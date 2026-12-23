@@ -1411,6 +1411,7 @@ const UPDATE_HISTORY = [
     { t:'⚔️ 試合中の画面を作り直しました。上に方角のバーが出て、安全圏・味方・ピンの方向が分かります。技は3つの枠から直接選べ、減った体力は白く残って見えます', g:['feature','general'] },
     { t:'💥 攻撃の手応えを強くしました。倒すと赤い印と帯で相手の名前や「2連続撃破」が出て、続けて当てたダメージの合計が照準の横に出ます。大きく食らうと体力の欄が揺れます', g:['feature','general'] },
     { t:'🏆 試合の結果画面で、戦ったマップの景色を背にモンスターが立つようになりました', g:['feature','general'] },
+    { t:'🌤️ リアルマップの空と遠くの景色を作り直しました。雲は日の光で陰影がつく立体になり、遠くには雪や霧をまとった山なみが続きます。景色と日差しの色はマップごとに違います', g:['feature','general'] },
     { t:'⛰️ 初めて遊ぶときのマップは、地形が立体のリアルマップになりました。通常マップもマップ選択で選べます。前に選んだことがある人の設定はそのままです', g:['feature','general'] },
     { t:'🎉 シーズン3を12/26に始めます(〜1/31)。始まるとシーズンパスのSPと段位RPがリセットされるので、シーズン2の報酬は12/25までに受け取ってください', g:['feature','general'] },
     { t:'✨ シーズン3パスの最終報酬はSSRスキン「金継ぎの巨神」です。黒曜石の体に金が流れるゴーレムで、25段目まで進めると受け取れます', g:['feature','monster'] },
@@ -2937,6 +2938,10 @@ function real3dHeightGrad(x, y){
 }
 /* リアルマップの見た目。real3d.jsが window.__aramonRealTheme 経由で読む。
    tex: 地面テクスチャの作り方(ひび割れ・粒の強さ)。snowLine: 遠景の山に雪が乗り始める高さ比 */
+/* sun=日差しの色(地面の光・空の太陽・雲・遠景の山で共通)
+   sky=焼き込みの全天景(real3d_pano.js): seed=雲と山の並びをずらす量(0〜1。マップごとに違う景色にする) /
+     cover=雲の多さ / cirrus=高い空の筋雲 / vivid=空の色の濃さ / ash=雲を煙の色へ寄せる量(省略=0) /
+     night=夜の暗さ(0〜1。省略=0) / aurora=オーロラの強さ(省略=0) */
 const REAL3D_THEMES = {
   wild: {
     tex:'dry', bump:0.30,
@@ -2947,12 +2952,14 @@ const REAL3D_THEMES = {
     skyTop:0x24344f, skyBot:0x8b9aab, haze:0x9aa3ac,
     low:0x6b6355, high:0x9c9179, steep:0x554e44, gravel:0x7d7466, scrub:0x6f6b48,
     ridgeRock:0x5b6472, ridgeFoot:0x717c8c, ridgeSnow:0xd2dbe6, snowLine:0.80,
+    sun:0xffd2a0, sky:{ seed:0.00, cover:0.44, cirrus:0.70, vivid:1.25 },
   },
   kaurea: {
     tex:'volcanic', bump:0.34,
     skyTop:0x2a1408, skyBot:0xb0693a, haze:0x8a4a22,
     low:0x2b1d13, high:0x50392a, steep:0x1b1310, gravel:0x3b2b1f, scrub:0x5c3c1e,
     ridgeRock:0x3a2418, ridgeFoot:0x6a4426, ridgeSnow:0xd8a878, snowLine:0.92,
+    sun:0xffc49a, sky:{ seed:0.37, cover:0.68, cirrus:0.10, vivid:0.85, ash:0.80 },
   },
   papas: {
     tex:'snow', bump:0.18,
@@ -2961,6 +2968,7 @@ const REAL3D_THEMES = {
     skyTop:0x24558f, skyBot:0xbcd7ec, haze:0xd2e4f2,
     low:0xa8bccd, high:0xeef5ff, steep:0x6f8195, gravel:0xbccadb, scrub:0x9ab0c4,
     ridgeRock:0x7c8b9d, ridgeFoot:0xb7c6d6, ridgeSnow:0xffffff, snowLine:0.28,
+    sun:0xfff4e4, sky:{ seed:0.62, cover:0.36, cirrus:0.85, vivid:1.35 },
   },
   /* レイド第4回「極光の氷獄」。雪原と同じ地面を、極光の夜の色にする。
      空は暗く、地平は青緑。白銀のボスが背景に溶けないよう雪も青く沈めてある */
@@ -2969,6 +2977,7 @@ const REAL3D_THEMES = {
     skyTop:0x0b1640, skyBot:0x3f9f9c, haze:0x5d93a8,
     low:0x58769c, high:0xa9c6e2, steep:0x3a4a6c, gravel:0x6f8bb0, scrub:0x5f82a8,
     ridgeRock:0x34466a, ridgeFoot:0x5a7a9c, ridgeSnow:0xcfe6f6, snowLine:0.28,
+    sun:0xb8d4ff, sky:{ seed:0.62, cover:0.26, cirrus:0.10, vivid:0.90, night:0.65, aurora:1.0 },
   },
   palepale: {
     tex:'jungle', bump:0.30,
@@ -2980,12 +2989,14 @@ const REAL3D_THEMES = {
     skyTop:0x2f6f9e, skyBot:0xa8cfd8, haze:0xbcd3c8,
     low:0x2a4a22, high:0x5c7f38, steep:0x5a4a30, gravel:0x6b5a3c, scrub:0x6e8a28,
     ridgeRock:0x4a5f45, ridgeFoot:0x6d8a68, ridgeSnow:0xdfe8d8, snowLine:0.82,
+    sun:0xfff0cc, sky:{ seed:0.18, cover:0.56, cirrus:0.45, vivid:1.35 },
   },
   toble: {
     tex:'sand', bump:0.22,
     skyTop:0x1f4a72, skyBot:0xa9d0e4, haze:0xcfe0e8,
     low:0xb09a6a, high:0xeaddb0, steep:0x8a7a5c, gravel:0xc0ac82, scrub:0x9aa86a,
     ridgeRock:0x6d7a86, ridgeFoot:0xa89a7a, ridgeSnow:0xe8f0f6, snowLine:0.70,
+    sun:0xfff1d6, sky:{ seed:0.81, cover:0.40, cirrus:0.80, vivid:1.50 },
   },
   mandy: {
     tex:'sand', bump:0.24,
@@ -2993,6 +3004,7 @@ const REAL3D_THEMES = {
     skyTop:0x2f5c93, skyBot:0xe0c98f, haze:0xe6d3a4,
     low:0xc9ab6f, high:0xf2e2ae, steep:0xa08a5c, gravel:0xd8c48c, scrub:0xc0b070,
     ridgeRock:0x8a7a5a, ridgeFoot:0xc8ae7e, ridgeSnow:0xf2ead8, snowLine:0.86,
+    sun:0xffe2b0, sky:{ seed:0.50, cover:0.24, cirrus:0.80, vivid:1.45 },
   },
   /* 探検フィールド。**1枚のマップの中で地域ごとに見た目を変える**唯一のテーマ。
      explore:true が目印で、real3d_*.js はこの印があるときだけ地域ブレンドを使う

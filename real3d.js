@@ -15,6 +15,7 @@
    【ファイル分担】このファイルは「シーンの土台と毎フレームの進行」だけを持つ。
      real3d_common.js  ノイズ/テクスチャ生成の共通部品・テーマの箱(R3)
      real3d_sky.js     空・遠景の山並み・環境光(PMREM)
+     real3d_pano.js    焼き込みの全天景(立体の雲・起伏のある山)。探検以外の空はこちら
      real3d_terrain.js 地面パッチとPBRテクスチャ
      real3d_water.js   海・川・オアシス・溶岩
      real3d_props.js   山と障害物(岩・木・水晶)
@@ -23,6 +24,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { R3, DEFAULT_THEME, SUN_DIR, heightAt } from './real3d_common.js';
 import { buildSky, applySkyTheme, buildDistantRidge, buildEnvironment, animateSky } from './real3d_sky.js';
+import { buildPano, applyPanoTheme, animatePano } from './real3d_pano.js';
 import { buildTerrain, updateTerrain, applyTerrainTheme, terrainStats, resetPatch } from './real3d_terrain.js';
 import { buildZoneMesh, zoneMaterial, buildSeaMesh, buildRiverMesh, splitRivers,
          animateWater, lavaMats, resetDynamicLists, ZONE_LIFT } from './real3d_water.js';
@@ -115,6 +117,7 @@ const COL_HAZE    = DEFAULT_THEME.haze;
 
 let renderer = null, scene = null, camera = null;
 let terrain = null, sky = null, ridge = null, sun = null;
+let pano = null;                         // 焼き込みの全天景(探検フィールド以外で sky・ridge の代わりに出す)
 let envRT = null;                        // 空から作った環境マップ(PMREM)
 let active = false, failed = false;
 
@@ -132,13 +135,15 @@ function ensureScene(){
     renderer.toneMappingExposure = EXPOSURE;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // GPUの記憶が失われて戻ったとき(iPhoneで裏に回したあとなど)、焼いた空と環境光は消えているので焼き直す
+    cv.addEventListener('webglcontextrestored', ()=>{ appliedTheme = null; if(active) applyTheme(); });
     scene = new THREE.Scene();
     scene.fog = new THREE.Fog(COL_HAZE, FOG_NEAR, FOG_FAR);
     camera = new THREE.PerspectiveCamera(64, 1, 8, CAM_FAR);
     // 空 → 遠景の山 → 地形 の順で必ず塗る。空も山も深度を書かないため、
     // 描画順が入れ替わると遠くの山が空に消される(renderOrderで固定する)
     sky = buildSky();   sky.renderOrder = -2;   scene.add(sky);
-    ridge = buildDistantRidge(); ridge.renderOrder = -1; scene.add(ridge);
+    // 遠景の山(探検用)と焼き込みの全天景は、使うマップに入ったとき applyTheme() が作る
     terrain = buildTerrain();
     scene.add(terrain);
     /* 安置線と技の地面円。2Dで描くと3Dの上に重なって深度判定を受けず、
@@ -248,10 +253,19 @@ function applyTheme(){
   applySkyTheme(sky);
   applyTerrainTheme();
   applyEnvironment();   // 空の色が変わったので環境光も作り直す
+  // 探検フィールドは地域ごとに空気が変わるので従来の空と山、それ以外は焼き込みの全天景
+  const usePano = !R3.theme.explore;
+  sky.visible = !usePano;
+  if(usePano && !pano){ pano = buildPano(); pano.renderOrder = -2; scene.add(pano); }
+  if(pano) pano.visible = usePano;
+  if(ridge) ridge.visible = !usePano;
+  if(usePano){
+    applyPanoTheme(renderer, R3.theme);
+    sun.color.setHex(R3.theme.sun != null ? R3.theme.sun : DEFAULT_THEME.sun);
+  }
   // 遠景の山は色を頂点に焼き込んでいるので作り直す(三角形数は少ないので毎試合1回で十分)
-  if(ridge){
-    scene.remove(ridge);
-    ridge.geometry.dispose();
+  if(!usePano){
+    if(ridge){ scene.remove(ridge); ridge.geometry.dispose(); }
     ridge = buildDistantRidge();
     ridge.renderOrder = -1;
     scene.add(ridge);
@@ -338,12 +352,14 @@ const api = {
     updateZoneLayer(world && world.zone, world && world.marks, cp);
     const tSec = performance.now()*0.001;
     animateWater(tSec);
+    animatePano(tSec);
     animateSky(tSec);   // 雲を風で流す(空のuniformを進めるだけ)
     // 探検フィールド: いま立っている地域の空気(霞・日差し・空の地平)とランドマークの動き
     if(R3.theme.explore) updateExplore(tSec, cp, { scene, sun, sky, ridge });
     // 空と遠景はカメラに追従させる。ワールドは18100単位あるので原点固定だと視界から外れる
     if(sky) sky.position.set(cp.x, 0, cp.y);
     if(ridge) ridge.position.set(cp.x, 0, cp.y);
+    if(pano) pano.position.set(cp.x, 0, cp.y);
     // ゲーム座標(x,y=地面 / z=上)→ Three(x, y=上, z)
     camera.position.set(cp.x, cp.z, cp.y);
     const cosP = Math.cos(cs.pitch), sinP = Math.sin(cs.pitch);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 試合中の画面(#hud)の検査と撮影(開発用)。layout_test.mjs はメニューの画面だけを見るので、試合中はこちら。
-     node tools/hud_check.mjs [--shot 出力先]
+     node tools/hud_check.mjs [--shot 出力先] [--only 個人|チーム|リアル]   # --only で分けて同時に回せる
    本物の試合を始めてループを止め、欄がいちばん混む状態(技3枠・状態変化4つ・撃破ログ3件・味方・ピン)を作って、
    ①欄どうしの重なり ②画面からのはみ出し ③押す物の小ささ を数字で出す。1つでもあれば終了コード1。 */
 import http from 'node:http';
@@ -97,6 +97,7 @@ async function run([mode, js], [w, h]){
   await page.close();
 }
 const jobs = MODES.flatMap(m => SIZES.map(s => [m, s])).filter(([m, s]) => m[0]==='個人' || s[0]===844 || (m[0]==='チーム' && s[0]===667));
+if(process.argv.includes('--only')){ const m = process.argv[process.argv.indexOf('--only')+1]; jobs.splice(0, jobs.length, ...jobs.filter(j => j[0][0] === m)); }
 await Promise.all([0,1,2].map(async k => { for(let i=k;i<jobs.length;i+=3) await run(...jobs[i]); }));
 await browser.close(); server.close();
 console.log(bad ? `\n問題 ${bad}件` : '\n全チェックOK');
