@@ -2229,7 +2229,8 @@
             var(--rs-gap-m) calc(var(--rs-gap-l) + var(--safe-l));
     /* 地=濃紺〜黒の放射グラデ。ビネットと微細グレインは ::before / ::after(**静的**) */
     background:
-      radial-gradient(128% 96% at 50% 4%, rgba(38,54,84,0.55), rgba(6,9,15,0.99) 58%),
+      radial-gradient(128% 96% at 50% 4%, rgba(26,38,60,0.72), rgba(6,9,15,0.95) 62%),
+      var(--rs-map, none) center / cover no-repeat,
       #04060a;
   }
   #resultScreen[data-tone="win"], #resultScreen.win{
@@ -2581,6 +2582,7 @@
     font-size:calc(0.72 * var(--rs-rank-fs));
     color:var(--ink-dim);
   }
+  #resultScreen[data-rankcard="on"][data-tone="win"] .rank{ color:#ffe08a; }   /* 勝ちの見出しだけは札と同じ金 */
   #resultScreen[data-rankcard="on"] .rs-rank-wrap{
     filter:drop-shadow(0 1px 2px rgba(0,0,0,0.75)); animation:none;
   }
@@ -2665,9 +2667,12 @@
         rgba(0,0,0,0) 0 73%, rgba(255,255,255,0.07) 73% 73.6%, rgba(0,0,0,0) 74%),
       /* ⑤ 奥のあかり + 面のグラデーション */
       radial-gradient(58% 44% at 50% 72%, var(--rs-glow), rgba(0,0,0,0) 74%),
-      linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02) 40%, rgba(0,0,0,0.45)),
+      /* ⑥ 戦ったマップの景色(ui.js が --rs-map に入れる)。上は見せ、台のある下は暗く落とす */
+      linear-gradient(180deg, rgba(6,10,18,0.12), rgba(6,10,18,0.3) 55%, rgba(6,10,18,0.82) 82%),
+      var(--rs-map, none) center 30% / cover no-repeat,
       #070b12;
   }
+  #resultScreen[data-tone="lose"] .rs-hero-art::after{ filter:saturate(0.45) brightness(0.8); }
   /* 【置換要素に width:auto を残さない】<img> は絶対配置で上下左右を留めても、
      width/height が auto だと**元画像の大きさ(320px)**になって枠を無視する(実測で1100px溢れた)。
      大きさは必ず割合で書く。 */
@@ -4530,6 +4535,7 @@
   #hud:not(.explore-mode) .tier-dot .tier-ic{ display:block; width:26px; height:26px; margin:-6px 6px 0 0; opacity:0.35; color:#fff; }
   .tier-ic svg{ display:block; width:100%; height:100%; }
   #hud:not(.explore-mode) .tier-dot.unlocked .tier-ic{ opacity:0.9; color:var(--dot-ink, #fff); filter:drop-shadow(0 1px 1px rgba(0,0,0,0.8)); }
+  #hud:not(.explore-mode) .tier-dot:not(.unlocked) .tier-ic{ margin:0; width:20px; height:20px; }
   #hud:not(.explore-mode) .tier-dot .tier-cost{ display:block; position:absolute; right:4px; bottom:2px; font-size:11px; font-weight:700; line-height:1; color:#ffd9b0; }
   #hud:not(.explore-mode) .tier-dot.selected{ background:linear-gradient(180deg, rgba(12,18,28,0.35), rgba(12,18,28,0.6)); box-shadow:inset 0 0 0 2px var(--dot-line, var(--dotColor,var(--amber))), inset 0 -14px 16px -10px var(--dotColor,var(--amber)), 0 0 10px -2px var(--dotColor,var(--amber)); }
   #hud:not(.explore-mode) .tier-dot.selected .tier-ic{ opacity:1; }

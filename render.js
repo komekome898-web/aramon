@@ -9259,6 +9259,8 @@ function updateHUD(){
     dot.classList.toggle('no-guts', t<=ve.moveTierUnlocked && ve.guts < cost);
   }
   drawCompassStrip(ve);
+  // 召喚演出の「召喚」と秒読みが上の中央に出るので、そのあいだは方位バーと戦績を譲る
+  hudSetStyle(document.getElementById('statsPanel'), 'opacity', introState.active ? '0' : '');
   updateCombatFeel(ve);
   /* 探検だけ、技の色の丸に「技の属性の記号」(mv.icon。技ごとに元から持っている絵文字)を乗せる。
      以前は色だけの丸で「仮置きの丸」に見えていた(批評指摘)。他モードは今までの丸のまま変えない。 */

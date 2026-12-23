@@ -806,6 +806,13 @@ let lobbyCapacity = 3;
    マップを足したら tools/real3d_shot.mjs で撮った絵を同じ名前で置く。無ければ絵なしの面になる。 */
 function mapThumbUrl(key){ return `url("images/map_${key || 'random'}.jpg")`; }
 function modeThumbUrl(mode){ return `url("images/mode_${mode}.jpg")`; }
+// リザルトの背景: 戦ったマップの景色(リアル版も同じ絵)。レイドは専用の絵
+function applyResultScenery(){
+  const scr = document.getElementById('resultScreen');
+  if(!scr) return;
+  const key = String(game.activeMapKey||'').replace(new RegExp(REAL_MAP_SUFFIX+'$'), '');
+  scr.style.setProperty('--rs-map', game.raid ? modeThumbUrl('raid') : mapThumbUrl(isSelectableMap(key) ? key : 'random'));
+}
 function updateLobbyPickLabels(){
   const mapBtn = document.getElementById('openMapPickBtn');
   if(mapBtn) mapBtn.style.setProperty('--pick-img', mapThumbUrl(lobbyMode==='explore' ? 'explore' : game.selectedMap));
@@ -6198,6 +6205,7 @@ function raidShowResult(defeated, dmg, prevBest){
   const scr = document.getElementById('resultScreen');
   // winクラスがアイコンの飛び跳ねアニメーションと金色の見た目を出す
   scr.className = 'resultScreen ' + (isWin?'win':'lose');
+  applyResultScenery();
   scr.dataset.tone = isWin ? 'win' : 'lose';   // className は総入れ替えされるのでトーンは属性で持つ
   { const meta = document.getElementById('rsMatchMeta');
     if(meta) meta.textContent = ['レイド', (netState.mode==='multi' ? 'みんなで挑戦' : 'ソロ')].join(' · '); }
@@ -7621,6 +7629,7 @@ function showResultNow(isWin, placement){
   document.getElementById('resultScreen').className = 'resultScreen ' + (isWin?'win':'lose');
   // className は毎回総入れ替えされるので、色の系(勝敗のトーン)は属性で持たせる
   document.getElementById('resultScreen').dataset.tone = isWin ? 'win' : 'lose';
+  applyResultScenery();
   /* 試合の素性の1行(モード・マップ・人数)。書かなければ :empty で消える */
   {
     const meta = document.getElementById('rsMatchMeta');
