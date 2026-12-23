@@ -29,6 +29,11 @@ const SHOTS = [
   ['shop',     click('openShopBtn')],
   ['bag',      click('openBagBtn')],
   ['gallery',  click('openGalleryBtn')],
+  // 中身が入った状態(持ち物・スキン・ガチャの結果)
+  ['fullbag',  `Object.keys(PLAYER_ITEMS).slice(0,14).forEach((k,i)=>addBagItem(k,i+1));` + click('openBagBtn')],
+  ['fullgallery', `const s=loadSkins();allSsrSkinIds().slice(0,9).concat(allColorSkinIds().slice(0,8)).forEach(i=>s.owned[i]=true);saveSkins(s);` + click('openGalleryBtn')],
+  ['gacharaid', click('openGachaBtn') + `;setGachaMode('raid')`],
+  ['gacharesult', click('openGachaBtn') + `;setGachaIdleUiVisible(false);showGachaResults([['phoenix_ssr','SSR'],['mocchi_ssr','SSR']].map(([skinId,rarity])=>({kind:'skin',skinId,rarity})).concat(allColorSkinIds().slice(0,3).map(skinId=>({kind:'skin',skinId,rarity:'SR'})),GACHA_N_ITEMS.slice(0,5).map(key=>({kind:'item',key,rarity:'N'}))),[])`],
   ['mission',  click('openMissionBtn')],
   ['expedition', click('openExpeditionBtn')],
   ['settings', click('headerSettingsBtn')],

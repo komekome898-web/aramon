@@ -1381,7 +1381,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 </div>
 
 <!-- BAG -->
-<div id="bagOverlay" class="mastermon-confirm-overlay hidden">
+<div id="bagOverlay" class="mastermon-confirm-overlay page-full hidden">
   <div class="mastermon-confirm-box bag-box">
     <button id="closeBagBtn" class="overlay-close-btn">✕</button>
     <div class="bag-header">
@@ -1440,7 +1440,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 </div>
 
 <!-- ギャラリー(獲得したスキンの鑑賞・「スキン」タブ / SSR専用メディアの再生・「ミュージアム」タブ) -->
-<div id="galleryOverlay" class="mastermon-confirm-overlay hidden">
+<div id="galleryOverlay" class="mastermon-confirm-overlay page-full hidden">
   <div class="mastermon-confirm-box gallery-box">
     <button id="closeGalleryBtn" class="overlay-close-btn">✕</button>
     <div class="bag-header">
@@ -1451,7 +1451,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       </div>
     </div>
     <div id="gallerySkinPane">
-      <div id="gallerySkinGrid" class="bag-skin-grid"></div>
+      <!-- 左=選んだスキンの大きな姿 / 右=絞り込みと全スキンの一覧(未所持は影) -->
+      <div id="gallerySkinStage" class="gal-stage"></div>
+      <div class="gal-side">
+        <div class="gal-filter-row"><div id="gallerySkinFilter" class="gal-filters"></div><span id="gallerySkinCount" class="gal-count"></span></div>
+        <div id="gallerySkinGrid" class="bag-skin-grid"></div>
+      </div>
     </div>
     <div id="galleryMuseumPane" class="hidden">
       <div class="gallery-museum-body">
@@ -1574,7 +1579,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 </div>
 
 <!-- SHOP -->
-<div id="shopOverlay" class="mastermon-confirm-overlay hidden">
+<div id="shopOverlay" class="mastermon-confirm-overlay page-full hidden">
   <div class="mastermon-confirm-box shop-box">
     <button id="closeShopBtn" class="overlay-close-btn">✕</button>
     <div class="shop-header">
@@ -1585,7 +1590,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
           <button id="shopGoMastermonBtn" class="shop-nav-btn">🐾 マスモン</button>
         </div>
       </div>
-      <span class="shop-header-gold" id="shopGold">🪙 0</span>
+      <span class="shop-header-gold" id="shopGold"></span>
     </div>
     <div class="shop-inner">
       <div class="shop-npc">
@@ -1670,7 +1675,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <!-- ピックアップ告知。**ヘッダーではなく演出の場の上に置く。**
            ヘッダーはタブと所持数で埋まっていて、間に入れると名前が「…」で切れてしまう
            (轟金剛が「轟金…」になった)。ここなら横幅をたっぷり使える。 -->
-      <div class="gacha-pickup"><span class="gacha-pickup-tag">PICK UP</span><span class="gacha-pickup-name" id="gachaTitlePickup">—</span></div>
+      <div id="gachaPickup" class="gacha-pickup"><span class="gacha-pickup-tag">PICK UP</span><span class="gacha-pickup-name" id="gachaTitlePickup">—</span></div>
       <!-- 持っているスキンカタログ。**演出の場の右上へ縦に積む。**
            下の帯に置くとカウンターを圧迫していた(枚数で高さが変わるのも良くない)。
            引くボタンと同じタイミングで隠す(setGachaIdleUiVisible)。 -->
@@ -1682,7 +1687,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       </div>
     </div>
 
-    <div class="gacha-bottom">
+    <div id="gachaBottom" class="gacha-bottom">
       <div class="gacha-counter-labels"><span>ガチャカウンター</span><span id="gachaCountNum" class="gacha-count-num">0 / 200</span></div>
       <div class="gacha-gauge">
         <div id="gachaGaugeFill" class="gacha-gauge-fill"></div>
