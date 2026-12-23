@@ -445,6 +445,60 @@ MOTIONS.mermaid = { ...MOTIONS.naga, fly: true, hang: true,
 MOTIONS.imp = { ...MOTIONS.biped, flap: { ...MOTIONS.biped_wing.flap, wing: { y:10, a:26, a0:0, b:14, b0:-2, c:12, c0:2 } } };
 /* 九尾: 走ると尾がなびく */
 MOTIONS.kitsune = { ...MOTIONS.biped, run: { ...MOTIONS.biped.run, cape1: [22, 0, 0], cape2: [14, 0, 0], skirt: [14, 0, 0], crest1: [0, 0, 0] } };
+/* ザン: 胸の前に重ねた前腕を外へほどいてから振る。 */
+MOTIONS.ninja = { ...MOTIONS.biped,
+  // 腕組みは待機のまま。小手を外へ返し、加速につれて肩から後ろへ流す。
+  run: { ...MOTIONS.biped.run, clav: [-10, 10, 10], arm: [67, 0, -4], fore: [2, 94, 102], hand: [5, 34, -2] },
+  gait: { ...MOTIONS.biped.gait, armSwing: 7 },
+  acts: (()=>{
+    // 右手が下、左手が上。戻すときも互いの小手をよけてから重ねる。
+    const ready = {
+      clavR: [6, -2, -12], armR: [10, -26, 5], foreR: [-8, -42, 10], handR: [0, -32, 0],
+      clavL: [3, 2, 10], armL: [4, 28, 4], foreL: [2, 44, 14], handL: [0, 34, 0],
+    };
+    const thrust = {
+      clavR: [0, 6, 12], armR: [-50, 8, -31], foreR: [169, -61, 26], handR: [0, -21, 4],
+      clavL: [-2, 0, -9], armL: [10, 44, 41], foreL: [14, 38, 1], handL: [3, 47, 2],
+    };
+    const lift = { clav: [-15, -4, -23], arm: [-54, 2, 97], fore: [61, 82, 20], hand: [4, 51, -5] };
+    const sweep = { clav: [0, -6, -10], arm: [-51, -6, 24], fore: [165, 55, -26], hand: [0, 24, -4] };
+    return {
+      ...MOTIONS.biped.acts,
+      shot: { dur: .52, keys: [
+        [.10, { ...ready, chest: [-3, -10, 0], root: [0, -.02, -.03] }, 'out'],
+        [.25, { ...thrust, root: [0, -.05, .14], hips: [0, 6, 0], spine: [5, 8, 0], chest: [6, 10, 0], head: [-10, -22, 0] }, 'out'],
+        [.51, { ...thrust, armR: [-44, 8, -29], root: [0, -.03, .08], chest: [3, 8, 0] }, 's'],
+        [.79, { ...ready, chest: [1, 1, 0] }, 's'],
+      ] },
+      burst: { dur: .72, hold: true, keys: [
+        [.15, { ...ready, spine: [5, -4, 0], chest: [-6, -8, 0], root: [0, -.07, -.05] }, 'out'],
+        [.30, { ...thrust, spine: [6, 7, 0], chest: [6, 12, 0], head: [-10, -17, 0], root: [0, -.06, .12] }, 'out'],
+        [.47, { armR: [-39, 12, -31], chest: [1, 5, 0], root: [0, -.04, .05] }, 's'],
+        [.62, { ...thrust, chest: [7, 14, 0], root: [0, -.06, .13] }, 'out'],
+        [.84, { ...ready, chest: [2, 2, 0] }, 's'],
+      ] },
+      sp: { dur: 1.12, hold: true, keys: [
+        [.09, { clav: [3, 2, 10], arm: [6, 25, 7], fore: [-4, 42, 5], hand: [0, 32, 0], root: [0, -.09, -.06], chest: [7, -8, 0] }, 'out'],
+        [.24, { ...lift, root: [0, .02, -.07], spine: [-5, -8, 0], chest: [-8, -8, 0], head: [7, 13, 0] }, 's'],
+        [.40, { ...sweep, root: [0, -.12, .18], spine: [7, 8, 0], chest: [10, 10, 0], head: [-16, -16, 0], cape1: [28, 0, 0] }, 'out'],
+        [.57, { ...lift, arm: [-25, 16, 86], spine: [-2, 6, 0], chest: [-4, 9, 0], root: [0, -.04, .02] }, 's'],
+        [.72, { ...sweep, root: [0, -.10, .15], spine: [6, -6, 0], chest: [8, -7, 0], head: [-13, 12, 0], cape1: [23, 0, 0] }, 'out'],
+        [.88, { clav: [3, 2, 10], arm: [6, 25, 7], fore: [-4, 42, 5], hand: [0, 32, 0], chest: [2, 0, 0] }, 's'],
+      ] },
+      dash: { dur: .44, keys: [
+        [.22, { root: [0, -.13, .16], hips: [13, 0, 0], spine: [8, 0, 0], head: [-18, 0, 0], cape1: [11, 0, 0],
+                clav: [16, -6, -2], arm: [95, 54, 142], fore: [59, 32, 12], hand: [2, 45, -8] }, 'out'],
+        [.61, { root: [0, -.08, .09], hips: [8, 0, 0], spine: [5, 0, 0], head: [-11, 0, 0], cape1: [8, 0, 0],
+                clav: [14, -6, -2], arm: [87, 48, 134], fore: [53, 31, 10], hand: [2, 42, -7] }, 's'],
+      ] },
+      melee: { dur: .56, keys: [
+        [.18, { ...ready, chest: [-6, -23, 0], spine: [0, -12, 0] }, 'out'],
+        [.38, { ...thrust, hips: [0, 8, 0], spine: [7, 10, 0], chest: [11, 14, 0], head: [-15, -24, 0], root: [0, -.09, .20] }, 'out'],
+        [.74, { ...ready, chest: [4, 6, 0], root: [0, -.04, .08] }, 's'],
+      ] },
+    };
+  })(),
+};
 /* 右手に得物を提げた力自慢 */
 MOTIONS.brawler = { ...MOTIONS.knight,
   stance: { root: [0, -.03, 0], hips: [2, 6, 0], spine: [3, -4, 0], chest: [2, -2, 0], arm: [-6, 0, 10], fore: [-20, 0, 0], toolR: [24, 0, 0] },
