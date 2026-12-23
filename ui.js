@@ -802,7 +802,15 @@ let lobbySubMode = 'br30';
 let lobbyCapacity = 3;
 
 // ---- 右カラムの「マップ」「プレイモード」の表示値を更新 ----
+/* マップの絵。images/map_<通常マップのキー>.jpg(ランダム・探検も同じ名前の付け方)。
+   マップを足したら tools/real3d_shot.mjs で撮った絵を同じ名前で置く。無ければ絵なしの面になる。 */
+function mapThumbUrl(key){ return `url("images/map_${key || 'random'}.jpg")`; }
+function modeThumbUrl(mode){ return `url("images/mode_${mode}.jpg")`; }
 function updateLobbyPickLabels(){
+  const mapBtn = document.getElementById('openMapPickBtn');
+  if(mapBtn) mapBtn.style.setProperty('--pick-img', mapThumbUrl(lobbyMode==='explore' ? 'explore' : game.selectedMap));
+  const modeBtn = document.getElementById('openModePickBtn');
+  if(modeBtn) modeBtn.style.setProperty('--pick-img', modeThumbUrl(lobbyMode));
   const mapEl = document.getElementById('lobbyMapValue');
   // 探検はマップ選択に関係なく専用のフィールドへ出る(表示もそれに合わせる)
   if(mapEl && lobbyMode==='explore') mapEl.textContent = `${(MAPS.explore && MAPS.explore.previewIcon) || '🧭'} 探検フィールド`;
@@ -4546,7 +4554,9 @@ function setRealMapMode(on){
 document.querySelectorAll('#mapModeToggle .map-mode-btn').forEach(btn=>{
   btn.addEventListener('click', ()=> setRealMapMode(btn.dataset.mode==='real'));
 });
+document.querySelectorAll('.mode-tab').forEach(t=> t.style.setProperty('--thumb', modeThumbUrl(t.dataset.mode)));
 document.querySelectorAll('.map-tab').forEach(tab=>{
+  tab.style.setProperty('--thumb', mapThumbUrl(tab.dataset.map));
   tab.addEventListener('click', ()=>{
     document.querySelectorAll('.map-tab').forEach(t=>t.classList.remove('active'));
     tab.classList.add('active');
@@ -6444,19 +6454,11 @@ document.getElementById('exploreResultCraftable').addEventListener('click', (e)=
 
 /* =====================================================================
    ロビーで探検を選んでいるあいだの表示(バトロワの言葉を出さない)
-   ・中央のロゴ下「WILD BATTLE ROYALE / 30体が降下中…」を探検の言葉へ差し替える
    ・右列の段位(RP)の欄を、同じ場所・同じ大きさのまま「着けている装備・探検での効果・前回の持ち帰り」へ
      差し替える(**右列は幅が決まっているので項目は増やさない**。押すと工房)
    出し分けは updateModePickPanels(setLobbyMode の1か所)から呼ぶ
    ===================================================================== */
 function applyLobbyExploreLook(isExplore){
-  const sub = document.querySelector('#lobbyCenter .title-sub');
-  const cnt = document.querySelector('#lobbyCenter .lobby-count');
-  if(sub){ if(sub.dataset.orig == null) sub.dataset.orig = sub.textContent; sub.textContent = isExplore ? 'WILD EXPEDITION' : sub.dataset.orig; }
-  if(cnt){
-    if(cnt.dataset.orig == null) cnt.dataset.orig = cnt.innerHTML;
-    cnt.innerHTML = isExplore ? `<span class="dot"></span>4つの地域と頂点の主が待つ探検フィールドへ` : cnt.dataset.orig;
-  }
   const rank = document.getElementById('lobbyRankPanel');
   const ex = document.getElementById('lobbyExplorePanel');
   if(rank) rank.classList.toggle('hidden', !!isExplore);

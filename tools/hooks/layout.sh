@@ -2,7 +2,7 @@
 # Stop: レイアウトに関わるファイルを触っていたら、画面レイアウトの検査を通してから終わる。
 # CLAUDE.md「触ったら node tools/layout_test.mjs を通す」。
 #
-# 3分かかる検査なので、同じ中身で二度は回さない(内容のハッシュを控えて突き合わせる)。
+# 重い検査なので、同じ中身で二度は回さない(内容のハッシュを控えて突き合わせる)。
 # playwright が無い環境では黙って飛ばす(検査そのものが動かせないだけで、コードの問題ではない)。
 set -u
 cd "$(dirname "$0")/../.." || exit 0
@@ -22,8 +22,12 @@ dirty=$(git diff --name-only HEAD -- $WATCH 2>/dev/null)
 hash=$(cat $WATCH 2>/dev/null | sha1sum | cut -d' ' -f1)
 [ -f "$CACHE" ] && [ "$(cat "$CACHE")" = "$hash" ] && exit 0
 
-out=$(node tools/layout_test.mjs 2>&1)
-status=$?
+# 端末を4つに手分けして並べて回す(1本で約4分 → 約1分半)
+tmp=$(mktemp -d); pids=()
+for p in 1 2 3 4; do node tools/layout_test.mjs --part $p/4 >"$tmp/$p" 2>&1 & pids+=($!); done
+status=0
+for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+out=$(cat "$tmp"/*); rm -rf "$tmp"
 
 if [ $status -eq 0 ]; then
   mkdir -p "$(dirname "$CACHE")"

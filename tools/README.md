@@ -491,3 +491,9 @@ CLAUDE.mdの「絶対に守るルール」のうち、忘れると事故にな�
   `playwright`が無い環境では黙って飛ばします。
 - 一時的に全部止めたいときは `.claude/settings.json` の `hooks` を消すのではなく、
   Claude Codeの `/hooks` から個別に外してください。
+
+## icon_font.py / ui_shot.mjs(画面の見た目)
+
+- `python3 tools/icon_font.py` … 絵文字を自前の絵に差し替える字形ファイル(`fonts/aramon_icons.woff2`)を作る。`ICONS`に1行足して作り直し、出力された`unicode-range`を`style.css`先頭の5つの`@font-face`へ貼る。
+- `node tools/ui_shot.mjs --out <dir> [--only 名前,…] [--port] [--scale 2]` … 全画面と試合開始直後を撮る。画面を足したら`SHOTS`へ1行足す。
+- `node tools/layout_test.mjs --part 1/4` … 端末を4つに手分けして並べて回せる(フックもこの形で回す)。

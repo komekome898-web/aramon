@@ -248,6 +248,14 @@ function pushFindings(label, r){
   }
 }
 
+/* 手分け: --part 2/3 で「端末の一覧を3つに分けた2つ目」だけを見る(並べて走らせて待ち時間を縮める) */
+{
+  const m = /^(\d+)\/(\d+)$/.exec(process.argv[process.argv.indexOf('--part')+1] || '');
+  if(process.argv.includes('--part') && m){
+    const keep = DEVICES.filter((_, i)=> i % +m[2] === +m[1] - 1);
+    DEVICES.splice(0, DEVICES.length, ...keep);
+  }
+}
 for(const dev of DEVICES){
   const page = await browser.newPage({
     viewport:{ width:dev.w, height:dev.h }, screen:{ width:dev.w, height:dev.h },
