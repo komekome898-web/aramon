@@ -5,7 +5,7 @@
                                             エラー・立体で描けた数・1コマの計算時間を出す
    node tools/mon3d/check.mjs fire --close  立ち姿を4方向から大きく見る
    --y 1.55 --d 2.4 --deg -20,20 を足すと顔だけ寄って見る
-   --map wild_real / --shot <画像> / --skin fire:blue / --only rock,hum も使える                                    */
+   --map wild_real / --shot <画像> / --skin fire:blue / --only rock,hum も使える。SSRスキンも --only kintsugi_ssr のように指定できる                                    */
 import fs from 'fs'; import http from 'http'; import path from 'path';
 import { createRequire } from 'module'; import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -33,12 +33,13 @@ if(opt('match')){
   await pg.evaluate((els)=> els.forEach(e=> __aramonMon3D.preload(e)), els);
   await pg.waitForFunction((els)=> els.every(e=> __aramonMon3D.ready(e)), els, { timeout:30000 });
   await pg.evaluate(({ els, map, skin })=>{
-    game.selectedElement = els[0]; if(skin) setEquippedSkin(skin.split(':')[0], skin);
+    const who = (n)=>{ const s = SSR_SKINS[n]; return s ? [s.element, n] : [n, null]; };      // SSRスキンは [元のモンスター, スキンid]
+    const me = who(els[0]); game.selectedElement = me[0]; if(me[1]) setEquippedSkin(me[0], me[1]); if(skin) setEquippedSkin(skin.split(':')[0], skin);
     game.selectedMap = map.replace(/_real$/, ''); game.realMapMode = /_real$/.test(map);
     startGame({}); if(typeof endSummonIntro === 'function') endSummonIntro(); introState.active = false;
     for(const id of ['titleScreen', 'startScreen']){ const e = document.getElementById(id); if(e) e.style.display = 'none'; }
     // 全員を3Dのモンスターにして、画面に入る近さへ集める(実際より厳しい条件)
-    entities.forEach((e, i)=>{ if(e.isPlayer) return; e.element = els[i % els.length]; e.skinId = null; const a = player.facingAngle + (i % 9 - 4)*.13, d = 160 + (i*37 % 560); e.x = player.x + Math.cos(a)*d; e.y = player.y + Math.sin(a)*d; });
+    entities.forEach((e, i)=>{ if(e.isPlayer) return; [e.element, e.skinId] = who(els[i % els.length]); const a = player.facingAngle + (i % 9 - 4)*.13, d = 160 + (i*37 % 560); e.x = player.x + Math.cos(a)*d; e.y = player.y + Math.sin(a)*d; });
     player.hp = player.maxHp = 1e6;
     const f = __aramonMon3D.frame; window.__m = { ms:[], tiles:[], tris:[] };
     __aramonMon3D.frame = (l, v)=>{ const t = performance.now(); f(l, v); __m.ms.push(performance.now() - t); const q = __aramonMon3D.stats(); __m.tiles.push(q.tiles); };
