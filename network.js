@@ -373,9 +373,10 @@ function handleRoomEvent(evt, evtKey){
       playSe(skinKillSeName(player) || 'kill');
       spawnDmgText(player.x, player.y, player.z, '+50', '#7fffa0');
       spawnDmgText(player.x, player.y, player.z+30, '+50GT', '#ffd9e3');
-      let bonusMsg = 'キルボーナス！ HP+50 ガッツ+50';
+      let bonusMsg = 'HP+50 ガッツ+50';
       if(evt.expBonus && game.selectedMastermonKey) bonusMsg += ` 経験値+${evt.expBonus}`;
-      pushToast(bonusMsg);
+      const victim = getEntity(evt.victimId);
+      showKillBanner(victim ? displayNameFor(victim) : '', bonusMsg);
       // 撃破EXPボーナスは本来authStateのmmKillExpで届くが、最後のキルで試合が終わると
       // 間に合わずリザルトに乗らないことがある。ここで先に積んでおく
       // (積み上がるだけの値なので、受信側はmaxで反映して二重加算にならないようにしてある)
@@ -409,6 +410,7 @@ function handleRoomEvent(evt, evtKey){
   if(evt.kind==='down' && !netState.isHost){
     if(evt.text) pushKillFeed(evt.text);
     if(player && evt.victimId===player.id) pushToast('ダウンした！ 仲間の蘇生を待て');
+    if(player && evt.killerId!=null && evt.killerId===player.id){ const v = getEntity(evt.victimId); showKillBanner(v ? displayNameFor(v) : '', '', 'ダウン'); }
   }
   if(evt.kind==='revive' && !netState.isHost){
     if(evt.text) pushKillFeed(evt.text);

@@ -753,6 +753,9 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   <div id="crosshair"></div>
   <!-- ゲストのヒットマーカー(見た目命中の瞬間に照準へ重ねる×印0.15秒。showHitMarker) -->
   <div id="hitMarker"></div>
+  <!-- 撃破の帯(showKillBanner)と、続けて当てたダメージの合計(updateCombatFeel)。どちらも render.js が出し入れする -->
+  <div id="killBanner"><b id="killBannerTitle"></b><span id="killBannerName"></span><small id="killBannerSub"></small></div>
+  <div id="dmgChain"></div>
 
   <div class="hud-panel" id="movePanel">
     <div id="moveIcon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#f4c430"/></svg></div>

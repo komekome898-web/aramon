@@ -17,7 +17,7 @@ const MODES = [
   ['チーム', `game.selectedElement='suezo';startGame()`],
   ['リアル', `setRealMapMode(true);game.selectedElement='suezo';startGame()`],
 ];
-const PARTS = ['hpPanel','squadPanel','statsPanel','counterPanel','minimapWrap','movePanel','joystickBase','fireBtn','dashBtn','pingBtn','turnLeftBtn','turnRightBtn','crosshair','killFeed'];
+const PARTS = ['hpPanel','squadPanel','statsPanel','counterPanel','minimapWrap','movePanel','joystickBase','fireBtn','dashBtn','pingBtn','turnLeftBtn','turnRightBtn','crosshair','killFeed','killBanner','dmgChain'];
 // 重なってよい組(撃破ログは読むだけで、下の回転ボタンへタップを通す=発注者の指定)
 const OK = new Set(['killFeed|turnLeftBtn','killFeed|turnRightBtn','turnLeftBtn|killFeed','turnRightBtn|killFeed']);
 const TAP = { fireBtn:64, dashBtn:44, pingBtn:44, turnLeftBtn:44, turnRightBtn:44 };
@@ -66,7 +66,9 @@ async function run([mode, js], [w, h]){
     const me = displayNameFor(player);
     ['ゴルゴンゾーラ三世 が ライガーキング を倒した', `${me} が ドラゴン を倒した`, `ライ II が ${me} を倒した`].forEach(pushKillFeed);
     if(typeof render==='function') render();
-    updateHUD();
+    updateHUD(); player.damageDealt += 48; updateHUD(); player.hp -= 12; updateHUD();
+    { const v = entities.find(e => e !== player && e.alive); if(v){ v.name = 'ゴルゴンゾーラ三世'; killEntity(v, player); } }   // 本物の撃破の処理を通す
+    const kb = [document.getElementById('killBannerTitle').textContent, document.getElementById('killBannerName').textContent].join(' ');
     // 味方の欄・ピンはモードの判定に関係なく出して、混んだ状態を作る
     document.getElementById('pingBtn').classList.remove('hidden');
     const root = document.getElementById('hud');
@@ -85,6 +87,7 @@ async function run([mode, js], [w, h]){
       const a = rs[ids[i]], b = rs[ids[j]], ox = Math.min(a[2],b[2])-Math.max(a[0],b[0]), oy = Math.min(a[3],b[3])-Math.max(a[1],b[1]);
       if(ox > 1 && oy > 1) out.push(['重なり', ids[i]+'|'+ids[j], [ox, oy]]);
     }
+    if(!kb.startsWith(team ? 'ダウン ' : '撃破 ')) out.push(['撃破の帯が出ない', 'killBanner', kb]);
     return { out, n: ids.length, rs };
   }, { PARTS, TAP, team: mode==='チーム' });
   const ng = res.out.filter(o => !OK.has(o[1]));
