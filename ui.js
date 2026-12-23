@@ -2484,7 +2484,7 @@ function galleryShowTab(tab){
     if(typeof bgmSetTrack==='function') bgmSetTrack(null); // ミュージアムに入るとBGMが止まる
   }
 }
-// 所持していて、専用素材(ムービー/BGM/SKIN_MEDIA.se)か専用SE(下の4表。轟金剛・大喰いの利世
+// 所持していて、専用素材(ムービー/BGM/SKIN_MEDIA.se)か専用SE(下の4表。番長・轟・人喰い女
 // ・ゼウス・ちょこ・ペルセポネ等、SKIN_MEDIA導入より前から手書きで専用SEだけ持つスキンがいる)
 // のどちらかを持つSSRだけを一覧する
 function galleryMuseumSkinIds(){
@@ -3137,7 +3137,7 @@ maybeFlushPendingPromoPopups();
    ダイヤ500個の付与は1アカウント1回のみ。
    出す画像・文言はスキンガチャのピックアップ(data.js の gachaPickupOfToday())から
    作るので、ピックアップが変わるとポップアップの絵も宣伝文も自動で入れ替わる
-   (要素のIDは轟金剛のときのまま)。
+   (要素のIDは番長・轟のときのまま)。
    【2026-09-07】ピックアップが日替わりになったので、**署名(rockSsrPromoSignature)は
    「今のピックアップの中身」から切り離してある。** 今のピックアップそのものを署名に
    すると、日替わりのたびに「新しい告知」として毎日ポップアップが出てしまうため。 */
@@ -3278,7 +3278,7 @@ document.getElementById('metagGaruruPromoGachaBtn').addEventListener('click', ()
 });
 // SW自動リロード等で消えても、未確認(保留中)ならロビー表示時に再表示する(maybeFlushPendingPromoPopups)
 
-/* ===== SSR怨霊ガノン鳥(シーズン2パス最終報酬)実装記念ポップアップ =====
+/* ===== SSR怨霊の冥王鳥(シーズン2パス最終報酬)実装記念ポップアップ =====
    ダイヤ等の付与は無い告知だけ。**一度閉じたら二度と出さない。**
    ガチャではなくシーズンパスへ誘導する(ミッション画面のシーズンタブを開く)。
    告知の中身が固定なので署名も固定の文字列にしてある。**中身を作り直したら署名を上げる**と、
@@ -7617,7 +7617,7 @@ function showResultNow(isWin, placement){
   if(typeof updateSpectateBar==='function'){ const sb=document.getElementById('spectateBar'); if(sb) sb.classList.add('hidden'); }
   // リザルトSE(勝利=ファンファーレ/それ以外=悲しげ)を鳴らし、鳴り終わってから通常BGMへ
   bgmSetTrack(null);
-  // 勝利SEはSSRスキンで差し替わる(轟金剛など)。敗北SEは共通
+  // 勝利SEはSSRスキンで差し替わる(番長・轟など)。敗北SEは共通
   playSe(isWin ? ((typeof skinWinSeName==='function' && skinWinSeName(player)) || 'fanfare') : 'sad');
   // リザルトSEが鳴り終わったらロビー曲へ。ただしこの3〜4秒の間にマスモン画面などで
   // 別のトラックが選ばれていたら上書きしない(トレーニングBGMが即座に消える不具合の防止)
@@ -13831,7 +13831,7 @@ function renderAdminRaidAnalysis(){
   // --- ③ 特効スキン(装備率と、実測の与ダメージ倍率) ---
   // 2026-09-04以降ピックアップは複数体(RAID_GACHA_PICKUP_IDS)なので、
   // 「特効スキンのどれか」を装備 vs していないで比べる。設定倍率はどれを装備したかで
-  // 変わる(電王ライナー1.5 / メタルグレイモン・メカビオギドラ1.3)ので、
+  // 変わる(超特急ワームライナー1.5 / メタルグレイモン・機械樹竜1.3)ので、
   // withSkin側の平均を「設定」として実測と突き合わせる。
   const withSkin = logs.filter(r=> isRaidGachaPickup(r.skin) && typeof r.raidDamage==='number');
   const withoutSkin = logs.filter(r=> !isRaidGachaPickup(r.skin) && typeof r.raidDamage==='number');
@@ -13971,8 +13971,8 @@ const SE_TEST_LABELS = {
   fireWave:'ヒノトリ ファイアウェーブ',
   amphitrite:'ペルセポネ アムピトリテ(3連射)', amphitriteBlast:'ペルセポネ アムピトリテ 爆風',
   venomEdge:'イルミネ ヴェノムエッジ', assaultArrow:'イルミネ アサルトアロー(3連射)', requiemBlast:'イルミネ レクイエムエンド 爆風',
-  gokongo:'轟金剛 超番長ボーナス', gokongoWin:'轟金剛 勝利', gokongoKill:'轟金剛 キル',
-  rize:'大喰いの利世 鱗赫', rizeKill:'大喰いの利世 勝利', rizeHit:'大喰いの利世 被弾', aquaKill:'大喰いの利世 キル',
+  gokongo:'番長・轟 超番長ボーナス', gokongoWin:'番長・轟 勝利', gokongoKill:'番長・轟 キル',
+  rize:'人喰い女 鱗赫', rizeKill:'人喰い女 勝利', rizeHit:'人喰い女 被弾', aquaKill:'人喰い女 キル',
   gutsTier3:'狂戦士ガッツ ドラゴンころし',
   emoteJoy:'エモート よろこぶ', emoteSad:'エモート しょんぼり',
   emoteAngry:'エモート おこる', emoteLove:'エモート だいすき',
@@ -14192,7 +14192,7 @@ document.getElementById('closeSeason1PreviewBtn').addEventListener('click', ()=>
 // 管理者確認用: 動画・画像の読み込み状況をチェックしてから昇格演出→SSRリビールまでを通しで再生する
 document.getElementById('adminSsrPromoteCheckBtn').addEventListener('click', async ()=>{
   const { video, videoWebm, img } = await checkSsrPromoteAssets();
-  // 轟金剛は専用演出なので、確認用には轟金剛以外のSSRを1つ選ぶ
+  // 番長・轟は専用演出なので、確認用には番長・轟以外のSSRを1つ選ぶ
   const sampleSkin = (typeof gachaSsrSkinIds==='function' ? gachaSsrSkinIds().find(id=>id!=='rock_ssr') : null);
   if(!sampleSkin){ alert('確認用のSSRスキンが見つかりません'); return; }
   ssrPromoteDebugMode = true;
@@ -14248,10 +14248,10 @@ function renderAdminPromoteCheckBtns(){
     b.addEventListener('click', ()=>adminRunPromoteCheck(b.dataset.promoteSkin)));
 }
 renderAdminPromoteCheckBtns();
-// 大喰いの利世専用の試合中BGM3曲の素材読み込みを確認するボタン(音自体はBGM確認グリッドから再生)
+// 人喰い女専用の試合中BGM3曲の素材読み込みを確認するボタン(音自体はBGM確認グリッドから再生)
 document.getElementById('adminAquaBattleBgmCheckBtn').addEventListener('click', async ()=>{
   const { battle, final5, lastBattle } = await checkAquaBattleBgmAssets();
-  alert(`大喰いの利世 バトルBGM素材診断\n${battle}\n${final5}\n${lastBattle}`);
+  alert(`人喰い女 バトルBGM素材診断\n${battle}\n${final5}\n${lastBattle}`);
 });
 
 /* ===== 管理者: ランキング記録の削除 =====

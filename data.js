@@ -885,8 +885,8 @@ const SIGNATURE_MOVES = {
   ],
   /* ナーガの特性「技の威力が高い」は、**倍率ではなくここの数字そのもの**で効かせている
      (ガリの射程・ハムの弾速と同じ形。エンジンに分岐を足さない)。
-     ELEMENTS の dmgDealtMod にすると、ナーガのスキンであるゴッドエンペラーにも同じ倍率が乗り、
-     「素はゴッドエンペラーの0.8倍」という関係が崩れる。**威力を動かすときは両方を見ること。** */
+     ELEMENTS の dmgDealtMod にすると、ナーガのスキンである神帝にも同じ倍率が乗り、
+     「素は神帝の0.8倍」という関係が崩れる。**威力を動かすときは両方を見ること。** */
   narga:   [ /*@narga*/
     { name:'真空弾', tier:1, color:'#7a2fc6', range:700, dmg:38, cooldown:0.85, gutsCost:8, projSpeed:520, hitR:12, splash:70, icon:'🔥' },
     { name:'連続真空弾', tier:2, color:'#7a2fc6', range:1400, dmg:20, cooldown:1.05, gutsCost:16, projSpeed:500, hitR:7, burst:3, burstGap:0.1, icon:'🔥' },
@@ -1112,7 +1112,7 @@ const SSR_SKIN_TIER3 = {
     // 面積を半分にするので半径は1/√2(460→325)
     blast:{ radius:325, dmg:26, color:'#3f74e6', expandTime:0.5, se:'amphitriteBlast' },
   }},
-  // 轟金剛(ゴーレム): 竜巻アタックを置き換える専用tier3。
+  // 番長・轟(ゴーレム): 竜巻アタックを置き換える専用tier3。
   // 青・赤・青の半透明の竜巻を3連射し、それぞれの中で同じ色の「電撃の7」が回る。
   // burstTints は連射の何発目かで色を変えるための一覧(弾の auraTint に入る)。
   // projVariant は描画側が専用の見た目に切り替えるための目印。
@@ -1126,7 +1126,7 @@ const SSR_SKIN_TIER3 = {
     projStyle:'tornado', projVariant:'bonus7',
     burstTints:['#3f74e6','#e6453f','#3f74e6'],
   }},
-  // 大喰いの利世(ウンディーネ): クリスタルレインを置き換える専用tier3。
+  // 人喰い女(ウンディーネ): クリスタルレインを置き換える専用tier3。
   // 赤い触手が足元から生えて範囲を進む。lifestealMult はこの技だけHP回復を倍にする。
   // **素のクリスタルレインと数値を合わせて動かすこと**(絶対値指定なので自動では追従しない)
   aqua_ssr:       { name:'鱗赫', move:{ /*@aqua_ssr*/
@@ -1150,7 +1150,7 @@ const SSR_SKIN_TIER3 = {
                color:'#14121c', projStyle:'voidOrb',
                blast:{ radius:260, dmg:42, expandTime:0.5, color:'#ff6a2e' } },
   }},
-  // 北大路さつキジン: 素体(キジン)の「羅生門」と数値は同じまま、門を大きなピンクのハート型に
+  // 咲津鬼・北: 素体(キジン)の「羅生門」と数値は同じまま、門を大きなピンクのハート型に
   // 差し替える専用演出。aoeStyle:'heart' はrender.jsのfx3dGateがハート型の門を描く目印、
   // endBlast.style:'heartBlast' は爆風にハートのエフェクトを纏わせる目印(いずれも専用フィールド)。
   // 色は決め打ちしない原則の例外(発注者指定のピンク固定・2026-08-12。rock_ssrのburstTintsと同様の扱い)。
@@ -1158,13 +1158,13 @@ const SSR_SKIN_TIER3 = {
     aoeStyle:'heart',
     endBlast:{ count:1, radius:240, dmg:47, expandTime:0.45, color:'#ff5fa8', se:'tornado', style:'heartBlast' },
   }}, /*@satsuki_ssr*/
-  /* 西野ピかさ(ピクシー): 「ビッグバン」の黒い球をいちごに差し替える(発注者指定・2026-08-17)。
+  /* 都華咲・西(ピクシー): 「ビッグバン」の黒い球をいちごに差し替える(発注者指定・2026-08-17)。
      projStyle だけを上書きするので、威力・射程・弾速・当たり判定・爆風は素のビッグバンのまま。
      **いちごだけが赤**で、電撃・降着円盤・ドームの爆風はこれまでどおりオーラの色に乗る。 */
   tsukasa_ssr:    { name:'ずっとずっとキミのことが好き!!', dmgMult:1.15, move:{ projStyle:'strawberry' } }, /*@tsukasa_ssr*/
   oki_ssr:        { name:'大将軍の矛', dmgMult:1.15 }, /*@oki_ssr*/
   leaf_ssr:       { name:'引力光線', dmgMult:1.15 }, /*@leaf_ssr*/
-  /* ゴッドエンペラー(ナーガ): **3つの技すべてを専用技に差し替える**唯一のスキン(発注者指定・2026-08-24)。
+  /* 神帝(ナーガ): **3つの技すべてを専用技に差し替える**唯一のスキン(発注者指定・2026-08-24)。
      tier1/tier2の上書きは `tiers` に置く(引くのは skinMoveDef 1か所)。消費ガッツは 10 / 20 / 30。
      素の技より少し強いぶんをガッツで払う形にしてあるので、**素のナーガを調整したらここも見直す**
      (倍率ではなく絶対値で持っているため自動では追従しない)。
@@ -1182,7 +1182,7 @@ const SSR_SKIN_TIER3 = {
                                       burst:1, burstGap:0, projStyle:'voidOrb',
                                       blast:{ radius:240, dmg:48, expandTime:0.45, color:'#7a2fc6' } } },
     } },
-  /* バジリスエゾー: 技の絵は素の「サイコキネシス」のまま。**睨む赤い眼を上へ重ねるだけ**の印。
+  /* スエゾー・忍: 技の絵は素の「サイコキネシス」のまま。**睨む赤い眼を上へ重ねるだけ**の印。
      描くのは render.js の drawGlareEyesFx 1か所(画像は images/fx_glare_eyes.png)。 */
   suezo_ssr:      { name:'真瞳術', dmgMult:1.15, move:{ glareEyes:true } }, /*@suezo_ssr*/
   /* 疾風: 素の「ダークホウスト」(7連射)を10連射にする。広がりは素と同じ幅に見えるよう
@@ -1190,13 +1190,13 @@ const SSR_SKIN_TIER3 = {
      **威力・射程・弾速は素のまま**(dmgMult 1.15 は従来どおり別途掛かる)。 */
   zan_ssr:        { name:'月光ノ刻', dmgMult:1.15, move:{ burst:10, burstSpread:0.026, burstSpreadRandom:true } }, /*@zan_ssr*/
   joker_ssr:      { name:'聖ジョージの剣', dmgMult:1.15 }, /*@joker_ssr*/
-  /* 電王ライナー: 赤い新幹線をイメージした最長(2600)・最速(3200/s)の範囲技(発注者依頼・2026-09-03)。
+  /* 超特急ワームライナー: 赤い新幹線をイメージした最長(2600)・最速(3200/s)の範囲技(発注者依頼・2026-09-03)。
      予告0.6秒でレールを敷き、そのレールの上を赤い新幹線が走り抜ける(pierce:trueで岩・山を貫通)。
      素のシェルアタック(hitR/splash/shape/projStyle)はaoeShapeへ完全に上書きされるので残っていても無害。 */
   warm_ssr:       { name:'俺、参上', dmgMult:1.15,
     move:{ aoeShape:'rect', range:2600, rectWidth:150, projSpeed:3200, telegraphTime:0.6,
            aoeStyle:'shinkansen', pierce:true, selfSpeedBuffOnHit:true } }, /*@warm_ssr*/
-  /* 怨霊ガノン鳥(フェニックス): 素の「ファイアウェーブ」(rect/lava)を、黒紫の禍々しい炎+
+  /* 怨霊の冥王鳥(フェニックス): 素の「ファイアウェーブ」(rect/lava)を、黒紫の禍々しい炎+
      3連続のドーム爆風に差し替える専用tier3(発注者依頼・2026-09-04)。
      ・炎の先端(fillDist)が射程1000を3等分した位置(約333/667/1000)を通過するたびに、
        その位置へ半径170のドーム爆風を1つ出す(waveBlast。updateAreaEffectsのwaveBlastDoneで
@@ -1384,15 +1384,15 @@ function ssrTier3DmgMult(move, attacker){
 const LOBBY_BANNERS = [
   // 先頭が起動直後に表示される(lobbyBannerIdx=0 から始まる)。新しい順。
   { rar:'SSR', name:'10連💎50は12/25まで', tag:'お知らせ', img:'images/promo_aramon100.jpg', size:'cover', pos:'50% 30%', open:'gacha', from:'2026-12-23', to:'2026-12-25' },
-  // レイド第3回「あるるかん討伐」の告知(2026-09-04)。5件超のため末尾のバジリスエゾーを落とした
+  // レイド第3回「あるるかん討伐」の告知(2026-09-04)。5件超のため末尾のスエゾー・忍を落とした
   { rar:'SSR', name:'あるるかん討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid', from:'2026-09-04', to:'2026-09-17' },
   { rar:'SSR', name:'氷獄竜グラキエス討伐', tag:'レイド', img:'images/raid_glacies.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2026-12-26', to:'2027-01-08' },
   { rar:'SSR', name:'金継ぎの巨神', tag:'シーズン3', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2026-12-26', to:'2027-01-31' }, /*@kintsugi_ssr*/
-  { rar:'SSR', name:'怨霊ガノン鳥', tag:'ガチャに登場', img:'monsters/ganon_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2026-12-26', to:'2027-01-31' }, /*@ganon_ssr*/
-  { rar:'SSR', name:'西野ピかさ', tag:'新登場・ガチャ', img:'monsters/tsukasa_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@tsukasa_ssr*/
-  { rar:'SSR', name:'秦の怪鳥', tag:'新登場・ガチャ', img:'monsters/oki_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@oki_ssr*/
-  { rar:'SSR', name:'メカビオギドラ', tag:'新登場・ガチャ', img:'monsters/leaf_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@leaf_ssr*/
-  { rar:'SSR', name:'ゴッドエンペラー', tag:'新登場・ガチャ', img:'monsters/narga_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@narga_ssr*/
+  { rar:'SSR', name:'怨霊の冥王鳥', tag:'ガチャに登場', img:'monsters/ganon_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2026-12-26', to:'2027-01-31' }, /*@ganon_ssr*/
+  { rar:'SSR', name:'都華咲・西', tag:'新登場・ガチャ', img:'monsters/tsukasa_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@tsukasa_ssr*/
+  { rar:'SSR', name:'天翔ける怪鳥', tag:'新登場・ガチャ', img:'monsters/oki_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@oki_ssr*/
+  { rar:'SSR', name:'機械樹竜', tag:'新登場・ガチャ', img:'monsters/leaf_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@leaf_ssr*/
+  { rar:'SSR', name:'神帝', tag:'新登場・ガチャ', img:'monsters/narga_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@narga_ssr*/
   // <<AUTO:LOBBY_BANNERS>> ここから下へ tools/studio_web.html が新しいSSRの行を先頭挿入する(5件超は末尾を削除)
 ];
 const LOBBY_BANNER_MS = 3000;
@@ -1425,7 +1425,8 @@ const CHANGELOG_TAGS = [
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
   { date:'2026-12-23', items:[
-    { t:'🐲 21体すべてのモンスターが立体になりました。走る・撃つ・技を受ける・喜ぶ動きに合わせて体ごと動きます。翼のあるモンスターは羽ばたき、スエゾーは一本足ではね、デュラハンは剣、ジョーカーは大鎌、ケンタウロスは槍を振るいます。ドラゴンの火の技も立体の炎になります。SSRスキンは、フェニックス・タマモノマエ・イブリース・ラガモッチー・ゼウス・ちょこ・ペルセポネ・グラキエス・金継ぎの巨神の9種が立体になりました。ほかのSSRスキンはこれまでの絵で表示します', g:['feature','monster'] },
+    { t:'🐲 21体すべてのモンスターが立体になりました。走る・撃つ・技を受ける・喜ぶ動きに合わせて体ごと動きます。翼のあるモンスターは羽ばたき、スエゾーは一本足ではね、デュラハンは剣、ジョーカーは大鎌、ケンタウロスは槍を振るいます。ドラゴンの火の技も立体の炎になります。SSRスキンは、フェニックス・タマモノマエ・イブリース・ラガモッチー・ゼウス・ちょこ・ペルセポネ・グラキエス・金継ぎの巨神、「番長・轟」、天翔ける怪鳥・機械樹竜・神帝、「スエゾー・忍」、疾風・超特急ワームライナー・怨霊の冥王鳥の17種が立体になりました。ほかのSSRスキンはこれまでの絵で表示します', g:['feature','monster'] },
+    { t:'📛 SSRスキン11種の名前が変わりました。轟金剛→番長・轟、大喰いの利世→人喰い女、北大路さつキジン(【覚醒】も)→咲津鬼・北、西野ピかさ→都華咲・西、秦の怪鳥→天翔ける怪鳥、メカビオギドラ→機械樹竜、ゴッドエンペラー→神帝、バジリスエゾー→スエゾー・忍、電王ライナー→超特急ワームライナー、怨霊ガノン鳥→怨霊の冥王鳥。持っているスキンや技、強さはそのままです', g:['monster','general'] },
     { t:'💎 12/26からガチャの価格とダイヤのもらい方が変わります。1回💎5→25、10連💎50→250。試合の参加で💎8→5、勝利で+15→8、レイド1回の与ダメージ分は最大60→30。今のダイヤは減らないので、12/25までは今の価格で引けます', g:['general','balance'] },
     { t:'📋 12/26からデイリーミッションが試合数の節目ごとにもらえる形になります。1回・3回で💎20ずつ、5回で💎30、10回で💎50、勝利で💎20(今は10)、5キルで🪙500(今は200)。ログインボーナス・累計ミッション・遠征の当たりのダイヤは2倍になります', g:['general','balance'] },
     { t:'🪙 12/26からショップの価格が変わります。トレーニングチケットと技強化チケットは🪙1000→1500、ステータスの実は🪙300→400。レベル上限のマスモンの経験値から変わるゴールドは5分の1になります', g:['general','balance'] },
@@ -1442,10 +1443,10 @@ const UPDATE_HISTORY = [
     { t:'⛰️ 初めて遊ぶときのマップは、地形が立体のリアルマップになりました。通常マップもマップ選択で選べます。前に選んだことがある人の設定はそのままです', g:['feature','general'] },
     { t:'🎉 シーズン3を12/26に始めます(〜1/31)。始まるとシーズンパスのSPと段位RPがリセットされるので、シーズン2の報酬は12/25までに受け取ってください', g:['feature','general'] },
     { t:'✨ シーズン3パスの最終報酬はSSRスキン「金継ぎの巨神」です。黒曜石の体に金が流れるゴーレムで、25段目まで進めると受け取れます', g:['feature','monster'] },
-    { t:'✨ シーズン2の最終報酬だったSSRスキン「怨霊ガノン鳥」は、12/26からガチャとSSRカタログでも手に入るようになります', g:['feature','monster'] },
+    { t:'✨ シーズン2の最終報酬だったSSRスキン「怨霊の冥王鳥」は、12/26からガチャとSSRカタログでも手に入るようになります', g:['feature','monster'] },
     { t:'🐉 レイド第4回「氷獄竜グラキエス討伐」を12/26〜1/8に開催します。舞台は極光の氷獄、技は6つすべて新しくなります。全員の与ダメージ累計が300万に届くと、SSR「氷獄竜グラキエス」がもらえます', g:['feature','multi'] },
-    { t:'🎰 レイド第4回のレイドガチャは「翼の覇者」ピックアップです。怨霊ガノン鳥(与ダメージ1.5倍)、メタルグレイモンとフェニックス(1.3倍)が特効になります', g:['feature','monster'] },
-    { t:'✨ 前回のレイド限定だったSSRスキン「電王ライナー」が、通常のガチャとSSRカタログで手に入るようになりました', g:['feature','monster'] },
+    { t:'🎰 レイド第4回のレイドガチャは「翼の覇者」ピックアップです。怨霊の冥王鳥(与ダメージ1.5倍)、メタルグレイモンとフェニックス(1.3倍)が特効になります', g:['feature','monster'] },
+    { t:'✨ 前回のレイド限定だったSSRスキン「超特急ワームライナー」が、通常のガチャとSSRカタログで手に入るようになりました', g:['feature','monster'] },
   ]},
   { date:'2026-09-25', items:[
     { t:'⚡ 探検モードで、野生モンスターの群れやボスと戦っているときの動作を軽くしました。あわせて、丘の向こうの敵が透けて見える・見えているはずの敵が映らないことがある不具合を直しました', g:['fix','solo'] },
@@ -3926,7 +3927,7 @@ const RAID_EDITIONS = {
     ],
     repeatPersonal: { step:  200000, gold:1000, dia:30, item:'freeTrainTicket', n:1 },
     repeatTotal:    { step: 1000000, gold:5000, dia:70, item:'freeTrainTicket', n:5 },
-    exclusiveSkins: [],        // この回だけのレイド限定スキンは無い(電王ライナーは通常ガチャへ解放)
+    exclusiveSkins: [],        // この回だけのレイド限定スキンは無い(超特急ワームライナーは通常ガチャへ解放)
     // レイドガチャのピックアップ(版ごと。開催日に自動で切り替わる)
     gacha: { ids:['ganon_ssr','metag_ssr','phoenix_ssr'], label:'翼の覇者', promoImg:'images/promo_raid_r4.jpg' },
     bossMoves: [
@@ -4106,12 +4107,12 @@ function raidBossMaxHp(playerCount){
    ツールでスキンを追加したあと1行足すだけで効く(判定は raidSkinBonus 1か所)。 */
 const RAID_EFFECT_SKINS = {
   guts_ssr:       { dmgDealt:1.5, dmgTaken:0.75, name:'狂戦士ガッツ' }, /*@guts_ssr*/
-  warm_ssr:       { dmgDealt:1.5, dmgTaken:0.75, name:'電王ライナー' }, /*@warm_ssr*/
-  // レイド第3回ピックアップの残り2体。電王ライナー(1.5/0.75)より弱い特効にしてある
+  warm_ssr:       { dmgDealt:1.5, dmgTaken:0.75, name:'超特急ワームライナー' }, /*@warm_ssr*/
+  // レイド第3回ピックアップの残り2体。超特急ワームライナー(1.5/0.75)より弱い特効にしてある
   metag_ssr:      { dmgDealt:1.3, dmgTaken:0.85, name:'メタルグレイモン' },
-  leaf_ssr:       { dmgDealt:1.3, dmgTaken:0.85, name:'メカビオギドラ' },
+  leaf_ssr:       { dmgDealt:1.3, dmgTaken:0.85, name:'機械樹竜' },
   // レイド第4回ピックアップ。メタルグレイモンは上の行をそのまま使う
-  ganon_ssr:      { dmgDealt:1.5, dmgTaken:0.75, name:'怨霊ガノン鳥' }, /*@ganon_ssr*/
+  ganon_ssr:      { dmgDealt:1.5, dmgTaken:0.75, name:'怨霊の冥王鳥' }, /*@ganon_ssr*/
   phoenix_ssr:    { dmgDealt:1.3, dmgTaken:0.85, name:'フェニックス' },
   // <<AUTO:RAID_EFFECT_SKINS>> ここから上へ tools/studio_web.html がレイド特効スキンの行を追記する
 };
@@ -4854,7 +4855,7 @@ const SEASON_EDITIONS = {
     startDate:'2026-08-07', // ミューテーター適用開始日(この日の前はSEASON1_ACTIVE=trueでも発動しない)
     endDate:'2026-09-03',   // 表示にだけ使う(2026-09-04にs2追記に合わせて追加)
     mutators: WEEKDAY_MUTATORS,
-    rewards: [...SEASON_REWARDS_BASE24, { skin:'aqua_ssr' }], // 25(最終=限定SSRスキン「大喰いの利世」)
+    rewards: [...SEASON_REWARDS_BASE24, { skin:'aqua_ssr' }], // 25(最終=限定SSRスキン「人喰い女」)
     // 前シーズン(このシーズンより前)の最終報酬。すでにガチャへ解放済み(2026-08-12)
     prevFinalSkin:'mocchi_ssr',
   },
@@ -4864,7 +4865,7 @@ const SEASON_EDITIONS = {
     startDate:'2026-09-04',
     endDate:'2026-10-01',   // 表示にだけ使う
     mutators: WEEKDAY_MUTATORS,   // s1と同じ曜日周期(配列は複製しない)
-    // 25段目(最終報酬)=シーズン2限定SSRスキン「怨霊ガノン鳥」(2026-09-04に決定。
+    // 25段目(最終報酬)=シーズン2限定SSRスキン「怨霊の冥王鳥」(2026-09-04に決定。
     // それまでは { tbd:true } で「？」表示にしていた)。次の版へ移るときは
     // s3 の prevFinalSkin にこのidを書き、seasonExclusive を外して解放する。
     rewards: [...SEASON_REWARDS_BASE24, { skin:'ganon_ssr' }],
@@ -5439,10 +5440,10 @@ const SSR_SKINS = {
   choco_ssr:   { element:'pixie', name:'ちょこ', iconImg:'choco_ssr', playerImg:'choco_player_ssr' },
   // ペルセポネ: イルミネのオリジナルSSR。ガチャ・SSRカタログにも出る
   persephone_ssr: { element:'illumine', name:'ペルセポネ', iconImg:'persephone_ssr', playerImg:'persephone_player_ssr' },
-  rock_ssr:       { element:'rock', name:'轟金剛', iconImg:'rock_ssr', playerImg:'rock_player_ssr' }, /*@rock_ssr*/
-  // 大喰いの利世: シーズン1の最終報酬だったオリジナルSSR。シーズン2切り替え(2026-09-04)の
+  rock_ssr:       { element:'rock', name:'番長・轟', iconImg:'rock_ssr', playerImg:'rock_player_ssr' }, /*@rock_ssr*/
+  // 人喰い女: シーズン1の最終報酬だったオリジナルSSR。シーズン2切り替え(2026-09-04)の
   // 運用に沿ってseasonExclusiveを外し、ガチャ・SSRカタログへ解放済み(上のSEASON_EDITIONS参照)
-  aqua_ssr:       { element:'aqua', name:'大喰いの利世', iconImg:'aqua_ssr', playerImg:'aqua_player_ssr' }, /*@aqua_ssr*/
+  aqua_ssr:       { element:'aqua', name:'人喰い女', iconImg:'aqua_ssr', playerImg:'aqua_player_ssr' }, /*@aqua_ssr*/
   // 狂戦士ガッツ: 第1回レイド限定だったが、第3回(r3)への切り替えでRAID_EDITIONS.r1.exclusiveSkins
   // から外れ、通常のガチャ・SSRカタログへ自動で解放された(2026-09-03)
   guts_ssr:       { element:'dullahan', name:'狂戦士ガッツ', iconImg:'guts_ssr', playerImg:'guts_player_ssr' }, /*@guts_ssr*/
@@ -5451,17 +5452,17 @@ const SSR_SKINS = {
   garurumon_ssr:  { element:'spark', name:'ガルルモン', iconImg:'garurumon_ssr', playerImg:'garurumon_player_ssr' }, /*@garurumon_ssr*/
   metag_ssr:      { element:'fire', name:'メタルグレイモン', iconImg:'metag_ssr', playerImg:'metag_player_ssr' }, /*@metag_ssr*/
   guts_ssr_awake: { element:'dullahan', name:'狂戦士ガッツ【覚醒】', iconImg:'guts_ssr_awake', playerImg:'guts_player_ssr_awake', awakenOf:'guts_ssr' }, /*@guts_ssr_awake*/
-  satsuki_ssr:    { element:'ogre', name:'北大路さつキジン', iconImg:'satsuki_ssr', playerImg:'satsuki_player_ssr' }, /*@satsuki_ssr*/
-  satsuki_ssr_awake:{ element:'ogre', name:'北大路さつキジン【覚醒】', iconImg:'satsuki_ssr_awake', playerImg:'satsuki_player_ssr_awake', awakenOf:'satsuki_ssr' }, /*@satsuki_ssr_awake*/
-  tsukasa_ssr:    { element:'pixie', name:'西野ピかさ', iconImg:'tsukasa_ssr', playerImg:'tsukasa_player_ssr' }, /*@tsukasa_ssr*/
-  oki_ssr:        { element:'centaur', name:'秦の怪鳥', iconImg:'oki_ssr', playerImg:'oki_player_ssr' }, /*@oki_ssr*/
-  leaf_ssr:       { element:'leaf', name:'メカビオギドラ', iconImg:'leaf_ssr', playerImg:'leaf_player_ssr' }, /*@leaf_ssr*/
-  narga_ssr:      { element:'narga', name:'ゴッドエンペラー', iconImg:'narga_ssr', playerImg:'narga_player_ssr' }, /*@narga_ssr*/
-  suezo_ssr:      { element:'suezo', name:'バジリスエゾー', iconImg:'suezo_ssr', playerImg:'suezo_player_ssr' }, /*@suezo_ssr*/
+  satsuki_ssr:    { element:'ogre', name:'咲津鬼・北', iconImg:'satsuki_ssr', playerImg:'satsuki_player_ssr' }, /*@satsuki_ssr*/
+  satsuki_ssr_awake:{ element:'ogre', name:'咲津鬼・北【覚醒】', iconImg:'satsuki_ssr_awake', playerImg:'satsuki_player_ssr_awake', awakenOf:'satsuki_ssr' }, /*@satsuki_ssr_awake*/
+  tsukasa_ssr:    { element:'pixie', name:'都華咲・西', iconImg:'tsukasa_ssr', playerImg:'tsukasa_player_ssr' }, /*@tsukasa_ssr*/
+  oki_ssr:        { element:'centaur', name:'天翔ける怪鳥', iconImg:'oki_ssr', playerImg:'oki_player_ssr' }, /*@oki_ssr*/
+  leaf_ssr:       { element:'leaf', name:'機械樹竜', iconImg:'leaf_ssr', playerImg:'leaf_player_ssr' }, /*@leaf_ssr*/
+  narga_ssr:      { element:'narga', name:'神帝', iconImg:'narga_ssr', playerImg:'narga_player_ssr' }, /*@narga_ssr*/
+  suezo_ssr:      { element:'suezo', name:'スエゾー・忍', iconImg:'suezo_ssr', playerImg:'suezo_player_ssr' }, /*@suezo_ssr*/
   zan_ssr:        { element:'zan', name:'疾風', iconImg:'zan_ssr', playerImg:'zan_player_ssr' }, /*@zan_ssr*/
   joker_ssr:      { element:'joker', name:'あるるかん', iconImg:'joker_ssr', playerImg:'joker_player_ssr', raidClearOnly:true }, /*@joker_ssr*/
-  warm_ssr:       { element:'warm', name:'電王ライナー', iconImg:'warm_ssr', playerImg:'warm_player_ssr' }, /*@warm_ssr*/ // レイドガチャ・SSRレイドカタログ限定かどうかは RAID_EDITIONS[版].exclusiveSkins で決まる(r3=最新の版に指定済み)
-  ganon_ssr:      { element:'phoenix', name:'怨霊ガノン鳥', iconImg:'ganon_ssr', playerImg:'ganon_player_ssr', seasonExclusive:true }, /*@ganon_ssr*/
+  warm_ssr:       { element:'warm', name:'超特急ワームライナー', iconImg:'warm_ssr', playerImg:'warm_player_ssr' }, /*@warm_ssr*/ // レイドガチャ・SSRレイドカタログ限定かどうかは RAID_EDITIONS[版].exclusiveSkins で決まる(r3=最新の版に指定済み)
+  ganon_ssr:      { element:'phoenix', name:'怨霊の冥王鳥', iconImg:'ganon_ssr', playerImg:'ganon_player_ssr', seasonExclusive:true }, /*@ganon_ssr*/
   // 氷獄竜グラキエス: レイド第4回のボス=討伐報酬。どのガチャ・どのカタログにも出さない
   glacies_ssr:    { element:'fire', name:'氷獄竜グラキエス', iconImg:'glacies_ssr', playerImg:'glacies_player_ssr', raidClearOnly:true }, /*@glacies_ssr*/
   // 金継ぎの巨神: シーズン3の最終報酬
@@ -5520,7 +5521,7 @@ const SKIN_MEDIA = {
            lastBattle:'audio/bgm_metag_ssr_lastbattle.mp3' },
     se: { tier3:'audio/se_metag_ssr_tier3.m4a' },
   },
-  /* 【重要・ファイル名と枠が1つずれている】発注者依頼(2026-08-17)で、さつキジンの
+  /* 【重要・ファイル名と枠が1つずれている】発注者依頼(2026-08-17)で、咲津鬼・北の
      専用BGMを1段ずつ後ろへずらした。**音源は複製せず既にあるパスをそのまま指す**
      (ゾッド・メタルグレイモンと同じやり方)ので、ファイル名は元の役割のまま残っている。
        残り6人以上(battle)   … bgm_satsuki_ssr_final5.m4a     ← 元の「残り5人以下」
@@ -5537,7 +5538,7 @@ const SKIN_MEDIA = {
            lastBattle:'audio/bgm_satsuki_ssr_last2.mp3' },
     se: { tier3:'audio/se_satsuki_ssr_tier3.m4a', kill:'audio/se_satsuki_ssr_kill.m4a', win:'audio/se_satsuki_ssr_win.m4a' },
   },
-  /* 西野ピかさ: **残り2人だけ専用曲**で、残り6人以上・残り5人以下は北大路さつキジンと
+  /* 都華咲・西: **残り2人だけ専用曲**で、残り6人以上・残り5人以下は咲津鬼・北と
      同じ曲を指す(上のコメントのとおり、こちらもファイル名と枠が1つずれている)。 */
   tsukasa_ssr: { /*@tsukasa_ssr*/
     promote: { video:'video/tsukasa_ssr_promote', audio:'audio/tsukasa_ssr_promote_audio.m4a', safetyMs:30413 },
@@ -5842,7 +5843,7 @@ function pickGachaSsrSkinId(){
 }
 function pickRandom(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 /* ガチャ画面の告知画像。スキンガチャ・レイドガチャそれぞれのピックアップスキンの
-   SKIN_MEDIA.promoImg を使う(未登録なら轟金剛の画像のまま)。タイトルの
+   SKIN_MEDIA.promoImg を使う(未登録なら番長・轟の画像のまま)。タイトルの
   「(◯◯ピックアップ)」も同じ定数から作るので、差し替えはこの2つの定数だけで済む。 */
 function skinPromoImgUrl(skinId){
   const m = skinMediaOf(skinId);
@@ -5851,7 +5852,7 @@ function skinPromoImgUrl(skinId){
 /* スキンガチャの告知画像のURL。
    1. 今日のピックアップにキャンペーンの絵(today.promoImg)があればそれ
    2. 無ければ、今日のピックアップの中で SKIN_MEDIA[id].promoImg を持つものを探す(先頭優先)
-   3. **それも無ければ、他のスキンの絵(轟金剛の既定画像など)へは絶対に逃がさない。**
+   3. **それも無ければ、他のスキンの絵(番長・轟の既定画像など)へは絶対に逃がさない。**
       「今日のピックアップに入っていないスキンの絵が出る」のは告知として嘘になるため
       (2026-09-08に発注者指摘。以前はここで 'images/promo_rock_ssr.jpeg' へ落としていた)。
       代わりに今日のピックアップ1体目の見た目(iconImg=正面)を使う。専用の告知画像では

@@ -1293,7 +1293,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
          (ui.js の renderAdminPromoteCheckBtns)。モンスター作成スタジオで昇格演出を
          足すと SKIN_MEDIA に promote が増えるので、ここへの追記は不要 -->
     <div id="adminPromoteCheckBtns"></div>
-    <button id="adminAquaBattleBgmCheckBtn" class="admin-grant-dia-btn">🎵 大喰いの利世 バトルBGM素材確認</button>
+    <button id="adminAquaBattleBgmCheckBtn" class="admin-grant-dia-btn">🎵 人喰い女 バトルBGM素材確認</button>
     <!-- テストプレイ等で紛れ込んだランキング記録を消す。名前で検索→項目単位/レコード単位で削除。
          取り消せないので2回タップ制(1回目で赤くなり、もう一度タップで実行)。 -->
     <div class="admin-skin-grant">
@@ -1683,7 +1683,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <canvas id="gachaCanvas" class="gacha-canvas"></canvas>
       <!-- ピックアップ告知。**ヘッダーではなく演出の場の上に置く。**
            ヘッダーはタブと所持数で埋まっていて、間に入れると名前が「…」で切れてしまう
-           (轟金剛が「轟金…」になった)。ここなら横幅をたっぷり使える。 -->
+           (番長・轟が「轟金…」になった)。ここなら横幅をたっぷり使える。 -->
       <div id="gachaPickup" class="gacha-pickup"><span class="gacha-pickup-tag">PICK UP</span><span class="gacha-pickup-name" id="gachaTitlePickup">—</span></div>
       <!-- 持っているスキンカタログ。**演出の場の右上へ縦に積む。**
            下の帯に置くとカウンターを圧迫していた(枚数で高さが変わるのも良くない)。
@@ -1772,7 +1772,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
-<!-- ピックアップSSR実装記念ポップアップ(IDは轟金剛のときのまま)。
+<!-- ピックアップSSR実装記念ポップアップ(IDは番長・轟のときのまま)。
      画像と宣伝文は ui.js の showRockSsrPromoPopup がピックアップの定数から入れる -->
 <div id="rockSsrPromoOverlay" class="mastermon-confirm-overlay hidden">
   <div class="skin-promo-box">
@@ -1802,13 +1802,13 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
-<!-- SSR怨霊ガノン鳥(シーズン2パス最終報酬)実装記念ポップアップ。ガチャではなくシーズンパス
+<!-- SSR怨霊の冥王鳥(シーズン2パス最終報酬)実装記念ポップアップ。ガチャではなくシーズンパス
      (ミッション画面のシーズンタブ)へ誘導する。ダイヤ等の付与は無い告知のみ -->
 <div id="ganonPromoOverlay" class="mastermon-confirm-overlay hidden">
   <div class="skin-promo-box">
     <img class="skin-promo-img skin-promo-img-caption" src="images/promo_ganon_ssr.png" alt="SSRガノン鳥実装記念">
     <div class="skin-promo-caption">
-      <div>シーズンパス報酬SSRスキン「怨霊ガノン鳥」登場！</div>
+      <div>シーズンパス報酬SSRスキン「怨霊の冥王鳥」登場！</div>
       <div>シーズン2パスを25段まで進めて手に入れよう</div>
     </div>
     <div class="skin-promo-btnrow">

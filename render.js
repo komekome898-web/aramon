@@ -2459,8 +2459,8 @@ function fxStyleGodOrb(pr, r){
   }
   ctx.restore();
 }
-/* いちご(西野ピかさの「ずっとずっとキミのことが好き!!」の弾)。
-   **色を決め打ちする例外**(発注者指定・2026-08-17)。ハート門(北大路さつキジン)と
+/* いちご(都華咲・西の「ずっとずっとキミのことが好き!!」の弾)。
+   **色を決め打ちする例外**(発注者指定・2026-08-17)。ハート門(咲津鬼・北)と
    同じ扱いで、「いちごは赤」と決まっているものなので装備オーラの色には乗せない。
    **いちごだけが赤で、降着円盤・電撃・爆風はこれまでの色のまま。**
    実の下端は r*1.15 までに収める(当たり判定より大きい弾にしない)。 */
@@ -2518,7 +2518,7 @@ function fxBerry(r){
   ctx.restore();
 }
 /* ビッグバン/ヴァニッシュ: 光を吸い込む黒い球+降着円盤+黒い電撃。
-   core を渡すと球のかわりにそれを描く(いちご=西野ピかさ専用)。
+   core を渡すと球のかわりにそれを描く(いちご=都華咲・西専用)。
    **輪と電撃はどちらでも同じ**なので、いちご用に写しを作らない。 */
 function fxStyleVoidOrb(pr, r, core){
   const col = pr.color || '#14121c';
@@ -2675,7 +2675,7 @@ function fxStyleScythe(pr, r){
   ctx.restore();
 }
 // 竜巻アタック: 地面に立つ本物の漏斗。輪の潰れ方をカメラに合わせて立体にする
-/* 「電撃の7」(轟金剛の超番長ボーナス)。図柄は用意した画像そのものを使い、
+/* 「電撃の7」(番長・轟の超番長ボーナス)。図柄は用意した画像そのものを使い、
    竜巻の色に合わせて**色相だけ差し替えた版**を1色につき1回だけ作って使い回す
    (青の画像から赤の竜巻用を作る、という使い方)。
    竜巻の中で回るので、横幅だけを縮めて回転を表す(板を回している見え方)。   */
@@ -2751,7 +2751,7 @@ function fxStyleTornado(pr, r){
   const N = 8;
   const spin = matchTime*7 + (pr.id||0);
   const up = fxUp(), flat = fxFlatten();
-  // 轟金剛の「超番長ボーナス」は色付き・半透明で、中に電撃の7が回る。
+  // 番長・轟の「超番長ボーナス」は色付き・半透明で、中に電撃の7が回る。
   // 素のゴーレム(竜巻アタック)は従来の砂色のまま。
   const bonus = pr.projVariant === 'bonus7';
   const sh = bonus ? auraShades(pr.auraTint || pr.color || '#3f74e6') : null;
@@ -3072,7 +3072,7 @@ function fxStyleRequiem(pr, r){
 const REAL_STYLE_FX = {
   godorb:   fxStyleGodOrb,
   voidOrb:  fxStyleVoidOrb,
-  // 西野ピかさ専用。輪と電撃はビッグバンのまま、球だけ赤いいちごに差し替える
+  // 都華咲・西専用。輪と電撃はビッグバンのまま、球だけ赤いいちごに差し替える
   strawberry: (pr, r)=> fxStyleVoidOrb(pr, r, fxBerry),
   crescent: fxStyleCrescent,
   scythe:   fxStyleScythe,
@@ -3169,7 +3169,7 @@ function drawProjectile(pr,p){
   }
   if(pr.projStyle==='voidOrb' || pr.projStyle==='strawberry'){
     // ビッグバン(ピクシー): 黒く発光する球+周囲に黒いビリビリ(電撃アーク)
-    /* 西野ピかさの「ずっとずっとキミのことが好き!!」は球のかわりに赤いいちご。
+    /* 都華咲・西の「ずっとずっとキミのことが好き!!」は球のかわりに赤いいちご。
        **いちごだけが赤で、電撃・輪・爆風はこれまでの色のまま**(発注者指定・2026-08-17)。
        電撃の描き方は共通なので、いちご用に写しを作らずここで芯だけ入れ替える。 */
     const _berry = pr.projStyle==='strawberry';
@@ -5283,7 +5283,7 @@ function fx3dFireWave(ae, curReach, fade){
   for(const c of cols) fx3dFireGlow(c.x, c.y, c.gz, FX3D_FLAME_R*2.2, ramp.hot, fade*0.5);
   fx3dFlameField(cols, FX3D_FLAME_R*0.9, fade, ramp);
 }
-/* 怨霊ガノン鳥「魔神炎」専用の配色(黒紫ベース+赤の禍々しい炎)。**色は決め打ちしない原則の例外**
+/* 怨霊の冥王鳥「魔神炎」専用の配色(黒紫ベース+赤の禍々しい炎)。**色は決め打ちしない原則の例外**
    (発注者指定・2026-09-04。rock_ssrのburstTints/satsuki_ssrのハート色と同様の扱い)。
    getMoveEffectColorはtier3を装備オーラの色(ganon_ssrは'black')へ置き換えてしまうので、
    data.jsのmove側に keepBaseColor:true を付けて本体色(#7a18c9)を固定してある。
@@ -5369,7 +5369,7 @@ const OGRE_GATE_BASE_H_R  = 0.22;   // 柱の根元に置く石積みの土台�
 const OGRE_ROOF_HALF_D_R    = 0.42;  // 屋根の奥行き(横幅に対する比率)
 const OGRE_ROOF_FLARE       = 1.08;  // 軒先が外へ張り出す量
 const OGRE_ROOF_CORNER_LIFT_R = 0.24; // 隅が上へ反り上がる量(柱の高さ基準)
-// ハート門(北大路さつキジンtier3専用)の色。色は決め打ちしない原則の例外(発注者指定・2026-08-12)
+// ハート門(咲津鬼・北tier3専用)の色。色は決め打ちしない原則の例外(発注者指定・2026-08-12)
 const SATSUKI_HEART_COLOR   = '#ff4fa3';
 const SATSUKI_HEART_GLOW    = '#ffd6ea';
 // スクリーン座標にハート形のパスを積む(中心cx,cyの少し下に頂点が来る向き)
@@ -5543,7 +5543,7 @@ function fx3dGateRoof(dx, dy, gz, fx, fy, rx, ry, roofBaseH, halfW, pillarH, sh,
 }
 
 
-// ハート門(北大路さつキジンtier3)。柱2本+梁の代わりに、門の中央へピンクのハートを立てる。
+// ハート門(咲津鬼・北tier3)。柱2本+梁の代わりに、門の中央へピンクのハートを立てる。
 // 発注者依頼(2026-08-12): 少し小さく・加算合成で透けさせ、奥にいる敵が見えるようにする。
 function fx3dHeartGate(dx, dy, gz, halfSpan, gateH, fade){
   const center = fx3dPoint(dx, dy, gateH*0.58, gz);
@@ -5560,7 +5560,7 @@ function fx3dHeartGate(dx, dy, gz, halfSpan, gateH, fade){
    ・判定(combat.jsのae.doorDist/frontDist)と同じ式をそのまま使う(見た目だけ広げない)。
    ・門の位置は`Math.min(move.gateDist, ae.range)`で既に遮蔽物ぶん短くなっているので、
      そのまま`ae.doorDist`を読むだけでよい(ここで再計算しない)。
-   ・ae.style==='heart'(北大路さつキジン専用tier3)のときだけハート門に差し替える。 */
+   ・ae.style==='heart'(咲津鬼・北専用tier3)のときだけハート門に差し替える。 */
 function fx3dGate(ae, fillDist, fade, inTelegraph){
   const col = ae.auraTint || ae.color;
   const ramp = fx3dFireRamp(col);
@@ -5668,7 +5668,7 @@ function fx3dZangetsu(ae, curReach, fade, progress){
     fx3dSpike(x, y, groundZAt(x,y), FX3D_MON_H*(1.1+0.8*t), ae.width*0.14, col, fade*0.3*(0.5+0.5*t));
   }
 }
-/* 鱗赫(大喰いの利世): 赤い触手が足元から生えて範囲を進んでいく。
+/* 鱗赫(人喰い女): 赤い触手が足元から生えて範囲を進んでいく。
    触手は「地面に沿ってうねる背骨」を1本ずつ投影し、太さを先細りさせた帯として描く。
    画面上で決め打ちの楕円や矩形を使わないので、坂でも地面から生えて見える。      */
 const KAGUNE_N       = 6;            // 触手の本数
@@ -5808,7 +5808,7 @@ function fx3dKagune(ae, curReach, fade, progress){
     }
   }
 }
-/* 電王ライナー「俺、参上」(SSRスキンwarm_ssr専用tier3・射程2600・充填3200/s)。
+/* 超特急ワームライナー「俺、参上」(SSRスキンwarm_ssr専用tier3・射程2600・充填3200/s)。
    予告0.6秒でレール(枕木つき)を敷き、そのレールの上を赤い新幹線が curReach まで走る。
    レールは cast() ではなくここ(drawReal3dAreaEffect)から予告〜寿命の最後まで毎フレーム
    呼ばれ続けるので、状態を持たずに ae.range いっぱいへ毎回引き直すだけでよい。 */
@@ -6181,7 +6181,7 @@ function fx3dDomeBurst(ae, curReach, fade, apexScale, colorOverride){
     ctx.restore();
   }
 }
-// 爆風にハートを纏わせる(北大路さつキジンtier3の門の爆風=kind:'circle',style:'heartBlast'専用)。
+// 爆風にハートを纏わせる(咲津鬼・北tier3の門の爆風=kind:'circle',style:'heartBlast'専用)。
 // ドーム本体(fx3dDomeBurst)の上に、外周から浮かび上がって消えるハートを重ねて描く。
 const HEART_BURST_N = 10;
 function fx3dHeartBurstFx(ae, curReach, fade){
@@ -6203,7 +6203,7 @@ function fx3dHeartBurstFx(ae, curReach, fade){
    レイド第3回「ジョーカーあるるかん」新技4つの見た目(tools/season_specs/raid3_boss_spec.md B節)。
    ae.style('jokerGear'/'jokerPiston'/'jokerFeather'/'jokerSword')で分岐する。
    既存の円/扇の描画(点線予告+fx3dDomeBurst/fx3dFlameFan)は残したまま、
-   heartBlast(北大路さつキジン)と同じやり方でその上に重ねるだけにする。
+   heartBlast(咲津鬼・北)と同じやり方でその上に重ねるだけにする。
    ボスは通常モンスターの13倍(RAID_BOSS.radius=288)なので、飾りの高さ・大きさは
    FX3D_MON_H ではなく RAID_BOSS.radius から作る(この技専用の基準として1か所に置く)。 */
 const JOKER_BODY_H    = RAID_BOSS.radius*0.95; // ボスの胴体まわりに飾りを置く高さの基準
@@ -6592,7 +6592,7 @@ function drawReal3dAreaEffect(ae, fillDist, fadeAlpha, inTelegraph){
     const outline = fanOutlinePoints(ae.x, ae.y, ae.angle, ae.range, half, 16);
     if(outline) strokeDashedShape(outline, ae.color, 0.5*fadeAlpha);
   } else if(ae.style==='shinkansen'){
-    // 電王ライナー「俺、参上」: 予告中だけここでレールを赤く脈動させて敷く。
+    // 超特急ワームライナー「俺、参上」: 予告中だけここでレールを赤く脈動させて敷く。
     // 充填中(inTelegraph=false)は fx3dShinkansenTrain が鋼のレールを描くので、ここでは重複させない
     if(inTelegraph) fx3dShinkansenRails(ae, fade, true);
   } else if(ae.style==='rollingShell'){
@@ -6684,7 +6684,7 @@ function areaEffectAnchor(ae){
   }
   return null;
 }
-/* 睨みつける赤い眼(バジリスエゾー「真瞳術」に重ねる)。
+/* 睨みつける赤い眼(スエゾー・忍「真瞳術」に重ねる)。
    **技そのものの絵は一切変えず、上へ重ねるだけ。** 素の「サイコキネシス」は今までどおり。
    出す場所は扇の中ほど・目の高さ。カメラの方を向く板なので、どの角度から見ても睨まれて見える。
    画像の黒は加算合成(lighter)で自然に消えるので、切り抜きは要らない。 */

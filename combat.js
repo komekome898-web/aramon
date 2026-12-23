@@ -12,9 +12,9 @@ const MOVE_SE_BY_STYLE = {
   // 使っていた音をそのまま引き継ぐ(shellキー自体はもう技から参照されない=実質死んでいるが、
   // 値のずれを防ぐため残してある)
   rollingShell:'spin',
-  // 電王ライナー「俺、参上」: ファイアウェーブ/インフェルノと同じ轟音を新幹線の発車音に流用
+  // 超特急ワームライナー「俺、参上」: ファイアウェーブ/インフェルノと同じ轟音を新幹線の発車音に流用
   shinkansen:'fireRoar',
-  // 怨霊ガノン鳥「魔神炎」: 黒紫の炎も同じ轟音系(fireRoar)を流用(新しい音源は作らない)
+  // 怨霊の冥王鳥「魔神炎」: 黒紫の炎も同じ轟音系(fireRoar)を流用(新しい音源は作らない)
   ganonHellfire:'fireRoar',
 };
 // SSRスキン装備時にtier3技を専用SEへ差し替える対応表(スキンID → SE名)
@@ -42,7 +42,7 @@ Object.keys(typeof SKIN_MEDIA!=='undefined' ? SKIN_MEDIA : {}).forEach(id=>{
   });
 });
 // ウンディーネの特性「与えたダメージの一部を自分のHPへ」の基本割合。
-// 技側の lifestealMult で倍にできる(大喰いの利世の鱗赫)
+// 技側の lifestealMult で倍にできる(人喰い女の鱗赫)
 const AQUA_LIFESTEAL = 0.2;
 function skinSummonSeName(entity){
   const sid = (typeof entitySkinId==='function') ? entitySkinId(entity) : null;
@@ -231,7 +231,7 @@ function fireMove(attacker, target, move){
     // 技本体と同じ倍率(訓練・状態異常・SSR tier3威力アップ)を先端の爆風にも掛ける。
     // SSRスキン装備時は本体もこちらも一緒に強くなる(dmgMultをここだけ素通しにしない)
     const endBlastDmgMult = (move.endBlast && move.dmg) ? effDmg/move.dmg : 1;
-    // waveBlast(怨霊ガノン鳥「魔神炎」等): endBlastDmgMultと同じ考え方で、進行中に連続で出す爆風にも同じ倍率を掛ける
+    // waveBlast(怨霊の冥王鳥「魔神炎」等): endBlastDmgMultと同じ考え方で、進行中に連続で出す爆風にも同じ倍率を掛ける
     const waveBlastDmgMult = (move.waveBlast && move.dmg) ? effDmg/move.dmg : 1;
     // 発動後しばらく自分の移動速度を落とす代償技(魔神炎)。既存のslowUntil(0.5倍固定)をそのまま使う
     if(move.selfSlowSec) attacker.slowUntil = matchTime + move.selfSlowSec;
@@ -240,7 +240,7 @@ function fireMove(attacker, target, move){
         id:nextId++, ownerId:attacker.id, kind:move.aoeShape, x:attacker.x, y:attacker.y, z:attacker.z,
         angle:aimAngle, dmg:effDmg, color:effColor, range:move.range, width,
         fanAngleDeg:move.fanAngleDeg||45, beamCount:move.beamCount||3, beamSpreadDeg:move.beamSpreadDeg||40,
-        // telegraphTime: 技ごとに変えたい(電王ライナー「俺、参上」は0.6秒でレールを敷く)ので
+        // telegraphTime: 技ごとに変えたい(超特急ワームライナー「俺、参上」は0.6秒でレールを敷く)ので
         // move側の指定を優先し、無指定の技は従来どおり0.18秒に落ちる
         fillSpeed: Math.max(200, effProjSpeed||900), telegraphTime: move.telegraphTime!=null ? move.telegraphTime : 0.18,
         spawnAt:matchTime, hitIds:new Set(), resolved:false, style:move.aoeStyle||null, moveAura, auraTint, auraAccent,
@@ -248,7 +248,7 @@ function fireMove(attacker, target, move){
         gutsDrain: move.gutsDrainRatio||0, // 技単位のガッツ削り
         hitSe, // 当てたときの専用SE(applyDamageのoptsへそのまま渡す)
         healRatio: (seVar && seVar.healRatio) || 0, // 当たり: 与えたダメージのこの割合を回復
-        glareEyes: !!move.glareEyes, // 睨む眼を重ねる(バジリスエゾーの真瞳術)
+        glareEyes: !!move.glareEyes, // 睨む眼を重ねる(スエゾー・忍の真瞳術)
         glareTint: (seVar && seVar.color) || null, // 眼も当たりの色に合わせる(無ければ元の絵のまま)
         lifestealMult: move.lifestealMult||1, // この技だけHP回復を増やす(鱗赫)
         closeBonusMax: move.closeBonusMax||1, // 命中距離が短いほど威力アップ(デュラハン)
@@ -398,7 +398,7 @@ function fireMove(attacker, target, move){
       // projVisR は当たり判定と切り離した「絵の大きさ」。下位tierの当たり判定のまま
       // 上位tierと同じ絵を出したいときに使う(ジョーカーのデスカッター)
       visR: move.projVisR||0,
-      // burstTints があれば連射の何発目かで色を変える(轟金剛の青→赤→青)
+      // burstTints があれば連射の何発目かで色を変える(番長・轟の青→赤→青)
       auraTint: (move.burstTints && move.burstTints[i % move.burstTints.length]) || auraTint,
       auraAccent,
       gutsDrain: move.gutsDrainRatio||0, // 技単位のガッツ削り(キッス等)
@@ -638,7 +638,7 @@ function applyDamage(target, dmg, source, opts){
     source.damageDealt += finalDmg;
     // レイド: ボスへ与えたぶんだけを貢献度として別に数える(味方への誤射は元から通らない)
     if(game.raid && target.isRaidBoss) source.raidDamage = (source.raidDamage||0) + finalDmg;
-    /* 技側から直接指定するHP回復(バジリスエゾーの当たり)。**属性の特性とは別枠。**
+    /* 技側から直接指定するHP回復(スエゾー・忍の当たり)。**属性の特性とは別枠。**
        アクアの吸収と同じ見せ方(緑の数字)にして、増えたことがその場で分かるようにする。 */
     const healRatio = (opts && opts.healRatio) || 0;
     if(healRatio > 0){
@@ -649,7 +649,7 @@ function applyDamage(target, dmg, source, opts){
       }
     }
     if(source.element==='aqua'){
-      // 技によってはHP回復を増やす(大喰いの利世の鱗赫は2倍)
+      // 技によってはHP回復を増やす(人喰い女の鱗赫は2倍)
       const lsMult = (opts && opts.lifestealMult) || 1;
       const healed = Math.min(finalDmg*AQUA_LIFESTEAL*lsMult, source.maxHp - source.hp);
       if(healed > 0){
@@ -2157,7 +2157,7 @@ function effectiveCooldown(m, mv){
   return mv.cooldown * (el.cooldownMod || 1) * (m.trainCooldownMult || 1) * (m.mastermonCooldownMult || 1) * (eff && eff.cooldownMult || 1);
 }
 function effectiveGutsCost(m, mv){
-  /* スキンの専用技は消費ガッツも上書きする(ゴッドエンペラーの10/20/30)ので、**ここで解決する。**
+  /* スキンの専用技は消費ガッツも上書きする(神帝の10/20/30)ので、**ここで解決する。**
      解決しないと「撃てるかの判定は素の8、実際に引かれるのは10」になり、
      ガッツが足りないのに撃ててしまう。fireMoveは解決後の技で呼ぶが、二重に当てても同じ値になる。 */
   if(typeof skinTier3Move==='function') mv = skinTier3Move(mv, m);
@@ -2802,7 +2802,7 @@ function updatePendingAoeCasts(){
   }
 }
 /* 命中した瞬間に撃った本人の移動速度へバフを掛ける(ワームtier3「シェルアタック」・
-   電王ライナー「俺、参上」共通)。弾(projectiles)と範囲技(areaEffects)の両方の
+   超特急ワームライナー「俺、参上」共通)。弾(projectiles)と範囲技(areaEffects)の両方の
    命中処理から呼ぶので、数値(WARM_SHELL_SPEED_BUFF_MULT/DURATION)はここ1か所だけで持つ。 */
 function applySelfSpeedBuffOnHit(ownerId){
   const owner = getEntity(ownerId);
@@ -2904,7 +2904,7 @@ function updateAreaEffects(dt){
           if(ae.raidBossAttack && ae.bindSec>0){
             ent.freezeUntil = Math.max(ent.freezeUntil||0, matchTime+ae.bindSec);
           }
-          // ワームtier3/電王ライナーtier3: 範囲技が命中した瞬間にも同じ移動速度バフを掛ける
+          // ワームtier3/超特急ワームライナーtier3: 範囲技が命中した瞬間にも同じ移動速度バフを掛ける
           if(ae.selfSpeedBuffOnHit){
             applySelfSpeedBuffOnHit(ae.ownerId);
             ae.selfSpeedBuffFxAt = matchTime; // 演出(fx_moves.js)が1回だけ足の筋を出すための印
