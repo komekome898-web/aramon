@@ -146,6 +146,10 @@ const PANELS = [
   /* 遠征中・帰還・空きの3枠が並んだ姿と、行き先とマスモンを選んだ姿。開き方は __expeditionTestOpen(下で定義) */
   { id:'expeditionOverlay', name:'遠征(3枠)',      open:[{call:['__expeditionTestOpen']}], noScroll:['expeditionOverlay','expeditionMain'] },
   { id:'expeditionPickOverlay', name:'遠征(行き先)', open:[{call:['__expeditionTestOpen',2]}], noScroll:['expeditionPickOverlay'] },
+  { id:'myPageOverlay',     name:'マイページ',     open:[{btn:'headerMyPageBtn'}], noScroll:['myPageOverlay'] },
+  { id:'accountOverlay',    name:'アカウント',     open:[{call:['openAccountOverlay']}], noScroll:['accountOverlay'] },
+  // 曲数はスキン所持で増えるので、一覧(#lobbyBgmList)だけが送れる
+  { id:'lobbyBgmOverlay',   name:'ロビーの曲',     open:[{call:['openLobbyBgmOverlay']}], noScroll:['lobbyBgmOverlay'] },
   { id:'changelogOverlay',  name:'更新履歴',       open:[{btn:'changelogBtn'}], noScroll:['changelogOverlay'] },
   { id:'settingsOverlay',   name:'設定',           open:[{btn:'headerSettingsBtn'}], noScroll:['settingsOverlay'] },
   { id:'settingsOverlay',   name:'設定(視点)',     open:[{btn:'headerSettingsBtn'},{btn:'lookSettingsBtn'}], noScroll:['settingsOverlay'] },
@@ -161,6 +165,7 @@ const PANELS = [
   { id:'myStatsScreen',     name:'マイ記録(チーム戦)', open:[{call:['__myStatsTestOpen']},{sel:'.mystat-mode-tab',idx:2}], noScroll:['myStatsScreen','myStatsBody','myStatsOverall'] },
   { id:'monsterListScreen', name:'モンスター一覧', open:[{call:['openMonsterListScreen']}], noScroll:[] },
   { id:'monsterListScreen', name:'モンスター詳細', open:[{call:['openMonsterListScreen']},{call:['openMonsterDetail','suezo']}], noScroll:[] },
+  { id:'shareOverlay', name:'シェア', open:[{call:['__shareTestOpen']}], noScroll:['shareOverlay'] },
   { id:'mastermonScreen', name:'マスモン選択', open:[{call:['openMastermonScreen']}], noScroll:[] },
   /* るすばん報告: 一覧(#ghostNewsList)だけがスクロールする作りなので、overlay本体は送れてはいけない */
   { id:'ghostNewsOverlay',  name:'るすばん報告',   open:[{call:['openGhostNewsOverlay']}], noScroll:['ghostNewsOverlay'] },
@@ -721,6 +726,7 @@ for(const dev of DEVICES){
       expeditionPickState.destId = EXPEDITIONS[4].id; expeditionPickState.mmKey = ks[3];
       renderExpeditionPick();
     };
+    window.__shareTestOpen = ()=>{ const r = buildMastermonShare(Object.keys(loadMastermons())[0]); return openShareOverlay(r.spec, r.text); };
     window.__raidTestOpen = async ()=>{
       if(!game.selectedElement) game.selectedElement = 'dullahan';
       if(typeof openRaidOverlay==='function') await openRaidOverlay();

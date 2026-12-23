@@ -710,6 +710,7 @@ document.addEventListener('click', (e)=>{
     document.getElementById(closeId).addEventListener('click', ()=> lobbyCloseOverlay(ovId));
   });
   document.getElementById('headerSettingsBtn').addEventListener('click', ()=> setSettingsTab(settingsTab));
+  document.getElementById('headerMyPageBtn').addEventListener('click', renderMyPage);
   document.querySelectorAll('.set-nav button').forEach(b=> b.addEventListener('click', ()=> setSettingsTab(b.dataset.set)));
   document.getElementById('headerHelpBtn').addEventListener('click', ()=> openHowToPlayScreen());
   document.getElementById('setTutorialBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('settingsOverlay'); document.getElementById('openHelpFromLobbyBtn').click(); });
@@ -1261,16 +1262,17 @@ function renderLobbyBgmList(){
   const cur = getLobbyBgmMode();
   list.innerHTML = lobbyBgmChoices().map(c=>{
     const on = c.id===cur;
-    return `<button class="lobby-bgm-item${on?' active':''}${c.ssr?' ssr':''}" data-bgm="${c.id}">
-      <span class="lobby-bgm-mark">${on?'▶':'🎵'}</span>
-      <span class="lobby-bgm-text"><span class="lobby-bgm-name">${c.label}</span>
-      <span class="lobby-bgm-sub">${c.note||''}</span></span></button>`;
+    const art = c.skin ? monShotImgTag(skinMeta(c.skin).element, c.skin) : '';
+    return `<button class="lobby-bgm-item${on?' active':''}${c.ssr?' ssr':''}" data-bgm="${c.id}"${c.art ? ` style="background-image:url(${c.art})"` : ''}>
+      ${art}<span class="lobby-bgm-text"><b>${c.label}</b><i>${c.note||''}</i></span>
+      ${on ? '<span class="lobby-bgm-eq"><i></i><i></i><i></i><i></i></span>' : ''}</button>`;
   }).join('');
 }
 function openLobbyBgmOverlay(){
   if(typeof audioInit==='function') audioInit();   // タップ直後なのでここで音を起こしておく
   renderLobbyBgmList();
   document.getElementById('lobbyBgmOverlay').classList.remove('hidden');
+  fillMonShots(0);
 }
 function closeLobbyBgmOverlay(){ document.getElementById('lobbyBgmOverlay').classList.add('hidden'); }
 function pickLobbyBgm(id){
@@ -2012,6 +2014,22 @@ function updateAccountBar(){
   document.getElementById('playerNameInput').classList.toggle('hidden', accountState.loggedIn);
   if(typeof updateHeaderTitle==='function') updateHeaderTitle();
   updateLobbyRankPanel();
+}
+/* マイページ。左=自分の札(いま連れている子と段位) / 右=アカウント・記録・るすばん */
+function renderMyPage(){
+  const card = document.getElementById('myPageCard'), p = rankProgress(loadRank().rp), el = game.selectedElement || 'suezo';
+  const all = Object.values(loadLocalStats() || {}).filter(x=> x && typeof x === 'object'), sum = k=> all.reduce((n, x)=> n + (x[k]||0), 0);
+  const me = rankMyIdentity(), unread = ghostNewsUnreadCount();
+  card.style.setProperty('--myr-c', p.cur.color);
+  card.innerHTML = `<div class="myp-name">${rankEscape(me ? me.name : RANK_DEFAULT_NAME)}</div>
+    <div class="myp-mon">${monShotImgTag(el, getEquippedSkin(el) || null)}</div>
+    <div class="myp-rank"><span>${p.cur.icon}</span><b>${p.cur.name}</b><em>${Math.round(loadRank().rp)} RP</em><i><u style="width:${Math.round(p.pct*100)}%"></u></i></div>`;
+  document.getElementById('myPageAccountNote').textContent = accountState.loggedIn
+    ? `「${accountState.name}」で保存しています。パスコードの変更やログアウトもここから`
+    : 'いまの記録はこの端末の中だけにあります。消えないように保存しましょう';
+  document.getElementById('myPageStatsNote').textContent = sum('totalMatches') ? `${sum('totalMatches')}試合・${sum('totalWins')}勝・${sum('totalKills')}撃破` : 'まだ試合の記録はありません';
+  document.getElementById('myPageGhostNote').textContent = unread ? `新しい報告が${unread}件` : accountState.loggedIn ? '留守のあいだの活躍を見る' : 'ログインすると届きます';
+  fillMonShots(0);
 }
 /* ロビー右上の段位パネル。**RPが動く経路は updateAccountBar しかない**
    (rankOnMatchEnd が必ず呼ぶ)ので、ここへぶら下げれば更新漏れが起きない。 */
@@ -4413,7 +4431,7 @@ function changelogTagMeta(id){
 function renderChangelogTags(){
   const el = document.getElementById('changelogTags');
   if(!el || typeof CHANGELOG_TAGS==='undefined') return;
-  // 件数も出しておくと、そのタグに何件あるか分かる
+  // 1件も無いタグは出さない
   const count = id => UPDATE_HISTORY.reduce((n,e)=>
     n + (e.items||[]).filter(it=>changelogItemTags(it).includes(id)).length, 0);
   el.innerHTML = [
@@ -4421,7 +4439,7 @@ function renderChangelogTags(){
     ...CHANGELOG_TAGS.map(t=>{
       const n = count(t.id);
       if(!n) return '';
-      return `<button class="changelog-tag ${changelogFilterTag===t.id?'active':''}" data-tag="${t.id}" style="${changelogTagVars(t.color)}">${t.label}<span class="changelog-tag-n">${n}</span></button>`;
+      return `<button class="changelog-tag ${changelogFilterTag===t.id?'active':''}" data-tag="${t.id}" style="${changelogTagVars(t.color)}">${t.label}</button>`;
     }),
   ].join('');
   el.querySelectorAll('.changelog-tag').forEach(btn=>{
@@ -4441,22 +4459,26 @@ function renderChangelogList(){
     const m = changelogTagMeta(id);
     return m ? `<span class="changelog-item-tag" style="${changelogTagVars(m.color)}">${m.label}</span>` : '';
   }).join('');
-  let shown = 0;
-  const html = entries.map(e=>{
-    const items = (e.items||[]).filter(it=>
-      !changelogFilterTag || changelogItemTags(it).includes(changelogFilterTag));
-    if(!items.length) return '';       // その日に該当が無ければ日付ごと出さない
-    shown += items.length;
-    return `
-    <div class="changelog-entry">
-      <div class="changelog-date">${e.date}</div>
-      <ul class="changelog-items">${items.map(it=>
-        `<li>${changelogItemText(it)}<span class="changelog-item-tags">${tagChips(it)}</span></li>`).join('')}</ul>
-    </div>`;
-  }).join('');
-  listEl.innerHTML = shown ? html : '<div class="changelog-empty">該当する更新はありません</div>';
+  const days = entries.map(e=> ({ date:e.date, items:(e.items||[]).filter(it=> !changelogFilterTag || changelogItemTags(it).includes(changelogFilterTag)) }))
+    .filter(e=> e.items.length);       // その日に該当が無ければ日付ごと出さない
+  // 本文の頭の絵文字は、左の印として大きく出す
+  const split = t=>{ const m = /^(\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}\p{Emoji_Modifier}]*)\s*/u.exec(t); return m ? [m[1], t.slice(m[0].length)] : ['・', t]; };
+  const day = d=> { const [y, m, dd] = d.split('-').map(Number); return { md:`${m}/${dd}`, y, w:'日月火水木金土'[new Date(y, m-1, dd).getDay()] }; };
+  listEl.innerHTML = days.length ? days.map((e, i)=>{ const D = day(e.date); return `
+    <section class="changelog-entry" data-date="${e.date}">
+      <div class="changelog-date"><b>${D.md}</b>${D.y}年 ${D.w}曜日${i===0 && !changelogFilterTag ? '<i>最新</i>' : ''}</div>
+      ${e.items.map(it=>{ const [ico, body] = split(changelogItemText(it)); return `<div class="clg-item"><span class="clg-ico">${ico}</span><p>${body}<span class="changelog-item-tags">${tagChips(it)}</span></p></div>`; }).join('')}
+    </section>`; }).join('') : '<div class="changelog-empty">該当する更新はありません</div>';
   listEl.scrollTop = 0;
-  attachVisibleScrollbar(listEl, listEl.parentElement.querySelector('.mm-scrollbar'));
+  // 左の日付。押すとその日へ送り、指で送ったときは今の日付に印を付ける
+  const dates = document.getElementById('changelogDates');
+  dates.innerHTML = days.map((e, i)=>{ const D = day(e.date); return `<button data-i="${i}" class="${i===0?'active':''}"><b>${D.md}</b>${e.items.length}件</button>`; }).join('');
+  const secs = [...listEl.querySelectorAll('.changelog-entry')], btns = [...dates.children];
+  let cur = 0;
+  const mark = n=>{ if(n===cur || !btns[n]) return; btns[cur].classList.remove('active'); btns[n].classList.add('active'); cur = n;
+    const b = btns[n]; if(b.offsetTop < dates.scrollTop || b.offsetTop + b.offsetHeight > dates.scrollTop + dates.clientHeight) dates.scrollTop = b.offsetTop - dates.clientHeight/2; };
+  btns.forEach((b, i)=> b.addEventListener('click', ()=>{ listEl.scrollTop = secs[i].offsetTop - secs[0].offsetTop; mark(i); }));
+  listEl.onscroll = ()=>{ const y = listEl.scrollTop + secs[0].offsetTop + 20; let n = 0; while(n + 1 < secs.length && secs[n + 1].offsetTop <= y) n++; mark(n); };
 }
 function renderChangelog(){
   renderChangelogTags();
@@ -8777,6 +8799,8 @@ async function openShareOverlay(spec, text){
     if(document.fonts && document.fonts.ready) await document.fonts.ready;
   }catch(err){}
   if(seq !== _shareState.seq) return;
+  await shareLoadArt(spec);
+  if(seq !== _shareState.seq) return;
   let canvas = null;
   try{ canvas = shareCardCanvas(spec); }
   catch(err){ console.warn('シェア画像を作れませんでした', err); }
@@ -8827,7 +8851,7 @@ function copyShareText(silent){
 // clipboard APIが無い/拒否された端末向けの保険。*のuser-select:noneを避けるためtextareaを使う
 function shareLegacyCopy(t){
   const ta = document.createElement('textarea');
-  ta.value = t;
+  ta.value = t; ta.dataset.noPopup = '1';   // 印が無いと、文字入力の共通ポップアップが開いてしまう(input.js)
   ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
   document.body.appendChild(ta);
   ta.select(); ta.setSelectionRange(0, t.length);
@@ -8860,6 +8884,33 @@ function sharePlayerName(){
   const raw = el ? (el.value||'').trim() : '';
   return raw ? raw.slice(0, 12) : '名無しのモンスター';
 }
+/* カードに使う絵をそろえる。モンスターは立体の立ち姿を大きく焼き、背景は景色の絵を読む。
+   **どちらも間に合わなければあきらめて先へ進む**(立体→いつもの絵 / 景色→光条。シェアは止めない)。 */
+const SHARE_MON_PX = 1000, SHARE_ART_WAIT_MS = 6000;
+async function shareLoadArt(spec){
+  const until = Date.now() + SHARE_ART_WAIT_MS, wait = ms=> new Promise(r=> setTimeout(r, ms));
+  const load = src=> Promise.race([ new Promise(ok=>{ const im = new Image(); im.onload = ()=> ok(im); im.onerror = ()=> ok(null); im.src = src; }), wait(SHARE_ART_WAIT_MS).then(()=> null) ]);
+  const mon = async ()=>{
+    const m3 = window.__aramonMon3D, m = spec.mon;
+    if(!m || !m3 || !m3.has(m.element)) return null;
+    const cv = stageCanvas();
+    if(!lobbyStage3D && cv) lobbyStage3D = m3.stage(cv);
+    while(lobbyStage3D && Date.now() < until){
+      const u = lobbyStage3D.snap(m.element, m.skin || null, SHARE_MON_PX, SHARE_MON_PX, MON_SHOT_YAW);
+      if(!u) return null;
+      if(u !== 'loading') return load(u);
+      await wait(120);
+    }
+    return null;
+  };
+  try{
+    const [im, bg] = await Promise.all([mon(), spec.bg ? load(spec.bg) : null]);
+    if(im) spec.image = im;
+    if(bg) spec.bgImg = bg;
+  }catch(err){ console.warn('シェア画像の絵を用意できませんでした', err); }
+}
+// 戦った場所の景色(リアル版も同じ絵)
+function shareMapBg(){ return `images/map_${isSelectableMap(game.activeMapKey) ? game.activeMapKey : 'wild'}_l.jpg`; }
 /* モンスターの絵。装備スキンがあればそれを反映する。
    **未ロードなら null**(カード側がプレースホルダに切り替える)。 */
 function shareArtImage(elementKey, skinId){
@@ -8966,7 +9017,8 @@ function buildResultShare(o){
   const spec = {
     ...(o.isWin ? SHARE_ACCENT.win : SHARE_ACCENT.lose),
     player: sharePlayerName(),
-    headline: o.isWin ? '👑 WINNER' : ('#' + o.placement),
+    headline: o.isWin ? 'WINNER' : ('#' + o.placement),
+    bg: shareMapBg(), mon: { element:o.element, skin:o.skinId },
     sub: `${o.mapLabel} ／ ${shareModeLabel()}`,
     image: shareArtImage(o.element, o.skinId),
     imageLabel: monName === label ? label : `${monName}（${label}）`,
@@ -8996,7 +9048,8 @@ function buildRaidShare(o){
   const spec = {
     ...SHARE_ACCENT.raid,
     player: sharePlayerName(),
-    headline: head,
+    headline: head.replace(/^\S+ /, ''),   // 絵文字は投稿文だけに残す
+    bg: 'images/map_kaurea_l.jpg', mon: { element:o.element, skin:o.skinId },
     sub: (typeof RAID_BOSS!=='undefined' ? RAID_BOSS.name : 'レイドボス'),
     image: shareArtImage(o.element, o.skinId),
     imageLabel: monName === label ? label : `${monName}（${label}）`,
@@ -9040,6 +9093,7 @@ function buildMastermonShare(key){
     ...SHARE_ACCENT.mm,
     player: sharePlayerName(),
     headline: mm.name,
+    bg: 'images/training/bg.webp', mon: { element:key, skin:skinId },
     sub: `Lv.${mm.level}${skinName ? ` ／ ${skinName}` : ''}`,
     image: shareArtImage(key, skinId),
     // 絵は着せ替え後の姿なので、ラベルもスキン名にそろえる(未装備なら種族名)
@@ -9071,6 +9125,7 @@ function buildSkinShare(skinId){
     player: sharePlayerName(),
     headline: `${rar} ${m.name} 獲得！`,
     sub: el ? `${el.label} のスキン` : 'スキン',
+    mon: { element:m.element, skin:skinId },
     image: img || shareArtImage(m.element, null),
     imageLabel: m.name,
     foil: rar === 'SSR' ? 'ssr' : null,   // SSRのカードだけ虹色の箔を1枚重ねる
@@ -9098,6 +9153,7 @@ function buildRankShare(o){
     player: sharePlayerName(),
     headline: `${o.rank} 位`,
     sub: o.title,
+    bg: `images/map_${o.raid ? 'kaurea' : 'wild'}_l.jpg`, mon: { element:o.element || game.selectedElement, skin:o.skinId },
     image: shareArtImage(o.element || game.selectedElement, o.skinId),
     imageLabel: o.monsterLabel || '',
     rows: [
@@ -9879,7 +9935,6 @@ document.getElementById('loginBonusOkBtn').addEventListener('click', ()=>{
    ・受け取りは「受け取る」ボタン。**押した時点で先に枠を空けて保存する**ので二重に渡らない。
 ===================================================================== */
 let expeditionTick = null;
-let expeditionWalkTimer = null;
 let expeditionPickState = { slot:-1, destId:null, mmKey:null };
 const EXPEDITION_MOTE_COUNT = 6;    // 情景に舞う粒の数(位置と間はstyle.css側でずらしている)
 const EXPEDITION_WALK_LEFT = 12;    // 出発直後の立ち位置(情景の幅に対する%)
@@ -9896,10 +9951,9 @@ function startExpeditionTick(){
 }
 function stopExpeditionTick(){
   if(expeditionTick){ clearInterval(expeditionTick); expeditionTick = null; }
-  stopExpeditionWalkAnim();
 }
 /* 1秒ごとに「動いている中身」だけ書き換える(毎秒作り直すと画面がちらつき、
-   歩行コマと粒のアニメが毎秒最初に戻ってしまう)。
+   跳ねと粒のアニメが毎秒最初に戻ってしまう)。
    受け取り待ちへ変わった枠があるときだけ作り直す。画面が閉じていれば自分で止まる。 */
 function expeditionTickOnce(){
   const ov = document.getElementById('expeditionOverlay');
@@ -9913,9 +9967,6 @@ function expeditionTickOnce(){
     if(expeditionSlotState(slot, now)!=='running'){ flipped = true; return; }
     expeditionUpdateLive(cell, slot, mms[slot.mmKey] || null, now);
   });
-  /* 歩行コマは重いので実際に見せようとした時から読み込みが始まる(data.jsの_framesReady)。
-     **取りに行くのはここ(1秒に1回)だけ。** コマ送り側は掴んだ配列を使うだけにする。 */
-  ov.querySelectorAll('.exp-walker').forEach(img=>{ if(!img._expFrames) expeditionWalkFrames(img); });
   if(flipped){ renderExpedition(); updateExpeditionBadge(); }
 }
 /* この枠の「今」を書き換える。**要素の作り直しはしない**(既にある中身の値だけ差し替える) */
@@ -9930,6 +9981,8 @@ function expeditionUpdateLive(cell, slot, mm, now){
   if(pct) pct.textContent = Math.floor(p*100) + '%';
   const wrap = cell.querySelector('.exp-walker-wrap');
   if(wrap) wrap.style.left = expeditionWalkerLeft(p);
+  const art = cell.querySelector('.exp-art');
+  if(art) art.style.objectPosition = expeditionArtPos(p);
   const log = cell.querySelector('.exp-log');
   const line = expeditionLogLine(slot, now);
   if(log && log.textContent !== line){
@@ -9939,6 +9992,9 @@ function expeditionUpdateLive(cell, slot, mm, now){
   const pack = cell.querySelector('.exp-pack');
   if(pack) expeditionPaintPack(pack, p);
 }
+// 行き先の絵。横長の1枚を、進んだぶんだけ左から右へ送る
+function expeditionArtTag(dest, p){ return `<img class="exp-art" src="images/expedition/${dest.id}.webp" alt="" style="object-position:${expeditionArtPos(p)};background:${(expeditionScene(dest)||{}).sky||'#2b3040'}">`; }
+function expeditionArtPos(p){ return (4 + 92*Math.max(0, Math.min(1, p))).toFixed(2) + '% 100%'; }
 function expeditionWalkerLeft(p){
   return (EXPEDITION_WALK_LEFT + (EXPEDITION_WALK_RIGHT - EXPEDITION_WALK_LEFT)*Math.max(0, Math.min(1, p))).toFixed(1) + '%';
 }
@@ -9948,61 +10004,25 @@ function expeditionPaintPack(el, p){
   const n = kids.length;
   kids.forEach((k, i)=>{ k.classList.toggle('on', p >= (i+1)/(n+1)); });
 }
-/* 歩行コマ送り。**タイマーは1本だけ**にして、その中で出ている全員のコマを進める。
-   コマが未ロード/未対応のモンスターは静止画のまま(何もしない)。 */
-function stopExpeditionWalkAnim(){ if(expeditionWalkTimer){ clearInterval(expeditionWalkTimer); expeditionWalkTimer = null; } }
-function expeditionWalkFrames(img){
-  if(img._expFrames) return img._expFrames;
-  if(typeof monsterWalkFrameDataUrls!=='function') return null;
-  const frames = monsterWalkFrameDataUrls(img.dataset.el, img.dataset.skin || null, 'front');
-  if(frames && frames.length) img._expFrames = frames;
-  return frames;
-}
-function startExpeditionWalkAnim(){
-  stopExpeditionWalkAnim();
-  const dur = (typeof WALK_FRAME_DUR==='number' ? WALK_FRAME_DUR : 0.11) * 1000;
-  let f = 0;
-  expeditionWalkTimer = setInterval(()=>{
-    const imgs = document.querySelectorAll('#expeditionSlots .exp-walker');
-    if(!imgs.length){ stopExpeditionWalkAnim(); return; }
-    f++;
-    imgs.forEach(img=>{ const fr = img._expFrames; if(fr && fr.length) img.src = fr[f % fr.length]; });
-  }, dur);
-}
-function expeditionMmChipHtml(mmKey){
-  const mm = loadMastermons()[mmKey];
-  if(!mm) return '<span class="exp-mm-chip">（いなくなったマスモン）</span>';
-  return `<span class="exp-mm-chip">${equippedIconImgTag(mmKey, ELEMENTS[mmKey].label)}<b>${mm.name}</b> Lv.${mm.level}</span>`;
-}
 function expeditionStarsHtml(star){ return `<span class="exp-star">${'★'.repeat(star)}${'☆'.repeat(5-star)}</span>`; }
-// 情景の中を歩く本人。歩行コマが揃うまでは静止画(装備スキンがあればそのアイコン)
-function expeditionWalkerImgTag(mmKey){
-  const label = (ELEMENTS[mmKey] && ELEMENTS[mmKey].label) || '';
-  const skinId = (typeof getEquippedSkin==='function') ? (getEquippedSkin(mmKey) || '') : '';
-  const still = (skinId && typeof skinnedIconDataUrl==='function') ? skinnedIconDataUrl(skinId) : '';
-  if(still) return `<img class="exp-walker" src="${still}" data-el="${mmKey}" data-skin="${skinId}" alt="${label}">`;
-  return `<img class="exp-walker" src="${imgSrcFor(`monsters/${mmKey}`)}" data-el="${mmKey}" data-skin="" data-ext-idx="0" alt="${label}" onerror="handleMonsterImgError(this, 'monsters/${mmKey}')">`;
-}
-/* 遠征中の枠に出すミニ情景。**色も粒も実況も行き先の表(EXPEDITIONS.scene)から作る。**
+// マスモンの立ち絵(着せ替え済みの立体。焼けるまでは従来の絵)
+function expeditionMonImg(mmKey){ return ELEMENTS[mmKey] ? monShotImgTag(mmKey, getEquippedSkin(mmKey) || null) : ''; }
+/* 遠征中の枠に出す情景。**粒と実況は行き先の表(EXPEDITIONS.scene)、絵は images/expedition/<id>.webp。**
    ここで作るのは「形」だけで、動く値(残り時間・進み具合・実況)は
    expeditionUpdateLive() が毎秒書き換える。 */
 function expeditionSceneHtml(dest, slot, mm, now, arrived){
-  const sc = expeditionScene(dest) || {};
-  const mote = sc.mote || { ch:'･', color:'#ffffff', dir:'up' };
+  const mote = (expeditionScene(dest) || {}).mote || { ch:'･', color:'#ffffff', dir:'up' };
   const p = arrived ? 1 : expeditionProgress(slot, now);
-  const motes = `<i>${mote.ch}</i>`.repeat(EXPEDITION_MOTE_COUNT);
-  const far = `<span>${sc.far || dest.icon}</span>`.repeat(3);
   const name = mm ? `${mm.name}<b>Lv.${mm.level}</b>` : '（いなくなったマスモン）';
-  const caption = arrived ? '🎁 おみやげを持って帰ってきた！' : expeditionLogLine(slot, now);
-  return `<div class="exp-scene${arrived?' arrived':''}" style="--exp-sky:${sc.sky||'#2b3040'};--exp-sky2:${sc.sky2||'#59617a'};--exp-ground:${sc.ground||'#3a3f4d'}">
-    <div class="exp-scene-far">${far}</div>
-    <div class="exp-fx exp-fx-${mote.dir}" style="color:${mote.color}">${motes}</div>
-    <div class="exp-walker-wrap" style="left:${expeditionWalkerLeft(p)}">${expeditionWalkerImgTag(slot.mmKey)}</div>
+  return `<div class="exp-scene${arrived?' arrived':''}">
+    ${expeditionArtTag(dest, p)}
+    <div class="exp-fx exp-fx-${mote.dir}" style="color:${mote.color}">${`<i>${mote.ch}</i>`.repeat(EXPEDITION_MOTE_COUNT)}</div>
+    <div class="exp-walker-wrap" style="left:${arrived ? '50%' : expeditionWalkerLeft(p)}">${expeditionMonImg(slot.mmKey)}</div>
     <div class="exp-scene-top">
+      <div class="exp-slot-dest">${dest.name}<i>${name}</i></div>
       ${arrived ? '' : `<div class="exp-time">${expeditionTimeLabel(expeditionSecondsLeft(slot, now))}</div>`}
-      <div class="exp-scene-name">${name}</div>
     </div>
-    <div class="exp-log flash">${caption}</div>
+    <div class="exp-log flash">${arrived ? 'おみやげを持って帰ってきた！' : expeditionLogLine(slot, now)}</div>
   </div>`;
 }
 // 背中の袋。**持ち帰る物そのもの**を並べ、進んだぶんだけ手前から灯る(中身は expeditionPackIcons が正)
@@ -10012,7 +10032,7 @@ function expeditionPackHtml(dest, mm, p){
   const rest = icons.length - shown.length;
   const html = shown.map((x, i)=>
     `<span class="exp-pack-i${p >= (i+1)/(shown.length+1) ? ' on' : ''}${x.unknown?' unknown':''}">${x.html}</span>`).join('');
-  return `<span class="exp-pack">🎒${html}${rest>0?`<span class="exp-pack-rest">+${rest}</span>`:''}</span>`;
+  return `<span class="exp-pack"><em>持ち帰る</em>${html}${rest>0?`<span class="exp-pack-rest">+${rest}</span>`:''}</span>`;
 }
 function renderExpedition(){
   const wrap = document.getElementById('expeditionSlots');
@@ -10035,29 +10055,28 @@ function renderExpedition(){
     const slot = st.slots[i];
     const state = expeditionSlotState(slot, now);
     if(state==='empty'){
-      cells.push(`<div class="exp-slot empty"><button class="exp-go-btn" data-slot="${i}">＋<br>送り出す</button></div>`);
+      cells.push(`<div class="exp-slot empty">${expeditionArtTag(EXPEDITIONS[(i*2 + 1) % EXPEDITIONS.length], .3)}<button class="exp-go-btn" data-slot="${i}"><b>＋</b>送り出す</button></div>`);
       continue;
     }
     const dest = expeditionDest(slot.dest);
     const mm = mms[slot.mmKey] || null;
-    const head = `<div class="exp-slot-dest"><span class="exp-dest-ico">${dest.icon}</span>${dest.name}</div>`;
     if(state==='running'){
       const p = expeditionProgress(slot, now);
-      cells.push(`<div class="exp-slot running" data-i="${i}">${head}
+      cells.push(`<div class="exp-slot running" data-i="${i}">
         ${expeditionSceneHtml(dest, slot, mm, now, false)}
-        <div class="exp-route-bar"><div class="exp-route-fill" style="width:${(p*100).toFixed(2)}%"></div></div>
+        <div class="exp-foot"><div class="exp-route-bar"><div class="exp-route-fill" style="width:${(p*100).toFixed(2)}%"></div></div>
         <div class="exp-under">${expeditionPackHtml(dest, mm, p)}<span class="exp-pct">${Math.floor(p*100)}%</span></div>
-        <button class="exp-recall-btn" data-slot="${i}" ${recall>0?'':'disabled'}>📯 すぐ帰す（×${recall}）</button>
+        <button class="exp-recall-btn" data-slot="${i}" ${recall>0?'':'disabled'}>📯 すぐ帰す（×${recall}）</button></div>
       </div>`);
     } else {
-      cells.push(`<div class="exp-slot ready" data-i="${i}">${head}
+      cells.push(`<div class="exp-slot ready" data-i="${i}">
         ${expeditionSceneHtml(dest, slot, mm, now, true)}
-        <button class="exp-claim-btn" data-slot="${i}">受け取る</button>
+        <div class="exp-foot">${expeditionPackHtml(dest, mm, 1)}<button class="exp-claim-btn" data-slot="${i}">受け取る</button></div>
       </div>`);
     }
   }
   wrap.innerHTML = cells.join('');
-  startExpeditionWalkAnim();   // 情景を作り直したので歩行コマ送りも掛け直す
+  fillMonShots(0);
   wrap.querySelectorAll('.exp-go-btn').forEach(b=>b.addEventListener('click', ()=>openExpeditionPick(+b.dataset.slot)));
   wrap.querySelectorAll('.exp-recall-btn').forEach(b=>b.addEventListener('click', ()=>expeditionUseRecall(+b.dataset.slot)));
   wrap.querySelectorAll('.exp-claim-btn').forEach(b=>b.addEventListener('click', ()=>expeditionClaim(+b.dataset.slot)));
@@ -10077,11 +10096,10 @@ function renderExpeditionPick(){
   const destEl = document.getElementById('expeditionDestList');
   destEl.innerHTML = EXPEDITIONS.map(d=>{
     const st = MASTERMON_STATS.find(s=>s.key===d.stat);
-    const sc = expeditionScene(d) || {};
-    return `<button class="exp-dest ${p.destId===d.id?'active':''}" data-dest="${d.id}" style="--exp-sky:${sc.sky};--exp-sky2:${sc.sky2};--exp-ground:${sc.ground}">
-      <div class="exp-dest-head"><span class="exp-dest-ico">${d.icon}</span><b>${d.name}</b></div>
-      <div class="exp-dest-desc">${d.desc}</div>
-      <div class="exp-dest-stat">相性: ${st?st.label:d.stat}<span class="exp-dest-h">${d.hours}時間</span></div>
+    return `<button class="exp-dest ${p.destId===d.id?'active':''}" data-dest="${d.id}">
+      ${expeditionArtTag(d, .5)}
+      <span class="exp-dest-h">${d.hours}時間</span>
+      <span class="exp-dest-txt"><b>${d.name}</b><i>${d.desc}</i><em>${st?st.label:d.stat}が高いほど多い</em></span>
     </button>`;
   }).join('');
   destEl.querySelectorAll('.exp-dest').forEach(b=>b.addEventListener('click', ()=>{
@@ -10101,9 +10119,9 @@ function renderExpeditionPick(){
       const away = busy.has(k);
       const stars = dest ? expeditionStarsHtml(expeditionAffinity(dest, mm).star) : '';
       return `<button class="exp-mm ${p.mmKey===k?'active':''} ${away?'away':''}" data-key="${k}" ${away?'disabled':''}>
-        ${equippedIconImgTag(k, ELEMENTS[k].label)}
-        <span class="exp-mm-name">${mm.name}</span><span class="exp-mm-lv">Lv.${mm.level}</span>
-        ${away ? '<span class="exp-mm-away">🧭遠征中</span>' : stars}
+        <span class="exp-mm-pic">${expeditionMonImg(k)}</span>
+        <span class="exp-mm-name">${mm.name}<i>Lv.${mm.level}</i></span>
+        ${away ? '<span class="exp-mm-away">遠征中</span>' : stars}
       </button>`;
     }).join('');
     mmEl.querySelectorAll('.exp-mm').forEach(b=>b.addEventListener('click', ()=>{
@@ -10112,11 +10130,12 @@ function renderExpeditionPick(){
       renderExpeditionPick();
     }));
   }
+  fillMonShots(0);
   const prevEl = document.getElementById('expeditionPreview');
   const mm = p.mmKey ? data[p.mmKey] : null;
   if(dest && mm){
     const v = expeditionRewardPreview(dest, mm);
-    const items = v.items.map(x=>playerItemTextLabel(x.key, x.n));
+    const items = v.items.map(x=>`${playerItemIconHtml(x.key)} ${PLAYER_ITEMS[x.key].name} ×${x.n}`);
     if(v.randomSeeds) items.push(`ステータスの実×${v.randomSeeds}（ランダム）`);
     if(v.dia) items.push(`💎${v.dia}`);
     prevEl.innerHTML = `
@@ -10124,7 +10143,7 @@ function renderExpeditionPick(){
       <div class="exp-prev-row"><span>持ち帰る</span><b>${items.join(' / ')||'—'}</b></div>
       <div class="exp-prev-row"><span>EXP</span><b>${v.exp}</b></div>
       <div class="exp-prev-row"><span>当たり枠</span><b>${Math.round(v.rareChance*100)}%</b> ${rewardText(v.rare)}</div>
-      <div class="exp-prev-note">${dest.hours}時間かかります。そのあいだ ${mm.name} はバトル・トレーニング・アイテムに使えません。</div>`;
+      <div class="exp-prev-note">${dest.hours}時間のあいだ、バトルや育成に使えません</div>`;
   } else {
     prevEl.innerHTML = '<div class="exp-prev-empty">行き先とマスモンを選ぶと、持ち帰るものが出ます</div>';
   }
@@ -10208,18 +10227,21 @@ function expeditionClaim(i){
   renderSelectorCards();
 }
 function showExpeditionResult(dest, mm, res, expText){
-  const items = res.reward.items.map(x=>playerItemTextLabel(x.key, x.n));
+  const items = res.reward.items.map(x=>`${playerItemIconHtml(x.key)} ${PLAYER_ITEMS[x.key].name} ×${x.n}`);
   if(res.reward.dia) items.push(`💎${res.reward.dia}`);
   document.getElementById('expeditionResultBody').innerHTML = `
-    <div class="exp-res-head">${dest.icon} ${dest.name} から帰ってきた！</div>
-    ${mm ? `<div class="exp-res-mm">${expeditionMmChipHtml(mm.element)}</div>` : ''}
-    <div class="exp-res-star">${expeditionStarsHtml(res.star)}</div>
-    <div class="exp-res-row">🎁 ${items.join(' / ') || 'なし'}</div>
-    ${expText ? `<div class="exp-res-row">✨ ${expText}</div>` : ''}
-    ${res.rare ? `<div class="exp-res-rare">🌟 当たり！ ${rewardText(res.rare)}</div>` : ''}`;
+    ${expeditionArtTag(dest, .5)}
+    <div class="exp-res-mon">${mm ? expeditionMonImg(mm.element) : ''}</div>
+    <div class="exp-res-panel">
+      <div class="exp-res-head">${dest.name} から帰ってきた！</div>
+      <div class="exp-res-star">${expeditionStarsHtml(res.star)}</div>
+      ${items.map(t=> `<div class="exp-res-row is-item">${t}</div>`).join('')}
+      ${expText ? `<div class="exp-res-row">${expText}</div>` : ''}
+      ${res.rare ? `<div class="exp-res-rare">当たり！ ${rewardText(res.rare)}</div>` : ''}
+    </div>`;
+  fillMonShots(0);
   document.getElementById('expeditionMain').classList.add('hidden');
   document.getElementById('expeditionResult').classList.remove('hidden');
-  stopExpeditionWalkAnim();   // 枠一覧が隠れている間は見えない情景のコマ送りを止める(OKで作り直される)
 }
 document.getElementById('openExpeditionBtn').addEventListener('click', ()=>{
   renderExpedition();
@@ -12527,13 +12549,13 @@ function ghostNewsItemHtml(r){
   const date = (r.at ? `${d.getMonth()+1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())} ` : '');
   const mm = esc(r.mm||'あなたの子');
   const vs = esc(r.vs||'だれか');
-  const deed = (r.k>0) ? `<b>${mm}</b>が ${Math.round(r.k)}体たおした！` : `<b>${mm}</b>が出撃した`;
-  const fate = r.dead
-    ? (r.by ? `${esc(r.by)}にやられた…` : 'ちからつきてしまった…')
-    : 'さいごまで生きのこった！';
-  return `<div class="ghostnews-item">
-    <div class="ghostnews-line1">${date}${vs}の世界で ${deed}</div>
-    <div class="ghostnews-line2 ${r.dead?'lost':'alive'}">${fate}</div>
+  const fate = r.dead ? (r.by ? `${esc(r.by)}に倒された` : '力尽きた') : '最後まで生き残った';
+  // 報告には名前しか無いので、同じ名前のマスモンの姿を出す(名前を変えた・別れた子は絵なし)
+  const el = Object.entries(loadMastermons()).find(([, m])=> m.name === r.mm);
+  return `<div class="ghostnews-item ${r.dead?'lost':'alive'}">
+    <span class="ghostnews-pic">${el ? monShotImgTag(el[0], getEquippedSkin(el[0]) || null) : '👻'}</span>
+    <span class="ghostnews-txt"><b>${mm}</b><i>${vs}の試合</i><em>${fate}</em></span>
+    <span class="ghostnews-k"><b>${Math.round(r.k||0)}</b>撃破<i>${date}</i></span>
   </div>`;
 }
 function renderGhostNewsList(){
@@ -12543,15 +12565,17 @@ function renderGhostNewsList(){
   const noteEl = document.getElementById('ghostNewsNote');
   if(noteEl) noteEl.classList.toggle('hidden', !(accountState.loggedIn && accountState.key));
   if(!accountState.loggedIn || !accountState.key){
-    listEl.innerHTML = '<div class="ghostnews-empty">アカウントにログインすると、あなたのマスモンが他の人の試合に出かけるようになります</div>';
+    listEl.innerHTML = '<div class="ghostnews-empty"><b>あなたのマスモンを、他の人の試合へ</b>アカウントを作ると、育てたマスモンが留守のあいだに出かけて、結果を報告してくれます<button id="ghostNewsLoginBtn">ログイン / アカウント作成</button></div>';
+    document.getElementById('ghostNewsLoginBtn').addEventListener('click', ()=>{ document.getElementById('ghostNewsOverlay').classList.add('hidden'); openAccountOverlay(false); });
     return;
   }
   const list = ghostNewsCache.list.filter(r=> r && r.at).slice().sort((a,b)=> (b.at||0)-(a.at||0));
   if(!list.length){
-    listEl.innerHTML = '<div class="ghostnews-empty">まだ報告はありません。あなたの子が誰かの試合に出ると届きます</div>';
+    listEl.innerHTML = '<div class="ghostnews-empty"><b>まだ報告はありません</b>あなたのマスモンが誰かの試合に出ると、ここに届きます</div>';
     return;
   }
   listEl.innerHTML = list.map(ghostNewsItemHtml).join('');
+  fillMonShots(0);
 }
 function openGhostNewsOverlay(){
   renderGhostNewsList();
@@ -13553,10 +13577,10 @@ function renderMyStats(){
   const used = Object.entries(stats.byElement||{}).filter(([k,v])=>ELEMENTS[k] && v.matches>0).sort((x,y)=>y[1].matches-x[1].matches)[0];
   const elem = used ? used[0] : (game.selectedElement || 'suezo');
   const skinId = (typeof getEquippedSkin==='function') ? getEquippedSkin(elem) : null;
-  const art = skinId ? `<img class="myr-art" src="${skinPreviewSrc(skinId, 'front')}" alt="">`
-    : `<img class="myr-art" src="${imgSrcFor(`monsters/${elem}`)}" data-ext-idx="0" alt="" onerror="handleMonsterImgError(this, 'monsters/${elem}')">`;
+  const art = `<div class="myr-art">${monShotImgTag(elem, skinId || null)}</div>`;
   const me = rankMyIdentity();
   document.getElementById('myStatsCard').style.setProperty('--myr-c', rkNow ? rkNow.cur.color : 'var(--amber)');
+  setTimeout(()=> fillMonShots(0), 0);
   document.getElementById('myStatsCard').innerHTML = `
     <div class="myr-name">${rankEscape(me ? me.name : RANK_DEFAULT_NAME)}</div>
     ${art}
@@ -14498,6 +14522,7 @@ document.getElementById('closeAdminBtn').addEventListener('click', ()=>{
    ・終わったら中央に「TAP START」を点滅させ、タップでロビーへ
    ・タップはユーザー操作なので、ここでBGM/SEの起動(audioInit)も済ませる
 ===================================================================== */
+const TITLE_TIPS = ['赤は緑に、緑は黄に、黄は青に、青は赤に強い', '上へ2回はじくと、指を離しても走り続ける', '点線の円が、次の安全圏', '修行チケットを拾うと、上の段階の技が使える', '試合に出すほど、マスモンは強くなる', '遠征に出すと、遊んでいない間も育つ'];   // 読み込みの間に出すひとこと
 const TITLE_MIN_MS = 1900;   // ロゴのスライドイン+光沢を見せる最低時間
 function initTitleScreen(){
   const scr = document.getElementById('titleScreen');
@@ -14526,7 +14551,9 @@ function initTitleScreen(){
   ];
   // 進捗はタスクの完了数で出す(止まって見えないよう、待っている間も少しずつ進める)
   let done = 0;
-  const setPct = p => { if(fill) fill.style.width = Math.min(100, Math.round(p)) + '%'; };
+  const pctEl = document.getElementById('titleLoadingPct'), tipEl = document.getElementById('titleTip');
+  if(tipEl) tipEl.textContent = TITLE_TIPS[Math.floor(Math.random()*TITLE_TIPS.length)];
+  const setPct = p => { const v = Math.min(100, Math.round(p)); if(fill) fill.style.width = v + '%'; if(pctEl) pctEl.textContent = v + '%'; };
   const tick = setInterval(()=>{
     const byTime = Math.min(88, (performance.now()-started) / TITLE_MIN_MS * 88);
     setPct(Math.max(byTime, done / tasks.length * 100));
@@ -14552,13 +14579,14 @@ function initTitleScreen(){
     if(typeof audioInit==='function') audioInit();
     if(typeof playSe==='function') playSe('titleStart');
     if(typeof bgmSetTrack==='function') bgmSetTrack('title');
+    if(window.__aramonTitleGo) window.__aramonTitleGo();
     scr.classList.add('fading');
     document.getElementById('startScreen').classList.remove('hidden');
     // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
     if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
     if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
     if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
-    setTimeout(()=>{ scr.classList.add('hidden'); }, 480);
+    setTimeout(()=>{ scr.classList.add('hidden'); }, 660);
   }
   scr.addEventListener('click', enterLobby);
   window.addEventListener('keydown', (e)=>{

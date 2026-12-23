@@ -112,7 +112,7 @@ function closeTextInputPopup(commit){
 document.addEventListener('focusin', (e)=>{
   const el = e.target;
   if(!isKeyboardInput(el)) return;
-  if(el.id==='textInputField') return;          // ポップアップ自身は対象外
+  if(el.id==='textInputField' || el.dataset.noPopup) return;   // ポップアップ自身と、コピー用の見えない欄は対象外
   el.readOnly = true;                            // 以降このinputは直接キーボードを出さない
   el.blur();
   openTextInputPopup(el);

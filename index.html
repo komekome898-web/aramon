@@ -97,9 +97,9 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   <div id="titleSub">WILD BATTLE ROYALE</div>
   <div id="titleLoading">
     <div id="titleLoadingBar"><div id="titleLoadingFill"></div></div>
-    <div id="titleLoadingText">読み込み中…</div>
+    <div id="titleLoadingText"><span id="titleTip"></span><b id="titleLoadingPct">0</b></div>
   </div>
-  <div id="titleTapStart" class="hidden">TAP START</div>
+  <div id="titleTapStart" class="hidden"><b>TAP START</b><i>タップしてはじめる</i></div>
   <div id="titleVersion"><span id="versionTag"></span></div>
 </div>
 
@@ -360,28 +360,33 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 </div>
 
 <!-- マイページ(アカウント・記録) -->
-<div id="myPageOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box lobby-menu-box">
+<div id="myPageOverlay" class="mastermon-confirm-overlay page-full hidden">
+  <div class="mastermon-confirm-box">
     <button id="closeMyPageBtn" class="overlay-close-btn">✕</button>
-    <div class="lobby-menu-title">👤 マイページ</div>
-    <div class="lobby-menu-list">
-      <button id="accountLoginBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">🔑</span><span class="lobby-menu-text"><b>ログイン / アカウント作成</b><i>記録とマスモンを失わないように保存する(機種変更の引き継ぎにも使えます)</i></span></button>
-      <button id="titleMyStatsBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">📈</span><span class="lobby-menu-text"><b>マイ記録</b><i>これまでの戦績・称号を見る</i></span></button>
-      <button id="openGhostNewsBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">👻</span><span class="lobby-menu-text"><b>るすばん報告</b><i>あなたのマスモンが他の人の試合で残した結果を見る</i></span></button>
-    </div>
-    <div class="lobby-menu-field">
-      <div class="pick-label" id="playerNameLabel">ランキング表示名(任意)</div>
-      <input type="text" id="playerNameInput" maxlength="12" placeholder="名無しのモンスター">
+    <div class="page-head"><div class="page-head-title">マイページ</div></div>
+    <div class="myp-main">
+      <!-- 自分の札。中身は renderMyPage が書く -->
+      <div id="myPageCard" class="myp-card"></div>
+      <div class="myp-side">
+        <button id="accountLoginBtn" class="myp-account"><span class="myp-act-ico">🔑</span><span class="lobby-menu-text"><b>ログイン / アカウント作成</b><i id="myPageAccountNote"></i></span></button>
+        <div class="lobby-menu-field">
+          <div class="pick-label" id="playerNameLabel">ランキングに出す名前</div>
+          <input type="text" id="playerNameInput" maxlength="12" placeholder="名無しのモンスター">
+        </div>
+        <div class="myp-acts">
+          <button id="titleMyStatsBtn" class="myp-act" style="background-image:url(images/mode_single.jpg)"><span><b>マイ記録</b><i id="myPageStatsNote"></i></span></button>
+          <button id="openGhostNewsBtn" class="myp-act" style="background-image:url(images/mode_team.jpg)"><span><b>るすばん報告</b><i id="myPageGhostNote"></i></span></button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
 <!-- るすばん報告(ゴーストの帰還報告)。見出し・✕はスクロールの外、一覧(#ghostNewsList)だけがスクロールする -->
-<div id="ghostNewsOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box ghostnews-box">
+<div id="ghostNewsOverlay" class="mastermon-confirm-overlay page-full hidden">
+  <div class="mastermon-confirm-box">
     <button id="closeGhostNewsBtn" class="overlay-close-btn">✕</button>
-    <div class="lobby-menu-title">👻 るすばん報告</div>
-    <div id="ghostNewsNote" class="ghostnews-note">あなたのマスモンは、ログインしているあいだ他の人の試合に出かけています</div>
+    <div class="page-head"><div class="page-head-title">るすばん報告</div><div id="ghostNewsNote" class="page-head-note">ログインしているあいだ、あなたのマスモンは他の人の試合に出かけています</div></div>
     <div id="ghostNewsList" class="ghostnews-list"></div>
   </div>
 </div>
@@ -1341,22 +1346,29 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <div id="mastermonNotice" class="mastermon-fixed-notice hidden"></div>
 
 <!-- ACCOUNT LOGIN -->
-<div id="accountOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box account-box">
-    <div class="mastermon-confirm-text" style="margin-bottom:6px;">👤 アカウント</div>
-    <!-- ゲストのデータは端末の中だけにあり、しばらく遊ばないとブラウザに消される。
-         「引き継ぎ」より先に「消えないように保存する」ことを伝える(2026-08-22)。 -->
-    <div id="accountNote" class="account-note">プレイヤー名とパスコードでログイン。未登録の名前なら新規作成します。記録とマスモンがサーバーに保存されるので、端末から消えても元に戻せます(機種変更の引き継ぎにも使えます)。</div>
-    <input type="text" id="accountNameInput" maxlength="12" placeholder="プレイヤー名" data-kb-title="プレイヤー名">
-    <input type="tel" id="accountPassInput" maxlength="8" inputmode="numeric" pattern="[0-9]*" placeholder="パスコード(4〜8桁の数字)" data-kb-title="パスコード(4〜8桁の数字)">
-    <div id="accountMsg" class="account-msg hidden"></div>
-    <div class="mastermon-confirm-btnrow" style="margin-top:12px;">
-      <button id="accountCancelBtn">閉じる</button>
-      <button id="accountSubmitBtn">ログイン / 新規作成</button>
-    </div>
-    <div class="account-subrow">
-      <button id="accountChangePassBtn" class="account-logout-btn account-pass-btn hidden">パスコードを変更</button>
-      <button id="accountLogoutBtn" class="account-logout-btn hidden">ログアウト</button>
+<div id="accountOverlay" class="mastermon-confirm-overlay page-full hidden">
+  <div class="mastermon-confirm-box">
+    <button id="accountCancelBtn" class="overlay-close-btn">✕</button>
+    <div class="page-head"><div class="page-head-title">アカウント</div></div>
+    <div class="acc-main">
+      <!-- ゲストのデータは端末の中だけにあり、しばらく遊ばないとブラウザに消される。
+           「引き継ぎ」より先に「消えないように保存する」ことを伝える(2026-08-22)。 -->
+      <div class="acc-why">
+        <div><span>🏠</span><p><b>記録が消えない</b>しばらく遊ばないと、端末の記録はブラウザに消されることがあります</p></div>
+        <div><span>📱</span><p><b>別の端末でも続きから</b>同じ名前とパスコードで、機種変更しても引き継げます</p></div>
+        <div><span>👻</span><p><b>るすばん中も活躍</b>育てたマスモンが、他の人の試合に出かけます</p></div>
+      </div>
+      <div class="acc-form">
+        <div id="accountNote" class="account-note">名前とパスコードを入れてください。はじめての名前なら、新しく作ります。</div>
+        <input type="text" id="accountNameInput" maxlength="12" placeholder="プレイヤー名" data-kb-title="プレイヤー名">
+        <input type="tel" id="accountPassInput" maxlength="8" inputmode="numeric" pattern="[0-9]*" placeholder="パスコード(4〜8桁の数字)" data-kb-title="パスコード(4〜8桁の数字)">
+        <div id="accountMsg" class="account-msg hidden"></div>
+        <button id="accountSubmitBtn">ログイン / 新規作成</button>
+        <div class="account-subrow">
+          <button id="accountChangePassBtn" class="account-logout-btn account-pass-btn hidden">パスコードを変更</button>
+          <button id="accountLogoutBtn" class="account-logout-btn hidden">ログアウト</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -1599,16 +1611,13 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 </div>
 
 <!-- 更新履歴 -->
-<div id="changelogOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box changelog-box">
+<div id="changelogOverlay" class="mastermon-confirm-overlay page-full hidden">
+  <div class="mastermon-confirm-box">
     <button id="closeChangelogBtn" class="overlay-close-btn">✕</button>
-    <div class="changelog-head">
-      <div class="changelog-title">🆕 更新履歴</div>
-      <div id="changelogTags" class="changelog-tags"></div>
-    </div>
-    <div class="mm-content-wrap">
+    <div class="page-head"><div class="page-head-title">更新履歴</div><div id="changelogTags" class="changelog-tags"></div></div>
+    <div class="clg-main">
+      <div id="changelogDates" class="clg-dates"></div>
       <div id="changelogList" class="changelog-list"></div>
-      <div class="mm-scrollbar hidden"><div class="mm-scrollbar-thumb"></div></div>
     </div>
   </div>
 </div>
@@ -1799,32 +1808,33 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 
 <!-- Xへのシェア。画像は render.js の shareCardCanvas() が描き、開いた時点でFileまで作り終える。
      見た目の出し分けは data-state 属性1つに寄せてあるので、JS側でクラスを付け替えない -->
-<div id="shareOverlay" class="mastermon-confirm-overlay hidden" data-state="building">
+<div id="shareOverlay" class="mastermon-confirm-overlay page-full hidden" data-state="building">
   <div class="mastermon-confirm-box share-box">
     <button id="closeShareBtn" class="overlay-close-btn">✕</button>
-    <div class="share-title"><span class="share-ico"></span> SNSでシェア</div>
-    <div class="share-preview-wrap">
-      <!-- 長押しで保存できるよう、input.js と style.css でこの画像だけ例外にしてある -->
-      <img id="sharePreviewImg" class="share-preview-img" alt="シェア画像">
-      <div id="shareBuilding" class="share-building">画像を作っています…</div>
-    </div>
-    <div id="shareTextBox" class="share-text-box"></div>
-    <div id="shareHint" class="share-hint"></div>
-    <div class="share-btnrow">
-      <button id="shareDoBtn" class="share-do-btn"><span class="share-ico"></span> SNSでシェア</button>
-      <button id="shareCopyBtn" class="share-copy-btn">文をコピー</button>
-      <!-- PWAでは window.open が塞がれることがあるので、素の<a>で外へ出す -->
-      <a id="shareOpenXBtn" class="share-openx-btn" target="_blank" rel="noopener">投稿画面を開く</a>
+    <div class="page-head"><div class="page-head-title">シェア</div></div>
+    <div class="share-main">
+      <div class="share-preview-wrap">
+        <!-- 長押しで保存できるよう、input.js と style.css でこの画像だけ例外にしてある -->
+        <img id="sharePreviewImg" class="share-preview-img" alt="シェア画像">
+        <div id="shareBuilding" class="share-building">画像を作っています…</div>
+      </div>
+      <div class="share-side">
+        <div id="shareTextBox" class="share-text-box"></div>
+        <div id="shareHint" class="share-hint"></div>
+        <button id="shareDoBtn" class="share-do-btn"><span class="share-ico"></span> シェアする</button>
+        <!-- PWAでは window.open が塞がれることがあるので、素の<a>で外へ出す -->
+        <a id="shareOpenXBtn" class="share-openx-btn" target="_blank" rel="noopener">投稿画面を開く</a>
+        <button id="shareCopyBtn" class="share-copy-btn">文をコピー</button>
+      </div>
     </div>
   </div>
 </div>
 
 <!-- ロビーBGM選択(ヘッダーの🎵チップから開く)。並ぶ曲は audio.js の lobbyBgmChoices() が作る -->
-<div id="lobbyBgmOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box lobby-wide-box">
+<div id="lobbyBgmOverlay" class="mastermon-confirm-overlay page-full hidden">
+  <div class="mastermon-confirm-box">
     <button id="closeLobbyBgmBtn" class="overlay-close-btn">✕</button>
-    <div class="lobby-menu-title">🎵 ロビーBGM</div>
-    <div class="lobby-bgm-note">ロビーで流れる曲を選べます。ショップやトレーニングなど他の画面の曲はこれまで通りです</div>
+    <div class="page-head"><div class="page-head-title">ロビーの曲</div><div class="page-head-note">押すとその場で流れます。ショップなど、ほかの画面の曲は変わりません</div></div>
     <div id="lobbyBgmList" class="lobby-bgm-list"></div>
   </div>
 </div>
@@ -2039,6 +2049,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 
 
 
+<script src="title_fx.js"></script>
 <script src="data.js"></script>
 <script src="audio.js"></script>
 <script src="world.js"></script>
