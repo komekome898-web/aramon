@@ -569,6 +569,8 @@ export class MonsterRig {
     if(downed && D0.downed){ for(const b in D0.downed) this.add(b, D0.downed[b], 1); }
     else if(downed){ this.off[1] -= .46; this.add('hips', [44, 0, 0], 1); this.add('spine', [18, 0, 0], 1); this.add('neck', [22, 12, 0], 1); this.add('wingA', [0, 20, -34], 1); this.add('arm', [-50, 0, 10], 1); }
 
+    if(this.extra) for(const b in this.extra) this.add(b, this.extra[b], 1);      // 外から足す姿勢(探検のボスの咆哮など。mon3d_boss.js)
+
     // 骨へ反映
     for(const n in this.bones){
       const p = this.pose[n], b = this.bones[n];

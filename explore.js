@@ -796,6 +796,7 @@ function exploreSpawnBosses(){
     b.exploreLying = false; b.exHpLag = 1; b.exRestUntil = 0;
     b.facingAngle = rand(0, Math.PI*2);
     entities.push(b);
+    if(window.__aramonMon3D) window.__aramonMon3D.preload(def.skinId);   // 近づいてから絵→立体と入れ替わらないように、先に読んでおく
     exploreState.bosses.push({ id:b.id, bossId:def.id, region:def.region, nestX:sp.x, nestY:sp.y,
                                engaged:false, broken:false, defeated:false });
   }
@@ -1996,6 +1997,8 @@ function exploreDrawMonsterUnder(e, uiMult, p){
   }
   if(!e.isExploreBoss || e.exState === 'stagger' || e.exState === 'sleep') return;
   const def = exploreBossDef(e);
+  const tile = monsterTile(e);
+  if(tile){ exploreDrawBoss3dAura(e, tile, p); if(e.exRage) exploreDrawRageHeat(e, uiMult); return; }
   const img = (typeof getDisplayImage==='function') ? getDisplayImage(e) : null;
   if(!img) return;
   const L = portraitLayoutFor(e, img);
@@ -2033,19 +2036,21 @@ function exploreDrawMonsterUnder(e, uiMult, p){
     draw(exploreTintSprite(spr, def.color), 1.05, 0.40 + 0.08*Math.sin(matchTime*2.2), 'lighter');
   }
   ctx.restore();
-  if(e.exRage){
-    const rx = e.radius*1.5*uiMult, ry = e.radius*0.55*uiMult;
-    const pulse = 0.55 + 0.3*Math.sin(matchTime*6);
-    ctx.save();
-    ctx.translate(0, e.radius*0.7);
-    ctx.scale(1, ry/rx);
-    const g = ctx.createRadialGradient(0, 0, rx*0.2, 0, 0, rx);
-    g.addColorStop(0, `rgba(255,50,30,${0.5*pulse})`);
-    g.addColorStop(1, 'rgba(255,40,20,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI*2); ctx.fill();
-    ctx.restore();
-  }
+  if(e.exRage) exploreDrawRageHeat(e, uiMult);
+}
+// 怒っている間の足元の赤い熱
+function exploreDrawRageHeat(e, uiMult){
+  const rx = e.radius*1.5*uiMult, ry = e.radius*0.55*uiMult;
+  const pulse = 0.55 + 0.3*Math.sin(matchTime*6);
+  ctx.save();
+  ctx.translate(0, e.radius*0.7);
+  ctx.scale(1, ry/rx);
+  const g = ctx.createRadialGradient(0, 0, rx*0.2, 0, 0, rx);
+  g.addColorStop(0, `rgba(255,50,30,${0.5*pulse})`);
+  g.addColorStop(1, 'rgba(255,40,20,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
 }
 // 野生の足元の輪。地面の円は1点ずつ投影する(画面上の楕円を決め打ちしない)
 const EXPLORE_RING_SEG = 20;
@@ -2389,7 +2394,7 @@ function exploreLyingGeom(e){
   const x0 = -L.dw/2 + bb.x0*L.scale, x1 = -L.dw/2 + bb.x1*L.scale;
   const y0 = -L.dh/2 + L.dy + bb.y0*L.scale, y1 = -L.dh/2 + L.dy + bb.y1*L.scale;
   const bodyW = Math.max(1, x1 - x0), bodyH = Math.max(1, y1 - y0);
-  const side = e.exTiltSign || 1, yaw = camState.yaw;
+  const side = e.exTiltSign || 1, yaw = monsterTile(e) ? e.facingAngle : camState.yaw;   // 立体は自分の横へ、絵は画面の横へ倒れる
   const len = bodyH*K.len;
   const H = project(e.x - Math.sin(yaw)*side*len, e.y + Math.cos(yaw)*side*len, z);
   const camH = (typeof camPos === 'object' && camPos) ? camPos.z - z : Infinity;
@@ -2420,6 +2425,55 @@ function exploreLyingMatrix(G, ek){
   const a = ce*sa - se*sb, b = se*sa + ce*sb, c = ce*sc - se*sd, dd = se*sc + ce*sd;
   const ax = Ax*ek, ay = G.fy + (Ay - G.fy)*ek;   // 軸: 立った姿は足元(0,fy)、寝た姿は地面に付く角
   return [a, b, c, dd, -(a*ax + c*ay), G.fy - (b*ax + dd*ay)];
+}
+/* 立体のボス(mon3d_boss.js)へ渡す「いま何をしているか」。見た目の角度や色はあちらが決める。
+   state=roar/windup/stagger/dying/sleep/flee/'' ・ t=始まってからの秒 ・ k=溜めの進み ・ w=ひるみの強さ */
+function exploreBoss3d(e){
+  if(!e || !e.isExploreBoss || !e.alive) return null;
+  const now = matchTime, st = e.exState, def = exploreBossDef(e), pd = e.exPending;
+  const wf = exploreState.rawClock - (e.exWeakFlashAt != null ? e.exWeakFlashAt : -9);
+  const b = { state:'', t:0, left:9, k:0, w:0, side:e.exTiltSign || 1, height:exploreBodyHeightRaw(e), floor:-1e6,
+              rage: e.exRage && st !== 'dying' && st !== 'sleep' ? 1 : 0, broken: !!e.exBroken, grey:0, pulse:0, color: def ? def.color : '#ffffff',
+              weak: wf >= 0 && wf < 0.3 ? 1 - wf/0.3 : 0, flash: wf >= 0 && wf < 0.32 ? 0 : 0.28 };
+  if(st === 'roar'){ b.state = 'roar'; b.t = now - e.exRoarAt; b.left = e.exStateUntil - now; }
+  else if(pd && st === 'fight'){
+    b.state = 'windup'; b.k = clamp((now - pd.startAt) / Math.max(0.05, pd.fireAt - pd.startAt), 0, 1);
+    b.pulse = (0.05 + 0.25*b.k) * (0.55 + 0.45*Math.sin(now*(8 + 22*b.k)));   // 放つ直前ほど速く・強く脈打つ
+  } else if(st === 'stagger' || st === 'dying'){
+    b.state = st; b.t = now - (e.exPoseAt || now);
+    b.w = clamp(b.t/0.22, 0, 1) * clamp((e.exStateUntil - now)/0.35, 0, 1);
+    if(st === 'dying'){ b.grey = 0.8*clamp((b.t - 0.8)/1.2, 0, 1); b.floor = (e.z || 0) - e.radius*0.05; }
+  } else if(st === 'sleep' || st === 'flee') b.state = st;
+  return b;
+}
+const exploreBossFade = (e)=> e.exState === 'dying' ? clamp((e.exStateUntil - matchTime)/0.7, 0, 1) : 1;
+/* 立体で描けたボスの影絵(1色)。輪郭の光に使う。にじませて使うので半分の細かさでよい */
+let _exploreBossSil = null;
+function exploreBossSilhouette(t, color){
+  const c = _exploreBossSil || (_exploreBossSil = document.createElement('canvas'));
+  const w = Math.max(2, Math.ceil(t.w/2)), h = Math.max(2, Math.ceil(t.h/2));
+  c.width = w; c.height = h;   // 大きさを入れ直すと中身も消える
+  const g = c.getContext('2d');
+  g.drawImage(window.__aramonMon3D.sheet(), t.sx, t.sy, t.w, t.h, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, w, h);
+  return c;
+}
+/* 立体のボスの輪郭の外の光。影絵を上下左右へ少しずつずらして重ねる(中心から広げる方式は、翼を広げた体では隙間が空く) */
+function exploreDrawBoss3dAura(e, t, p){
+  const def = exploreBossDef(e); if(!def) return;
+  const rage = !!e.exRage, k = 1/p.scale;
+  const x = (t.x - p.x)*k, y = (t.y - p.y)*k + e.radius*MON_DRAW_LIFT, w = t.dw*k, h = t.dh*k;
+  const ring = (color, r, alpha, op, n)=>{
+    const s = exploreBossSilhouette(t, color);
+    ctx.globalCompositeOperation = op; ctx.globalAlpha = alpha;
+    for(let i=0; i<n; i++){ const a = i/n*Math.PI*2; ctx.drawImage(s, x + Math.cos(a)*r, y + Math.sin(a)*r, w, h); }
+  };
+  ctx.save();
+  if(rage){
+    ring('#4a0000', e.radius*(0.085 + 0.012*Math.sin(matchTime*9)), 0.30, 'source-over', 8);
+    ring('#ff2410', e.radius*0.040, 0.16 + 0.05*Math.sin(matchTime*7), 'lighter', 6);
+  } else ring(def.color, e.radius*0.026, 0.11 + 0.02*Math.sin(matchTime*2.2), 'lighter', 6);
+  ctx.restore();
 }
 // 寝た姿の絵の体の枠(4隅)を画面の画素へ(討伐の札が避ける・検査で測る)
 function exploreLyingScreenBox(e){
