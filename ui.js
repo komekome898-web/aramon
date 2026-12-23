@@ -1162,11 +1162,14 @@ function renderLobbyMonster(){
 // ---- 左下バナー(3秒ごとに切り替えてループ) ----
 let lobbyBannerTimer = null;
 let lobbyBannerIdx = 0;
+let lobbyBannerCount = 0;   // 実際に並べた枚数(期間外の札は出さない)
 function buildLobbyBanner(){
   const track = document.getElementById('lobbyBannerTrack');
   const dots = document.getElementById('lobbyBannerDots');
   if(!track || typeof LOBBY_BANNERS==='undefined') return;
-  track.innerHTML = LOBBY_BANNERS.map((b,i)=>`
+  const banners = lobbyBannersNow();
+  lobbyBannerCount = banners.length;
+  track.innerHTML = banners.map((b,i)=>`
     <div class="lobby-banner-card ${i===0?'active':''}" data-i="${i}" data-open="${b.open||''}">
       <div class="lobby-banner-face" style="background-image:url('${b.img}');background-size:${b.size||'cover'};background-position:${b.pos||'50% 40%'}"></div>
       <div class="lobby-banner-shade"></div>
@@ -1176,8 +1179,8 @@ function buildLobbyBanner(){
         <span class="lobby-banner-name">${b.name}</span>
       </div>
     </div>`).join('');
-  dots.innerHTML = LOBBY_BANNERS.map((_,i)=>`<div class="ml-dot ${i===0?'active':''}"></div>`).join('');
-  dots.classList.toggle('hidden', LOBBY_BANNERS.length <= 1);
+  dots.innerHTML = banners.map((_,i)=>`<div class="ml-dot ${i===0?'active':''}"></div>`).join('');
+  dots.classList.toggle('hidden', banners.length <= 1);
   track.querySelectorAll('.lobby-banner-card').forEach(card=>{
     card.addEventListener('click', ()=>{
       const to = card.dataset.open;
@@ -1200,10 +1203,10 @@ function showLobbyBanner(i){
 }
 function startLobbyBannerLoop(){
   stopLobbyBannerLoop();
-  if(typeof LOBBY_BANNERS==='undefined' || LOBBY_BANNERS.length<=1) return;
+  if(lobbyBannerCount<=1) return;
   const ms = (typeof LOBBY_BANNER_MS==='number') ? LOBBY_BANNER_MS : 3000;
   lobbyBannerTimer = setInterval(()=>{
-    showLobbyBanner((lobbyBannerIdx + 1) % LOBBY_BANNERS.length);
+    showLobbyBanner((lobbyBannerIdx + 1) % lobbyBannerCount);
   }, ms);
 }
 function stopLobbyBannerLoop(){ if(lobbyBannerTimer){ clearInterval(lobbyBannerTimer); lobbyBannerTimer = null; } }
@@ -4024,7 +4027,7 @@ function buildAdminSkinMenu(){
   const rows = ['<div class="custom-select-group">SSRスキン</div>'];
   for(const id of allSsrSkinIds())
     rows.push(`<div class="custom-select-item" data-skin="${id}">${adminSkinLabel(id)}` +
-              `${SSR_SKINS[id].seasonExclusive ? '(シーズン限定)' : ''}</div>`);
+              `${seasonExclusiveNow(id) ? '(シーズン限定)' : ''}</div>`);
   rows.push('<div class="custom-select-group">色スキン</div>');
   for(const el of Object.keys(ELEMENTS))
     for(const c of monsterSkinColors(el)){
@@ -5637,6 +5640,13 @@ function raidPhase(){
   if(Date.now() < raidStartAt().getTime()) return 'before';
   return raidOpenNow() ? 'open' : 'ended';
 }
+// 終了後の案内。次の版が登録済みなら開幕日とボス名まで出す
+function raidEndedNote(){
+  const next = nextEditionOf(RAID_EDITIONS);
+  if(!next) return '今回の開催は終了しました。次回をお待ちください。';
+  const [, m, d] = next.startDate.split('-').map(Number);
+  return `次回は${m}/${d}開幕。${next.boss ? next.boss.name : '新たなボス'}に挑みます。`;
+}
 function raidStartDateLabel(){
   const d = raidStartAt();
   return `${d.getMonth()+1}/${d.getDate()}`;
@@ -5676,7 +5686,7 @@ function updateRaidModePanel(){
     phase==='open'    ? '開催中です。挑んだぶんだけ全プレイヤーの累計に加算されます。' :
     // ボス名は版ごと(RAID_BOSS.name)に変わる。「巨竜」を決め打ちしない
     phase==='before'  ? `${raidStartDateLabel()}開幕。全プレイヤーで累計ダメージを稼いで${RAID_BOSS.name}を討伐しよう。` :
-                        '今回の開催は終了しました。次回をお待ちください。';
+                        raidEndedNote();
   btn.disabled = !ok;
   btn.textContent =
     ok                ? '🐉 レイドバトルへ' :
@@ -13945,7 +13955,11 @@ function season1CalendarHtml(){
     return { first: t===raidFrom, last: t+86400000>=raidTo };
   };
   const seasonLabel = (typeof SEASON_LABEL!=='undefined' && SEASON_LABEL) ? SEASON_LABEL : 'シーズン1';
-  let html = `<div class="s1prev-cal-month">${start.getFullYear()}年${start.getMonth()+1}月〜(${seasonLabel}開始 ${start.getMonth()+1}/${start.getDate()}・以降は同じ曜日パターンで毎週繰り返し)</div>`;
+  const endStr = (SEASON_EDITIONS[SEASON_EDITION]||{}).endDate;
+  const end = endStr ? new Date(endStr+'T00:00:00') : null;
+  // 終わりの日は、過ぎていないときだけ出す(次の版が始まるまで今のシーズンは続くため)
+  const endLabel = (end && end >= today) ? `〜${end.getMonth()+1}/${end.getDate()}` : '開始';
+  let html = `<div class="s1prev-cal-month">${start.getFullYear()}年${start.getMonth()+1}月〜(${seasonLabel} ${start.getMonth()+1}/${start.getDate()}${endLabel}・以降は同じ曜日パターンで毎週繰り返し)</div>`;
   html += `<div class="s1prev-cal-grid s1prev-cal-head">${dow.map(d=>`<div class="s1prev-cal-dow">${d}</div>`).join('')}</div>`;
   weeks.forEach(week=>{
     html += `<div class="s1prev-cal-grid">` + week.map(date=>{

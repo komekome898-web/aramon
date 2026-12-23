@@ -22,11 +22,10 @@ description: 荒野モン動のシーズン運用とレイドバトルの手順�
 1. 新しい版を`SEASON_EDITIONS`へ追記(`id`/`startDate`/`mutators`/`rewards`/`prevFinalSkin`)。
    `prevFinalSkin`には**前の版の`rewards`最終段が指していたスキンid**を書く(切替時にどれを
    解放すればいいか探さずに済む)
-2. **前の版の`prevFinalSkin`が指す`SSR_SKINS`のエントリから`seasonExclusive:true`を外し、
-   ガチャ・SSRカタログへ解放する**(2026-08-12にラガモッチー`mocchi_ssr`で実施済み。次回はs1の
-   最終報酬`aqua_ssr`が対象)。**シーズン最終報酬はシーズンが変わったら毎回このタイミングで解放する運用。**
+2. 前の版の最終報酬の解放は**自動**(`seasonExclusiveNow()`。次の版が始まった日にガチャ・SSRカタログへ出る)。
+   `seasonExclusive:true`の印は外さない
 3. `LOBBY_BANNERS`を見直す(解放したスキンを「新登場・ガチャ」枠へ足すか検討)
-4. `SEASON_EDITION`を新しい版のidへ切り替える(`SEASON_RESET_EPOCH`は変更不要。`SEASON_ID`が
+4. `SEASON_EDITION`は日付で自動に切り替わる(`SEASON_RESET_EPOCH`は変更不要。`SEASON_ID`が
    変われば`seasonStateKey()`が自動で変わり、SP・受取状況・段位RPが全員リセットされる)
 5. `UPDATE_HISTORY`に告知、`sw.js`の`CACHE_NAME`を上げる
 
