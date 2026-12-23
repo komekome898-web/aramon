@@ -85,6 +85,7 @@ const models = {};                      // 属性 -> { state, base, info, tex:{�
 const live = new Map();                 // エンティティ -> { rig, root, … }
 const tiles = new Map();                // このコマで描けたモンスター・技 -> 四角
 let vol = null;                         // 技の立体エフェクト(fx_vol.js)
+const EMPTY = { dw:0 };                 // 立体で描く技だが、このコマには何も出ない(撃つ前の待ち・出始め)。従来の絵にも戻さない
 const FX_RES = 0.6;                     // 炎は輪郭がやわらかいので、粗く描いて軽くする
 const seenShots = new WeakSet();
 let lastMs = 0, lastT = 0, lastSweep = 0;
@@ -279,7 +280,7 @@ function frame(list, view){
     if(!vol) vol = new FxVolume();
     vol.begin();
     const ready = [];
-    for(const { o, k } of fxList){ const j = vol.add(k, o, view.time, view); if(j) ready.push([o, j]); }
+    for(const { o, k } of fxList){ const j = vol.add(k, o, view.time, view); if(j) ready.push([o, j]); else tiles.set(o, EMPTY); }
     vol.upload();
     for(const [o, j] of ready){
       if(!place(o, j.x0, j.y0, j.x1, j.y1, view.dpr*FX_RES)) continue;

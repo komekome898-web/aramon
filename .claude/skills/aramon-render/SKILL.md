@@ -29,6 +29,16 @@ description: 荒野モン動の描画(render.js)。3D風投影project()・カメ
 | `tools/fx_shot.mjs` | 全技のコマ撮り。`--sheet` `--view side` `--nofx` `--bench` |
 | `.claude/skills/aramon-render/fx_rubric.md` | 批評家の採点表 |
 
+## 立体の技(fx_vol.js / fx_solid.js)
+
+技の本体は、多くが裏のWebGL(mon3d.js)で立体に描き、`drawFxTile()` が奥行きの順番のところへ貼る。描けない端末・対象外の技は従来の2D描画に戻る。
+
+- **どの技を立体にするかは `volKindFor()` と、その下の対応表(`STYLE_KIND`/`ICON_KIND`/`RECT_KIND`/`AREA_KIND`)だけ。** 新しい技は `BUILD` に1項目足し、表から指す。
+- `BUILD` は「始まってからの時間」だけで形を決める。状態を持たない(ゲストでも同じ形になる)。広がりは `range`/`width`/`fillSpeed` から取る。
+- 色は `use()` が技の色(`auraTint`込み)から4段を作る。部品には `heat`(0=沈んだ色〜1.4=白)だけ渡す。
+- 殻を置いたら `F.bound()` で画面での広がりも伝える(伝えないと端が切れる)。かけらと光の筋は自動。
+- **煙のかたまり(put)を光線の外側に並べない。** 薄い綿のかたまりに見える。光る技は `F.ray` の粒で見せる。
+
 ## 踏んだ落とし穴(全部実際に起きた)
 
 - **`THREE.AdditiveBlending` は `src*srcAlpha + dst`。** この層はアルファ0で色だけ出すので、

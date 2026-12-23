@@ -1065,10 +1065,11 @@ function drawMonsterTile(e, t, p){
   ctx.drawImage(window.__aramonMon3D.sheet(), t.sx, t.sy, t.w, t.h,
     (t.x - p.x)*k, (t.y - p.y)*k + e.radius*MON_DRAW_LIFT, t.dw*k, t.dh*k);
 }
-/* 立体の炎(fx_vol.js)を、技の奥行きの順番のところへ貼る。描けていなければ false = 従来の炎を描く */
+/* 立体の技(fx_vol.js)を、奥行きの順番のところへ貼る。描けていなければ false = 従来の絵で描く */
 function drawFxTile(o){
   const m3 = window.__aramonMon3D, t = m3 && m3.tile(o);
   if(!t) return false;
+  if(!t.dw) return true;                                       // このコマには何も出ない
   ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(m3.sheet(), t.sx, t.sy, t.w, t.h, t.x, t.y, t.dw, t.dh);
   ctx.restore();
@@ -6012,7 +6013,7 @@ function fx3dRectBeam(ae, curReach, fade){
   fx3dBeamTube(ae.x, ae.y, ae.angle, curReach, ae.width/2, col, fade, ae.range);
 }
 // ビーム3本(フラワービーム): 同じビームを3本ぶん
-function fx3dFlowerBeams(ae, fillDist, fade, inTelegraph){
+function fx3dFlowerBeams(ae, fillDist, fade, inTelegraph, outlineOnly){
   const count = ae.beamCount||3;
   const spread = (ae.beamSpreadDeg||40)*Math.PI/180;
   const ranges = ae.beamRanges || Array.from({length:count}, ()=>ae.range);
@@ -6022,7 +6023,7 @@ function fx3dFlowerBeams(ae, fillDist, fade, inTelegraph){
     const a = ae.angle + (count>1 ? (b/(count-1)-0.5)*spread : 0);
     const outline = rectOutlinePoints(ae.x, ae.y, a, ranges[b], ae.width/2);
     if(outline) strokeDashedShape(outline, outlineCol, 0.4*fade);
-    if(inTelegraph) continue;
+    if(inTelegraph || outlineOnly) continue;
     const curReach = Math.min(ranges[b], fillDist);
     if(curReach<=2) continue;
     // 3本が重なるので中身は薄く(縁の線はそのまま。本数が読めなくなるため)
@@ -6571,7 +6572,7 @@ function drawReal3dAreaEffect(ae, fillDist, fadeAlpha, inTelegraph){
   // 爆風ドームだけは濃いまま、それ以外は半透明にして技以外を見やすくする
   const fade = fadeAlpha * (ae.kind==='circle' ? FX3D_DOME_ALPHA : FX3D_AREA_ALPHA);
   if(ae.kind==='beams'){
-    fx3dFlowerBeams(ae, fillDist, fade, inTelegraph);
+    fx3dFlowerBeams(ae, fillDist, fade, inTelegraph, !inTelegraph && drawFxTile(ae));   // 立体で描けたときは範囲の点線だけ
     return true;
   }
   // 羅生門(キジンtier3)。門と逆走の炎を専用に描く(予告の出し方も含めて完全に独自)
@@ -6612,7 +6613,8 @@ function drawReal3dAreaEffect(ae, fillDist, fadeAlpha, inTelegraph){
   const curReach = Math.min(ae.range, fillDist);
   if(curReach<=2) return true;
   const progress = clamp(curReach/Math.max(ae.range,1), 0, 1);
-  if(drawFxTile(ae)) return true;
+  const solid = drawFxTile(ae);
+  if(solid && ae.kind!=='circle') return true;                 // 爆風だけは、この上に飾りの絵(ハート・歯車・羽根)を重ねる
   if(ae.kind==='fan'){
     /* jokerSwordは「剣で薙ぎ払う」技で炎ではないので、炎の柱(fx3dFlameFan)は
        焚かない(発注者指摘2026-09-03: 黄色い炎の三角錐の輪にしか見えなかった)。
@@ -6633,7 +6635,7 @@ function drawReal3dAreaEffect(ae, fillDist, fadeAlpha, inTelegraph){
       fx3dGanonBlastRing(ae, curReach, fade);
     } else {
       // jokerFeatherは羽根が主役なので、爆風の天辺の白い球は小さく(発注者指摘2026-09-03)
-      fx3dDomeBurst(ae, curReach, fade, ae.style==='jokerFeather' ? 0.4 : 1);
+      if(!solid) fx3dDomeBurst(ae, curReach, fade, ae.style==='jokerFeather' ? 0.4 : 1);
       if(ae.style==='heartBlast') fx3dHeartBurstFx(ae, curReach, fade); // 発注者依頼(2026-08-12): 爆風にハートを纏わせる
       else if(ae.style==='jokerGear') fx3dJokerGearFx(ae, curReach, fade);
       else if(ae.style==='jokerFeather') fx3dJokerFeatherFx(ae, curReach, fade);
