@@ -77,9 +77,17 @@ async function startTeamMatch(page){
   await page.evaluate(()=>{
     game.selectedElement = 'fire'; game.selectedMap = 'wild'; game.realMapMode = false;
     game.selectedMastermonKey = null;
-    startGame({ teamSize: 3 });
+    startGame();
     introState.active = false;
   });
+  // 召喚の演出が終わって試合が動き出してから測る(演出は非同期に始まるので、始まったら終わらせる)
+  await page.waitForFunction(()=> game.started && player, null, { timeout:20000 });
+  // ソロのチーム戦の入口はもう無い(チーム戦はマルチだけ)ので、組分けだけ手で作る(hud_check と同じやり方)
+  await page.evaluate(()=>{
+    game.teamSize = 3; teamMembersById.clear();
+    entities.forEach((e, i)=>{ e.teamId = Math.floor(i/3); if(!teamMembersById.has(e.teamId)) teamMembersById.set(e.teamId, []); teamMembersById.get(e.teamId).push(e); });
+  });
+  await page.waitForFunction(()=>{ endSummonIntro(); return game.started && !document.getElementById('pingBtn').classList.contains('hidden'); }, null, { timeout:20000 }).catch(()=>{});
   await page.waitForTimeout(350);   // updateHUDが数フレーム回ってボタン表示が確定するのを待つ
 }
 

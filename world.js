@@ -1926,13 +1926,37 @@ function displayNameFor(ent){
 /* =====================================================================
    KILL FEED / TOAST
 ===================================================================== */
-function pushKillFeed(text){
+/* info = { killerId, victimId, how } を渡すと「顔 名前 ⚔ 名前 顔」の1行になる(how: 'kill' / 'down')。
+   渡さない行(ピン・キルリーダーなど)は今までどおり文だけ。
+   **文は必ず data-text に残す** ―― ゲストの死因(ui.js の deathCauseInfo)がそこを読む。 */
+function pushKillFeed(text, info){
   const feed = document.getElementById('killFeed');
   const div = document.createElement('div');
-  div.className='kf-item'; div.textContent=text;
+  div.className='kf-item'; div.dataset.text = text;
+  const killer = info && info.killerId!=null ? getEntity(info.killerId) : null;
+  const victim = info && info.victimId!=null ? getEntity(info.victimId) : null;
+  const me = (typeof player!=='undefined' && player) ? player : null;
   // 自分が関わった行だけ色を変える(倒した=金 / 倒された=赤)
-  const me = (typeof player!=='undefined' && player) ? displayNameFor(player) : '';
-  if(me && text.includes(me)) div.classList.add(text.startsWith(me) ? 'kf-mine' : 'kf-me');
+  if(victim){
+    div.classList.add('kf-duel', info.how==='down' ? 'kf-down' : 'kf-kill');
+    if(me) { if(killer===me) div.classList.add('kf-mine'); else if(victim===me) div.classList.add('kf-me'); }
+    const side = (ent, cls)=>{
+      const s = document.createElement('span'); s.className = 'kf-side '+cls;
+      const url = entityFaceUrl(ent);
+      if(url){ const im = document.createElement('img'); im.alt=''; im.src=url; im.onerror=()=>im.remove(); s.appendChild(im); }
+      const b = document.createElement('b'); b.textContent = displayNameFor(ent); s.appendChild(b);
+      return s;
+    };
+    if(killer && killer!==victim) div.appendChild(side(killer, 'kf-a'));
+    const how = document.createElement('i'); how.className='kf-how';
+    how.innerHTML = info.how==='down' ? 'ダウン' : rsIconHtml(killer ? 'sword' : 'zone');
+    div.appendChild(how);
+    div.appendChild(side(victim, 'kf-v'));
+  } else {
+    div.textContent = text;
+    const name = me ? displayNameFor(me) : '';
+    if(name && text.includes(name)) div.classList.add(text.startsWith(name) ? 'kf-mine' : 'kf-me');
+  }
   feed.appendChild(div);
   /* 表示は3行まで。375px高の端末では4行目がFIREボタンに被る(批評指摘)。
      古い行から落とす(荒野行動と同じく、フィードは「直近の戦況」だけを流す) */

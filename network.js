@@ -367,7 +367,7 @@ function handleRoomEvent(evt, evtKey){
   // ゲスト側はこのイベント経由でしか受け取らないため、これで両者とも1回だけになる。
   if(game.exploreCoop) exploreCoopEvent(evt);   // 探検の協力: 力尽き・終わり・倒した野生の素材(explore_coop.js)
   if(evt.kind==='kill' && !netState.isHost){
-    if(evt.text) pushKillFeed(evt.text);
+    if(evt.text) pushKillFeed(evt.text, { killerId:evt.killerId, victimId:evt.victimId, how:'kill' });
     // 自分が倒した場合のキルボーナス演出(HP/ガッツの実値はauthStateで届く)。
     // ゲストはkillEntity()を実行しないため、ここで演出だけを再現する
     if(player && evt.killerId===player.id && player.alive){
@@ -409,7 +409,7 @@ function handleRoomEvent(evt, evtKey){
   }
   // チーム戦: ダウン・蘇生の通知(ゲストはホストのループを回さないので、フィードと本人向けの合図を再現する)
   if(evt.kind==='down' && !netState.isHost){
-    if(evt.text) pushKillFeed(evt.text);
+    if(evt.text) pushKillFeed(evt.text, { killerId:evt.killerId, victimId:evt.victimId, how:'down' });
     if(player && evt.victimId===player.id) pushToast('ダウンした！ 仲間の蘇生を待て');
     if(player && evt.killerId!=null && evt.killerId===player.id){ const v = getEntity(evt.victimId); showKillBanner(v ? displayNameFor(v) : '', '', 'ダウン'); }
   }
