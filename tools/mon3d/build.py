@@ -145,7 +145,8 @@ def sculpt(sp, log):
             lv[near, 0] = 0
         hn = normals(hv, t)
         hn[seam, 0] = 0; hn /= np.linalg.norm(hn, axis=1, keepdims=True) + 1e-12
-        out.append(dict(name=p.name, kind='solid', only=p.only, bones=getattr(p, 'bones', None), bone=p.bone, xf=p.xf,
+        crisp = (lambda q, m, p=p: sp.paint(p.name, q, m, p.material_weights(q, names) @ pal, noise)) if getattr(sp, 'CRISP', False) else None
+        out.append(dict(name=p.name, kind='solid', repaint=crisp, only=p.only, bones=getattr(p, 'bones', None), bone=p.bone, xf=p.xf,
                         hv=hv, ht=t, hn=hn, hc=np.clip(C, 0, 1), lv=lv, lt=lt))
         log(f'  {p.name}: {len(t)} → {len(lt)}')
     for s in sp.sheets():
@@ -305,7 +306,7 @@ def build(name, tex=1024, out=None, log=print):
         d, k = p['tree'].query(P[m], k=4, workers=-1)
         w = 1 / (d + 1e-5); w /= w.sum(1, keepdims=True)
         Ph = np.einsum('ij,ijk->ik', w, p['hv'][k]); n = np.einsum('ij,ijk->ik', w, p['hn'][k]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
-        c = np.einsum('ij,ijk->ik', w, p['hc'][k])
+        c = p['repaint'](Ph, n) if p.get('repaint') else np.einsum('ij,ijk->ik', w, p['hc'][k])      # CRISP: 目や柄を画素ごとに描く
         det = sp.detail(p['name'], p['hv'], p['hn'], Scales, noise)
         Nh[m] = perturb(Ph, n, lambda q: det(q)[0])
         _, cv, tone, r = det(Ph)

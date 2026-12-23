@@ -1,7 +1,7 @@
 """人の体つきの共通部品(身長約1.8・4.5頭身)。同じ体つきのモンスターとスキンは、ここから体・顔・髪を呼んで服だけ作る。
 顔と手足の位置はここの数字が正。服は体の太さに少し足した棒(shell)で重ねる。"""
 import numpy as np
-from sculpt import rot, smoothstep as ss
+from sculpt import rot, spline, Blade, smoothstep as ss
 
 BONES = {
     'hips':   (None, (0, .02, .80), (0, .02, .90)), 'spine': ('hips', (0, .02, .92), (0, .02, 1.04)), 'chest': ('spine', (0, .02, 1.04), (0, .02, 1.22)), 'neck': ('chest', (0, .02, 1.26), (0, .0, 1.34)),
@@ -115,3 +115,61 @@ def fringe_ring(p, z, r, ln, mat, n=14, y0=.02, sq=1.0, rad=.030, out=.35, k=.01
         if front and a < -np.pi / 2 + np.radians(front): continue
         c, s = np.cos(a), np.sin(a); L = ln * rng.uniform(.75, 1.2)
         p.cone((r * c, y0 + r * sq * s, z), ((r + out * L) * c, y0 + (r + out * L) * sq * s, z - L), rad, .003, k=k, mat=mat, mirror=True)
+
+
+# ---- 絵の塗りに寄せた顔と髪。設計図に CRISP = True を付けると、目や柄が画素の細かさで描かれる ----
+def face_shape(p, mat='skin', ears=0, jaw=1.0):
+    """顔の前半分(後ろは髪に隠れるので作らない=そのぶん顔の画像を細かくできる)"""
+    p.ball(HC, (.200, .200, .200), k=.02, mat=mat); p.ball((0, -.050, 1.468), (.142 * jaw, .134, .104), k=.085, mat=mat); p.ball((0, -.112, 1.398), (.040, .040, .026), k=.06, mat=mat); p.ball((0, -.196, 1.450), (.006, .009, .006), k=.012, mat=mat)
+    if ears: p.chain([(.185, .0, 1.495, .034), (.185 + ears * .5, .030, 1.520, .026), (.185 + ears, .065, 1.560, .003)], n=5, k=.018, mat=mat, mirror=True); p.ball((.185 + ears * .42, -.022, 1.516), (ears * .36, .016, .013), rot(0, -20, 14), k=.008, cut=True, mat='earin', mirror=True)
+    p.box((0, .52, 1.5), (1, .47, 1), round=.001, k=.002, cut=True, mat=mat) if not ears else p.box((0, .62, 1.5), (1, .50, 1), round=.001, k=.002, cut=True, mat=mat)
+
+
+def scalp(az, z, off=0.0, flare=0.0):
+    """髪の面の点と外向き。az は正面0・左90・真後ろ180(度)"""
+    t = np.radians(az); r = .213 * np.sqrt(max(1 - ((z - 1.575) / .222) ** 2, 0.0)) if z > 1.575 else .213 + flare * (1.575 - z); up = max(z - 1.575, 0) / .222
+    n = np.array([np.sin(t), -np.cos(t), 0]); return np.array([0, .006, z]) + n * (r + off), n * np.sqrt(max(1 - up * up, .02)) + [0, 0, up]
+
+
+def lock(p, pts, w=.045, h=.016, mat='hair', flare=0.0, k=.006, n=9, tip=.004, peak=.45, mirror=None):
+    """平たい髪の束。pts=[(az, z, 浮き), …] を根元から毛先へ。先は尖る"""
+    q = spline(np.array(pts, float), n); m = len(q) - 1; P = [scalp(a, min(z, 1.782), o - .10 * max(z - 1.72, 0), flare) for a, z, o in q]
+    pro = lambda t: max((.62 + .38 * np.sin(np.pi / 2 * min(t / peak, 1))) if t < peak else np.cos(np.pi / 2 * (t - peak) / (1 - peak)) ** .8, 0)
+    for i in range(m):
+        a, b = pro(i / m), pro((i + 1) / m); p.add(Blade(P[i][0], P[i + 1][0], max(w * a, tip), max(w * b, tip), max(h * a ** .6, tip * .8), max(h * b ** .6, tip * .8), P[i][1] + P[i + 1][1]), k=k, mat=mat, mirror=(max(abs(x[0]) for x in pts) > 1 and abs(pts[0][0]) < 179) if mirror is None else mirror)
+
+
+def cap(p, mat='hair', open_z=1.42, w=.158, h=.20):
+    p.ball((0, .010, 1.580), (.217, .216, .220), k=.02, mat=mat); p.ball((0, .010, 1.735), (.165, .165, .078), k=.05, mat=mat); p.ball((0, -.235, open_z), (w, .165, h), k=.012, cut=True, mat=mat)
+
+
+def look(P, C, mix, iris, irisd, lash=(40, 20, 30), white=(255, 252, 252), x0=.080, z0=1.490, w=.046, top=.030, bot=.030, lean=0.0, iw=.024, ih=.034, dx=0.0, dz=0.0, pupil=.38, hl=((-.30, .45, .24, .22),), th=.0055, wing=.022, wslope=.5, lid=None, low=.35, dbl=False,
+         brow=None, mouth=None, mcol=(170, 70, 80), nose=(236, 150, 150), noser=.004):
+    """絵のような目・まゆ・口。lean=目じりの上がり、lid=(高さ,傾き)で上まぶたを直線に切る(半目・怒り目)、wing=目じりの線の長さ"""
+    c = lambda q: np.array(q) / 255; x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; f = ss(-.07, -.10, y); e = .0011; X = x - x0; v = z - z0 - lean * X; U = np.clip(np.abs(X / w), 0, 1)
+    up = top * (1 - U ** 2.6); up = np.minimum(up, lid[0] + lid[1] * X) if lid else up; dn = -bot * (1 - U ** 2.4); ins = ss(-e, e, up - v) * ss(-e, e, v - dn) * ss(1.0, .985, np.abs(X / w)) * f
+    C = mix(C, c(white), ins); C = mix(C, c(white) * [.80, .78, .88], ins * ss(.014, .004, up - v))
+    a, b = (X - dx) / iw, (v - dz) / ih; r = (np.abs(a) ** 2.3 + np.abs(b) ** 2.3) ** (1 / 2.3); ir = ss(1 + e / iw, 1 - e / iw, r) * ss(-e, e, up - v) * ss(1.04, 1.0, np.abs(X / w)) * f; g = c(irisd) + (c(iris) - c(irisd)) * ss(.55, -.75, b)[:, None]; C = C + (g - C) * ir[:, None]
+    C = mix(C, c(irisd) * .72, ir * ss(.82, .92, r) * .8); C = mix(C, c(irisd) * .42, ir * ss(1.05, .9, np.hypot(a / pupil, (b - .05) / (pupil * 1.25)))) if pupil else C
+    C = mix(C, np.minimum(c(iris) * 1.18 + .10, 1), ir * .75 * ss(1.0, .7, np.hypot(a / .62, (b + .56) / .26)))
+    for hx, hz, hw, hh in hl: C = mix(C, np.ones(3), ir * ss(1.05, .9, np.hypot((a - hx) / hw, (b - hz) / hh)))
+    tt = th * (.75 + .75 * ss(-w, w, X)); C = mix(C, c(lash), ss(tt + e, tt - e, np.abs(v - up - tt * .5)) * ss(1.03, 1.0, np.abs(X / w)) * ss(-.7 * bot, -.3 * bot, v) * f)
+    if wing: s = (X - w * .80) / wing; m = v - (np.interp(np.full_like(X, w * .80), [0, 1], [0, 0]) + (lid[0] + lid[1] * w * .8 if lid and lid[0] + lid[1] * w * .8 < top * (1 - .8 ** 2.6) else top * (1 - .8 ** 2.6)) + tt * .4) - wslope * (X - w * .80); C = mix(C, c(lash), ss(-.03, .03, s) * ss(1.0, .9, s) * ss(tt * 1.25 * np.clip(1 - s, 0, 1) + e, tt * 1.25 * np.clip(1 - s, 0, 1) - e, np.abs(m)) * f)
+    if low: C = mix(C, c(lash), low * ss(.0018 + e, .0018 - e, np.abs(v - dn)) * ss(-.2, .3, X / w) * ss(1.0, .95, np.abs(X / w)) * f)
+    if dbl: C = mix(C, c(lash), .55 * ss(.0014 + e, .0014 - e, np.abs(v - up - tt - .010)) * ss(.9, .75, np.abs(X / w)) * f)
+    if brow: bz, bs, bt, bl, bc = brow; q = (x - x0) / bl; C = mix(C, c(bc), ss(e, -e, np.abs(z - bz - bs * (x - x0) + .9 * (x - x0) ** 2) - bt * (1 - .55 * ss(-.6, 1, q))) * ss(1.0, .94, np.abs(q)) * f)
+    if mouth: mz, mw, cv, mt = mouth; C = mix(C, c(mcol), ss(e, -e, np.abs(z - mz - cv * x * x) - mt) * ss(mw + e, mw - e, x) * f)
+    return mix(C, c(nose), .75 * ss(noser * 1.3, noser * .5, np.hypot(x, z - 1.450)) * f) if nose else C
+
+
+def hairpaint(P, N, C, noise, mix, dark, light, shine=None, zs=1.690, line=34):
+    """髪: 束に沿った細い影の線と、頭の丸みに沿うひし形のつや"""
+    c = lambda q: np.array(q) / 255; x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; a = np.arctan2(x, -(y - .006)); g = noise(np.c_[np.sin(a) * line * .5, np.cos(a) * line * .5, z * 2.2])
+    C = mix(C, c(dark), .42 * ss(.55, .60, g) + .45 * ss(.1, -.7, N[:, 2])); C = mix(C, c(light), .55 * ss(.40, .32, g) * ss(1.45, 1.65, z))
+    if shine: q = np.abs(((a * 7 / np.pi) * 2) % 1 - .5) * 2; h = .034 * (.60 + .40 * np.cos(a * 9)); C = mix(C, c(shine), .85 * ss(1.08, .92, np.abs(z - zs) / np.maximum(h * (1 - q), 1e-4)) * (q < .62) * ss(.72, .60, a))
+    return C
+
+
+def zig(t):
+    """0〜1をくり返すぎざぎざ"""
+    return np.abs(t % 1 - .5) * 2
