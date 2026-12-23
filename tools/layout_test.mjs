@@ -154,9 +154,9 @@ const PANELS = [
   /* ランキングは通信できないので、長い名前・大きい数字の記録を __rankingTestOpen(下で定義)が渡す */
   { id:'rankingScreen',     name:'ランキング',     open:[{call:['__rankingTestOpen','normal','damage']}], noScroll:['rankingScreen','rankingBody'] },
   { id:'rankingScreen',     name:'ランキング(段位)', open:[{call:['__rankingTestOpen','rank','rankPoint']}], noScroll:['rankingScreen','rankingBody'] },
-  { id:'myStatsScreen',     name:'マイ記録',       open:[{call:['openMyStatsScreen']}], noScroll:[] },
+  { id:'myStatsScreen',     name:'マイ記録',       open:[{call:['__myStatsTestOpen']}], noScroll:['myStatsScreen','myStatsBody','myStatsOverall'] },
   /* チーム戦タブは項目が違う(K/Dの代わりに平均キル・勝率の見出しが長い)ので別に見る */
-  { id:'myStatsScreen',     name:'マイ記録(チーム戦)', open:[{call:['openMyStatsScreen']},{sel:'.mystat-mode-tab',idx:2}], noScroll:[] },
+  { id:'myStatsScreen',     name:'マイ記録(チーム戦)', open:[{call:['__myStatsTestOpen']},{sel:'.mystat-mode-tab',idx:2}], noScroll:['myStatsScreen','myStatsBody','myStatsOverall'] },
   { id:'monsterListScreen', name:'モンスター一覧', open:[{call:['openMonsterListScreen']}], noScroll:[] },
   { id:'monsterListScreen', name:'モンスター詳細', open:[{call:['openMonsterListScreen']},{call:['openMonsterDetail','suezo']}], noScroll:[] },
   { id:'mastermonScreen', name:'マスモン選択', open:[{call:['openMastermonScreen']}], noScroll:[] },
@@ -681,6 +681,14 @@ for(const dev of DEVICES){
       document.getElementById('startScreen').classList.add('hidden');
       exploreStart();
       exploreOpenMap();
+    };
+    window.__myStatsTestOpen = ()=>{   // 桁の多い記録と長い名前で開く
+      const st = defaultLocalStats();
+      for(const m of ['solo','multi','team']) Object.assign(st[m], { totalMatches:1284, totalWins:311, totalKills:9876, totalDamage:4567890, bestKills:29, bestDamage:12400 });
+      Object.values(st.solo.byElement)[0].matches = 640;
+      saveLocalStats(st);
+      document.getElementById('playerNameInput').value = 'とても長い名前のひとです';
+      openMyStatsScreen(true);
     };
     window.__rankingTestOpen = async (cat, mode)=>{
       window.__aramonFetchRanking = async ()=> Object.keys(ELEMENTS).slice(0,20).flatMap((k,i)=> [0,1].map(j=>({

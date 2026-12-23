@@ -43,7 +43,7 @@ const SHOTS = [
   ['expeditionpick', click('openExpeditionBtn') + `;openExpeditionPick(0)`],
   ['missionseason', click('openMissionBtn') + `;missionShowTab('season')`],
   ['missionlife', click('openMissionBtn') + `;missionShowTab('lifetime')`],
-  ['mystats',  `openMyStatsScreen()`],
+  ['mystats',  `const st=defaultLocalStats();Object.assign(st.solo,{totalMatches:128,totalWins:31,totalKills:876,totalDamage:256780,bestKills:14,bestDamage:3240});st.solo.byElement.phoenix.matches=64;saveLocalStats(st);openMyStatsScreen()`],
   ['monlist',  `openMonsterListScreen()`],
   ['mmlist',   `openMastermonScreen()`],
   ['mmdetail', `openMastermonScreen();openMastermonDetail('suezo')`],
