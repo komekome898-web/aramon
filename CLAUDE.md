@@ -84,6 +84,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `fonts/` | `aramon_icons.woff2`(画面の絵文字を荒モンの絵で描く色つきフォント。`tools/icon_font.py`で作る。**絵文字の文字は書き換えない**) |
 | `images/` | `map_<キー>.jpg`/`mode_<モード>.jpg`(選択画面の絵。`_l`付きは画面いっぱいに敷く大きい版。**`tools/pick_art.mjs`で焼く**。マップを足したらそこの表へ1行)、 タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
 | `images/training/` | トレーニング10種の絵と育てる画面の背景。**手で直さない。** 形は`tools/training_items.js`、焼くのは`node tools/explore_bake.mjs --only training`(`TRAINING_MENU`へ足したら絵も焼く) |
+| `images/expedition/` | 遠征の行き先6つの景色。**手で直さない。** 形は`tools/expedition_scenes.js`、焼くのは`node tools/explore_bake.mjs --only expedition`(`EXPEDITIONS`へ行き先を足したら絵も焼く) |
 | `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く |
 | `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |

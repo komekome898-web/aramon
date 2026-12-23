@@ -220,3 +220,7 @@ export function trainingScene(env){
   const sun = new THREE.DirectionalLight(0xffcb86, 3.6); sun.position.set(-12, 7.5, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left:-16, right:16, top:14, bottom:-10, near:1, far:50 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .03;
   g.add(sun, new THREE.HemisphereLight(0x9fb8e0, 0x7a5a34, .85)); return g;
 }
+
+/* 遠征の景色(expedition_scenes.js)でも同じ部品を使う。使う前に begin(env, 種) で光の元と乱数をそろえる */
+export const begin = (env, s)=>{ ENV = env; seed = s; };
+export { rnd, jit, std, M, G, box, cyl, tor, lathe, slab, rock, smoothRock, tex };

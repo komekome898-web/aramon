@@ -31,6 +31,7 @@
 | 部屋・マップとモードの選択・設定 | 集まった仲間の姿が並び、選ぶ物は大きな絵で見せる | 右端の細い欄に名前の行、小さい札、設定が4つの小窓に分かれる | 第25弾(札の立体の絵=`ui.js`の`monShotImgTag`/`fillMonShots`(`mon3d.js`の`Stage.snap`で1体ずつ描いて覚える)、マップとモードの絵=`tools/pick_art.mjs`、設定は`#settingsOverlay`の1画面=`setSettingsTab`。訓練場の「視点」も同じ画面) |
 | トレーニング・着せ替え・あゆみ・詳細 | 育てている子がそこに立ち、鍛えると反応する | 小さいカードと文字だけのボタン、章ごとに「戻る」 | 第26弾(`.tr-view`。舞台=`renderDetailStage`、訓練場の背景と10種の絵=`tools/training_items.js`を`explore_bake.mjs --only training`で焼く。覚醒・転生・秘伝は1つの章) |
 | 遊び方ガイド・ヘルプ | 実際の画面の写真に番号を振って教える | 古い画面の写真、同じ話が「ヘルプ」と「遊び方」に2つ | 第27弾(`#howToPlayScreen`の9章1画面。`GUIDE_CHAPTERS`、写真=`guide/*.jpg`を`ui_shot --only g_`で撮る) |
+| 遠征 | 送り出した子が、その土地の景色の中を歩いている | 単色の空と地面に絵文字の草 | 第28弾(行き先6つの景色=`tools/expedition_scenes.js`→`images/expedition/`。進み具合で絵を送る=`expeditionArtPos`、本人は立体の立ち姿=`monShotImgTag`) |
 | ガチャ・ショップ・図鑑 | 商品と演出が主役 | 並びが表のまま | 第7弾 |
 
 ## 土台(ブラウザ)で届く所・届かない所

@@ -9879,7 +9879,6 @@ document.getElementById('loginBonusOkBtn').addEventListener('click', ()=>{
    ・受け取りは「受け取る」ボタン。**押した時点で先に枠を空けて保存する**ので二重に渡らない。
 ===================================================================== */
 let expeditionTick = null;
-let expeditionWalkTimer = null;
 let expeditionPickState = { slot:-1, destId:null, mmKey:null };
 const EXPEDITION_MOTE_COUNT = 6;    // 情景に舞う粒の数(位置と間はstyle.css側でずらしている)
 const EXPEDITION_WALK_LEFT = 12;    // 出発直後の立ち位置(情景の幅に対する%)
@@ -9896,10 +9895,9 @@ function startExpeditionTick(){
 }
 function stopExpeditionTick(){
   if(expeditionTick){ clearInterval(expeditionTick); expeditionTick = null; }
-  stopExpeditionWalkAnim();
 }
 /* 1秒ごとに「動いている中身」だけ書き換える(毎秒作り直すと画面がちらつき、
-   歩行コマと粒のアニメが毎秒最初に戻ってしまう)。
+   跳ねと粒のアニメが毎秒最初に戻ってしまう)。
    受け取り待ちへ変わった枠があるときだけ作り直す。画面が閉じていれば自分で止まる。 */
 function expeditionTickOnce(){
   const ov = document.getElementById('expeditionOverlay');
@@ -9913,9 +9911,6 @@ function expeditionTickOnce(){
     if(expeditionSlotState(slot, now)!=='running'){ flipped = true; return; }
     expeditionUpdateLive(cell, slot, mms[slot.mmKey] || null, now);
   });
-  /* 歩行コマは重いので実際に見せようとした時から読み込みが始まる(data.jsの_framesReady)。
-     **取りに行くのはここ(1秒に1回)だけ。** コマ送り側は掴んだ配列を使うだけにする。 */
-  ov.querySelectorAll('.exp-walker').forEach(img=>{ if(!img._expFrames) expeditionWalkFrames(img); });
   if(flipped){ renderExpedition(); updateExpeditionBadge(); }
 }
 /* この枠の「今」を書き換える。**要素の作り直しはしない**(既にある中身の値だけ差し替える) */
@@ -9930,6 +9925,8 @@ function expeditionUpdateLive(cell, slot, mm, now){
   if(pct) pct.textContent = Math.floor(p*100) + '%';
   const wrap = cell.querySelector('.exp-walker-wrap');
   if(wrap) wrap.style.left = expeditionWalkerLeft(p);
+  const art = cell.querySelector('.exp-art');
+  if(art) art.style.objectPosition = expeditionArtPos(p);
   const log = cell.querySelector('.exp-log');
   const line = expeditionLogLine(slot, now);
   if(log && log.textContent !== line){
@@ -9939,6 +9936,9 @@ function expeditionUpdateLive(cell, slot, mm, now){
   const pack = cell.querySelector('.exp-pack');
   if(pack) expeditionPaintPack(pack, p);
 }
+// 行き先の絵。横長の1枚を、進んだぶんだけ左から右へ送る
+function expeditionArtTag(dest, p){ return `<img class="exp-art" src="images/expedition/${dest.id}.webp" alt="" style="object-position:${expeditionArtPos(p)};background:${(expeditionScene(dest)||{}).sky||'#2b3040'}">`; }
+function expeditionArtPos(p){ return (4 + 92*Math.max(0, Math.min(1, p))).toFixed(2) + '% 100%'; }
 function expeditionWalkerLeft(p){
   return (EXPEDITION_WALK_LEFT + (EXPEDITION_WALK_RIGHT - EXPEDITION_WALK_LEFT)*Math.max(0, Math.min(1, p))).toFixed(1) + '%';
 }
@@ -9948,61 +9948,25 @@ function expeditionPaintPack(el, p){
   const n = kids.length;
   kids.forEach((k, i)=>{ k.classList.toggle('on', p >= (i+1)/(n+1)); });
 }
-/* 歩行コマ送り。**タイマーは1本だけ**にして、その中で出ている全員のコマを進める。
-   コマが未ロード/未対応のモンスターは静止画のまま(何もしない)。 */
-function stopExpeditionWalkAnim(){ if(expeditionWalkTimer){ clearInterval(expeditionWalkTimer); expeditionWalkTimer = null; } }
-function expeditionWalkFrames(img){
-  if(img._expFrames) return img._expFrames;
-  if(typeof monsterWalkFrameDataUrls!=='function') return null;
-  const frames = monsterWalkFrameDataUrls(img.dataset.el, img.dataset.skin || null, 'front');
-  if(frames && frames.length) img._expFrames = frames;
-  return frames;
-}
-function startExpeditionWalkAnim(){
-  stopExpeditionWalkAnim();
-  const dur = (typeof WALK_FRAME_DUR==='number' ? WALK_FRAME_DUR : 0.11) * 1000;
-  let f = 0;
-  expeditionWalkTimer = setInterval(()=>{
-    const imgs = document.querySelectorAll('#expeditionSlots .exp-walker');
-    if(!imgs.length){ stopExpeditionWalkAnim(); return; }
-    f++;
-    imgs.forEach(img=>{ const fr = img._expFrames; if(fr && fr.length) img.src = fr[f % fr.length]; });
-  }, dur);
-}
-function expeditionMmChipHtml(mmKey){
-  const mm = loadMastermons()[mmKey];
-  if(!mm) return '<span class="exp-mm-chip">（いなくなったマスモン）</span>';
-  return `<span class="exp-mm-chip">${equippedIconImgTag(mmKey, ELEMENTS[mmKey].label)}<b>${mm.name}</b> Lv.${mm.level}</span>`;
-}
 function expeditionStarsHtml(star){ return `<span class="exp-star">${'★'.repeat(star)}${'☆'.repeat(5-star)}</span>`; }
-// 情景の中を歩く本人。歩行コマが揃うまでは静止画(装備スキンがあればそのアイコン)
-function expeditionWalkerImgTag(mmKey){
-  const label = (ELEMENTS[mmKey] && ELEMENTS[mmKey].label) || '';
-  const skinId = (typeof getEquippedSkin==='function') ? (getEquippedSkin(mmKey) || '') : '';
-  const still = (skinId && typeof skinnedIconDataUrl==='function') ? skinnedIconDataUrl(skinId) : '';
-  if(still) return `<img class="exp-walker" src="${still}" data-el="${mmKey}" data-skin="${skinId}" alt="${label}">`;
-  return `<img class="exp-walker" src="${imgSrcFor(`monsters/${mmKey}`)}" data-el="${mmKey}" data-skin="" data-ext-idx="0" alt="${label}" onerror="handleMonsterImgError(this, 'monsters/${mmKey}')">`;
-}
-/* 遠征中の枠に出すミニ情景。**色も粒も実況も行き先の表(EXPEDITIONS.scene)から作る。**
+// マスモンの立ち絵(着せ替え済みの立体。焼けるまでは従来の絵)
+function expeditionMonImg(mmKey){ return ELEMENTS[mmKey] ? monShotImgTag(mmKey, getEquippedSkin(mmKey) || null) : ''; }
+/* 遠征中の枠に出す情景。**粒と実況は行き先の表(EXPEDITIONS.scene)、絵は images/expedition/<id>.webp。**
    ここで作るのは「形」だけで、動く値(残り時間・進み具合・実況)は
    expeditionUpdateLive() が毎秒書き換える。 */
 function expeditionSceneHtml(dest, slot, mm, now, arrived){
-  const sc = expeditionScene(dest) || {};
-  const mote = sc.mote || { ch:'･', color:'#ffffff', dir:'up' };
+  const mote = (expeditionScene(dest) || {}).mote || { ch:'･', color:'#ffffff', dir:'up' };
   const p = arrived ? 1 : expeditionProgress(slot, now);
-  const motes = `<i>${mote.ch}</i>`.repeat(EXPEDITION_MOTE_COUNT);
-  const far = `<span>${sc.far || dest.icon}</span>`.repeat(3);
   const name = mm ? `${mm.name}<b>Lv.${mm.level}</b>` : '（いなくなったマスモン）';
-  const caption = arrived ? '🎁 おみやげを持って帰ってきた！' : expeditionLogLine(slot, now);
-  return `<div class="exp-scene${arrived?' arrived':''}" style="--exp-sky:${sc.sky||'#2b3040'};--exp-sky2:${sc.sky2||'#59617a'};--exp-ground:${sc.ground||'#3a3f4d'}">
-    <div class="exp-scene-far">${far}</div>
-    <div class="exp-fx exp-fx-${mote.dir}" style="color:${mote.color}">${motes}</div>
-    <div class="exp-walker-wrap" style="left:${expeditionWalkerLeft(p)}">${expeditionWalkerImgTag(slot.mmKey)}</div>
+  return `<div class="exp-scene${arrived?' arrived':''}">
+    ${expeditionArtTag(dest, p)}
+    <div class="exp-fx exp-fx-${mote.dir}" style="color:${mote.color}">${`<i>${mote.ch}</i>`.repeat(EXPEDITION_MOTE_COUNT)}</div>
+    <div class="exp-walker-wrap" style="left:${arrived ? '50%' : expeditionWalkerLeft(p)}">${expeditionMonImg(slot.mmKey)}</div>
     <div class="exp-scene-top">
+      <div class="exp-slot-dest">${dest.name}<i>${name}</i></div>
       ${arrived ? '' : `<div class="exp-time">${expeditionTimeLabel(expeditionSecondsLeft(slot, now))}</div>`}
-      <div class="exp-scene-name">${name}</div>
     </div>
-    <div class="exp-log flash">${caption}</div>
+    <div class="exp-log flash">${arrived ? 'おみやげを持って帰ってきた！' : expeditionLogLine(slot, now)}</div>
   </div>`;
 }
 // 背中の袋。**持ち帰る物そのもの**を並べ、進んだぶんだけ手前から灯る(中身は expeditionPackIcons が正)
@@ -10012,7 +9976,7 @@ function expeditionPackHtml(dest, mm, p){
   const rest = icons.length - shown.length;
   const html = shown.map((x, i)=>
     `<span class="exp-pack-i${p >= (i+1)/(shown.length+1) ? ' on' : ''}${x.unknown?' unknown':''}">${x.html}</span>`).join('');
-  return `<span class="exp-pack">🎒${html}${rest>0?`<span class="exp-pack-rest">+${rest}</span>`:''}</span>`;
+  return `<span class="exp-pack"><em>持ち帰る</em>${html}${rest>0?`<span class="exp-pack-rest">+${rest}</span>`:''}</span>`;
 }
 function renderExpedition(){
   const wrap = document.getElementById('expeditionSlots');
@@ -10035,29 +9999,28 @@ function renderExpedition(){
     const slot = st.slots[i];
     const state = expeditionSlotState(slot, now);
     if(state==='empty'){
-      cells.push(`<div class="exp-slot empty"><button class="exp-go-btn" data-slot="${i}">＋<br>送り出す</button></div>`);
+      cells.push(`<div class="exp-slot empty">${expeditionArtTag(EXPEDITIONS[(i*2 + 1) % EXPEDITIONS.length], .3)}<button class="exp-go-btn" data-slot="${i}"><b>＋</b>送り出す</button></div>`);
       continue;
     }
     const dest = expeditionDest(slot.dest);
     const mm = mms[slot.mmKey] || null;
-    const head = `<div class="exp-slot-dest"><span class="exp-dest-ico">${dest.icon}</span>${dest.name}</div>`;
     if(state==='running'){
       const p = expeditionProgress(slot, now);
-      cells.push(`<div class="exp-slot running" data-i="${i}">${head}
+      cells.push(`<div class="exp-slot running" data-i="${i}">
         ${expeditionSceneHtml(dest, slot, mm, now, false)}
-        <div class="exp-route-bar"><div class="exp-route-fill" style="width:${(p*100).toFixed(2)}%"></div></div>
+        <div class="exp-foot"><div class="exp-route-bar"><div class="exp-route-fill" style="width:${(p*100).toFixed(2)}%"></div></div>
         <div class="exp-under">${expeditionPackHtml(dest, mm, p)}<span class="exp-pct">${Math.floor(p*100)}%</span></div>
-        <button class="exp-recall-btn" data-slot="${i}" ${recall>0?'':'disabled'}>📯 すぐ帰す（×${recall}）</button>
+        <button class="exp-recall-btn" data-slot="${i}" ${recall>0?'':'disabled'}>📯 すぐ帰す（×${recall}）</button></div>
       </div>`);
     } else {
-      cells.push(`<div class="exp-slot ready" data-i="${i}">${head}
+      cells.push(`<div class="exp-slot ready" data-i="${i}">
         ${expeditionSceneHtml(dest, slot, mm, now, true)}
-        <button class="exp-claim-btn" data-slot="${i}">受け取る</button>
+        <div class="exp-foot">${expeditionPackHtml(dest, mm, 1)}<button class="exp-claim-btn" data-slot="${i}">受け取る</button></div>
       </div>`);
     }
   }
   wrap.innerHTML = cells.join('');
-  startExpeditionWalkAnim();   // 情景を作り直したので歩行コマ送りも掛け直す
+  fillMonShots(0);
   wrap.querySelectorAll('.exp-go-btn').forEach(b=>b.addEventListener('click', ()=>openExpeditionPick(+b.dataset.slot)));
   wrap.querySelectorAll('.exp-recall-btn').forEach(b=>b.addEventListener('click', ()=>expeditionUseRecall(+b.dataset.slot)));
   wrap.querySelectorAll('.exp-claim-btn').forEach(b=>b.addEventListener('click', ()=>expeditionClaim(+b.dataset.slot)));
@@ -10077,11 +10040,10 @@ function renderExpeditionPick(){
   const destEl = document.getElementById('expeditionDestList');
   destEl.innerHTML = EXPEDITIONS.map(d=>{
     const st = MASTERMON_STATS.find(s=>s.key===d.stat);
-    const sc = expeditionScene(d) || {};
-    return `<button class="exp-dest ${p.destId===d.id?'active':''}" data-dest="${d.id}" style="--exp-sky:${sc.sky};--exp-sky2:${sc.sky2};--exp-ground:${sc.ground}">
-      <div class="exp-dest-head"><span class="exp-dest-ico">${d.icon}</span><b>${d.name}</b></div>
-      <div class="exp-dest-desc">${d.desc}</div>
-      <div class="exp-dest-stat">相性: ${st?st.label:d.stat}<span class="exp-dest-h">${d.hours}時間</span></div>
+    return `<button class="exp-dest ${p.destId===d.id?'active':''}" data-dest="${d.id}">
+      ${expeditionArtTag(d, .5)}
+      <span class="exp-dest-h">${d.hours}時間</span>
+      <span class="exp-dest-txt"><b>${d.name}</b><i>${d.desc}</i><em>${st?st.label:d.stat}が高いほど多い</em></span>
     </button>`;
   }).join('');
   destEl.querySelectorAll('.exp-dest').forEach(b=>b.addEventListener('click', ()=>{
@@ -10101,9 +10063,9 @@ function renderExpeditionPick(){
       const away = busy.has(k);
       const stars = dest ? expeditionStarsHtml(expeditionAffinity(dest, mm).star) : '';
       return `<button class="exp-mm ${p.mmKey===k?'active':''} ${away?'away':''}" data-key="${k}" ${away?'disabled':''}>
-        ${equippedIconImgTag(k, ELEMENTS[k].label)}
-        <span class="exp-mm-name">${mm.name}</span><span class="exp-mm-lv">Lv.${mm.level}</span>
-        ${away ? '<span class="exp-mm-away">🧭遠征中</span>' : stars}
+        <span class="exp-mm-pic">${expeditionMonImg(k)}</span>
+        <span class="exp-mm-name">${mm.name}<i>Lv.${mm.level}</i></span>
+        ${away ? '<span class="exp-mm-away">遠征中</span>' : stars}
       </button>`;
     }).join('');
     mmEl.querySelectorAll('.exp-mm').forEach(b=>b.addEventListener('click', ()=>{
@@ -10112,11 +10074,12 @@ function renderExpeditionPick(){
       renderExpeditionPick();
     }));
   }
+  fillMonShots(0);
   const prevEl = document.getElementById('expeditionPreview');
   const mm = p.mmKey ? data[p.mmKey] : null;
   if(dest && mm){
     const v = expeditionRewardPreview(dest, mm);
-    const items = v.items.map(x=>playerItemTextLabel(x.key, x.n));
+    const items = v.items.map(x=>`${playerItemIconHtml(x.key)} ${PLAYER_ITEMS[x.key].name} ×${x.n}`);
     if(v.randomSeeds) items.push(`ステータスの実×${v.randomSeeds}（ランダム）`);
     if(v.dia) items.push(`💎${v.dia}`);
     prevEl.innerHTML = `
@@ -10124,7 +10087,7 @@ function renderExpeditionPick(){
       <div class="exp-prev-row"><span>持ち帰る</span><b>${items.join(' / ')||'—'}</b></div>
       <div class="exp-prev-row"><span>EXP</span><b>${v.exp}</b></div>
       <div class="exp-prev-row"><span>当たり枠</span><b>${Math.round(v.rareChance*100)}%</b> ${rewardText(v.rare)}</div>
-      <div class="exp-prev-note">${dest.hours}時間かかります。そのあいだ ${mm.name} はバトル・トレーニング・アイテムに使えません。</div>`;
+      <div class="exp-prev-note">${dest.hours}時間のあいだ、バトルや育成に使えません</div>`;
   } else {
     prevEl.innerHTML = '<div class="exp-prev-empty">行き先とマスモンを選ぶと、持ち帰るものが出ます</div>';
   }
@@ -10208,18 +10171,21 @@ function expeditionClaim(i){
   renderSelectorCards();
 }
 function showExpeditionResult(dest, mm, res, expText){
-  const items = res.reward.items.map(x=>playerItemTextLabel(x.key, x.n));
+  const items = res.reward.items.map(x=>`${playerItemIconHtml(x.key)} ${PLAYER_ITEMS[x.key].name} ×${x.n}`);
   if(res.reward.dia) items.push(`💎${res.reward.dia}`);
   document.getElementById('expeditionResultBody').innerHTML = `
-    <div class="exp-res-head">${dest.icon} ${dest.name} から帰ってきた！</div>
-    ${mm ? `<div class="exp-res-mm">${expeditionMmChipHtml(mm.element)}</div>` : ''}
-    <div class="exp-res-star">${expeditionStarsHtml(res.star)}</div>
-    <div class="exp-res-row">🎁 ${items.join(' / ') || 'なし'}</div>
-    ${expText ? `<div class="exp-res-row">✨ ${expText}</div>` : ''}
-    ${res.rare ? `<div class="exp-res-rare">🌟 当たり！ ${rewardText(res.rare)}</div>` : ''}`;
+    ${expeditionArtTag(dest, .5)}
+    <div class="exp-res-mon">${mm ? expeditionMonImg(mm.element) : ''}</div>
+    <div class="exp-res-panel">
+      <div class="exp-res-head">${dest.name} から帰ってきた！</div>
+      <div class="exp-res-star">${expeditionStarsHtml(res.star)}</div>
+      ${items.map(t=> `<div class="exp-res-row is-item">${t}</div>`).join('')}
+      ${expText ? `<div class="exp-res-row">${expText}</div>` : ''}
+      ${res.rare ? `<div class="exp-res-rare">当たり！ ${rewardText(res.rare)}</div>` : ''}
+    </div>`;
+  fillMonShots(0);
   document.getElementById('expeditionMain').classList.add('hidden');
   document.getElementById('expeditionResult').classList.remove('hidden');
-  stopExpeditionWalkAnim();   // 枠一覧が隠れている間は見えない情景のコマ送りを止める(OKで作り直される)
 }
 document.getElementById('openExpeditionBtn').addEventListener('click', ()=>{
   renderExpedition();
