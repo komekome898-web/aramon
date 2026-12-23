@@ -24,7 +24,7 @@ import { applySurfaceDetail, paintGeo, cavityShade, patchTint, chipBox,
          leafGeo, doubleSided, tintTop, mixColor } from './real3d_props.js';
 import { buildFarTerrain, syncFarTerrain } from './real3d_terrain.js';
 import { zoneMaterial, exploreTintWater } from './real3d_water.js';
-import { ensureCumulusTex } from './real3d_sky.js';
+import { cloudTexture } from './real3d_pano.js';
 
 const FAR_HAZE = [0, 0];            // (互換のため残す。霞はシーンの霧)
 /* 帰還ビーコン。**縦の光の柱にしない**(色つきの縦の光=落ちている品の目印、という読み方を
@@ -2183,7 +2183,7 @@ export function updateExplore(t, cp, ctx){
       baseSky = { low:u.uLowSky.value.clone(), glow:u.uSunCol.value.clone(),
                   mid:u.uCloudMid.value.clone(), dark:u.uCloudDark.value.clone(), lit:u.uCloudLit.value.clone(),
                   thr:u.uThr.value, cover:u.uCover.value, cir:u.uCirrusAmt.value, lowAmt:u.uLowAmt.value };
-      u.uCloud2.value = ensureCumulusTex();
+      u.uCloud2.value = cloudTexture();
     }
     u.uCloudMode.value = 1;
     u.uHorizon.value.copy(_hz);

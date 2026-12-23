@@ -24,7 +24,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { R3, DEFAULT_THEME, SUN_DIR, heightAt } from './real3d_common.js';
 import { buildSky, applySkyTheme, buildDistantRidge, buildEnvironment, animateSky } from './real3d_sky.js';
-import { buildPano, applyPanoTheme, animatePano } from './real3d_pano.js';
+import { buildPano, applyPanoTheme, animatePano, bakeExploreClouds } from './real3d_pano.js';
 import { buildTerrain, updateTerrain, applyTerrainTheme, terrainStats, resetPatch } from './real3d_terrain.js';
 import { buildZoneMesh, zoneMaterial, buildSeaMesh, buildRiverMesh, splitRivers,
          animateWater, lavaMats, resetDynamicLists, ZONE_LIFT } from './real3d_water.js';
@@ -265,6 +265,7 @@ function applyTheme(){
   }
   // 遠景の山は色を頂点に焼き込んでいるので作り直す(三角形数は少ないので毎試合1回で十分)
   if(!usePano){
+    bakeExploreClouds(renderer);
     if(ridge){ scene.remove(ridge); ridge.geometry.dispose(); }
     ridge = buildDistantRidge();
     ridge.renderOrder = -1;
