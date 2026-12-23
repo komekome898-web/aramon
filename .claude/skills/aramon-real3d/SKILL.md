@@ -58,6 +58,7 @@ description: 荒野モン動のリアルマップ(real3d.js / Three.js)。WebGL�
 
 - **通常6マップそれぞれにリアル版がある**(`wild_real`等)。中身(岩・山・水・溶岩・アイテム)は通常版と同じで、違うのは地面が立体になることだけ。**`MAPS`の各マップから`data.js`末尾の`Object.keys(MAPS).forEach`が自動生成する。**
 - 選択は「通常マップのキー(`game.selectedMap`)+ リアル切替(`game.realMapMode`)」。実キーは`mapKeyForMode()`が組み立て、ランダムは同じ側からだけ抽選(`resolveMapKey()`)。**マップのキーをそのまま保存しない。**
+- **通常マップも同じWebGL層で描く(2026-12-24)。** `MAPS[key]`に`real3dTheme`と`real3dTerrain:'flat'`(高さ0)を足すだけで、`real3d`の印は付けない=視線の上下・弾道・報酬・ランキングは従来のまま。`setActive(true, lite)`の`lite`(`R3.lite`)が軽い描き方: 影の計算なし・草は半分・地面は`buildLiteMaterial()`(映り込みと凹凸を省く)。ヘッドレスの実測でリアルマップの4〜5割の重さ。画質を下げきっても重い端末は`flat3dOff`で従来の平らな絵へ戻る(その起動の間だけ)。**「WebGLで描いているか」は`real3dActive`、「リアルマップの遊び方か」は`isReal3dMap()`。混ぜない。**
 - **リアルマップは報酬2倍**(`REAL_MAP_REWARD_MULT`。`showResult`のゴールド/ダイヤに掛ける)。
 - 地形の形は`REAL3D_TERRAIN_SETS`(`real3dTerrain`)、見た目は`REAL3D_THEMES`(`real3dTheme`)。**色を足すときはreal3d.jsの`DEFAULT_THEME`にも足す。**
 - テーマの反映は`applyReal3DLayer()`が`window.__aramonRealTheme`に入れ、real3d.jsの`setActive()`→`applyTheme()`が空・霞・頂点色・テクスチャ・遠景の山を差し替える(地形メッシュは使い回す)。

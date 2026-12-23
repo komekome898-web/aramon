@@ -31,7 +31,7 @@ export const DEFAULT_THEME = {
 
 /* 現在のテーマを入れておく共有の箱。各モジュールは R3.theme を「毎回読む」ことで
    マップ切り替えに追従する(import した値を変数へ写し取らないこと)。 */
-export const R3 = { theme: DEFAULT_THEME };
+export const R3 = { theme: DEFAULT_THEME, lite: false };   // lite=通常マップの軽い描き方
 
 export function heightAt(x, y){
   return (typeof window.real3dHeightAt === 'function') ? window.real3dHeightAt(x, y) : 0;

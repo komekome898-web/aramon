@@ -2655,7 +2655,7 @@ const _vv = new THREE.Vector3(), _vs = new THREE.Vector3(), _vc = new THREE.Colo
    扇の面積を円(view)と同じにしてあるので、並べる数とマス目の細かさ(=密度)は変わらず、遠くまで届く。 */
 function placeLayer(layer, cx, cy, seedOff, rotate, sinkRatio, cone){
   const conf = layer.conf, vars = layer.vars;
-  const view = conf.view, target = conf.n;
+  const view = conf.view, target = R3.lite ? conf.n*0.5 : conf.n;
   for(const m of vars) m.count = 0;
   if(layer.shadow) layer.shadow.count = 0;
   if(target <= 0) return;

@@ -4743,7 +4743,9 @@ function applyReal3DLayer(){
   // マップごとの見た目(空・霞・地面の色・遠景の山)をWebGL側へ渡してから有効化する
   window.__aramonRealTheme = (currentMap && currentMap.real3dTheme && REAL3D_THEMES[currentMap.real3dTheme])
     ? REAL3D_THEMES[currentMap.real3dTheme] : null;
-  window.__aramonReal3D.setActive(!!(currentMap && currentMap.real3d));
+  // 通常マップは軽い描き方(影の計算なし・草は半分)。それでも重い端末は render.js の updateRenderScale() が従来の絵へ戻す
+  const real = !!(currentMap && currentMap.real3d), lite = !real && !!window.__aramonRealTheme && !flat3dOff;
+  window.__aramonReal3D.setActive(real || lite, lite);
 }
 /* 技エフェクトのWebGL層(fx_gl.js)。**マップによらず全部の試合で有効にする**
    (real3d.jsと違い、リアルマップ限定ではない)。初期化に失敗した端末では

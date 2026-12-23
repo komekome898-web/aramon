@@ -681,6 +681,25 @@ const EX_STYLES = ['meadow', 'snow', 'volcanic', 'jungle'];   // aExW の x,y,z,
    EX_ROCK_REF / FAR_ROCK_REF は縞・粒を掛けたときの岩の平均の明るさの比(近景 exRockT / 遠景 fBand) */
 const EX_ROCK_FLOOR = 0.70, EX_ROCK_REF = 0.50, FAR_ROCK_REF = 0.68;
 let exMaps = null, exMat = null, stdMat = null;
+/* 通常マップの軽い地面。描く重さの4分の3が地面の画素だったので、映り込み・粗さ・凹凸を省き、
+   「太陽の明るさ + 空の色の明るさ」だけにする(模様と色は同じテクスチャと頂点色) */
+let liteMat = null;
+const liteAmb = { value:new THREE.Color() };
+const LITE_AMB = 0.50, LITE_SHEEN = 0.075;   // 空からの光の強さ。リアルマップの地面と明るさが揃う値。SHEEN=空の照り返しで色が少し白む分
+function buildLiteMaterial(){
+  const mat = new THREE.MeshLambertMaterial({ vertexColors:true, map:groundMaps.map });
+  attachMacro(mat);
+  const macro = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh)=>{
+    macro(sh);
+    sh.uniforms.uLiteAmb = liteAmb;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLiteAmb;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += uLiteAmb*(diffuseColor.rgb + ' + LITE_SHEEN.toFixed(3) + ');');
+  };
+  mat.customProgramCacheKey = ()=> 'aramonGroundLite';
+  return mat;
+}
 let terrainExW = null, scratchExW = null;
 
 function dataTex(data, S){
@@ -1272,12 +1291,20 @@ export function applyTerrainTheme(){
     resetPatch();
     return;
   }
-  if(terrain && stdMat && terrain.material !== stdMat) terrain.material = stdMat;
   if(terrain){
     groundMaps = groundMapsFor(theme.tex);
     macroUniforms.uMacroMap.value = groundMaps.macroMap;
     macroUniforms.uMidRef.value = groundMaps.midRef;
-    const mt = terrain.material;
+    if(R3.lite){
+      if(!liteMat) liteMat = buildLiteMaterial();
+      liteMat.map = groundMaps.map;
+      liteAmb.value.setHex(theme.skyBot).lerp(new THREE.Color(theme.haze), 0.5).multiplyScalar(LITE_AMB);
+      terrain.material = liteMat;
+      resetPatch();
+      return;
+    }
+    terrain.material = stdMat;
+    const mt = stdMat;
     mt.map = groundMaps.map;
     mt.normalMap = groundMaps.normalMap;
     mt.roughnessMap = groundMaps.roughnessMap;
