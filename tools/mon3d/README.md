@@ -12,7 +12,9 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 手で回して見るには `tools/mon3d/viewer.html` をブラウザで開く(公開サイトでもそのまま開ける)。
 
 ## 元絵からの再現度を点数で見る
-`python3 tools/mon3d/score.py fire --sheet out.png` で、正面・背面・歩きを元絵と重ねて100点満点で出す(中身はファイルの先頭)。直す前後で比べる。素体を作り直すときは、それを土台にするSSRスキンのために古い設計図を `species/v1/<id>_v1.py` に残す。
+`python3 tools/mon3d/score.py fire --sheet out.png` で、正面・背面・歩きを元絵と重ねて100点満点で出す(中身はファイルの先頭)。直す前後で比べる。素体を作り直すときは、それを土台にするSSRスキンのために古い設計図を `species/v1/<id>_v1.py` に残す。どの設計図からも読まれなくなったら消す。
+
+**元絵に合わせて素の構えを変えたら(腕組み・武器を肩に担ぐ・手を腰に当てる)、必ず技のコマも見る。** 角度の表は素の構えからの差なので、共通の動きのままだと武器が前へ振られない。`mon3d_motion.js` にその体用の型を足す(例 `ninja` `greatsword` `scythe` `bigclaw` `paw`)。最後に `tools/gear_shot.mjs` で探検の装備も着せて見る。
 
 ## 1体増やす手順
 1. 体つきが近い `species/*.py` を写して `species/<属性>.py` を作る。中身は 色 / 骨 / 形 / 模様 の4つ。
