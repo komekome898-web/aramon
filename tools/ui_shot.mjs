@@ -41,6 +41,10 @@ const SHOTS = [
   ['forge',    `openExploreForge()`],
   ['lobbymon', `game.selectedElement='suezo';refreshLobby()`],
   ['battle',   `game.selectedElement='suezo';startGame()`, 9000],
+  // 結果の画面(勝ち・負け)。数字は見本を入れる。演出が出そろうまで待つ
+  ['resultwin',  `game.selectedElement='suezo';startGame()`, 2500, `player.kills=5;player.damageDealt=1240;player.placement=1;showResultNow(true,1)`],
+  ['resultlose', `game.selectedElement='suezo';startGame()`, 2500, `player.kills=2;player.damageDealt=430;player.placement=9;showResultNow(false,9)`],
+  ['resultpage2',`game.selectedElement='suezo';startGame()`, 2500, `player.kills=5;player.damageDealt=1240;player.placement=1;showResultNow(true,1);resultGoPage(1)`],
   ['battlereal', `setRealMapMode(true);game.selectedElement='suezo';startGame()`, 14000],
 ].filter(s => !ONLY || ONLY.split(',').some(k => s[0].includes(k)));
 
@@ -59,7 +63,7 @@ const browser = await chromium.launch({ args:['--use-angle=swiftshader','--enabl
 fs.mkdirSync(OUT, { recursive:true });
 const [w, h] = PORT ? [390, 844] : [844, 390];
 
-for(const [name, js, wait] of SHOTS){
+for(const [name, js, wait, after] of SHOTS){
   const page = await browser.newPage({ viewport:{width:w,height:h}, screen:{width:w,height:h}, deviceScaleFactor:SCALE, isMobile:true, hasTouch:true });
   page.on('pageerror', e => console.log(`[${name}] JSエラー`, String(e).slice(0, 300)));
   await page.addInitScript(()=>{
@@ -80,6 +84,11 @@ for(const [name, js, wait] of SHOTS){
   }
   await page.waitForTimeout(wait || 1300);
   if(wait) await page.evaluate(()=>{ window.__hold = true; });
+  if(after){   // 試合のあとの画面: ループを止めてから開き、演出が出そろうまで待つ
+    await page.evaluate(after).catch(e => console.log(`[${name}]`, String(e).slice(0, 200)));
+    await page.evaluate(()=>{ window.__hold = false; });
+    await page.waitForTimeout(4500);
+  }
   const file = path.join(OUT, `${name}${PORT ? '_port' : ''}.png`);
   let buf = await page.screenshot({ timeout:120000 });
   if(PORT){   // 90度戻して、手に持ったときの向きで保存する
