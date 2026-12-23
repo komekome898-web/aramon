@@ -19,7 +19,8 @@ import { MonsterRig } from './mon3d_motion.js';
 import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
 
-/* モデルのあるモンスター(属性)。models/<属性>.glb を作ったらここへ足す。scale は見た目の大きさの微調整 */
+/* モデルのあるモンスター(属性)と、専用モデルのあるSSRスキン(スキンid)。models/<名前>.glb を作ったらここへ足す。
+   scale は見た目の大きさの微調整。ここに無いSSRスキンは従来の絵で出る */
 export const MODELS = {
   fire: { scale: 1.06 },
   rock: { scale: 1 },
@@ -42,6 +43,13 @@ export const MODELS = {
   phoenix: { scale: 1.05 },
   spark: { scale: 1.1 },
   hum: { scale: 1.15 },   // 耳のぶん体が小さく見えるので大きめ
+  // ---- SSRスキン ----
+  kintsugi_ssr: { scale: 1 },
+  phoenix_ssr: { scale: 1.05 },
+  glacies_ssr: { scale: 1.06 },
+  zeus_ssr: { scale: 1.08 },
+  mocchi_ssr: { scale: 1 },
+  iblees_ssr: { scale: 1 },
 };
 const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
@@ -101,17 +109,18 @@ function modelFor(element){
   }
   return m.state === 'ready' ? m : null;
 }
-/* 着せ替え: 色スキンは絵と同じ塗り替え(recolorToCanvas)をテクスチャに掛ける。SSRは専用モデルができるまで従来の絵 */
-function lookOf(e, model){
-  const skin = typeof window._entityDisplaySkinId === 'function' ? window._entityDisplaySkinId(e) : (e.skinId || null);
-  if(!skin) return { key:'', map:model.mat.map };
-  const at = skin.indexOf(':');
-  if(at < 0) return null;
+/* どのモデルで出すか。SSRスキン(idに「:」が無い)は専用モデル、無ければ null = 従来の絵 */
+const skinOf = (e)=> (typeof window._entityDisplaySkinId === 'function' ? window._entityDisplaySkinId(e) : e.skinId) || null;
+const modelKey = (element, skin)=> skin && skin.indexOf(':') < 0 ? (MODELS[skin] ? skin : null) : (MODELS[element] ? element : null);
+/* 着せ替え: 色スキンは絵と同じ塗り替え(recolorToCanvas)をテクスチャに掛ける */
+function lookOf(element, skin, model){
+  const at = skin ? skin.indexOf(':') : -1;
+  if(at < 0) return { key:'', map:model.mat.map };
   const key = skin.slice(at + 1);
   if(!model.tex[key]){
     if(typeof window.recolorToCanvas !== 'function') return null;
     try{
-      const t = new THREE.CanvasTexture(window.recolorToCanvas(model.mat.map.image, e.element, key, 512));
+      const t = new THREE.CanvasTexture(window.recolorToCanvas(model.mat.map.image, element, key, 512));
       t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       model.tex[key] = t;
     }catch(err){ return null; }
@@ -126,6 +135,15 @@ export function makeInstance(model, seed){
 }
 /* 色の画像を着せる。glow(設計図の EXTRA)のあるモンスターは、同じ画像で自分から光る */
 function wear(it, map){ it.mat.map = map; if(it.glow && it.mat.emissiveMap !== map){ it.mat.emissiveMap = map; it.mat.needsUpdate = true; } }
+/* 種類が多い試合で画像のメモリが積み上がらないよう、しばらく出ていないモデルの画像を下ろす(次に出るとき自動で載せ直される) */
+const TEX_KEEP = 14;
+function trimTextures(now){
+  const on = new Set(); for(const it of live.values()) on.add(it.mk);
+  const up = [];
+  for(const k in models){ const m = models[k]; if(m.state !== 'ready') continue; if(on.has(k)){ m.used = now; m.up = true; } else if(m.up) up.push(m); }
+  up.sort((a, b)=> a.used - b.used);
+  for(let n = on.size + up.length - TEX_KEEP; n > 0 && up.length; n--){ const m = up.shift(); m.up = false; for(const t of [m.mat.map, m.mat.normalMap, m.mat.roughnessMap, m.mat.aoMap, m.mat.emissiveMap, ...Object.values(m.tex)]) if(t) t.dispose(); }
+}
 function dispose(it){ it.root.removeFromParent(); it.mat.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
@@ -180,12 +198,12 @@ function frame(list, view){
   // 描く相手と大きさを決める(近い順。裏キャンバスに入るだけ)
   const jobs = [];
   for(const { e, scale } of list){
-    const m = modelFor(e.element); if(!m) continue;
-    const look = lookOf(e, m); if(!look) continue;
-    const unit = 2*e.radius*view.bodyRatio*view.drawScale(e)*(MODELS[e.element].scale || 1)/2;   // モデルの1が画面のどれだけか(体高は約2)
+    const skin = skinOf(e), mk = modelKey(e.element, skin), m = mk && modelFor(mk); if(!m) continue;
+    const look = lookOf(e.element, skin, m); if(!look) continue;
+    const unit = 2*e.radius*view.bodyRatio*view.drawScale(e)*(MODELS[mk].scale || 1)/2;   // モデルの1が画面のどれだけか(体高は約2)
     const px = unit*2*scale*view.dpr;
     if(px < MIN_PX) continue;
-    jobs.push({ e, m, look, unit, px, scale });
+    jobs.push({ e, mk, m, look, unit, px, scale });
   }
   const fxList = [];
   for(const o of view.projectiles) if(!o.sniper){ const k = volKindFor(o); if(k) fxList.push({ o, k }); }
@@ -219,8 +237,8 @@ function frame(list, view){
   for(const J of jobs){
     const { e } = J;
     let it = live.get(e);
-    if(it && it.element !== e.element){ dispose(it); live.delete(e); it = null; }
-    if(!it){ it = makeInstance(J.m, e.id || 0); it.element = e.element; scene.add(it.root); live.set(e, it); }
+    if(it && it.mk !== J.mk){ dispose(it); live.delete(e); it = null; }
+    if(!it){ it = makeInstance(J.m, e.id || 0); it.mk = J.mk; scene.add(it.root); live.set(e, it); }
     it.seen = now;
     step(it, e, dt, J.unit, shots.get(e.id), view.time);
     // 翼と尻尾まで入る球を写した範囲。カメラに近すぎてはみ出すときは画面の中だけ
@@ -248,7 +266,7 @@ function frame(list, view){
     }
   }
   if(used) sheetCtx.drawImage(renderer.domElement, 0, 0, ATLAS_W, used, 0, 0, ATLAS_W, used);
-  if(now - lastSweep > 1500){ lastSweep = now; for(const [e, it] of live) if(now - it.seen > FADE_FORGET_MS){ dispose(it); live.delete(e); } }
+  if(now - lastSweep > 1500){ lastSweep = now; for(const [e, it] of live) if(now - it.seen > FADE_FORGET_MS){ dispose(it); live.delete(e); } trimTextures(now); }
 }
 const clampDt = (d)=> d > 0 ? Math.min(d, .1) : 0;
 
@@ -270,10 +288,10 @@ class Stage {
   /* element を出す。モデルが無ければ false(呼び出し側は絵のまま) */
   show(element, skinId){
     this.want = { element, skinId };
-    const m = modelFor(element);
-    if(!m) return !!MODELS[element] && models[element].state === 'loading' ? 'loading' : false;
-    const look = lookOf({ element, skinId }, m); if(!look) return false;
-    if(this.element !== element){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.element = element; }
+    const mk = modelKey(element, skinOf({ element, skinId })), m = mk && modelFor(mk);
+    if(!m) return mk && models[mk].state === 'loading' ? 'loading' : false;
+    const look = lookOf(element, skinOf({ element, skinId }), m); if(!look) return false;
+    if(this.mk !== mk){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
     wear(this.it, look.map); this.it.mat.emissive.setScalar(this.it.glow);
     if(!this.on){ this.on = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
     return true;

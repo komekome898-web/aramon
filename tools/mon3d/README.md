@@ -48,3 +48,7 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 
 体・手・顔(瞳を描く `face`)・髪(`hair`)の共通部品。同じ体つきのモンスターとスキンは、これに服と持ち物を足すだけで作れる。例は `species/fox.py`。
 顔に寄って見るとき: `node tools/mon3d/check.mjs fox --close --y 1.5 --d 2.9 --deg -15,25`
+
+## SSRスキン
+
+専用モデルは `species/<スキンid>.py`(例 `kintsugi_ssr.py`)→ `models/<スキンid>.glb`。`mon3d.js` の `MODELS` にスキンidで1行足すと、そのスキンを着たときだけ使われる(無いスキンは従来の絵)。骨と動きは元のモンスターの設計図から `import` して使い回す。試合での確認は `node tools/mon3d/check.mjs --match 40 --only kintsugi_ssr,zeus_ssr`。
