@@ -2716,6 +2716,7 @@ function placeLayer(layer, cx, cy, seedOff, rotate, sinkRatio, cone){
       if(blocked) continue;
       const edge = seaEdgeOf(wy);
       if(edge != null && wx < edge + 90) continue;
+      if(layer.ex && inExploreScar(wx, wy)) continue;
       const vi = Math.floor(h1*vars.length*3.7) % vars.length;
       const mesh = vars[vi];
       const idx = mesh.count;
@@ -2771,6 +2772,25 @@ function placeLayer(layer, cx, cy, seedOff, rotate, sinkRatio, cone){
    面積を円と同じにするので数は増えない。扇の長さは霞の先(VEG_CONE_FAR)で頭打ち。 */
 const VEG_CONE_FAR = 3500;
 let vegMode = 'disk', vegYaw = 0, vegPitch = 0, vegConeFar = 0;
+/* 探検のボスの技の跡(穴・焦げ・えぐれ)の上は草を刈る。跡が増えた・消えたときだけ生やし直す */
+let vegScars = [], vegScarSig = 0;
+function syncExploreScars(){
+  const all = (R3.theme && R3.theme.explore && typeof exploreState !== 'undefined' && exploreState.scars) || [];
+  let sig = 0;
+  for(const s of all) if(s.kind !== 'print' && s.kind !== 'claw') sig += s.t0*7 + s.x + s.y;
+  if(sig === vegScarSig) return false;
+  vegScarSig = sig;
+  vegScars = all.filter(s=> s.kind !== 'print' && s.kind !== 'claw')
+                .map(s=> ({ x:s.x, y:s.y, c:Math.cos(s.ang), n:Math.sin(s.ang), l:s.hl*0.72, w:s.hw*0.66, fan:s.kind === 'scorch' }));
+  return true;
+}
+function inExploreScar(x, y){
+  for(const s of vegScars){
+    const dx = x - s.x, dy = y - s.y, a = (dx*s.c + dy*s.n)/s.l, b = (dy*s.c - dx*s.n)/s.w;
+    if(s.fan ? (Math.abs(a) < 1 && Math.abs(b) < 0.25 + 0.4*(a + 1)) : a*a + b*b < 1) return true;
+  }
+  return false;
+}
 function updateVegetation(scene, cx, cy){
   if(vegTheme !== R3.theme || !vegGroup){
     vegTheme = R3.theme;
@@ -2779,6 +2799,7 @@ function updateVegetation(scene, cx, cy){
   }
   // 風は毎フレーム進める(CPUの仕事はこの1行だけ)
   windTime.value = performance.now()*0.001;
+  if(syncExploreScars()) vegCX = null;
   const sc = window.__aramonSniperScope;
   const coneOn = !!(sc && sc.veg);
   const mode = coneOn ? 'cone' : 'disk';

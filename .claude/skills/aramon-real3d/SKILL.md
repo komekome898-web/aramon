@@ -148,6 +148,7 @@ description: 荒野モン動のリアルマップ(real3d.js / Three.js)。WebGL�
 - 地域の重みは `exploreRegionWeights(x,y)`(純関数。[草原,凍った高地,火山,密林,キャンプ])。地面の頂点色・4地域ぶんの近景タイル(チャンネル詰め・頂点属性 `aExW`)・植生の濃さと色・障害物の色・霞/日差し/空/遠景の山並みがこれを読む。地面の高さも地域で変わる(`exploreElevGrad`。解析微分つき・最大傾斜0.17)。
 - **起伏(尾根・峡谷・山・段丘・世界の縁)は地形そのもの。** `EXPLORE_FIELD_LAYOUT.relief` を `exploreRelief(x,y)`(data.js・純関数)が高さにして `real3dHeightAt` へ足す。円錐の山は描かない。**通れない所の当たりは world.js が同じ面を実際に測って `noMesh` の円を並べる**(見た目と判定が必ず一致する。起伏を直したら当たりも自動で追従)。弧長 `u` で形を変えるので、折れ線の最寄り点は角の内側で `u` を混ぜる(`exploreNearest`。混ぜないと段差=垂直の壁が出た)。
 - 地形パッチ(7200四方)の外は `buildFarTerrain()`(マップ全体+縁の山を1枚・描画1回。パッチの内側は捨てる)。遠景の山並み(空のモジュール)は探検では隠す。
+- 戦いで地形に残る物は `real3d_explore_fx.js`。**いつ・どこへは `explore.js` の `exploreScar()` / `exploreDebris()`**(描く側は判定を持たない)。跡は地形のメッシュの折れ面(`meshHeightAt`)に置き、深度だけカメラへ寄せる(置き方を変えると雪面が突き抜けて四角く欠ける)。穴・焦げ・えぐれの上は草を刈る(`inExploreScar`)。同時に出せる数は data.js の `EXPLORE_SCAR_MAX` / `EXPLORE_DEBRIS_MAX` と描く側の枠の数を**両方直す**。
 - 遠くの森 `buildForest()`(real3d_explore.js): 木の板を**歩けない所(尾根・峡谷・山の円の中)とフィールドの外だけ**に立てる。歩ける所へ出すと、当たり判定の無い木が遮蔽物に見える。
 - 足元の芝は `VEG_EXPLORE` の `turf`(濃さは regions の `veg.turf`)。`even`=群生させない、`rotate`=株ごとに向きを変える(そろうと鱗に見える)。
 - 遺跡の石壁は `wallMat()`(継ぎ目の影・雨だれ・上面の苔)。崖の岩肌は障害物の岩と同じ `surfaceDetailTexture()` を横から投影。**大きい縮尺では割れ目(a)を使わない**(巨大な虫食いの線になる)。

@@ -13972,6 +13972,7 @@ function renderAdminRaidAnalysis(){
    一覧を持っている(開いたあとは driver がこの表そのものを送るので日本語名つきに変わる)。
    技に使える音をここへ足したら、あちらへも足すか検討すること。 */
 const SE_TEST_LABELS = {
+  bossStep:'大型モンスターの足音 ズン', bossSlam:'大技が地面を打つ ドゴッ',
   tap:'ボタン ポン', cardSwipe:'カード送り シュッ', jakiin:'開始/状態変化 ジャキーン', train:'トレーニング ポワポワ', pickup:'取得 ピュイン',
   fire:'技発射 バァン', hitTaken:'被弾 ドスッ', noGuts:'ガッツ不足 ピピピ', fireRoar:'炎 ボオオオ',
   hitDealt:'命中 ピシッ', miss:'空振り スカッ', zoneWarn:'安置縮小の予告',

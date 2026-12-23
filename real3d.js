@@ -20,6 +20,7 @@
      real3d_water.js   海・川・オアシス・溶岩
      real3d_props.js   山と障害物(岩・木・水晶)
      real3d_explore.js 探検フィールドのランドマークと地域の空気(R3.theme.explore のときだけ)
+     real3d_explore_fx.js 探検の技の跡・岩の破片・雪と花粉
    ===================================================================== */
 import * as THREE from './vendor/three.module.min.js';
 import { R3, DEFAULT_THEME, SUN_DIR, heightAt } from './real3d_common.js';

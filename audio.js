@@ -272,7 +272,7 @@ function ensureProvidedSeBuffers(){
 
 // ===== SE =====
 // 同じSEの最低再生間隔(秒)。連打・毎フレーム呼び出しでの音割れ防止
-const SE_MIN_GAP = { tap:0.05, cardSwipe:0.07, jakiin:0.25, train:0.3, pickup:0.1, fire:0.06, hitTaken:0.12, noGuts:0.5, kill:0.15, fanfare:1.5, sad:1.5,
+const SE_MIN_GAP = { bossStep:0.16, bossSlam:0.18, tap:0.05, cardSwipe:0.07, jakiin:0.25, train:0.3, pickup:0.1, fire:0.06, hitTaken:0.12, noGuts:0.5, kill:0.15, fanfare:1.5, sad:1.5,
   hitDealt:0.07, miss:0.2, zoneWarn:2, sniper:0.03,
   fireRoar:0.3, iceCrack:0.3, tornado:0.3, spin:0.25, beam:0.3, whoosh:0.2, bell:0.3, chupiin:1, shuwaa:1.5, godRising:0.8, zashu:0.6, ssrJackpot:0.9, zeusTier3:0.8,
   chocoSummon:1.5, chocoVanish:0.8, chocoHit:0.5, titleStart:1.2,
@@ -356,6 +356,16 @@ function seNoiseLfo(t, o){
   src.start(t); src.stop(t+dur+0.05);
 }
 const SE_DEFS = {
+  // 探検の大型モンスターの足音(低い「ズン」)と、大技が地面を打つ音(「ドゴッ」+崩れる土)
+  bossStep(t, o){ const k = (o && o.boost) || 1;
+    seTone(t, {freq:74, freqEnd:30, dur:0.24, type:'sine', vol:0.75*k, attack:0.004});
+    seNoise(t, {dur:0.12, vol:0.22*k, filterType:'lowpass', filterFreq:420, filterEnd:120});
+  },
+  bossSlam(t, o){ const k = (o && o.boost) || 1;
+    seTone(t, {freq:96, freqEnd:24, dur:0.55, type:'sine', vol:0.95*k, attack:0.003});
+    seNoise(t, {dur:0.22, vol:0.55*k, filterType:'lowpass', filterFreq:1500, filterEnd:160});
+    seNoise(t+0.12, {dur:0.70, vol:0.20*k, filterType:'bandpass', filterFreq:900, filterEnd:260});
+  },
   // 通常のボタンタップ。提供音源(choice)を鳴らし、未ロード時だけ合成の「ポン」に落とす
   tap(t){ if(!seChoice.play(t)) seTone(t, {freq:660, freqEnd:440, dur:0.09, type:'sine', vol:0.45}); },
   // モンスター選択のカード送り「シュッ」(紙のカードをめくる/弾く音)
