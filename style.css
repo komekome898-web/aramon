@@ -4791,7 +4791,32 @@
   }
   #matchFinishOverlay.hidden{ display:none; }
   #matchFinishOverlay.mf-win{  background:radial-gradient(ellipse at 50% 58%, rgba(90,64,10,0.55), rgba(4,6,10,0.94) 62%); }
-  #matchFinishOverlay.mf-lose{ background:radial-gradient(ellipse at 50% 58%, rgba(70,12,12,0.5), rgba(3,4,7,0.96) 62%); }
+  #matchFinishOverlay.mf-lose{ background:radial-gradient(ellipse at 50% 55%, rgba(60,14,14,0.30), rgba(3,4,7,0.90) 78%); }
+
+/* 召喚・決着の演出(cine.js が body に付け外し)の間は、試合の表示と操作を引っ込める。終わりぎわにふわりと戻す */
+  body.cine-intro #joystickBase, body.cine-intro #fireBtn, body.cine-intro #dashBtn, body.cine-intro #movePanel, body.cine-intro #turnLeftBtn,
+  body.cine-intro #turnRightBtn, body.cine-intro #sniperAdsBtn, body.cine-intro #sniperBreathBtn, body.cine-intro #sniperAmmoChip, body.cine-intro #pingBtn,
+  body.cine-intro #hpPanel, body.cine-intro #squadPanel, body.cine-intro #statsPanel, body.cine-intro #counterPanel, body.cine-intro #minimapWrap,
+  body.cine-intro #killFeed, body.cine-intro #tipBox, body.cine-intro #crosshair, body.cine-intro #autoRunLabel, body.cine-intro #killBanner,
+  body.cine-win #joystickBase, body.cine-win #fireBtn, body.cine-win #dashBtn, body.cine-win #movePanel, body.cine-win #turnLeftBtn,
+  body.cine-win #turnRightBtn, body.cine-win #sniperAdsBtn, body.cine-win #sniperBreathBtn, body.cine-win #sniperAmmoChip, body.cine-win #pingBtn,
+  body.cine-win #hpPanel, body.cine-win #squadPanel, body.cine-win #statsPanel, body.cine-win #counterPanel, body.cine-win #minimapWrap,
+  body.cine-win #killFeed, body.cine-win #tipBox, body.cine-win #crosshair, body.cine-win #autoRunLabel, body.cine-win #killBanner,
+  body.cine-lose #joystickBase, body.cine-lose #fireBtn, body.cine-lose #dashBtn, body.cine-lose #movePanel, body.cine-lose #turnLeftBtn,
+  body.cine-lose #turnRightBtn, body.cine-lose #sniperAdsBtn, body.cine-lose #sniperBreathBtn, body.cine-lose #sniperAmmoChip, body.cine-lose #pingBtn,
+  body.cine-lose #hpPanel, body.cine-lose #squadPanel, body.cine-lose #statsPanel, body.cine-lose #counterPanel, body.cine-lose #minimapWrap,
+  body.cine-lose #killFeed, body.cine-lose #tipBox, body.cine-lose #crosshair, body.cine-lose #autoRunLabel, body.cine-lose #killBanner{ opacity:0 !important; }
+  #joystickBase, #fireBtn, #dashBtn, #movePanel, #turnLeftBtn, #turnRightBtn, #hpPanel, #counterPanel, #minimapWrap{ transition:opacity .35s; }
+  /* 勝ったときは、戦った場所で台に乗って喜ぶ姿を見せる(cine.js)。覆いは文字と下の陰だけにする */
+  #matchFinishOverlay.mf-win.mf-world{ background:linear-gradient(180deg, rgba(3,5,9,.55) 0%, rgba(3,5,9,0) 22%, rgba(3,5,9,0) 58%, rgba(3,5,9,.78) 100%); justify-content:flex-end; padding-bottom:calc(6 * var(--vh)); }
+  body.cine-lose #gameCanvas, body.cine-lose #glCanvas{ filter:grayscale(.85) brightness(.8); }
+  #matchFinishOverlay #matchFinishMonster.is-3d{ position:absolute; inset:calc(-10 * var(--vh)) calc(-12 * var(--vh)) 0; animation:none; }
+  #matchFinishMonster.is-3d > img{ display:none; }
+  #matchFinishMonster.is-3d > #lobbyMonster3d{ position:absolute; inset:0; width:100%; height:100%; }
+  #matchFinishMonster.is-3d > #lobbyMonster3d{ filter:grayscale(.35) brightness(.82); }
+  .mf-lose #matchFinishText{ font-size:calc(13 * var(--vh)); letter-spacing:.1em; }
+  .mf-world #matchFinishStage{ display:none; }
+  .mf-world #matchFinishText{ font-size:calc(17 * var(--vh)); letter-spacing:.08em; }
 
   #matchFinishStage{ position:relative; display:flex; align-items:flex-end; justify-content:center;
     width:calc(60 * var(--vh)); max-width:calc(90 * var(--vw)); height:calc(56 * var(--vh)); }

@@ -2614,7 +2614,9 @@ function updateLootPickups(){
 //  0.0-0.7  円盤石が現れる
 //  0.45-1.25 天から光の柱が円盤石へ落ちる(SE: チュピーン)
 //  1.25     着地。光が円盤石の周りを満たしモンスターは光に隠れる
-//  1.6-4.4  光が周りから中心へ収束して細くなり、モンスターが現れる(SE: シュワァー)
+//  1.6-3.0  光が細くなり、白い影だったモンスターの色が戻って吠える(SE: シュワァー)
+//  3.35-4.9 視点が正面から背中へ回り込み、ふだんの肩越しへ戻る
+// 見た目の時間割は cine.js の SUMMON_T。ここの3つは音の合図で、柱の落下・着地とそろえる
 const SUMMON_CHUPIIN_AT = 0.45;
 const SUMMON_IMPACT_AT  = 1.25;
 const SUMMON_SHUWAA_AT   = 1.6;
@@ -2625,6 +2627,7 @@ function beginSummonIntro(){
   introState.chupiinPlayed = false;
   introState.shuwaaPlayed = false;
   introState.impactDone = false;
+  if(player) player.facingAngle = camState.yaw;   // 正面から見せるので、視点と体の向きをそろえてから始める
   camSnap.active = false;
   autoAimLockId = null;   // 前の試合のロックオン先(idが同じでも別の敵)を持ち越さない
   updateCamera();
@@ -2640,7 +2643,7 @@ function updateSummonIntro(dt){
   }
   if(!introState.impactDone && elapsed >= SUMMON_IMPACT_AT){
     introState.impactDone = true;
-    summonImpactBurst();  // 着地の光の弾け
+    if(!window.__aramonCine || window.__aramonCine.failed()) summonImpactBurst();  // 着地の光の弾け(立体で描けるときは cine3d.js が出す)
   }
   if(!introState.shuwaaPlayed && elapsed >= SUMMON_SHUWAA_AT){
     introState.shuwaaPlayed = true;
@@ -2656,13 +2659,6 @@ function updateSummonIntro(dt){
     if(p.vz!=null) p.vz -= 40*dt; // ゆるやかに落ちる
     p.life -= dt;
     if(p.life<=0) particles.splice(i,1);
-  }
-  // 収束中は円盤石の縁で柔らかくきらめく
-  if(player && player.alive && elapsed > SUMMON_IMPACT_AT && Math.random() < 0.5){
-    const a = Math.random()*Math.PI*2, rr = player.radius*(1.4+Math.random()*1.0);
-    addParticle({ type:'spark', x:player.x+Math.cos(a)*rr, y:player.y+Math.sin(a)*rr, z:2,
-      vx:0, vy:0, vz:40+Math.random()*70, life:0.6+Math.random()*0.4, maxLife:1.0,
-      color:`hsl(${Math.floor(Math.random()*360)},90%,70%)`, size:2+Math.random()*2.5 });
   }
   if(introState.timer <= 0) endSummonIntro();
 }

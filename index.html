@@ -2122,6 +2122,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <!-- 技ごとのVFXの注文書。render.jsが window.__aramonFxMoves を読むので先に置く -->
 <script src="fx_moves.js"></script>
 <script src="render.js"></script>
+<!-- 召喚・決着のカメラと時間割(cine.js)。立体の石と光は cine3d.js -->
+<script src="cine.js"></script>
 <!-- 狙撃銃とスコープ(探検モード専用)。input.js が呼ぶ関数を持つので必ずその前 -->
 <script src="sniper.js"></script>
 <script src="input.js"></script>
@@ -2134,6 +2136,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script type="module" src="fx_gl.js"></script>
 <!-- モンスターの3Dモデル(models/*.glb)。無いモンスターは従来の絵のまま -->
 <script type="module" src="mon3d.js"></script>
+<script type="module" src="cine3d.js"></script>
 <!-- トランスポート抽象化(rtdb/WebRTC)。network.jsが参照するのでその前に置く。
      __aramon*のラップはDOMContentLoaded(=firebase.jsモジュール実行後)で行うため、
      firebase.jsのタグ位置より後である必要はない -->
