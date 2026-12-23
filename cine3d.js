@@ -83,22 +83,23 @@ function build(){
   const flat = (map)=>{ const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), glowMat({ uniforms:{ uMap:{ value:map }, uC:{ value:new THREE.Color() } }, vertexShader:PLAIN_V, fragmentShader:`uniform sampler2D uMap; uniform vec3 uC; varying vec2 vU; void main(){ ${LIT('uC*texture2D(uMap, vU).a')} }` })); m.rotation.x = -Math.PI/2; P.glow.add(m); return m; };
   P.rune1 = flat(rune); P.rune2 = flat(rune); P.pool = flat(spot);
   /* 光の柱。uHead=柱の下の端の高さ(降りてくる)、uThin=細り具合。縦に流れる筋で「光の流れ」に見せる */
-  P.beamMat = glowMat({ uniforms:{ uT:{ value:0 }, uC:{ value:new THREE.Color() }, uHead:{ value:0 }, uA:{ value:0 }, uSeed:{ value:0 } },
+  P.beamMat = glowMat({ uniforms:{ uT:{ value:0 }, uC:{ value:new THREE.Color() }, uHead:{ value:0 }, uA:{ value:0 }, uSeed:{ value:0 }, uRain:{ value:0 } },
     vertexShader:`varying vec2 vU; varying float vF; void main(){ vU = uv; vec4 v = modelViewMatrix*vec4(position, 1.0); vec3 n = normalize(normalMatrix*vec3(position.x, 0.0, position.z)); vF = abs(dot(n, normalize(-v.xyz))); gl_Position = projectionMatrix*v; }`,
-    fragmentShader:`uniform float uT, uHead, uA, uSeed; uniform vec3 uC; varying vec2 vU; varying float vF; ${NOISE}
-      void main(){ float y = vU.y; float a = smoothstep(uHead - .02, uHead + .10, y)*(1.0 - smoothstep(.55, 1.0, y));
-        float s = vn(vec2(vU.x*46.0 + uSeed, y*3.0 + uT*2.6))*.6 + vn(vec2(vU.x*17.0 - uSeed, y*1.6 + uT*1.5))*.7;
+    fragmentShader:`uniform float uT, uHead, uA, uSeed, uRain; uniform vec3 uC; varying vec2 vU; varying float vF; ${NOISE}
+      void main(){ float y = vU.y, q = abs(vU.x*2.0 - 1.0)*.5; float a = smoothstep(uHead - .02, uHead + .10, y)*(1.0 - smoothstep(.55, 1.0, y));
+        float s = vn(vec2(q*46.0 + uSeed, y*3.0 + uT*2.6))*.6 + vn(vec2(q*17.0 - uSeed, y*1.6 + uT*1.5))*.7;
         s = smoothstep(.42, 1.05, s); float edge = pow(vF, 1.6);
         float tip = uHead > .01 ? exp(-abs(y - uHead - .03)*26.0) : 0.0;
-        vec3 c = mix(uC, vec3(1.0), clamp(s*.75 + tip, 0.0, 1.0)); ${LIT(`c*(a*edge*(.28 + 1.1*s) + tip*edge*1.4)*uA`)} }` });
-  const bg = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true); bg.translate(0, .5, 0);
+        vec3 hue = clamp(abs(mod((q*2.2 + y*.8 - uT*.35)*6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);   // 虹(いちばん良い物の柱だけ)
+        vec3 c = mix(mix(uC, hue, uRain), vec3(1.0), clamp(s*.75 + tip, 0.0, 1.0)); ${LIT(`c*(a*edge*(.28 + 1.1*s) + tip*edge*1.4)*uA`)} }` });
+  const bg = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true); bg.translate(0, .5, 0); bg.rotateY(Math.PI/2);   // 筋は折り返して継ぎ目をなくす。折り目は横へ
   P.beam = new THREE.Mesh(bg, P.beamMat); P.glow.add(P.beam);
   P.coreMat = P.beamMat.clone(); P.core = new THREE.Mesh(bg, P.coreMat); P.glow.add(P.core);
   // 衝撃の輪(地面を広がる)
   P.shockMat = glowMat({ uniforms:{ uK:{ value:0 }, uC:{ value:new THREE.Color() }, uA:{ value:0 } },
     vertexShader:`varying vec2 vU; void main(){ vU = uv*2.0 - 1.0; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }`,
     fragmentShader:`uniform float uK, uA; uniform vec3 uC; varying vec2 vU; ${NOISE}
-      void main(){ float r = length(vU), a = atan(vU.y, vU.x); float n = vn(vec2(a*7.0, uK*4.0))*.5 + vn(vec2(a*23.0, r*6.0))*.5;
+      void main(){ float r = length(vU), a = atan(vU.y, vU.x); vec2 o = vec2(cos(a), sin(a)); float n = vn(o*5.0 + uK*4.0)*.5 + vn(o*17.0 + r*6.0)*.5;
         float d = r - uK*.92 - (n - .5)*.05; float w = exp(-d*d*900.0) + step(d, 0.0)*exp(d*9.0)*.35*n;
         ${LIT(`mix(uC, vec3(1.0), exp(-d*d*2600.0)*.8)*w*uA*(1.0 - smoothstep(.9, 1.0, r))`)} }` });
   P.shock = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), P.shockMat); P.shock.rotation.x = -Math.PI/2; P.glow.add(P.shock);
@@ -220,4 +221,107 @@ function summon(ctx, list, v, t, T, layer){
   return true;
 }
 
-window.__aramonCine = { summon, ready:()=> ensure(), warm:()=>{ if(ensure()){ size(64, 64, 1); renderer.compile(scene, cam); } }, failed:()=> failed };
+/* ================= ガチャ =================
+   画面の1px = 奥行き0の面の1単位。透視のカメラなので、球の位置(px)へそのまま物を置ける。
+   t=回し始めてからの秒数 / drop=光の柱が降り始めてからの秒数(まだなら -1)
+   heat=[色,…](回している間に下の段から順に上がっていく色。最後が結果でいちばん良い物) / orbs=[{ x, y, r, color, rank }](rank 0〜3) */
+const GACHA_T = { spin:2.4, stagger:.15, fall:.30, settle:.45 };
+let G = null;
+function buildGacha(){
+  const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(34, 1, 1, 6000), glow = new THREE.Group(), stone = new THREE.Group(); s.add(glow, stone);
+  s.add(new THREE.HemisphereLight(0xdfe8ff, 0x4a3a30, 1.1)); const k = new THREE.DirectionalLight(0xfff0d8, 3); k.position.set(-2, 3, 4); s.add(k);
+  const mesh = (src, m, par)=>{ const o = new THREE.Mesh(src.geometry, m); (par || glow).add(o); return o; };
+  const disk = ()=>{ const o = mesh(P.disk, P.diskMat.clone(), stone); o.rotation.order = 'XYZ'; return o; };
+  G = { s, c, glow, stone, big:disk(), beam:mesh(P.beam, P.beamMat.clone()), rays:mesh(P.beam, P.beamMat.clone()),
+    ring:[0, 1, 2].map(()=> mesh(P.rune1, P.rune1.material.clone())), pool:mesh(P.pool, P.pool.material.clone()), shock:mesh(P.shock, P.shockMat.clone()), slots:[] };
+  G.mp = new Float32Array(MOTES*3); G.ms = new Float32Array(MOTES); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(G.mp, 3)); g.setAttribute('aS', new THREE.BufferAttribute(G.ms, 1));
+  G.motes = new THREE.Points(g, P.moteMat.clone()); G.motes.frustumCulled = false; glow.add(G.motes);
+  for(let i=0;i<10;i++) G.slots.push({ disk:disk(), beam:mesh(P.beam, P.beamMat.clone()), core:mesh(P.beam, P.beamMat.clone()), shock:mesh(P.shock, P.shockMat.clone()), halo:mesh(P.pool, P.pool.material.clone()), rune:mesh(P.rune1, P.rune1.material.clone()) });
+}
+const setBeam = (m, x, y, z, w, h, col, t, head, a, seed)=>{ m.visible = a > .01; if(!m.visible) return; m.position.set(x, y, z); m.scale.set(w, h, w); const u = m.material.uniforms; u.uT.value = t; u.uC.value.copy(col); u.uHead.value = head; u.uA.value = a; u.uSeed.value = seed; };
+const setFlat = (m, x, y, z, r, tilt, spin, col, a)=>{ m.visible = a > .01; if(!m.visible) return; m.position.set(x, y, z); m.scale.setScalar(r); m.rotation.set(tilt, 0, spin); m.material.uniforms.uC.value.copy(col).multiplyScalar(a); };
+function gacha(ctx, v, t, drop, heat, orbs){
+  if(!ensure() || !P.diskMat.map) return false;
+  if(!G || G.map !== P.diskMat.map){ buildGacha(); G.map = P.diskMat.map; }
+  const { w, h } = v, X = (x)=> x - w/2, Y = (y)=> h/2 - y;
+  size(w, h, v.q); G.motes.material.uniforms.uH.value = h*v.q*1.1;
+  const D = h/2/Math.tan(17*Math.PI/180); G.c.aspect = w/h; G.c.position.set(0, 0, D); G.c.lookAt(0, 0, 0); G.c.updateProjectionMatrix();
+  // ---- 回る円盤石。寝た姿から起き上がりながら速くなり、色が段々に上がる ----
+  const p = seg(t, 0, GACHA_T.spin), e = smooth(p), away = drop < 0 ? 0 : smooth(seg(drop, 0, .5)), S = Math.min(w, h), R = S*.27*(1 - .25*away);
+  const n = heat.length, step = Math.min(n - 1, Math.floor(p*1.18*n)), since = p*1.18*n - step, col = new THREE.Color(heat[step]), pop = step > 0 && p < 1 ? Math.exp(-since*5) : 0;
+  const shake = drop < 0 ? p*p*S*.006 : S*.012*Math.exp(-drop*7), sx = Math.sin(t*61)*shake, sy = Math.cos(t*53)*shake, cy = S*(.05 + .02*Math.sin(t*2.2)*(1 - p)) + h*.02;
+  G.big.position.set(sx, cy + sy, -S*1.1*away); G.big.visible = away < 1; G.big.scale.setScalar(R*(1 + .10*pop + .05*e)*(1 - .5*away)); G.big.rotation.set(.62 + .70*e, 0, 0); G.big.rotateY(-(t*1.5 + t*t*6.2));
+  const m = G.big.material; m.emissive.copy(col); m.emissiveIntensity = (.5 + 2.6*e + 3*pop)*(1 - .75*away); m.color.setScalar(1 - away*away);
+  setFlat(G.pool, sx, cy, -R*.5 - S*1.1*away, R*(2.3 + 1.0*e + .5*pop), 0, 0, col, (.25 + .65*e + .5*pop)*(1 - .55*away));
+  G.ring.forEach((r, i)=>{ const o = smooth(seg(t, .1 + i*.45, .7 + i*.45)); setFlat(r, sx*.4, cy - (i === 0 ? S*.30 : 0)*(1 - e*.6), -R*.6 - S*.9*away, R*([2.1, 1.62, 2.75][i])*(.6 + .4*o), -1.25*(1 - e*(i ? 1 : .35)), (i%2 ? -1 : 1)*(t*.5 + t*t*.35), col, o*(.55 + .5*pop)*(1 - .6*away)); });
+  // 起き上がりきった瞬間に、まっすぐ上へ光が抜ける
+  const up = drop < 0 ? smooth(seg(t, GACHA_T.spin - .35, GACHA_T.spin))*.7 : Math.exp(-drop*3.2)*1.3;
+  setBeam(G.beam, sx, cy - R*.4, -R*.3, R*.9, h*1.6, col, t, 0, up, 3); G.beam.material.uniforms.uRain.value = G.rays.material.uniforms.uRain.value = step > 2 ? 1 : 0; setBeam(G.rays, sx, cy - R*2, -R*1.6, R*2.6, h*1.7, col, t, 0, (.22*e + .3*pop)*(1 - away), 9);
+  const sk = drop < 0 ? (pop > .02 ? 1 - pop : 0) : seg(drop, 0, .6); G.shock.visible = sk > 0 && sk < 1; G.shock.position.set(0, cy, -R*.2); G.shock.rotation.set(0, 0, 0); G.shock.scale.setScalar(R*(drop < 0 ? 3.4 : 5)); const su = G.shock.material.uniforms; su.uK.value = 1 - Math.pow(1 - sk, 2.2); su.uC.value.copy(col); su.uA.value = (1 - sk)*1.6;
+  // 粒: 渦を巻いて石へ吸い込まれる → 柱が降り始めたら外へ散る
+  G.motes.material.uniforms.uC.value.copy(col).lerp(white, .25);
+  for(let i=0;i<MOTES;i++){ const a = h1(i)*6.283, q = h1(i + 77), f = h1(i + 191); let r, sz, an = a;
+    if(drop < 0){ const k = (t*(.35 + .5*q)*(1 + p) + f)%1; r = R*(.7 + (1 - k)*(2.2 + 2.4*q)); an = a + k*4.5; sz = Math.sin(k*Math.PI)*S*.020*(.35 + e); }
+    else { const k = Math.min(1, drop/(.5 + q)); r = R*(1 + 5*q*(1 - (1 - k)*(1 - k))); sz = (1 - k)*S*.026; }
+    G.mp[i*3] = Math.cos(an)*r + sx; G.mp[i*3+1] = Math.sin(an)*r*.8 + cy; G.mp[i*3+2] = (f - .4)*R*1.6; G.ms[i] = sz; }
+  G.motes.geometry.attributes.position.needsUpdate = G.motes.geometry.attributes.aS.needsUpdate = true;
+  // ---- 結果の数だけ光の柱が降り、小さな円盤石が残る。良い物ほど柱が太く、輪が開く ----
+  G.slots.forEach((o, i)=>{ const b = drop < 0 ? null : orbs[i], lt = b ? drop - i*GACHA_T.stagger : -1; o.disk.visible = false;
+    if(lt < 0){ o.beam.visible = o.core.visible = o.shock.visible = o.halo.visible = o.rune.visible = false; return; }
+    o.beam.material.uniforms.uRain.value = o.core.material.uniforms.uRain.value = b.rank > 2 ? 1 : 0;
+    const cl = new THREE.Color(b.color), x = X(b.x), y = Y(b.y), r = b.r, f = seg(lt, 0, GACHA_T.fall), hit = lt - GACHA_T.fall, fade = hit > 0 ? Math.exp(-hit*(b.rank > 1 ? 3 : 5)) : 1, wd = r*(.55 + .22*b.rank), top = h - (h/2 - y) + r*2;
+    setBeam(o.beam, x, y - r*.2, 0, wd*(hit > 0 ? 1 + .5*fade : 1)*(.35 + .65*fade), top*1.9, cl, t, hit > 0 ? 0 : (1 - f*f)*.5, fade*1.2, i*5.3 + 1);
+    setBeam(o.core, x, y - r*.2, 0, wd*.4*fade + .5, top*1.9, cl, t, hit > 0 ? 0 : (1 - f*f)*.5, fade*1.3, i*3.1 + 4);
+    const land = smooth(seg(hit, 0, .22)), k = seg(hit, 0, .5);
+    o.shock.visible = k > 0 && k < 1; o.shock.position.set(x, y, r*.4); o.shock.rotation.set(0, 0, 0); o.shock.scale.setScalar(r*(1.8 + .5*b.rank)); const u = o.shock.material.uniforms; u.uK.value = 1 - Math.pow(1 - k, 2.4); u.uC.value.copy(cl); u.uA.value = (1 - k)*2;
+    setFlat(o.halo, x, y, -r*.6, r*(1.5 + .22*b.rank), 0, 0, cl, land*(.55 + .15*b.rank + 1.2*Math.exp(-Math.max(0, hit)*5)));
+    setFlat(o.rune, x, y, -r*.5, r*(1.05 + .25*land), 0, (i%2 ? 1 : -1)*t*.9, cl, b.rank > 1 ? land*.9 : 0);
+    if(hit <= 0) return;
+    o.disk.visible = true; o.disk.position.set(x, y + r*.12*Math.sin(t*2 + i), 0); o.disk.scale.setScalar(r*.74*(.4 + .6*land)*(1 + .25*Math.exp(-hit*8)));
+    o.disk.rotation.set(1.32, 0, .22*Math.sin(t*1.7 + i)); o.disk.rotateY(-(t*.8 + 7*Math.exp(-hit*2.5) + i));
+    const dm = o.disk.material; dm.color.copy(cl).lerp(white, b.rank === 1 ? .45 : .25); dm.emissive.copy(cl); dm.emissiveIntensity = 1.6 + .5*b.rank + 6*Math.exp(-hit*5); });
+  renderer.clippingPlanes = [];
+  wipe(); G.stone.visible = false; G.glow.visible = true; renderer.render(G.s, G.c); blit(ctx, w, h, true);      // 奥の光 → 石 → 手前の光(柱と輪だけ)
+  wipe(); G.stone.visible = true; G.glow.visible = false; renderer.render(G.s, G.c); blit(ctx, w, h, false);
+  G.stone.visible = false; G.glow.visible = true; const keep = [G.pool, ...G.ring, G.rays, ...G.slots.flatMap((o)=> [o.halo, o.rune])].filter((o)=> o.visible); keep.forEach((o)=>{ o.visible = false; });
+  wipe(); renderer.render(G.s, G.c); blit(ctx, w, h, true); keep.forEach((o)=>{ o.visible = true; });
+  return true;
+}
+const gachaDropSec = (n)=> (n - 1)*GACHA_T.stagger + GACHA_T.fall + GACHA_T.settle;
+
+/* ================= 台に立たせる(SSR獲得・ガチャのピックアップ) =================
+   モンスターは別のキャンバス(mon3d.js の Stage)が描く。同じカメラを借りて、その足元の台と背中の光だけを描く。
+   box=モンスターの枠{ x, y, w, h, full:{ w, h } }(px。full=貼る先の全体) / t=出てからの秒数 / o={ color, rain:虹にするか, power:光の強さ, burst:出た瞬間に弾けるか } */
+let W3 = null;
+function stand(ctx, box, q, stageCam, t, o){
+  if(!ensure() || !P.diskMat.map || !stageCam) return false;
+  if(!W3 || W3.map !== P.diskMat.map){
+    const s = new THREE.Scene(), glow = new THREE.Group(); s.add(glow, new THREE.HemisphereLight(0xdfe8ff, 0x4a3a30, 1.2)); const k = new THREE.DirectionalLight(0xfff0d8, 2.8); k.position.set(-2.4, 3.2, 3.2); s.add(k);
+    const mesh = (src, m)=>{ const x = new THREE.Mesh(src.geometry, m); glow.add(x); return x; };
+    W3 = { map:P.diskMat.map, s, glow, disk:new THREE.Mesh(P.disk.geometry, P.diskMat.clone()), floor:mesh(P.rune1, P.rune1.material.clone()), back:mesh(P.rune1, P.rune1.material.clone()), back2:mesh(P.rune1, P.rune1.material.clone()),
+      beam:mesh(P.beam, P.beamMat.clone()), pool:mesh(P.pool, P.pool.material.clone()), halo:mesh(P.pool, P.pool.material.clone()), shock:mesh(P.shock, P.shockMat.clone()), mp:new Float32Array(MOTES*3), ms:new Float32Array(MOTES) };
+    s.add(W3.disk); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(W3.mp, 3)); g.setAttribute('aS', new THREE.BufferAttribute(W3.ms, 1));
+    W3.motes = new THREE.Points(g, P.moteMat.clone()); W3.motes.frustumCulled = false; glow.add(W3.motes);
+  }
+  const { w, h } = box.full, L = W3, col = new THREE.Color(o.color), open = smooth(seg(t, 0, .6)), pw = o.power, hit = o.burst ? Math.exp(-t*2.6) : 0;
+  size(w, h, q); L.motes.material.uniforms.uH.value = box.h*q*2.6;
+  L.disk.position.y = -.125 - .5*(1 - open); L.disk.scale.setScalar(1.42); L.disk.rotation.y = .5 + t*.12; L.disk.material.emissive.copy(col); L.disk.material.emissiveIntensity = (1.1 + .25*Math.sin(t*2) + 5*hit)*pw;
+  setFlat(L.floor, 0, -.1, 0, 2.5*open, -Math.PI/2, t*.25, col, .75*pw*open); setFlat(L.pool, 0, -.08, 0, 2.9, -Math.PI/2, 0, col, (.55 + hit)*pw);
+  setFlat(L.back, 0, 1.25, -1.5, 2.0*open, 0, t*.10, col, .50*pw*open); setFlat(L.back2, 0, 1.25, -1.7, 2.9*open, 0, -t*.06, col, .32*pw*open);
+  setFlat(L.halo, 0, 1.25, -1.9, 3.0, 0, 0, col, (.42 + .06*Math.sin(t*1.7) + 1.2*hit)*pw);
+  L.beam.material.uniforms.uRain.value = o.rain ? 1 : 0; setBeam(L.beam, 0, -.1, -.9, 1.15 + .8*hit, 7, col, t*.7, 0, (.55 + 1.2*hit)*pw, 3);
+  const k = o.burst ? seg(t, 0, .9) : 1; L.shock.visible = k > 0 && k < 1; L.shock.position.set(0, 1.2, -1.2); L.shock.scale.setScalar(5); const u = L.shock.material.uniforms; u.uK.value = 1 - Math.pow(1 - k, 2.4); u.uC.value.copy(col); u.uA.value = (1 - k)*2;
+  L.motes.material.uniforms.uC.value.copy(col).lerp(white, .35);
+  for(let i=0;i<MOTES;i++){ const p = (t*(.10 + .12*h1(i + 77)) + h1(i + 191))%1, a = h1(i)*6.283 + t*.25, r = .9 + 1.9*h1(i + 41); L.mp[i*3] = Math.cos(a)*r*(o.burst ? 1 + 2*Math.exp(-t*2) : 1); L.mp[i*3+1] = p*3.2 - .1; L.mp[i*3+2] = Math.sin(a)*r - .8; L.ms[i] = Math.sin(p*Math.PI)*(.018 + .03*h1(i + 7))*pw; }
+  L.motes.geometry.attributes.position.needsUpdate = L.motes.geometry.attributes.aS.needsUpdate = true;
+  renderer.clippingPlanes = []; 
+  // 枠の外まで台と光が続くように、同じカメラの画角を画面いっぱいへ広げる
+  L.cam = L.cam || new THREE.PerspectiveCamera(); L.cam.copy(stageCam); L.cam.setViewOffset(box.w, box.h, -box.x, -box.y, w, h); L.cam.updateMatrixWorld();
+  wipe(); L.disk.visible = false; L.glow.visible = true; renderer.render(L.s, L.cam); blit(ctx, w, h, true);
+  wipe(); L.disk.visible = true; L.glow.visible = false; renderer.render(L.s, L.cam); blit(ctx, w, h, false);
+  L.glow.visible = true; L.disk.visible = false; const keep = [L.back, L.back2, L.halo, L.shock, L.beam, L.motes].filter((x)=> x.visible); keep.forEach((x)=>{ x.visible = false; });
+  wipe(); renderer.render(L.s, L.cam); blit(ctx, w, h, true); keep.forEach((x)=>{ x.visible = true; });
+  return true;
+}
+
+window.__aramonCine = { summon, gacha, stand, gachaSpin:GACHA_T.spin, gachaDropSec, ready:()=> ensure(), warm:()=>{ if(ensure()){ size(64, 64, 1); renderer.compile(scene, cam); } }, failed:()=> failed };

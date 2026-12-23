@@ -3014,6 +3014,7 @@ function rarityCssColor(rarity, now){
    display ではなく visibility を使うのは、消えた瞬間に場所が詰まって
    演出の中心がずれるのを避けるため。 */
 function setGachaIdleUiVisible(on){
+  gachaLiveSet(on);
   const v = on ? 'visible' : 'hidden';
   ['gachaButtons','gachaCatalogRow','gachaPickup','gachaBottom'].forEach(id=>{
     const el = document.getElementById(id);
@@ -3386,6 +3387,7 @@ document.getElementById('openGachaBtn').addEventListener('click', openGachaScree
 document.getElementById('closeGachaBtn').addEventListener('click', ()=>{
   gachaAnimStop();
   document.getElementById('gachaOverlay').classList.add('hidden');
+  gachaLiveSet(false);
 });
 
 // --- ガチャ演出(canvas): 円盤石が回り→光の柱→レアリティ色の球体 ---
@@ -3399,26 +3401,63 @@ function gachaCanvasSize(){
   const cv = document.getElementById('gachaCanvas');
   const f = document.getElementById('gachaField');
   const w = f.clientWidth, h = f.clientHeight;
-  if(cv.width!==w) cv.width=w;
-  if(cv.height!==h) cv.height=h;
-  return { cv, w, h };
+  const q = Math.min(2, window.devicePixelRatio || 1), W = Math.round(w*q), H = Math.round(h*q);   // 端末の細かさで描く(座標は画面のpxのまま)
+  if(cv.width!==W) cv.width=W;
+  if(cv.height!==H) cv.height=H;
+  return { cv, w, h, q };
 }
 function gachaAnimStart(phase){
-  gachaAnim.phase = phase;
+  gachaAnim.phase = phase; gachaAnim.done = false;
   gachaAnim.t0 = performance.now();
   if(!gachaAnim.raf) gachaAnim.raf = requestAnimationFrame(gachaAnimFrame);
 }
 function gachaAnimStop(){
   if(gachaAnim.raf){ cancelAnimationFrame(gachaAnim.raf); gachaAnim.raf=null; }
 }
+function gachaReveal(){
+  if(!gachaAnim.onReveal) return;
+  gachaAnim.done = true;
+  const cb = gachaAnim.onReveal; gachaAnim.onReveal = null; cb();
+}
+/* 回す演出を立体で描く(cine3d.js の gacha)。描けたら true。
+   色は下のレアリティから結果でいちばん良い物まで順に上がる。昇格するSSRは gachaEffRarity のとおりSRの色で止める */
+function gachaDraw3D(g, w, h, q, elapsed, topR, now){
+  const C = window.__aramonCine;
+  if(!C || C.failed() || !C.ready()) return false;
+  const spin = gachaAnim.phase==='spin', t = spin ? elapsed : C.gachaSpin + elapsed;
+  const heat = ['N','R','SR','SSR'].slice(0, RARITY_RANK[topR] - RARITY_RANK.N + 1).map(r=> rarityCssColor(r, now));
+  const orbs = spin ? [] : gachaAnim.orbs.map(o=> ({ x:o.x, y:o.y, r:o.r, color:rarityCssColor(o.rarity, now + o.seed*90), rank:RARITY_RANK[o.rarity] - RARITY_RANK.N }));
+  const bg = g.createRadialGradient(w/2, h*0.45, 0, w/2, h*0.45, w*0.6);
+  bg.addColorStop(0, 'rgba(10,14,26,0.55)'); bg.addColorStop(1, 'rgba(3,5,10,0.92)'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  return C.gacha(g, { w, h, q:Math.min(q, 1.5) }, t, spin ? -1 : elapsed, heat, orbs);
+}
+/* 演出中のタップで1段ずつ早送りする(回転 → 柱 → 結果)。鳴らし終えていない音は、進めた先で鳴らす */
+function gachaSkip(){
+  if(gachaAnim.phase==='spin'){ gachaAnim.t0 = Math.min(gachaAnim.t0, performance.now() - 2400); if(gachaAnim.seTimer){ clearTimeout(gachaAnim.seTimer); gachaAnim.seTimer = 0; playSe('shuwaa'); } }
+  else if(gachaAnim.phase==='rain') gachaReveal();
+}
+document.getElementById('gachaCanvas').addEventListener('click', gachaSkip);
 function gachaAnimFrame(now){
-  const { cv, w, h } = gachaCanvasSize();
+  // 結果を出したあとは最後の絵のまま止める(上に結果や獲得演出が乗るので、裏で描き続けない)
+  if(gachaAnim.phase==='rain' && !gachaAnim.onReveal && gachaAnim.done){ gachaAnim.raf = requestAnimationFrame(gachaAnimFrame); return; }
+  // 待機中は見せるだけなので毎秒30コマまで(電池と発熱)
+  if(gachaAnim.phase==='idle' && now - (gachaAnim.last || 0) < 30){ gachaAnim.raf = requestAnimationFrame(gachaAnimFrame); return; }
+  gachaAnim.last = now;
+  const { cv, w, h, q } = gachaCanvasSize();
   const g = cv.getContext('2d');
+  g.setTransform(q,0,0,q,0,0);
   g.clearRect(0,0,w,h);
   const cx=w/2, cy=h*0.46;
   const diskR = Math.min(w,h)*0.20;
   const elapsed = (now - gachaAnim.t0)/1000;
   const topR = gachaAnim.results.length ? gachaAnim.results.reduce((a,r)=>{ const er=gachaEffRarity(r); return RARITY_RANK[er]>RARITY_RANK[a]?er:a; },'N') : 'N';
+  // 立体で描けるなら cine3d.js に任せる。下の drawDisk からは、使えない端末のための従来の絵
+  if(gachaAnim.phase!=='idle' && gachaDraw3D(g, w, h, q, elapsed, topR, now)){
+    if(gachaAnim.phase==='spin' && elapsed >= window.__aramonCine.gachaSpin){ buildGachaOrbs(w,h,cx,cy,diskR); gachaAnimStart('rain'); }
+    else if(gachaAnim.phase==='rain' && elapsed >= window.__aramonCine.gachaDropSec(gachaAnim.orbs.length)) gachaReveal();
+    if(gachaAnim.raf) gachaAnim.raf = requestAnimationFrame(gachaAnimFrame);
+    return;
+  }
   const drawDisk = (ang, glow, glowColor)=>{
     // 厚みを焼き込んだ立体円盤石を回転描画する(厚みも一緒に回る)。顔の中心=画像中心。
     g.save(); g.translate(cx,cy);
@@ -3437,7 +3476,8 @@ function gachaAnimFrame(now){
   if(gachaAnim.phase==='idle'){
     // 表示中のタブ(スキン/レイド)のピックアップ告知画像を出す
     const promoImg = (typeof gachaPromoImgFor==='function') ? gachaPromoImgFor(gachaMode) : gachaPickupPromoImg;
-    if(imgIsReady(promoImg)){
+    if(gachaLiveFrame(g, w, h, q, now)){ /* 立体で出せた */ }
+    else if(imgIsReady(promoImg)){
       drawGachaKeyArt(g, promoImg, w, h, now);
     } else {
       // 画像未読込時の保険: 従来の白く光る円盤石+「回せ！」を出す
@@ -3495,9 +3535,37 @@ function gachaAnimFrame(now){
       }
     }
     const total = (n-1)*stagger + fallDur + hold;
-    if(elapsed>=total && gachaAnim.onReveal){ const cb=gachaAnim.onReveal; gachaAnim.onReveal=null; cb(); }
+    if(elapsed>=total) gachaReveal();
   }
   if(gachaAnim.raf) gachaAnim.raf = requestAnimationFrame(gachaAnimFrame);
+}
+/* 待機中の主役を立体で見せる(スキンのタブだけ。レイドは専用の横長の絵がある)。
+   ピックアップが複数いる日は順に入れ替え、名前もいま立っている1体にする(企画の名前がある日はそのまま) */
+const GACHA_LIVE_SEC = 7;
+let gachaLive = { on:false, i:-1, t0:0 };
+function gachaLiveSet(on){
+  gachaLive = { on, i:-1, t0:0 };
+  const host = document.getElementById('gachaLive');
+  host.classList.toggle('hidden', !on);
+  if(!on) stageReturn(host);
+}
+function gachaLiveFrame(g, w, h, q, now){
+  const host = document.getElementById('gachaLive'), pick = gachaPickupOfToday(), ids = pick.ids.filter(id=> SSR_SKINS[id]);
+  if(!gachaLive.on || gachaMode !== 'skin' || !ids.length){ if(gachaLive.i >= 0){ gachaLive.i = -1; stageReturn(host); } return false; }
+  const i = gachaLive.i < 0 ? 0 : (now - gachaLive.t0 > GACHA_LIVE_SEC*1000 && stageShowing(host) ? (gachaLive.i + 1)%ids.length : gachaLive.i);
+  if(i !== gachaLive.i){
+    gachaLive.i = i; gachaLive.t0 = now;
+    const m = skinMeta(ids[i]);
+    stageLend(host, m.element, ids[i], { act:'roar', turn:0.25, yaw:-0.6 });
+    if(!pick.label) document.getElementById('gachaTitlePickup').textContent = m.name;
+  } else if(gachaLive.t0 === now || !stageShowing(host)) gachaLive.t0 = now;
+  const C = window.__aramonCine;
+  if(!stageShowing(host) || !C) return false;
+  const bg = g.createRadialGradient(w*0.59, h*0.45, 0, w*0.59, h*0.45, w*0.62);
+  bg.addColorStop(0, '#2a2448'); bg.addColorStop(0.5, '#12132a'); bg.addColorStop(1, '#070a14'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  const ok = C.stand(g, { x:host.offsetLeft, y:host.offsetTop, w:host.clientWidth, h:host.clientHeight, full:{ w, h } }, Math.min(q, 1.5), lobbyStage3D.cam, (now - gachaLive.t0)/1000 + 0.3, { color:'#ffc861', rain:true, power:0.75 });
+  gachaShadeText(g, w, h);
+  return ok;
 }
 /* 待機中の主役の絵。画面いっぱいに、奥から順に「ぼかした同じ絵 → 光の筋と床の輪 → 絵 → 火の粉」を重ねる。
    左下は説明とカウンターが乗るので暗く落とす。
@@ -3549,13 +3617,7 @@ function drawGachaKeyArt(g, img, w, h, now){
   }
   const bob = wide ? 0 : Math.sin(now/900)*h*0.010;
   g.drawImage(a, cx - a.width/2, cy - a.height/2 + bob);
-  // 左と下を落として文字を読めるようにする
-  const lg = g.createLinearGradient(0, 0, w*0.62, 0);
-  lg.addColorStop(0, 'rgba(6,9,16,0.90)'); lg.addColorStop(0.55, 'rgba(6,9,16,0.42)'); lg.addColorStop(1, 'rgba(6,9,16,0)');
-  g.fillStyle = lg; g.fillRect(0, 0, w, h);
-  const bg = g.createLinearGradient(0, h*0.58, 0, h);
-  bg.addColorStop(0, 'rgba(6,9,16,0)'); bg.addColorStop(1, 'rgba(6,9,16,0.86)');
-  g.fillStyle = bg; g.fillRect(0, h*0.58, w, h*0.42);
+  gachaShadeText(g, w, h);
   // 火の粉
   g.globalCompositeOperation = 'lighter';
   for(let i=0;i<26;i++){
@@ -3565,6 +3627,15 @@ function drawGachaKeyArt(g, img, w, h, now){
     g.beginPath(); g.arc(x, y, 0.8 + (i%3)*0.6, 0, Math.PI*2); g.fill();
   }
   g.restore();
+}
+// 左と下を落として、上に乗る名前とカウンターを読めるようにする
+function gachaShadeText(g, w, h){
+  const lg = g.createLinearGradient(0, 0, w*0.62, 0);
+  lg.addColorStop(0, 'rgba(6,9,16,0.90)'); lg.addColorStop(0.55, 'rgba(6,9,16,0.42)'); lg.addColorStop(1, 'rgba(6,9,16,0)');
+  g.fillStyle = lg; g.fillRect(0, 0, w, h);
+  const bg = g.createLinearGradient(0, h*0.58, 0, h);
+  bg.addColorStop(0, 'rgba(6,9,16,0)'); bg.addColorStop(1, 'rgba(6,9,16,0.86)');
+  g.fillStyle = bg; g.fillRect(0, h*0.58, w, h*0.42);
 }
 function buildGachaOrbs(w,h,cx,cy,diskR){
   const n = gachaAnim.count;
@@ -3630,7 +3701,7 @@ function doGacha(count){
   setGachaIdleUiVisible(false);
   document.getElementById('gachaResult').classList.add('hidden');
   playSe('chupiin');
-  setTimeout(()=>playSe('shuwaa'), 2400); // 円盤石の回転(2.4秒)後、光の柱が降り始めるタイミング
+  gachaAnim.seTimer = setTimeout(()=>{ gachaAnim.seTimer = 0; playSe('shuwaa'); }, 2400); // 円盤石の回転(2.4秒)後、光の柱が降り始めるタイミング
   gachaAnim.onReveal = ()=>{
     // SSRが出ていたら、結果一覧の前に虹色の獲得演出を挟む(複数なら順番に。50%は昇格演出を経由)
     const ssrResults = results.filter(r=>r.kind==='skin' && r.rarity==='SSR');
@@ -3641,6 +3712,25 @@ function doGacha(count){
 }
 // ===== SSR獲得演出(虹色の全画面リビール) =====
 let ssrRevealContinue = null;
+/* SSR獲得の舞台(台・虹の柱・紋様)。モンスターのキャンバスの後ろに毎コマ描く。使えない端末では従来の虹の放射のまま */
+let ssrFxRaf = 0;
+function ssrRevealFxStart(element){
+  cancelAnimationFrame(ssrFxRaf);
+  const ov = document.getElementById('ssrRevealOverlay'), cv = document.getElementById('ssrRevealFx'), art = document.getElementById('ssrRevealArt'), C = window.__aramonCine;
+  ov.classList.toggle('is-cine', !!(C && C.ready() && window.__aramonMon3D && window.__aramonMon3D.has(element)));
+  if(!ov.classList.contains('is-cine')) return;
+  const t0 = performance.now(), q = Math.min(1.5, window.devicePixelRatio || 1), g = cv.getContext('2d');
+  const frame = ()=>{
+    if(ov.classList.contains('hidden')) return;
+    ssrFxRaf = requestAnimationFrame(frame);
+    if(!stageShowing(art)) return;
+    const w = cv.clientWidth, h = cv.clientHeight, W = Math.round(w*q), H = Math.round(h*q);
+    if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+    g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h);
+    C.stand(g, { x:art.offsetLeft, y:art.offsetTop, w:art.clientWidth, h:art.clientHeight, full:{ w, h } }, q, lobbyStage3D.cam, (performance.now() - t0)/1000, { color:'#ffc861', rain:true, power:1, burst:true });
+  };
+  ssrFxRaf = requestAnimationFrame(frame);
+}
 function showSsrReveal(skinId, onContinue){
   const ov = document.getElementById('ssrRevealOverlay');
   const m = skinMeta(skinId);
@@ -3654,6 +3744,7 @@ function showSsrReveal(skinId, onContinue){
   document.getElementById('ssrRevealText').textContent = `SSR ${m.name} 獲得！`;
   setLastSkinShare(skinId);   // 画面内のシェアボタンとガチャ結果の両方がこれを見る
   ov.classList.remove('hidden');
+  ssrRevealFxStart(m.element);
   stageLend(document.getElementById('ssrRevealArt'), m.element, skinId, { act:'roar', turn:0.35 });
   ov.classList.remove('play'); void ov.offsetWidth; ov.classList.add('play'); // ループアニメーションを再スタート
   // 内蔵の大当たり音声をスキップまでループ再生
