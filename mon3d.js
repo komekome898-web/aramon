@@ -369,6 +369,8 @@ class Stage {
 window.__aramonMon3D = {
   has: (element)=> !!MODELS[element],
   preload: (element)=>{ modelFor(element); },
+  /* スキンの体と柄を先に読み始めておく(姿が入れ替わる演出の直前に待たせない) */
+  preloadSkin: (element, skinId)=>{ const s = skinOf({ element, skinId }), mk = modelKey(element, s), m = mk && modelFor(mk); if(m) lookOf(element, s, m); },
   ready: (element)=> !!(models[element] && models[element].state === 'ready'),
   frame,
   tile: (e)=> tiles.get(e) || null,

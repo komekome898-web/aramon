@@ -139,3 +139,57 @@ function drawSummonTitle(){
   ctx.fillText(String(n), viewW*0.88, viewH*0.26);   // 中央は主役が立つので右へ
   ctx.restore();
 }
+
+/* =====================================================================
+   生まれ直し・覚醒・秘伝の習得(マスモンの画面で出す全画面の演出)
+
+   ・台と光と石は cine3d.js の evolve()、モンスターは画面共通の立体(ui.js の stageLend)。ここは順番と明るさだけ
+   ・文字と結果の欄はCSSのアニメーションが持つ。**姿が変わる瞬間(EVO_AT)はCSSの閃光・音と同じ時刻**なので、直すときは両方直す
+   ・立体を使えない端末では false を返し、呼んだ側の従来の絵の演出がそのまま流れる
+   ===================================================================== */
+const EVO_AT = { rebirth:2.76, awaken:2.40, hiden:1.90 };      // 秒。CSS の rbFlash 32.5% / awFlash 46% / hdFlash 50% と同じ
+const EVO_COLOR = { rebirth:'#ffc552', awaken:'#9d74ff', hiden:'#ff9a4a' };
+let evoRaf = 0, evoHost = null;
+/* o={ kind, element, before, after }(before/after=スキンのid。無ければ null) / stage=演出の枠 */
+function evoStart(ov, stage, o){
+  evoStop();
+  const C = window.__aramonCine, M = window.__aramonMon3D;
+  if(!C || !C.evolve || !C.ready() || !M || !M.has(o.element)) return false;
+  M.preloadSkin(o.element, o.after || null);
+  const mk = (tag, cls)=>{ const el = document.createElement(tag); el.className = cls; stage.appendChild(el); return el; };
+  const back = mk('canvas', 'evo-layer evo-back'), host = mk('div', 'evo-host'), front = mk('canvas', 'evo-layer evo-front');
+  const pic = (sid)=>{ const url = sid && typeof skinnedIconDataUrl === 'function' ? skinnedIconDataUrl(sid) : null; host.querySelectorAll('img').forEach(i=> i.remove());
+    host.insertAdjacentHTML('afterbegin', url ? `<img src="${url}" alt="">` : equippedIconImgTag(o.element, ELEMENTS[o.element].label)); };
+  evoHost = host; ov.classList.add('is-cine'); pic(o.before);
+  stageLend(host, o.element, o.before || null, { yaw:-0.30 });
+  const at = EVO_AT[o.kind], q = Math.min(1.5, window.devicePixelRatio || 1), t0 = performance.now(), gb = back.getContext('2d'), gf = front.getContext('2d');
+  let changed = false, cam = null;
+  const frame = ()=>{
+    if(ov.classList.contains('hidden') || evoHost !== host){ evoStop(host); return; }
+    evoRaf = requestAnimationFrame(frame);
+    const t = (performance.now() - t0)/1000, p = clamp(t/at, 0, 1), a = t - at, w = back.clientWidth, h = back.clientHeight;
+    if(a >= 0 && !changed){
+      changed = true; if(o.after !== o.before) pic(o.after);
+      stageLend(host, o.element, o.after || null, { act:'roar', yaw:-0.30, turn:0.22 });
+      if(o.after === o.before && lobbyStage3D && stageShowing(host)) lobbyStage3D.play('roar');
+    }
+    if(stageShowing(host)) cam = lobbyStage3D.cam;
+    for(const [cv, g] of [[back, gb], [front, gf]]){ const W = Math.round(w*q), H = Math.round(h*q); if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; } g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h); }
+    // 体の明るさと大きさ: 光に溶ける → 変わった瞬間は真っ白 → 元の色へ
+    let lum = 1 + 7*Math.pow(p, 3), sc = 1, op = 1;
+    if(o.kind === 'rebirth'){ const g = cineSmooth(cineSeg(p, .30, .56)); sc = 1 - .92*g; op = p >= .56 ? 0 : 1; lum = 1 + 8*cineSeg(p, .12, .45); }
+    else if(o.kind === 'hiden') lum = 1 + 1.6*Math.pow(p, 5);
+    if(a >= 0){ const e = Math.exp(-a*4.5); op = 1; lum = 1 + (o.kind === 'hiden' ? 2.2 : 8)*e; sc = o.kind === 'hiden' ? 1 + .05*e : 1 - .35*Math.exp(-a*9) + .10*Math.exp(-a*3)*Math.sin(Math.min(1, a*4)*Math.PI); }
+    host.style.filter = lum > 1.02 ? `brightness(${lum.toFixed(2)})` : ''; host.style.transform = `scale(${sc.toFixed(3)})`; host.style.opacity = op;
+    if(cam) safeDraw(()=>{ C.evolve(gb, gf, { x:host.offsetLeft, y:host.offsetTop, w:host.offsetWidth, h:host.offsetHeight, full:{ w, h } }, q, cam, t, at, { kind:o.kind, color:EVO_COLOR[o.kind] }); });
+  };
+  evoRaf = requestAnimationFrame(frame);
+  return true;
+}
+function evoStop(host){
+  if(host && host !== evoHost) return;
+  cancelAnimationFrame(evoRaf); evoRaf = 0;
+  const h = evoHost; evoHost = null; if(!h) return;
+  const st = h.parentNode; stageReturn(h);
+  if(st){ st.querySelectorAll('.evo-layer, .evo-host').forEach(e=> e.remove()); const ov = st.closest('.is-cine'); if(ov) ov.classList.remove('is-cine'); }
+}

@@ -1583,12 +1583,15 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <!-- LOGIN BONUS POPUP -->
 <div id="loginBonusPopup" class="mastermon-confirm-overlay hidden">
   <div class="mastermon-confirm-box loginbonus-box">
-    <div class="loginbonus-title">🎁 ログインボーナス</div>
-    <div id="loginBonusDay" class="loginbonus-day"></div>
+    <div class="lgb-head"><span class="loginbonus-title">ログインボーナス</span><span id="loginBonusDay" class="loginbonus-day"></span></div>
+    <div id="loginBonusTrack" class="lgb-track"></div>
     <div id="loginBonusReward" class="loginbonus-reward"></div>
     <button id="loginBonusOkBtn">受け取る</button>
   </div>
 </div>
+
+<!-- 段位アップ・レベルアップの帯。リザルトの上に1つずつ出て自分で消える(押すものは無い)。中身は ui.js の showMilestones() -->
+<div id="milestoneBand" class="hidden"></div>
 
 <!-- SHOP -->
 <div id="shopOverlay" class="mastermon-confirm-overlay page-full hidden">
@@ -2059,6 +2062,18 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
+<!-- 秘伝の習得の演出。巻物と光は cine3d.js が #hidenAnimStage の中へ描く -->
+<div id="hidenAnimOverlay" class="hidden">
+  <div id="hidenAnimStage"></div>
+  <div id="hidenAnimFlash"></div>
+  <div id="hidenAnimResult">
+    <div class="hd-res-label">秘伝を習得</div>
+    <div class="aw-res-name" id="hidenAnimMove"></div>
+    <div class="aw-res-boost" id="hidenAnimBoost"></div>
+    <button id="hidenAnimCloseBtn" class="rebirth-confirm-btn">とじる</button>
+  </div>
+</div>
+
 <div id="rebirthAnimOverlay" class="hidden">
   <div id="rebirthAnimSky"></div>
   <div id="rebirthAnimStage">
@@ -2163,7 +2178,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   window.__aramonSafeToReload = function(){
     if(typeof game!=='undefined' && game && (game.started || game.trainingRange)) return false;
     for(const id of ['textInputOverlay','gachaOverlay','ssrPromoteOverlay','ssrRevealOverlay',
-                     'rebirthAnimOverlay','awakenAnimOverlay','matchFinishOverlay']){
+                     'rebirthAnimOverlay','awakenAnimOverlay','hidenAnimOverlay','matchFinishOverlay']){
       const e = document.getElementById(id);
       if(e && !e.classList.contains('hidden')) return false;
     }

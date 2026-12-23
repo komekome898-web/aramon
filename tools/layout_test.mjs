@@ -130,6 +130,7 @@ const SCREENS = [
    noScroll… **スクロールしてはいけない枠**のid。ここに挙げた枠に送れる余地が出たら失敗。
              枠の中の一覧・本文はスクロールしてよい(挙げない)。R2そのもの。 */
 const PANELS = [
+  { id:'loginBonusPopup',   name:'ログインボーナス', open:[{call:['showLoginBonusPopup',{ day:7, reward:{ gold:500, dia:30 } }]}], noScroll:['loginBonusPopup'] },
   { id:'shopOverlay',       name:'ショップ',       open:[{btn:'openShopBtn'}], noScroll:['shopOverlay'] },
   { id:'shopOverlay',       name:'ショップ(交換)', open:[{btn:'openShopBtn'},{sel:'.shop-tab',idx:2}], noScroll:['shopOverlay'] },
   { id:'bagOverlay',        name:'バッグ',         open:[{btn:'openBagBtn'}], noScroll:['bagOverlay'] },

@@ -8164,6 +8164,7 @@ function rsStep(ms, fn){
 /* 演出の後始末。**showResultNow / raidShowResult / ⟳もう一度 / トップ画面へ / raidExit の
    5か所から呼ぶ。** どれか1つでも外すと、2試合目に前の演出が走る。 */
 function rsClearSequence(){
+  hideMilestones();
   for(const t of _rsTimers) clearTimeout(t);
   _rsTimers.length = 0;
   _rsSteps.length = 0;
@@ -8588,6 +8589,7 @@ function playResultSequence(){
      自己ベスト更新の音は届けたい**ので、1枚目の演出の締めに寄せている
      (設計の「バッジ段」から1つ手前へ ―― 鳴らない経路を作らないための判断)。 */
   rsStep(1000, ()=> rsPlayBadgeSe());
+  if(resultMilestones().length) _rsTimers.push(setTimeout(()=> showMilestones(resultMilestones()), 1250));   // 早送りしても帯は出す
 }
 /* 2枚目の演出。台帳の行を順に出し、合計とEXPバーで締める。
    **1枚目の演出が早送りで終わっていても走る** ―― 2枚目へ送る操作(詳細›のタップ・
@@ -8726,6 +8728,7 @@ function rsRenderLeadRecord(list){
 function renderResultBadges(o){
   const el = document.getElementById('resultBadges');
   if(!el) return null;
+  _rsRankUp = (o.rank && o.rank.promoted && o.rank.before) ? o.rank : null;   // 段位アップの帯(showMilestones)
   const leads = [];    // 棚の外の札へ上げるもの
   const badges = [];   // 棚のチップ
   const globalKillsBest = o.kills>0 && o.kills > o.prevBestKills;
@@ -9571,9 +9574,48 @@ function showLoginBonusPopup(g){
   const rewEl = document.getElementById('loginBonusReward');
   const pop = document.getElementById('loginBonusPopup');
   if(!dayEl || !rewEl || !pop) return;
-  dayEl.textContent = `Day ${g.day} / 7`;
-  rewEl.textContent = rewardText(g.reward);
+  dayEl.textContent = `${g.day}日目 / 7日`;
+  const names = rewardItemList(g.reward).map(x=> PLAYER_ITEMS[x.key].name).filter(Boolean);   // 絵だけでは何か分からない品は名前も出す
+  rewEl.innerHTML = rewardParts(g.reward).map(x=> `<span>${x}</span>`).join('') + names.map(x=> `<small>${x}</small>`).join('');
+  // 7日ぶんの円盤石。受け取った日は石が裏返って印が付き、今日の石だけが光って返る
+  document.getElementById('loginBonusTrack').innerHTML = [1,2,3,4,5,6,7].map(d=>{
+    const parts = rewardParts(LOGIN_BONUS[d]), st = d < g.day ? 'is-got' : d === g.day ? 'is-today' : 'is-next';
+    return `<div class="lgb-day ${st}${d === 7 ? ' is-last' : ''}"><div class="lgb-num">${d}</div>
+      <div class="lgb-stone"><img src="images/summon_disk.png" alt=""></div>
+      <div class="lgb-items">${parts.map(x=> `<span>${x}</span>`).join('')}</div></div>`;
+  }).join('');
   pop.classList.remove('hidden');
+  if(typeof playSe==='function') playSe('pickup');
+}
+/* 段位アップ・レベルアップの帯。list=[{ kind:'rank'|'level', icon, color, label, from, to }] を順に見せて自分で消える。
+   画面の操作は塞がない(pointer-events:none)。画面を離れたら rsClearSequence() が片付ける */
+const MILESTONE_MS = 2300;        // 1つを見せる時間。CSS の msb 系のアニメーションと同じ
+let milestoneTimer = 0, _rsRankUp = null;
+function showMilestones(list){
+  hideMilestones();
+  const el = document.getElementById('milestoneBand'); if(!el || !list.length) return;
+  let i = 0;
+  const next = ()=>{
+    if(i >= list.length || rsScreenHidden()){ hideMilestones(); return; }
+    const m = list[i++];
+    el.className = `is-${m.kind}`; el.style.setProperty('--msb', m.color);
+    el.innerHTML = `<div class="msb-rays"></div><div class="msb-strip"></div><div class="msb-emblem"><img src="images/summon_disk.png" alt=""><b>${m.icon}</b></div>
+      <div class="msb-text"><div class="msb-label">${m.label}</div><div class="msb-value"><span>${m.from}</span><i>▶</i><strong>${m.to}</strong></div></div>`;
+    void el.offsetWidth; el.classList.add('is-run');
+    if(typeof playSe==='function') playSe('pickup');
+    milestoneTimer = setTimeout(next, MILESTONE_MS);
+  };
+  next();
+}
+function hideMilestones(){
+  clearTimeout(milestoneTimer);
+  const el = document.getElementById('milestoneBand'); if(el){ el.className = 'hidden'; el.innerHTML = ''; }
+}
+function resultMilestones(){
+  const out = [], e = _rsExp, r = _rsRankUp;
+  if(r) out.push({ kind:'rank', icon:r.after.icon, color:r.after.color, label:'段位アップ', from:r.before.name, to:r.after.name });
+  if(e && e.levelsGained > 0) out.push({ kind:'level', icon:'Lv', color:'#ffcf5a', label:`${rebirthEscape(e.name)} レベルアップ`, from:rsNum(e.fromLevel), to:rsNum(e.toLevel) });
+  return out;
 }
 function updateDailyBadge(){
   const dot = document.getElementById('missionTabDailyDot');
@@ -11277,15 +11319,31 @@ function doHiden(){
   mm.moveBoost = Object.assign({}, mm.moveBoost, { [skinId]: hidenPick });
   saveMastermons(data);
   const b = HIDEN_BOOSTS[hidenPick];
-  const key = hidenKey;
+  const key = hidenKey, text = `${b.icon} ${b.label} <b>${moveBoostAmountText(hidenPick,'hiden')}</b>`, move = hidenTier3MoveOf(mm);
+  const moveName = move ? getMoveName(move, { isPlayer:false, element:mm.element, skinId }) : '';
   closeHidenOverlay();
-  if(typeof playSe==='function') playSe('pickup');
-  pushToast(`📖 ${b.icon} ${b.label} ${moveBoostAmountText(hidenPick,'hiden')} を付けました`);
+  playHidenAnim(mm.element, skinId, moveName, text);
   // 技一覧・カードの数字を新しい状態にする
   if(typeof openMastermonDetail==='function') openMastermonDetail(key);
   if(typeof updateAccountBar==='function') updateAccountBar();
 }
 
+/* 秘伝の習得。巻物が体のまわりを巡り、文字が体へ入る(cine.js の evoStart)。立体を使えない端末では、絵の下に結果だけを出す */
+function playHidenAnim(element, skinId, moveName, boostHtml){
+  const ov = document.getElementById('hidenAnimOverlay');
+  document.getElementById('hidenAnimMove').textContent = moveName;
+  document.getElementById('hidenAnimBoost').innerHTML = boostHtml;
+  ov.className = 'hd-anim-run'; void ov.offsetWidth;
+  if(!evoStart(ov, document.getElementById('hidenAnimStage'), { kind:'hiden', element, before:skinId, after:skinId }))
+    document.getElementById('hidenAnimStage').innerHTML = `<div class="evo-host">${equippedIconImgTag(element, ELEMENTS[element].label)}</div>`;
+  if(typeof playSe==='function') playSe('shuwaa');
+  setTimeout(()=>{ if(!ov.classList.contains('hidden') && typeof playSe==='function') playSe('pickup'); }, EVO_AT.hiden*1000);
+}
+function closeHidenAnim(){
+  evoStop();
+  document.getElementById('hidenAnimStage').innerHTML = '';
+  document.getElementById('hidenAnimOverlay').className = 'hidden';
+}
 /* 覚醒アニメーション。**素材を1つも足さずに作る**(専用動画が無いと音だけになり、
    「豪華さがない」と指摘された。転生の演出と同じ作りで、色だけ紫〜水色にして見分ける)。
    合計 AWAKEN_ANIM_MS。CSSのキーフレームも同じ尺。 */
@@ -11308,6 +11366,7 @@ function playAwakenAnim(key, baseId, awId, boostKey){
     ? `${b.icon} ${b.label} <b>${awakenBoostAmountText(boostKey)}</b>` : '';
   ov.className = 'aw-anim-run';   // hiddenを外す。display切替でCSSアニメーションが頭から再生される
   void ov.offsetWidth;
+  evoStart(ov, document.getElementById('awakenAnimStage'), { kind:'awaken', element:el, before:baseId, after:awId });   // 立体の演出(cine.js)。使えない端末では下の絵の演出のまま
   // 音。専用の大当たり音声があれば使い、無ければ合成SEで代用する(無音にはしない)
   if(typeof playSe==='function') playSe('godRising');
   setTimeout(()=>{ if(typeof playSe==='function') playSe('pickup'); }, Math.round(AWAKEN_ANIM_MS*0.46));
@@ -11316,6 +11375,7 @@ function playAwakenAnim(key, baseId, awId, boostKey){
 function closeAwakenAnim(){
   const ov = document.getElementById('awakenAnimOverlay');
   if(!ov) return;
+  evoStop();
   ov.className = 'hidden';
   document.getElementById('awakenAnimBefore').innerHTML = '';
   document.getElementById('awakenAnimAfter').innerHTML = '';
@@ -11329,12 +11389,12 @@ function afterAwakenRefresh(key, awId){
   renderMastermonCard(key);    // 詳細の大きいカード ←これが抜けていた
   renderSelectorCards();       // ロビーのカード    ←これも抜けていた
   renderMastermonDetail(key);
-  if(awId) pushToast(`✵ ${skinMeta(awId).name} に覚醒しました！`);
 }
 document.getElementById('awakenAnimCloseBtn').addEventListener('click', closeAwakenAnim);
 document.getElementById('awakenCloseBtn').addEventListener('click', closeAwakenOverlay);
 document.getElementById('awakenCancelBtn').addEventListener('click', closeAwakenOverlay);
 document.getElementById('awakenConfirmBtn').addEventListener('click', doAwaken);
+document.getElementById('hidenAnimCloseBtn').addEventListener('click', closeHidenAnim);
 document.getElementById('hidenCloseBtn').addEventListener('click', closeHidenOverlay);
 document.getElementById('hidenCancelBtn').addEventListener('click', closeHidenOverlay);
 document.getElementById('hidenConfirmBtn').addEventListener('click', doHiden);
@@ -11436,6 +11496,7 @@ function playRebirthAnim(key, before, after){
 
   ov.className = 'rb-anim-run';   // hiddenを外す。display切替でCSSアニメーションが頭から再生される
   void ov.offsetWidth;
+  { const sk = (typeof getEquippedSkin === 'function' && getEquippedSkin(after.element)) || null; evoStart(ov, document.getElementById('rebirthAnimStage'), { kind:'rebirth', element:after.element, before:sk, after:sk }); }
   startRebirthPops(popHost);      // 表示してから実寸を測る(hiddenのままだと0になる)
   // 専用の音声。未ロードなら合成SEで代用する(音が完全に無い状態は作らない)
   if(typeof playRebirthSe!=='function' || !playRebirthSe()) playSe('godRising');
@@ -11476,6 +11537,7 @@ function startRebirthPops(popHost){
 function closeRebirthAnim(){
   const ov = document.getElementById('rebirthAnimOverlay');
   if(!ov) return;
+  evoStop();
   ov.className = 'hidden';
   document.getElementById('rebirthAnimMonster').innerHTML = '';
   document.getElementById('rebirthAnimPops').innerHTML = '';
