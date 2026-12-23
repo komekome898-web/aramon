@@ -22,6 +22,9 @@ import { FxVolume, volKindFor } from './fx_vol.js';
 /* モデルのあるモンスター(属性)。models/<属性>.glb を作ったらここへ足す。scale は見た目の大きさの微調整 */
 export const MODELS = {
   fire: { scale: 1.06 },
+  rock: { scale: 1 },
+  mocchi: { scale: 1 },
+  hum: { scale: 1.15 },   // 耳のぶん体が小さく見えるので大きめ
 };
 const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
@@ -231,6 +234,7 @@ function frame(list, view){
 const clampDt = (d)=> d > 0 ? Math.min(d, .1) : 0;
 
 /* ---- 画面(ロビー等)で1体だけを見せる舞台 ---- */
+const STAGE_HEAD = 1.25;   // 舞台の上に足した余白(style.css の #lobbyMonster3d の height と同じ値)
 class Stage {
   constructor(canvas){
     this.canvas = canvas;
@@ -268,8 +272,9 @@ class Stage {
     const px = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w*px), H = Math.round(h*px);
     if(this.canvas.width !== W || this.canvas.height !== H) this.r.setSize(W, H, false);
     this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
-    const a = w/h, d = Math.max(2.45, 2.75/a)/2/Math.tan(11*Math.PI/180);
-    this.cam.aspect = a; this.cam.position.set(0, 1.35, d); this.cam.lookAt(0, 1.10, 0); this.cam.updateProjectionMatrix();
+    // 余白を除いた高さに体が収まる距離を決め、余白のぶんだけ引いて上を向く(体の大きさと足の位置は変わらない)
+    const a = w/h, H0 = Math.max(2.45, 2.75/(a*STAGE_HEAD)), up = H0*(STAGE_HEAD - 1)/2, d = H0*STAGE_HEAD/2/Math.tan(11*Math.PI/180);
+    this.cam.aspect = a; this.cam.position.set(0, 1.35 + up, d); this.cam.lookAt(0, 1.10 + up, 0); this.cam.updateProjectionMatrix();
     this.r.render(this.s, this.cam);
   }
 }
