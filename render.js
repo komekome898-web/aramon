@@ -5584,6 +5584,7 @@ function fx3dGate(ae, fillDist, fade, inTelegraph){
   // 予告は他の技と同じ、通路全体(0〜range)の点線で出す
   const outline = rectOutlinePoints(ae.x, ae.y, ae.angle, ae.range, ae.width/2);
   if(outline) strokeDashedShape(outline, sh.outline, 0.5*fade);
+  if(drawFxTile(ae)) return;                                   // 門と炎を立体で描けたときはここまで
 
   const dx = ae.x+fx*doorDist, dy = ae.y+fy*doorDist;
   const gz = groundZAt(dx, dy);
@@ -5925,7 +5926,6 @@ function fx3dShinkansenBody(ae, headD, tailD, halfW, fade){
   }
 }
 function fx3dShinkansenTrain(ae, curReach, fade, fillDist){
-  fx3dShinkansenRails(ae, fade, false);   // 充填中は脈動させず鋼のまま(赤い脈動は予告だけ)
   const halfW = (ae.width||150)*0.5*0.8;
   const bodyLen = (ae.width||150)*5.5;    // rectWidthの5.5倍=長い車体として画面上でも読める長さ
   const headD = curReach, tailD = Math.max(0, curReach - bodyLen);
@@ -6625,6 +6625,7 @@ function drawReal3dAreaEffect(ae, fillDist, fadeAlpha, inTelegraph){
   const curReach = Math.min(ae.range, fillDist);
   if(curReach<=2) return true;
   const progress = clamp(curReach/Math.max(ae.range,1), 0, 1);
+  if(ae.style==='shinkansen') fx3dShinkansenRails(ae, fade, false);   // レールは立体の車体の下に敷く(車体の側では敷かない)
   const solid = drawFxTile(ae);
   if(solid && ae.kind!=='circle') return true;                 // 爆風だけは、この上に飾りの絵(ハート・歯車・羽根)を重ねる
   if(ae.kind==='fan'){
@@ -6643,7 +6644,7 @@ function drawReal3dAreaEffect(ae, fillDist, fadeAlpha, inTelegraph){
   else if(ae.kind==='circle'){
     if(ae.style==='ganonHellfireBlast'){
       // 魔神炎の爆風: ドーム本体を黒紫で固定し、外周に赤い衝撃輪を纏わせる
-      fx3dDomeBurst(ae, curReach, fade, 1, GANON_HELLFIRE_PURPLE);
+      if(!solid) fx3dDomeBurst(ae, curReach, fade, 1, GANON_HELLFIRE_PURPLE);
       fx3dGanonBlastRing(ae, curReach, fade);
     } else {
       // jokerFeatherは羽根が主役なので、爆風の天辺の白い球は小さく(発注者指摘2026-09-03)
