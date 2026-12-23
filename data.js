@@ -1433,6 +1433,8 @@ const UPDATE_HISTORY = [
     { t:'🎨 立体のモンスターを、元の絵にもっと近づける作り直しを進めています。アーク(頭の横にあった余分な葉を外し、葉は翼と尻尾だけに)、デュラハン(兜の面と胸の金の飾り、背中の板の重なりを作り直し)、ライガー(大きな顔と胸の白い毛、太い尻尾を作り直し)、ヒノトリ(翼の大きさと羽の重なり、炎の足を作り直し)、ハム(顔と丸い体つき、背中の模様を作り直し)、ラガモッチー(帽子とめがね、編み込みの髪、背中の甲羅を作り直し)が新しくなりました。ピクシー(顔と髪、角と翼を作り直し)、キジン(髪と角、炎の模様の腕と扇を作り直し)、金継ぎの巨神(岩の体つきと金の継ぎ目を作り直し)、スエゾー・忍(目と長い髪、二本の刀を作り直し)、番長・轟(体つきと長ラン、背中の毛を作り直し)、氷獄竜グラキエス(頭と翼、結晶の体を作り直し)、不死の黒角獣(片方だけの大きな角と体つきを作り直し)も新しくなりました。イブリース(羊の顔と巻き角、翼と綿の尻尾を作り直し)、ゼウス(たてがみと顔、稲妻の走る布を作り直し)も新しくなりました。機械樹竜(三つの首と機械の胴、触手と爪を作り直し)、疾風(腕組みの忍者の姿を作り直し、走りは忍者走り、技では腕をほどいて突き出すように)も新しくなりました', g:['feature','monster'] },
     { t:'🔰 遊び方の説明を1つの画面にまとめました。操作・はじめ方・オーラの相性・アイテム・状態変化などを、今の画面の写真と絵で見られます', g:['general'] },
     { t:'⛈️ タイトル画面に奥行きがつき、稲光や火の粉が舞うようになりました。押すと絵の中へ進んで始まります', g:['general','av'] },
+    { t:'🌦️ 試合ごとに天気と時間帯が変わるようになりました。夕焼け・夜・雨・吹雪・砂嵐・降灰・朝もや・極光の夜があり、マップによって出るものが違います。変わるのは見た目だけで、速さや見える距離は変わりません', g:['feature','av'] },
+    { t:'🏚️ リアルマップの石壁・遺跡の柱・小屋・コンテナを作り直しました。身を隠せる大きさは今までと同じです', g:['av'] },
     { t:'🏞️ 通常マップの景色が立体になりました。空・山・草・岩・木・海や溶岩がリアルマップと同じ絵になり、地面は今までどおり平らなので遊び方は変わりません', g:['general','av'] },
     { t:'👤 マイページ・アカウント・更新履歴・るすばん報告・ロビーの曲の画面を作り直しました。マイページには今連れているモンスターと段位が大きく出て、更新履歴は日付を押すとその日へ飛べます', g:['general'] },
     { t:'🚪 みんなで遊ぶ部屋の画面を作り直しました。待機中は自分のモンスターが立体で立ち、集まった人のモンスターが札になって並びます。部屋を探す画面では、マップの絵と空いている席の数がひと目で分かります', g:['multi','feature'] },
@@ -3130,6 +3132,46 @@ const REAL3D_THEMES = {
     },
   },
 };
+/* 天気と時間帯。**見た目だけ**(足の速さ・視界の広さ・弾道は変えない)。
+   1つにつき: mix=空と霞をどの色へどれだけ寄せるか / ground=地面の色に掛ける明るさ / sunK=日差しの強さ /
+   sky=雲・星・灰の上書き / fx=舞う物(real3d_weather.js) */
+const WEATHERS = {
+  clear:  { label:'晴れ' },
+  sunset: { label:'夕焼け', mix:{ skyTop:[0x2c2a52,.60], skyBot:[0xf0945a,.72], haze:[0xdf9c70,.62] }, sun:0xffa860, sunK:.92, ground:.94, sky:{ vivid:1.45, night:0 } },
+  night:  { label:'夜',     mix:{ skyTop:[0x0a1230,.88], skyBot:[0x35527a,.82], haze:[0x3c5675,.80] }, sun:0xa9c4ff, sunK:.42, ground:.96, sky:{ night:.62, cover:.24, cirrus:.10 } },
+  aurora: { label:'極光の夜', mix:{ skyTop:[0x0b1640,.92], skyBot:[0x3f8f98,.85], haze:[0x5d8ba6,.82] }, sun:0xb8d4ff, sunK:.45, ground:.84, sky:{ night:.65, cover:.22, cirrus:.10, aurora:1 } },
+  rain:   { label:'雨',     mix:{ skyTop:[0x3a4653,.82], skyBot:[0x87949c,.80], haze:[0x8b98a0,.74] }, sun:0xd6e2ec, sunK:.40, ground:.92, sky:{ cover:.96, cirrus:0, vivid:.8 }, fx:'rain' },
+  snow:   { label:'吹雪',   mix:{ skyTop:[0x6d8296,.82], skyBot:[0xc3d0da,.80], haze:[0xcbd7e0,.70] }, sun:0xe6eef6, sunK:.50, ground:.92, sky:{ cover:.94, cirrus:0, vivid:.8 }, fx:'snow' },
+  sand:   { label:'砂嵐',   mix:{ skyTop:[0x96734a,.72], skyBot:[0xcfa468,.78], haze:[0xcda56c,.74] }, sun:0xffd9a0, sunK:.62, ground:.96, sky:{ cover:.30, cirrus:.20, vivid:.9 }, fx:'sand' },
+  ash:    { label:'降灰',   mix:{ skyTop:[0x1b1210,.60], skyBot:[0x9a5a3c,.50], haze:[0x7d5240,.50] }, sun:0xffb890, sunK:.75, ground:1.35, sky:{ cover:.92, ash:1 }, fx:'ash' },
+  mist:   { label:'朝もや', mix:{ skyTop:[0x7f9fb0,.45], skyBot:[0xdde6e2,.60], haze:[0xdce6df,.62] }, sun:0xfff2d8, sunK:.72, ground:.98, sky:{ cover:.62, cirrus:.5, vivid:1 }, fx:'mist' },
+};
+// テーマごとに出る天気。同じ名前を並べた数だけ出やすい。ここに無いテーマ(探検・レイド)はいつも晴れ=テーマの色のまま
+const THEME_WEATHERS = {
+  wild:     ['clear','clear','sunset','rain','sand','night'],
+  kaurea:   ['clear','clear','ash','ash','night'],
+  papas:    ['clear','clear','snow','snow','aurora'],
+  palepale: ['clear','clear','rain','mist','sunset'],
+  toble:    ['clear','clear','sunset','rain','night'],
+  mandy:    ['clear','clear','sand','sunset','night'],
+};
+// 種(マルチは部屋の種)から天気を決める。全員が同じ天気になる
+function pickWeather(themeKey, seed){
+  const list = THEME_WEATHERS[themeKey];
+  return list ? list[((Math.imul(seed>>>0, 2654435761)>>>0) >>> 8) % list.length] : 'clear';
+}
+const _weatherThemes = {};
+function themeWithWeather(themeKey, weather){
+  const base = REAL3D_THEMES[themeKey], w = WEATHERS[weather];
+  if(!base || !w || weather === 'clear') return base || null;
+  const id = themeKey+'/'+weather;
+  if(_weatherThemes[id]) return _weatherThemes[id];   // 同じ物を返す(描画側は「同じ物か」で焼き直しを判断する)
+  const ch = (c, f)=> [16,8,0].reduce((o, s)=> o | Math.max(0, Math.min(255, Math.round(f((c>>s)&255, s))))<<s, 0);
+  const t = { ...base, sun:w.sun, sunK:w.sunK, fx:w.fx || null, sky:{ ...base.sky, ...w.sky } };
+  for(const k in w.mix){ const [to, a] = w.mix[k]; t[k] = ch(base[k], (v, s)=> v*(1-a) + ((to>>s)&255)*a); }
+  for(const k of ['low','high','steep','gravel','scrub','ridgeRock','ridgeFoot','ridgeSnow']) t[k] = ch(base[k], v=> v*w.ground);
+  return _weatherThemes[id] = t;
+}
 /* リアルマップの障害物の形。real3d.jsが3Dモデルを作り、render.jsが「同じ形」で2Dを
    くり抜く(destination-out)ので、必ずこの1つの表を両方が見る。
    単位は当たり判定の半径(radius)を1としたときの比。**モデルの原点(=地面より
@@ -3160,7 +3202,7 @@ const OBST_SHAPES = {
      当たり判定は他の障害物と同じ「半径の円」なので、**中には入れない**。
      陰に隠れるための塊として、背は高め(半径の1.3〜2.4倍)にしてある。
      中に入れる建物は別途あらためて設計する(発注者判断・2026-08-13)。        */
-  ruinwall:  { h:1.78, sink:0.16, sil:[[0.81,0.86,0.95,1]] },                     // 崩れた石壁
+  ruinwall:  { h:1.78, sink:0.16, sil:[[0.42,0.86,0.56,1],[1.18,0.48,0.56,1]] },                     // 崩れた石壁
   container: { h:1.36, sink:0.10, sil:[[0.63,0.96,0.68,1]] },                     // 打ち上げられた貨物コンテナ
   ruinpillar:{ h:2.42, sink:0.18, sil:[[1.16,0.44,1.26,1,0.38],[0.28,0.88,0.34,1]] }, // 遺跡の石柱と土台
   hut:       { h:1.58, sink:0.12, sil:[[0.72,0.94,0.82,1]] },                     // 崩れかけた小屋

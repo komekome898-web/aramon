@@ -619,7 +619,7 @@ async function beginMultiplayerMatchInner(){
   game.activeMapKey = MAPS[mapKey] ? mapKey : 'wild';
   currentMap = MAPS[mapKey] || MAPS.wild;
   if(typeof applyStartPitchForMap==='function') applyStartPitchForMap(); // マップが決まってから視点の初期角度を決める
-  if(typeof applyReal3DLayer==='function') applyReal3DLayer();  // リアルマップならWebGL地形を有効化
+  if(typeof applyReal3DLayer==='function') applyReal3DLayer(seed);  // リアルマップならWebGL地形を有効化
 
   // レイドは狭い円形の闘技場。通常のマルチは少人数想定でソロより一回り狭いマップにする
   applyWorldScale(game.raid ? RAID_WORLD_SCALE : wantExplore ? EXPLORE_WORLD_SCALE : MULTI_MAP_SCALE);

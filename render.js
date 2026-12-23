@@ -7859,7 +7859,7 @@ function updateRenderScale(frameMs){
     rsBad = 0; rsSlow = 0;
     if(gfxLevel < 1) gfxLevel = 1;
     else if(!setRenderScale(renderScale - 0.25) && real3dActive && !isReal3dMap() && ++flat3dSlow >= FLAT3D_GIVE_UP){
-      flat3dOff = true; applyReal3DLayer();
+      flat3dOff = true; if(window.__aramonReal3D) window.__aramonReal3D.setActive(false);
     }
   } else if(rsSlow >= 120){
     rsSlow = 0;

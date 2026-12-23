@@ -17,6 +17,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { R3, DEFAULT_THEME, ENV_INTENSITY, SUN_DIR, heightAt, hash2, tileNoise, fbmTile, makeTexture, mergeGeos,
          isExplore, exploreWeights, exploreRegionColors, exploreMixColor, exploreMixNum, exploreTrail, EXPLORE_KEYS, EXPLORE_ATMO } from './real3d_common.js';
 import { getGroundMaps, getTerrain } from './real3d_terrain.js';
+import { isRuin, ruinGeo } from './real3d_ruins.js';
 import { lavaMats } from './real3d_water.js';
 import { foliageTexture, solidUv, weldNormals, limbGeo, crownGeo, pineTierGeo, palmCrownGeo } from './real3d_plants.js';
 
@@ -58,7 +59,7 @@ const CACTUS_CORE = new THREE.Color(0x4c8f36);   // サボテンの緑
 const ICE_CORE    = new THREE.Color(0x35b4d6);   // 氷・水晶の水色
 /* 人工物の色の芯。自然物と違って「人が塗った/組んだ物」に見せたいので、
    テーマ色そのままではなく工業製品の色を芯にして、そこへ場の色を混ぜる。 */
-const CONTAINER_PAINT = new THREE.Color(0x3f6b74);   // 褪せた塗装(海運コンテナ)
+const CONTAINER_PAINTS = [0x3f6b74, 0x9a4a32, 0xb58b3c, 0x4b5f80].map(c=> new THREE.Color(c));   // 褪せた塗装(海運コンテナ。形の4通りで色も変える)
 const RUST_CORE       = new THREE.Color(0x8a4a24);   // 錆
 
 /* 円周方向に継ぎ目の出ないノイズ。角度を spokes 個の格子へ写して tileNoise を回す。
@@ -1319,6 +1320,15 @@ function obstacleGeo(flavor, variant){
   const s = variant*2.7 + 1.3;
   const frac = (v)=>{ const f = v - Math.floor(v); return f; };
   const sh = shapeOf(flavor);
+  if(isRuin(flavor)){   // 石壁・柱・小屋(形は real3d_ruins.js)
+    const stone = coverRock(mixColor(themeColor('gravel'), themeColor('high'), 0.35), 1.08), snowy = (R3.theme || DEFAULT_THEME).tex === 'snow';
+    const wood = contrastTo(mixColor(WOOD_CORE, themeColor('steep'), 0.22), groundRefColor(), 1.55);
+    const leaf = mixColor(themeColor('scrub'), new THREE.Color(0x3f6b2c), 0.55);
+    const g = ruinGeo(flavor, s, sh.h, { chipBox, ribbed, fitBounds, stone, wood, leaf, snowy, vines:(R3.theme || DEFAULT_THEME).tex === 'jungle', cover: snowy ? themeColor('high').multiplyScalar(1.02) : wood.clone().multiplyScalar(0.8) });
+    cavityShade(g, 0.30, 0.22);
+    if(flavor !== 'hut') patchTint(g, leaf.clone().multiplyScalar(0.85), 0.55, s*3.7, 2.6);   // 上の面の苔・砂
+    return g;
+  }
   switch(flavor){
     case 'sandrock': {
       /* 砂岩: 風で削れた水平の層。3通りの形(平たい塊 / 割れた台 / 重なった板)。
@@ -1662,53 +1672,6 @@ function obstacleGeo(flavor, variant){
        ここを変えたら必ず表も直すこと。fitBounds で sh.h に合わせてある。
        色は「人が作った物」に見せたいので自然物より彩度と明度の差を強く取り、
        遮蔽物として一目で分かるようにする(coverRock と同じ考え方)。          */
-    case 'ruinwall': {
-      /* 崩れた石壁。前は「縦に5本の板」で棒グラフに見えていたので、
-         【石を1つずつ積む】形へ作り直した。段ごとに継ぎ目をずらし(=芋目地にしない)、
-         上の段・端ほど石が落ちて欠ける。石はひとつずつ角を削って不揃いにする。
-         箱1つは12枚しかないので、20個積んでも三角形は240枚で済む。         */
-      const parts = [];
-      const bw = 0.94, bh = 1.58, bt = 0.30;
-      const courses = 5, perRow = 4;
-      const rowH = bh/courses;
-      for(let c=0;c<courses;c++){
-        const stagger = (c % 2) ? 0.5 : 0;            // 段ごとに半個ずらす
-        for(let i=-1;i<=perRow;i++){
-          const t = (i + stagger + 0.5)/perRow - 0.5;
-          if(Math.abs(t) > 0.5) continue;
-          // 上の段ほど、端ほど崩れて欠けている
-          /* 崩れ方。強くしすぎると石が飛び飛びになって「積んだ壁」に見えなくなる
-             (最初 0.55/0.55 で作ったら、ばらばらのサイコロが並んだだけになった)。
-             欠けるのは上の段と端だけ、下2段は必ず残す。                     */
-          const fall = Math.pow(Math.abs(t)*2, 2.2)*0.34 + Math.max(0, c - 1)/(courses-1)*0.46;
-          if(frac(s*1.9 + c*2.3 + i*0.71) < fall - 0.26) continue;
-          const w = (bw*2/perRow)*(0.94 + frac(c*1.3 + i*0.37 + s)*0.10);
-          const d = bt*(0.80 + frac(i*1.11 + c*0.53 + s)*0.36);
-          const b = chipBox(w, rowH*0.92, d, s + c*3.1 + i*1.7, 0.16);
-          b.rotateY((frac(i*0.53 + c*1.7 + s) - 0.5)*0.14);
-          b.translate(t*bw*2, rowH*(c + 0.5), (frac(i*1.31 + c*0.91 + s) - 0.5)*bt*0.34);
-          parts.push(b);
-        }
-      }
-      // 崩れ落ちた石。壁のふもとに散らばると「崩れた」と読める
-      for(let i=0;i<5;i++){
-        const a = s*1.7 + i*1.9;
-        const b = chipBox(0.30, 0.17, 0.24, s*2.7 + i*4.1, 0.26);
-        b.rotateY(a); b.rotateZ((frac(i*0.61 + s) - 0.5)*0.5);
-        b.translate(Math.cos(a)*bw*0.92, 0.09, Math.sin(a)*bt*1.9);
-        parts.push(b);
-      }
-      const geo = mergeGeos(parts);
-      fitBounds(geo, 1.00, 0, sh.h);
-      // 石壁。地面の岩肌色を芯にして、地面より明るく振って遮蔽物として目立たせる
-      const base = coverRock(mixColor(themeColor('steep'), themeColor('gravel'), 0.55), 1.06);
-      paintGeo(geo, base.clone().multiplyScalar(0.74), base.clone().multiplyScalar(1.24), 0, sh.h, 0.30);
-      cavityShade(geo, 0.40, 0.22);
-      // 目地と風化のしみ
-      patchTint(geo, base.clone().multiplyScalar(0.62), 0.34, s*3.7, 5.5);
-      patchTint(geo, mixColor(themeColor('scrub'), base, 0.5).multiplyScalar(0.95), 0.26, s*1.9, 2.4);
-      return geo;
-    }
     case 'container': {
       /* 打ち上げられた貨物コンテナ。前は「箱の面をsinで軽く押した」だけで、
          箱の分割数が粗く波板が1周期も入っていなかった(=ただの箱に見えていた)。
@@ -1789,136 +1752,11 @@ function obstacleGeo(flavor, variant){
       // (地域ごとの色は updateObstacleInstances の exTints が個体ごとに後から乗せる)
       const paint = isExplore()
         ? contrastTo(new THREE.Color(0x8a7048), groundRefColor(), 1.30)
-        : contrastTo(mixColor(CONTAINER_PAINT, themeColor('steep'), 0.34), groundRefColor(), 1.45);
+        : contrastTo(mixColor(CONTAINER_PAINTS[variant % 4], themeColor('steep'), 0.34), groundRefColor(), 1.45);
       paintGeo(geo, paint.clone().multiplyScalar(0.80), paint.clone().multiplyScalar(1.18), 0, sh.h, 0.16);
       cavityShade(geo, 0.30, 0.24);
       // 錆。上面と縁から垂れるように出す
       patchTint(geo, RUST_CORE.clone().lerp(paint, 0.30), 0.52, s*4.3, 3.1);
-      return geo;
-    }
-    case 'ruinpillar': {
-      /* 遺跡の石柱。前は「つるつるの8角柱を3本」で、遠目には煙突に見えていた。
-         ①縦溝(フルーティング) ②柱を上下に積んだ継ぎ目(ドラム) ③欠けた角の土台
-         ④倒れて転がった柱の輪切り を足して、石を刻んで積んだ物に見せる。       */
-      const parts = [];
-      const baseH = 0.34;
-      // 土台は2段。上段を少し小さくして「刻んだ石」の段差を作る
-      for(let k=0;k<2;k++){
-        const w = 1.80 - k*0.26;
-        const p = chipBox(w, baseH*0.5, w, s*1.7 + k*2.9, 0.05);
-        p.translate(0, baseH*(0.25 + k*0.5), 0);
-        parts.push(p);
-      }
-      const hs = [2.06, 1.30, 0.82], rs = [0.30, 0.22, 0.18];
-      for(let i=0;i<3;i++){
-        const a = s*1.3 + i*2.3, d = i===0 ? 0.06 : 0.52;
-        const hh = hs[i]*(0.86 + frac(i*0.61 + s)*0.28);
-        // 12角柱に縦溝を彫る。溝があるだけで「加工した石」に見える
-        const c = ribbed(new THREE.CylinderGeometry(rs[i]*0.92, rs[i], hh, 12, 5), 12, 0.075);
-        const cp = c.attributes.position;
-        for(let k=0;k<cp.count;k++){
-          const y = cp.getY(k), t = (y + hh/2)/hh;
-          // ドラムの継ぎ目。3段に積んだ柱の境目をわずかにくびれさせる
-          const seam = 1 - Math.pow(Math.abs(Math.sin(t*Math.PI*3)), 12)*0.055;
-          cp.setXYZ(k, cp.getX(k)*seam, y, cp.getZ(k)*seam);
-          if(y > hh*0.5 - 0.02){
-            // 折れ口。斜めに落として「折れた柱」にする
-            cp.setY(k, y - (cp.getX(k)*0.5 + 0.18)*(0.5 + frac(i + s)*0.7));
-          }
-        }
-        c.computeVertexNormals();
-        c.translate(0, hh/2 + baseH, 0);
-        c.rotateY(a);
-        c.translate(Math.cos(a)*d, 0, Math.sin(a)*d);
-        parts.push(c);
-      }
-      // 倒れて転がった輪切り2つ。足元に転がると「遺跡」になる
-      for(let i=0;i<2;i++){
-        const a = s*2.1 + i*2.7;
-        const dr = ribbed(new THREE.CylinderGeometry(0.24, 0.25, 0.30, 10, 1), 10, 0.06);
-        dr.rotateZ(Math.PI/2 + (frac(i*0.7 + s) - 0.5)*0.3);
-        dr.rotateY(a*1.3);
-        dr.translate(Math.cos(a)*0.78, baseH*0.5 + 0.10, Math.sin(a)*0.78);
-        parts.push(dr);
-      }
-      const geo = mergeGeos(parts);
-      fitBounds(geo, 1.00, 0, sh.h);
-      const base = coverRock(mixColor(themeColor('gravel'), themeColor('high'), 0.42), 1.10);
-      paintGeo(geo, base.clone().multiplyScalar(0.76), base.clone().multiplyScalar(1.22), 0, sh.h, 0.22);
-      cavityShade(geo, 0.38, 0.26);
-      // 苔・風化。密林では緑、砂漠では砂が乗る
-      patchTint(geo, mixColor(themeColor('scrub'), base, 0.40).multiplyScalar(0.92), 0.40, s*2.9, 2.8);
-      return geo;
-    }
-    case 'hut': {
-      /* 崩れかけた小屋。前は「同じ板を7枚+平らな屋根板1枚」で、板の縁が全部
-         そろっていたため“作りかけの箱”に見えていた。板を1枚ずつ反らせ・欠けさせ、
-         屋根も1枚板をやめて【垂木の上に屋根板を並べる】形にし、抜けた板から
-         向こうが見えるようにする。木材なので角も削って割れ肌にする。         */
-      const parts = [];
-      const hw = 0.94, hh = 1.02, hd = 0.72;
-      // 正面の板壁。上端の高さをばらし、ところどころ抜けている
-      const boards = 9;
-      for(let i=0;i<boards;i++){
-        const t = i/(boards-1) - 0.5;
-        if(frac(s*2.3 + i*0.83) < 0.16) continue;                 // 抜けた板
-        const bh2 = hh*(0.62 + frac(i*0.43 + s)*0.46);
-        const b = chipBox((hw*2/boards)*0.80, bh2, 0.085, s + i*1.9, 0.12);
-        b.rotateZ((frac(i*0.29 + s) - 0.5)*0.09);
-        b.translate(t*hw*1.92, bh2/2, hd);
-        b.rotateY((frac(i*0.77 + s) - 0.5)*0.09);
-        parts.push(b);
-      }
-      // 側面の壁2枚。上端を斜めに落として片流れの屋根と合わせる
-      for(const sx of [-1, 1]){
-        for(let k=0;k<3;k++){
-          const zz = (k/2 - 0.5)*hd*1.7;
-          const bh2 = hh*(0.98 - k*0.10)*(0.90 + frac(k*0.7 + sx + s)*0.18);
-          const w = chipBox(0.085, bh2, hd*0.60, s*1.3 + k*2.7 + (sx > 0 ? 5 : 0), 0.10);
-          w.translate(sx*hw, bh2/2, zz + hd*0.05);
-          parts.push(w);
-        }
-      }
-      // 垂木(たるき)2本 + その上の屋根板。抜けた板の隙間から空が見える
-      for(const zz of [-hd*0.75, hd*0.75]){
-        const beam = chipBox(hw*2.15, 0.075, 0.075, s*3.1 + zz, 0.08);
-        beam.rotateX(0.26);
-        beam.translate(0, hh + 0.10 + zz*0.13, zz);
-        parts.push(beam);
-      }
-      const planks = 6;
-      for(let i=0;i<planks;i++){
-        if(frac(s*1.7 + i*1.31) < 0.20) continue;                 // 落ちた屋根板
-        const t = (i + 0.5)/planks - 0.5;
-        const pl = chipBox((hw*2.2/planks)*0.86, 0.065, hd*2.0, s*4.3 + i*2.1, 0.10);
-        pl.rotateX(0.26);
-        pl.rotateZ((frac(i*0.53 + s) - 0.5)*0.06);
-        pl.translate(t*hw*2.2, hh + 0.15, -0.04);
-        parts.push(pl);
-      }
-      // 支柱。片方は傾いて倒れかけている
-      for(let i=0;i<2;i++){
-        const sx = i ? 0.86 : -0.86;
-        const p = chipBox(0.10, hh*1.16, 0.10, s*5.7 + i*3.3, 0.09);
-        p.rotateZ(i ? 0.10 : -0.03);
-        p.translate(sx, hh*0.58, -hd*0.86);
-        parts.push(p);
-      }
-      // 落ちた板が足元に転がる
-      for(let i=0;i<3;i++){
-        const a = s*2.9 + i*2.2;
-        const pl = chipBox(0.62, 0.055, 0.14, s*6.1 + i*1.7, 0.14);
-        pl.rotateY(a);
-        pl.translate(Math.cos(a)*0.72, 0.035, Math.sin(a)*0.62 + hd*0.3);
-        parts.push(pl);
-      }
-      const geo = mergeGeos(parts);
-      fitBounds(geo, 1.00, 0, sh.h);
-      // 風雪で灰色になった木材。雪原で埋もれないよう地面と明度差を取る
-      const wood = contrastTo(mixColor(WOOD_CORE, themeColor('steep'), 0.40), groundRefColor(), 1.55);
-      paintGeo(geo, wood.clone().multiplyScalar(0.72), wood.clone().multiplyScalar(1.20), 0, sh.h, 0.34);
-      cavityShade(geo, 0.42, 0.20);
-      patchTint(geo, wood.clone().multiplyScalar(0.58), 0.36, s*5.1, 4.2);
       return geo;
     }
     default: {

@@ -215,7 +215,7 @@ const MOTES = {
   snow:   { n:1100, box:1000, h:760, size:7.5, color:0xffffff, region:1, op:0.95, vel:[46, -130, 30], sway:22 },
   pollen: { n:190, box:800,  h:420, size:3.6, color:0xfff6c0, region:-1, op:0.70, vel:[16, -5, 9],   sway:30 },
 };
-function buildMotes(o){
+export function buildMotes(o, maxPx){   // 天気の粒(real3d_weather.js)も使う
   const p = new Float32Array(o.n*3), a = new Float32Array(o.n);
   for(let i=0;i<o.n;i++){ p[i*3] = hash2(i, 1.7); p[i*3+1] = hash2(i, 3.1); p[i*3+2] = hash2(i, 5.3); a[i] = 0.5 + hash2(i, 7.9)*0.9; }
   const g = new THREE.BufferGeometry();
@@ -229,7 +229,7 @@ function buildMotes(o){
       + '  vec3 lo = uCam - uBox*0.5; w = lo + mod(w - lo, uBox); vec3 e = abs(w - uCam)/(uBox*0.5);\n'
       + '  vec4 mv = viewMatrix*vec4(w, 1.0); float d = max(1.0, -mv.z);\n'
       + '  vA = (1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z))))*smoothstep(25.0, 90.0, d);\n'
-      + '  gl_PointSize = clamp(uSize*aSize*uPx/d, 1.0, 26.0); gl_Position = projectionMatrix*mv; }',
+      + '  gl_PointSize = clamp(uSize*aSize*uPx/d, 1.0, ' + (maxPx || 26).toFixed(1) + '); gl_Position = projectionMatrix*mv; }',
     fragmentShader:'uniform vec3 uCol; uniform float uOp; varying float vA;\n'
       + 'void main(){ float r = length(gl_PointCoord - 0.5)*2.0; float a = (1.0 - smoothstep(0.35, 1.0, r))*vA*uOp; if(a < 0.01) discard; gl_FragColor = vec4(uCol, a); }',
     transparent:true, depthWrite:false,
@@ -241,11 +241,15 @@ function buildMotes(o){
   return pts;
 }
 function updateMotes(pts, t, dt, cp, w, storm, px){
-  const o = pts.userData.conf, u = pts.material.uniforms;
+  const o = pts.userData.conf;
   // 花粉は草原・密林・キャンプ。雪は凍った高地だけ
   const k = o.region >= 0 ? w[o.region] : (w[0] + w[3]*0.9 + w[4]*0.4);
   pts.visible = k > 0.03;
-  if(!pts.visible) return;
+  if(pts.visible) stepMotes(pts, t, dt, cp, k, storm, px);
+}
+// 粒の流れを1コマ進める(k=濃さ 0〜1)
+export function stepMotes(pts, t, dt, cp, k, storm, px){
+  const o = pts.userData.conf, u = pts.material.uniforms;
   const sp = 1 + storm*3.2;
   u.uOff.value.x += o.vel[0]*sp*dt; u.uOff.value.y += o.vel[1]*(1 + storm*0.6)*dt; u.uOff.value.z += o.vel[2]*sp*dt;
   u.uCam.value.set(cp.x, cp.z, cp.y); u.uT.value = t % 1000; u.uPx.value = px;
@@ -254,7 +258,7 @@ function updateMotes(pts, t, dt, cp, w, storm, px){
 
 let fx = null, lastT = null, storm = 0;
 export function buildExploreFx(group){
-  fx = { scars:buildScars(), debris:buildDebris(), motes:Object.values(MOTES).map(buildMotes) };
+  fx = { scars:buildScars(), debris:buildDebris(), motes:Object.values(MOTES).map(o=> buildMotes(o)) };
   for(const o of [fx.scars, fx.debris, ...fx.motes]){ o.userData.keep = true; group.add(o); }
   lastT = null; storm = 0;
 }

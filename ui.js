@@ -4738,11 +4738,14 @@ function selectModeTab(tab){ setLobbyMode(tab.dataset.mode); }
 // game.selectedMap が 'random' の場合は実在マップからランダムに1つ選ぶ
 // リアルマップ(テスト)ならWebGLの地形レイヤーを有効化する。
 // 初期化に失敗した端末では自動的に従来の2D地面に戻る(render.js側で判定)
-function applyReal3DLayer(){
+// seed=天気を決める種(マルチは部屋の種。省略すると毎回ちがう)
+function applyReal3DLayer(seed){
   if(!window.__aramonReal3D) return;
   // マップごとの見た目(空・霞・地面の色・遠景の山)をWebGL側へ渡してから有効化する
-  window.__aramonRealTheme = (currentMap && currentMap.real3dTheme && REAL3D_THEMES[currentMap.real3dTheme])
-    ? REAL3D_THEMES[currentMap.real3dTheme] : null;
+  // 練習試合と訓練場は、いつも晴れ(見やすさを優先)。レイドは会場の色を開催ごとに決めてある
+  const key = currentMap && currentMap.real3dTheme;
+  game.weather = (!key || game.raid || (seed == null && (game.tutorialMatch || game.trainingRange))) ? 'clear' : pickWeather(key, seed != null ? seed : (Math.random()*0xffffffff)>>>0);
+  window.__aramonRealTheme = themeWithWeather(key, game.weather);
   // 通常マップは軽い描き方(影の計算なし・草は半分)。それでも重い端末は render.js の updateRenderScale() が従来の絵へ戻す
   const real = !!(currentMap && currentMap.real3d), lite = !real && !!window.__aramonRealTheme && !flat3dOff;
   window.__aramonReal3D.setActive(real || lite, lite);

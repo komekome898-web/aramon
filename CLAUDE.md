@@ -67,6 +67,8 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `firebase/database.rules.json` | データベースのルールの正本。コンソールへ貼るのは発注者。変えたら`tools/account_rules_test.mjs`を通す |
 | `real3d.js` | リアルマップのWebGL描画(`window.__aramonReal3D`) |
 | `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
+| `real3d_ruins.js` | 遮蔽物のうち人が作った物(石壁・遺跡の柱・丸太小屋)の形。枠の大きさは`OBST_SHAPES`が正 |
+| `real3d_weather.js` | 天気の粒(雨・雪・砂・灰・もや)と稲光。**天気の表は`data.js`の`WEATHERS`/`THEME_WEATHERS`が正**(空と地面の色は`themeWithWeather()`がテーマの色として作る)。見た目だけで遊び方は変えない |
 | `cine.js` / `cine3d.js` | 節目の演出(召喚・決着・ガチャ・SSR獲得・転生/覚醒/秘伝)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`/`EVO_AT`・カメラ・文字・`evoStart()`(転生/覚醒/秘伝の進行)、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`。`summon`/`gacha`/`stand`=台に立たせる)。撮影は`tools/cine_shot.mjs` |
 | `raid_cine.js` / `real3d_raid.js` | レイドの見せ方。`raid_cine.js`=ボスの出現・怒り・決着のカメラと文字(時間割`RAID_OPEN_T`/`RAID_FIN_T`)、`real3d_raid.js`=闘技場の光る地割れと囲む柱。**見た目だけで当たり判定・通信は増やさない** |
 | `gear3d.js` | 探検の装備の立体。兜・鎧・小手は**体の形そのものを少しふくらませた殻**なので、どのモンスターにも自動で合う(1体ごとの直しは`FIT`)。骨の名前か体の形を変えたら`FIT`を見直す |
