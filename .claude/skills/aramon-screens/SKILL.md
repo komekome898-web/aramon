@@ -136,6 +136,7 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 - 3か所のスクロールロック除外リストに`#trainCardBar`を入れてある。
 
 ## 遠征(`#expeditionOverlay` / `#expeditionPickOverlay`)
+- ミッションと同じく`page-full`+見出しの帯`.page-head`。枠は画面の高さいっぱいで、伸び縮みするのは情景(`.exp-scene`)だけ。
 
 - **マスモン(`mm`)には何も保存しない。** 状態を持つのは`aramon_expedition_v1`(data.jsの`loadExpeditions`/`saveExpeditions`)だけ。`mm`の形を変えないでおくため(あとから足す機能が`mm`を丸ごと写す)。
 - **拘束の判定は`expeditionIsBusy()`/`expeditionBusyKeys()`1か所。** 見ているのは4か所+1: 参戦ボタン(`mastermonUseBtn`)/ トレーニング実行 / バッグの対象一覧と`useBagItem` / 削除ボタン / 保険として`applyMastermonToPlayer()`。**新しく「マスモンを選ぶ場所」を足したらここも通す。**
@@ -161,6 +162,10 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 - 未読バッジ: `changelogSignature()` = `最新日付#全項目数` を`aramon_changelog_seen_v1`と比較。`UPDATE_HISTORY`に足せば自動で出るのでバッジ側の作業は不要。**アカウント同期には入れない**(端末ごとの状態)。
 
 ## ランキング(`#rankingScreen`)
+- **左=上位3件の表彰台(`#rankingPodium`)、右=4件目から(`#rankingList`。ここだけ送れる)。** どのタブも`paintRanking()`で描く。
+  タブを足すときは行の`bodyOf`に加えて`podiumOf(item)`(名前・値・属性・スキン)を渡す。読み込み中や記録なしは`paintRankingMessage()`。
+- 他人の名前を出すので、必ず`rankEscape()`を通す。
+- 絞り込みの一覧が下へはみ出して開くので、画面に`overflow:hidden`を付けない。
 
 - **2段のタブ**: 上段(`.rank-map-tab`/`#rankingMapTabs`)が「通常マップ／リアルマップ／マスモン」、下段(`.rank-tab`/`#rankingTabs`)がカテゴリごとの内訳。下段の中身は`RANKING_TABS_BY_CATEGORY`(ui.js)**1か所の表**から`renderRankingModeTabs()`が組み立てる。**種類を増やすときはここへ1行足すだけでよい**(HTMLに書かない。下段クリックは`#rankingTabs`への委譲で受けるので、要素を張り直しても handler は増設不要)。
 - 通常マップ/リアルマップ = `kills`/`damage`(`killsNormal`等、地形別にFirebase側で別カウンタ)。マスモン = `mastermonLevel`/`mastermonRebirth`/`mastermonStatTotal`(**マスモン自身の記録なので地形の区別が無い**。フィールド名をそのまま索引に使う)。

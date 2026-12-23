@@ -1697,22 +1697,11 @@
   /* 【見出しとタブはスクロールの外】枠そのものはスクロールさせず(overflow:hidden)、
      中の #missionPanes だけが送れる(R2: スクロールするのは「読む物」だけ)。
      枠ごと送っていたので、下まで見ると見出しもタブも画面から消えていた(2026-08-28 発注者指摘)。 */
-  .mastermon-confirm-box.mission-box{ position:relative;
-    max-width:min(1100px, calc(99 * var(--vw))); width:min(1100px, calc(99 * var(--vw)));
-    max-height:calc(99 * var(--vh)); padding:8px 10px; border-radius:10px;
-    display:flex; flex-direction:column; overflow:hidden; }
-  .mission-box > .mastermon-confirm-text, .mission-box > .mission-tabs{ flex:0 0 auto; }
   /* スクロールする欄は「入れ物(.mission-scroll-wrap)」の中。バーは入れ物の側に置く
      (欄そのものに position を足さない ―― bag-scroll-wrap と同じ流儀)。 */
   .mission-scroll-wrap{ flex:1 1 auto; min-height:0; width:100%; }
   .mission-panes{ flex:1 1 auto; min-width:0; min-height:0; overflow-y:auto;
     touch-action:pan-y; -webkit-overflow-scrolling:touch; padding-right:14px; }
-  #missionOverlay{ padding:0; }
-  .mission-box > .mastermon-confirm-text{ padding-right:var(--overlay-close-gap); text-align:left; font-family:'Russo One',sans-serif; font-size:18px; }
-  .mission-tabs{ display:flex; gap:8px; justify-content:flex-start; margin-bottom:8px; }
-  .mission-tab{ position:relative; padding:7px 22px; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; letter-spacing:1px;
-    color:var(--ink-dim); background:var(--surf-row); border:1px solid var(--surf-line); border-radius:6px; cursor:pointer; }
-  .mission-tab.active{ color:#1a1306; background:var(--cta); border-color:transparent; }
   .mission-pane{ width:100%; display:flex; flex-direction:column; align-items:center; }
   /* 累計ミッション(マスモン1体=1カード)。行の作り・文字サイズはデイリーの
      ミッション行(.daily-mission-name / .daily-bar / .daily-claim-btn)をそのまま使う。
@@ -1753,11 +1742,6 @@
 
   /* ===== 遠征 =====
      枠は横並び(最大3)。1画面に収める前提なので縦に積まない。 */
-  .mastermon-confirm-box.expedition-box{ position:relative; max-width:min(760px, calc(95 * var(--vw))); width:min(760px, calc(95 * var(--vw)));
-    max-height:calc(94 * var(--vh)); overflow-y:auto; }
-  .mastermon-confirm-box.expedition-pick-box{ position:relative; max-width:min(820px, calc(96 * var(--vw))); width:min(820px, calc(96 * var(--vw)));
-    max-height:calc(94 * var(--vh)); overflow-y:auto; }
-  .exp-title{ margin-bottom:6px; padding-right:var(--overlay-close-gap); }
   .exp-note{ font-size:11px; color:var(--ink-dim); line-height:1.4; margin-bottom:8px; text-align:center; }
   .exp-note b{ color:var(--amber); }
   .exp-slots{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; }
@@ -5077,7 +5061,7 @@
      (2026-08-28「詳細 ›」「‹ もどる」で実際に発生)。基準をここに置けば、
      行へ足したボタンは何もしなくても他とそろう。**違う色にしたい物だけ下でIDを書く。** */
   .resultBtnRow button,
-  #closeRankingBtn, #closeMyStatsBtn, #rankingMonsterFilterCloseBtn{
+  #closeMyStatsBtn, #rankingMonsterFilterCloseBtn{
     margin-top:0; padding:13px 16px; font-family:'Russo One',sans-serif; font-size:13px; letter-spacing:1px;
     color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
   }
@@ -5100,21 +5084,6 @@
 
   #scoreSubmitStatus{ margin-top:14px; font-size:11px; letter-spacing:1px; color:var(--ink-dim); font-family:'Share Tech Mono',monospace; min-height:16px; }
 
-  #rankingHeaderRow{ display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; }
-  #rankingTitle{ font-size:24px; }
-  #rankingControls{ display:flex; align-items:center; justify-content:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
-  #rankingMapTabs{ display:flex; gap:8px; }
-  .rank-map-tab{
-    padding:6px 16px; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:12px; letter-spacing:1px;
-    color:var(--ink-dim); background:rgba(255,255,255,0.05); border:1px solid var(--panel-line); border-radius:6px; cursor:pointer;
-  }
-  .rank-map-tab.active{ color:#1a1306; background:var(--amber); border-color:var(--amber); }
-  #rankingTabs{ display:flex; gap:10px; }
-  .rank-tab{
-    padding:8px 18px; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:13px; letter-spacing:1px;
-    color:var(--ink-dim); background:rgba(255,255,255,0.05); border:1px solid var(--panel-line); border-radius:6px; cursor:pointer;
-  }
-  .rank-tab.active{ color:#1a1306; background:var(--amber); border-color:var(--amber); }
   /* #rankingMonsterFilterはネイティブ<select>だと、強制横向き回転(html.force-landscape)を
      かけてもポップアップの選択肢一覧だけは回転が反映されず横倒しに見えてしまうため、
      通常のDOM要素だけで組んだ自前ドロップダウンに置き換えている(常に画面と同じ向きになる) */
@@ -5139,18 +5108,6 @@
   }
   .custom-select-item:active{ background:rgba(244,196,48,0.16); }
   .custom-select-item.active{ color:#1a1306; background:var(--amber); }
-  /* #rankingScreenは.resultScreenのoverflow-y:autoを継承しているが、そのままだと
-     モンスター種フィルターのポップアップ(.custom-select-menu、position:absolute)が
-     この画面自身の小さいスクロール領域に切り取られてしまい、項目が多いときに
-     スクロールでは見えない部分ができてしまう。ポップアップ自体は既に
-     max-height+overflow-y:autoでスクロール可能なので、外側のこの画面では
-     クリッピングさせず(overflow-y:visible)、画面全体を基準にはみ出させてよい。 */
-  #rankingScreen{ overflow-y:visible; }
-  #rankingList{ margin-top:14px; width:min(calc(90 * var(--vw)),420px); max-height:calc(60 * var(--vh)); overflow-y:scroll; display:flex; flex-direction:column; gap:5px; padding-right:6px; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
-  #rankingList::-webkit-scrollbar{ width:12px; }
-  #rankingList::-webkit-scrollbar-track{ background:rgba(255,255,255,0.04); border-radius:6px; }
-  #rankingList::-webkit-scrollbar-thumb{ background:var(--amber); border-radius:6px; border:2px solid #04060a; }
-  #rankingList{ scrollbar-width:auto; scrollbar-color:var(--amber) rgba(255,255,255,0.04); }
   .rank-row{ display:flex; align-items:center; gap:10px; padding:6px 14px; background:rgba(255,255,255,0.04); border-radius:6px; border:1px solid var(--panel-line); }
   .rank-row.rank-row-top{ background:rgba(244,196,48,0.08); border-color:rgba(244,196,48,0.4); }
   /* --- 自分の行(C-5)。「送信しました、と出るのに自分の記録が見当たらない」への対応 ---
@@ -7611,3 +7568,122 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .mp-stat{ position:relative; display:flex; justify-content:space-between; align-items:baseline; padding-bottom:4px; font-size:11px; color:var(--ink-dim); white-space:nowrap; }
 .mp-stat b{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:15px; line-height:1.2; color:var(--ink); }
 .mp-stat i{ position:absolute; left:0; bottom:0; height:2px; }
+
+/* 画面いっぱいのページの見出し(ミッション・遠征)。題名+タブ+補足を1本の帯に置く */
+.page-head{ flex:0 0 auto; min-height:58px; margin:0 0 10px; padding:0 var(--overlay-close-gap) 0 0;
+  display:flex; align-items:center; gap:18px; border-bottom:1px solid var(--surf-line); }
+.page-head-title, #rankingTitle{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:21px; line-height:1.2; letter-spacing:1px; color:var(--ink); white-space:nowrap; }
+.mission-tabs, #rankingMapTabs{ align-self:stretch; display:flex; gap:4px; }
+.mission-tab, .rank-map-tab{ position:relative; min-height:var(--tap-pick); flex-shrink:0; padding:0 16px; cursor:pointer; white-space:nowrap;
+  font-family:'Rajdhani',sans-serif; font-weight:700; font-size:15px; letter-spacing:0.5px; color:var(--ink-dim); background:none; border:0; border-radius:0; }
+.mission-tab.active, .rank-map-tab.active{ color:var(--ink); background:linear-gradient(0deg, rgba(244,196,48,0.20), rgba(244,196,48,0)); }
+.mission-tab.active::after, .rank-map-tab.active::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--amber); }
+.mission-tab .notif-dot{ top:9px; right:3px; }
+
+/* ===== ランキング: 左=上位3人の表彰台 / 右=4位から(ここだけ送れる) =====
+   縦が足りないときは 一覧(送り) → 表彰台の絵 の順に縮む。タブと絞り込みは縮めない。
+   絞り込みの一覧(.custom-select-menu)は下へはみ出して開くので、画面では切らない。 */
+#rankingScreen{ overflow:visible; align-items:stretch; justify-content:flex-start; text-align:left;
+  background:radial-gradient(90% 100% at 22% 60%, #2a2f42 0%, #111827 52%, #070b13 100%);
+  padding:var(--safe-t, 0px) calc(16px + var(--safe-r, 0px)) calc(10px + var(--safe-b, 0px)) calc(16px + var(--safe-l, 0px)); }
+#rankingScreen > .overlay-close-btn{ top:calc(7px + var(--safe-t, 0px)); right:calc(10px + var(--safe-r, 0px)); }
+#rankingHeaderRow{ flex:0 0 58px; padding-right:var(--overlay-close-gap); display:flex; align-items:center; gap:calc(1.6 * var(--vw)); border-bottom:1px solid var(--surf-line); }
+#rankingMapTabs{ gap:0; } .rank-map-tab{ padding:0 min(16px, calc(1.2 * var(--vw))); }   /* 5つあるので細い画面では余白で詰める */
+#rankingControls{ flex:0 0 auto; display:flex; align-items:center; gap:8px; margin:8px 0; }
+#rankingTabs{ display:flex; gap:6px; }
+.rank-tab{ min-height:40px; flex-shrink:0; padding:0 16px; border-radius:4px; cursor:pointer; white-space:nowrap; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:14px;
+  color:var(--ink-dim); background:var(--surf-row); border:1px solid var(--surf-line); }
+.rank-tab.active{ color:var(--ink); border-color:var(--amber); background:rgba(244,196,48,0.16); }
+#rankingControls .custom-select-btn{ min-height:40px; border-radius:4px; font-size:13px; background:var(--surf-row); border-color:var(--surf-line); }
+#rankingBody{ flex:1 1 0; min-height:0; display:flex; gap:16px; }
+#rankingPodium{ flex:0 0 46%; min-width:0; display:flex; align-items:stretch; gap:6px; }
+#rankingPodium:empty{ display:none; }
+.rkp-col{ position:relative; flex:1 1 0; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; order:3; }
+.rkp-n1{ order:2; flex-grow:1.2; } .rkp-n2{ order:1; }
+.rkp-col::before{ content:''; position:absolute; inset:0 6% 0; pointer-events:none; opacity:0.30;
+  background:linear-gradient(0deg, var(--rkp-c), transparent 78%); clip-path:polygon(22% 0,78% 0,100% 100%,0 100%); }
+.rkp-n1::before{ opacity:0.46; }
+.rkp-art{ position:relative; flex:0 1 auto; min-height:0; width:100%; height:44%; object-fit:contain; object-position:50% 100%; margin-bottom:-6px; filter:drop-shadow(0 10px 10px rgba(0,0,0,0.6)); }
+.rkp-n1 .rkp-art{ height:52%; }
+.rkp-base{ position:relative; flex:0 0 auto; width:100%; height:104px; padding:26px 6px 6px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:linear-gradient(180deg, rgba(16,23,37,0.94), rgba(10,14,23,0.98)); border-top:3px solid var(--rkp-c); }
+.rkp-n1 .rkp-base{ height:122px; } .rkp-n3 .rkp-base{ height:92px; }
+.rkp-num{ position:absolute; top:-3px; left:50%; transform:translateX(-50%); min-width:34px; height:25px; padding:0 8px; text-align:center;
+  font-family:'Russo One',sans-serif; font-weight:400; font-size:17px; line-height:25px; color:#14100a; background:var(--rkp-c); clip-path:polygon(0 0,100% 0,82% 100%,18% 100%); }
+.rkp-name{ width:100%; text-align:center; font-size:13px; line-height:1.35; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rkp-sub{ width:100%; text-align:center; font-size:10px; line-height:1.35; color:var(--ink-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rkp-val{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:21px; line-height:1.15; color:var(--rkp-c); white-space:nowrap; }
+.rkp-n1 .rkp-val{ font-size:27px; } .rkp-val em{ font-style:normal; font-size:11px; margin-left:3px; color:var(--ink-dim); }
+.rkp-col .rank-me-chip{ position:relative; margin-bottom:2px; }
+#rankingList{ flex:1 1 0; min-width:0; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch;
+  display:flex; flex-direction:column; gap:5px; padding-right:4px; scrollbar-width:thin; scrollbar-color:rgba(170,196,235,0.5) transparent; }
+#rankingList .rank-row{ flex:0 0 auto; min-height:42px; border-radius:3px; background:var(--surf-row); border-color:var(--surf-line); }
+#rankingList .rank-row.rank-row-me{ background:rgba(244,196,48,0.18); border-color:var(--amber); }
+#rankingList .rank-row.rank-row-me.is-outside{ background:#332a12; }
+#rankingList .rk{ color:var(--ink-dim); width:34px; }
+#rankingList .rank-icon{ width:32px; height:32px; }
+/* 名前が主役。マスモン名・内訳は名前の下に小さく置き、横幅を取り合わせない */
+.rank-who{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; line-height:1.3; }
+.rank-who > .rn, .rank-who > .rankrp-user{ flex:0 0 auto; width:100%; min-width:0; font-size:14px; font-weight:700; }
+.rank-who > .rank-mastermon, .rank-who > .rankrp-elem{ flex:0 0 auto; max-width:100%; }
+
+/* ===== ミッション ===== */
+.page-full .daily-section-title{ font-size:14px; color:var(--ink); margin:8px 0 7px; padding-left:9px; border-left:3px solid var(--amber); }
+.page-full .mission-pane > .daily-section-title:first-child{ margin-top:0; }
+.page-full .daily-day{ justify-content:center; min-height:calc(17 * var(--vh)); border-radius:3px; padding:18px 2px 4px; }
+.page-full .daily-day-label{ position:absolute; left:7px; top:4px; font-size:11px; }
+.page-full .daily-day-reward{ font-size:14px; font-weight:700; line-height:1.35; }
+.page-full .daily-day-badge{ font-size:10px; border-radius:2px; }
+.page-full .daily-mission, .page-full .lt-row{ border-radius:3px; min-height:50px; text-align:left; }
+.page-full .daily-mission-name{ font-size:14px; }
+.page-full .daily-progress-num{ font-size:14px; }
+.page-full .mission-reward-line{ font-size:12px; border-radius:2px; }
+.page-full .daily-claim-btn{ min-height:40px; min-width:86px; font-size:14px; border-radius:4px; }
+.page-full .s1prev-sub-title{ align-self:flex-start; font-size:14px; color:var(--ink); padding-left:9px; border-left:3px solid var(--amber); }
+.page-full .season-note{ align-self:flex-start; font-size:11px; }
+.page-full .season-tier-text{ font-size:18px; color:var(--ink); }
+.page-full .season-tier{ width:96px; min-height:calc(27 * var(--vh)); border-radius:3px; padding:7px 4px; justify-content:space-between; }
+.page-full .season-tier-num{ font-size:14px; }
+.page-full .season-tier-reward{ font-size:13px; font-weight:700; }
+.page-full .season-claim-btn{ min-height:36px; min-width:78px; font-size:13px; border-radius:4px; }
+
+/* ===== 遠征: 枠は画面の高さいっぱい。情景が主役 ===== */
+#expeditionMain:not(.hidden){ flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+.page-full .exp-note{ flex:0 0 auto; text-align:left; font-size:12px; }
+.page-head .exp-hint{ margin:0; font-size:12px; text-align:left; }
+.page-full .exp-slots{ flex:1 1 0; min-height:0; gap:12px; }
+.page-full .exp-slot{ min-height:0; min-width:0; border-radius:4px; padding:10px; gap:7px; background:rgba(150,180,225,0.05); border-color:var(--surf-line); }
+.page-full .exp-slot.ready{ border-color:var(--amber); background:rgba(244,196,48,0.10); }
+.page-full .exp-slot-dest{ align-self:flex-start; font-size:15px; } .page-full .exp-dest-ico{ font-size:19px; }
+.page-full .exp-slot-lock{ font-size:34px; opacity:0.7; } .page-full .exp-slot-lockmsg{ font-size:12px; }
+.page-full .exp-go-btn{ flex:1 1 0; min-height:0; border-radius:4px; font-size:16px; }
+.page-full .exp-scene{ flex:1 1 0; height:auto; min-height:0; max-height:none; border-radius:3px; }
+.page-full .exp-scene-far{ font-size:34px; }
+.page-full .exp-walker-wrap{ bottom:24%; height:50%; }
+.page-full .exp-walker{ height:100%; max-height:none; min-height:0; }
+.page-full .exp-walker-wrap::after{ width:60%; height:7px; }
+.page-full .exp-fx{ font-size:13px; }
+.page-full .exp-scene-name{ font-size:11px; } .page-full .exp-scene .exp-time{ font-size:14px; }
+.page-full .exp-log{ font-size:11px; padding:12px 7px 5px; }
+.page-full .exp-recall-btn, .page-full .exp-claim-btn{ flex:0 0 auto; width:100%; min-height:var(--tap-pick); border-radius:4px; font-size:14px; }
+.page-full .exp-result{ flex:1 1 0; min-height:0; justify-content:center; }
+.page-full .exp-result.hidden{ display:none; }
+.page-full .exp-result-body{ max-width:460px; border-radius:4px; gap:9px; padding:18px 14px; }
+.page-full .exp-res-head{ font-size:19px; } .page-full .exp-res-row{ font-size:14px; }
+/* 行き先は情景の色で見せる札(2列)。右はマスモン(送れる)→見込み→出発(固定) */
+.page-full .exp-pick-main{ flex:1 1 0; height:auto; grid-template-columns:1.35fr 1fr; grid-template-rows:minmax(0,1fr); gap:14px; }
+.page-full .exp-dest-list{ display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:minmax(max-content,1fr); gap:8px; touch-action:pan-y; }
+.page-full .exp-dest{ position:relative; min-width:0; border-radius:4px; padding:8px 10px; display:flex; flex-direction:column; justify-content:flex-end; gap:2px; border-color:var(--surf-line); text-shadow:0 1px 3px rgba(0,0,0,0.9);
+  background:linear-gradient(0deg, rgba(6,9,15,0.82), rgba(6,9,15,0.12) 90%), linear-gradient(180deg, var(--exp-sky), var(--exp-sky2) 60%, var(--exp-ground) 61%); }
+.page-full .exp-dest.active{ border-color:#fff; box-shadow:inset 0 0 0 1px #fff; }
+.page-full .exp-dest-head b{ min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page-full .exp-pack{ line-height:1.4; } .page-full .exp-pack-i{ line-height:1.4; }
+.page-full .exp-dest-stat{ display:flex; }
+.page-full .exp-dest-head{ font-size:14px; } .page-full .exp-dest-desc, .page-full .exp-dest-stat{ color:var(--ink); opacity:1; font-size:11px; }
+.page-full .exp-mm-list{ flex:1 1 0; min-height:0; max-height:none; touch-action:pan-y; }
+.page-full .exp-mm{ flex:0 0 auto; min-height:46px; border-radius:3px; border-color:var(--surf-line); background:var(--surf-row); color:var(--ink); }
+.page-full .exp-mm.active{ border-color:var(--amber); background:rgba(244,196,48,0.16); }
+.page-full .exp-mm img{ width:38px; height:38px; } .page-full .exp-mm-name{ font-size:14px; } .page-full .exp-mm-lv{ font-size:12px; }
+.page-full .exp-preview{ flex:0 0 auto; border-radius:3px; border-color:var(--surf-line); }
+.page-full .exp-prev-row{ font-size:12px; }
+.page-full .exp-pick-right > .rebirth-confirm-btn{ width:100%; margin:0; min-height:var(--tap-main); border-radius:4px; }

@@ -141,14 +141,19 @@ const PANELS = [
   { id:'missionOverlay',    name:'ミッション',     open:[{btn:'openMissionBtn'}], noScroll:['missionOverlay'] },
   { id:'missionOverlay',    name:'ミッション(シーズン)', open:[{btn:'openMissionBtn'},{sel:'.mission-tab',idx:1}], noScroll:['missionOverlay'] },
   { id:'missionOverlay',    name:'ミッション(累計)', open:[{btn:'openMissionBtn'},{sel:'.mission-tab',idx:2}], noScroll:['missionOverlay'] },
-  { id:'expeditionOverlay', name:'遠征',           open:[{btn:'openExpeditionBtn'}], noScroll:['expeditionOverlay'] },
+  { id:'expeditionOverlay', name:'遠征',           open:[{btn:'openExpeditionBtn'}], noScroll:['expeditionOverlay','expeditionMain'] },
+  /* 遠征中・帰還・空きの3枠が並んだ姿と、行き先とマスモンを選んだ姿。開き方は __expeditionTestOpen(下で定義) */
+  { id:'expeditionOverlay', name:'遠征(3枠)',      open:[{call:['__expeditionTestOpen']}], noScroll:['expeditionOverlay','expeditionMain'] },
+  { id:'expeditionPickOverlay', name:'遠征(行き先)', open:[{call:['__expeditionTestOpen',2]}], noScroll:['expeditionPickOverlay'] },
   { id:'changelogOverlay',  name:'更新履歴',       open:[{btn:'changelogBtn'}], noScroll:['changelogOverlay'] },
   { id:'helpOverlay',       name:'ヘルプ',         open:[{btn:'headerHelpBtn'}], noScroll:['helpOverlay'] },
   { id:'settingsOverlay',   name:'設定',           open:[{btn:'headerSettingsBtn'}], noScroll:['settingsOverlay'] },
   { id:'audioSettingsOverlay', name:'音量設定',    open:[{btn:'headerSettingsBtn'},{btn:'audioSettingsBtn'}], noScroll:['audioSettingsOverlay'] },
   { id:'lookSettingsOverlay',  name:'視点設定',    open:[{btn:'headerSettingsBtn'},{btn:'lookSettingsBtn'}], noScroll:['lookSettingsOverlay'] },
   { id:'howToPlayScreen',   name:'遊び方ガイド',   open:[{btn:'headerSettingsBtn'},{btn:'howToPlayBtn'}], noScroll:[] },
-  { id:'rankingScreen',     name:'ランキング',     open:[{call:['openRankingScreen']}], noScroll:[] },
+  /* ランキングは通信できないので、長い名前・大きい数字の記録を __rankingTestOpen(下で定義)が渡す */
+  { id:'rankingScreen',     name:'ランキング',     open:[{call:['__rankingTestOpen','normal','damage']}], noScroll:['rankingScreen','rankingBody'] },
+  { id:'rankingScreen',     name:'ランキング(段位)', open:[{call:['__rankingTestOpen','rank','rankPoint']}], noScroll:['rankingScreen','rankingBody'] },
   { id:'myStatsScreen',     name:'マイ記録',       open:[{call:['openMyStatsScreen']}], noScroll:[] },
   /* チーム戦タブは項目が違う(K/Dの代わりに平均キル・勝率の見出しが長い)ので別に見る */
   { id:'myStatsScreen',     name:'マイ記録(チーム戦)', open:[{call:['openMyStatsScreen']},{sel:'.mystat-mode-tab',idx:2}], noScroll:[] },
@@ -676,6 +681,26 @@ for(const dev of DEVICES){
       document.getElementById('startScreen').classList.add('hidden');
       exploreStart();
       exploreOpenMap();
+    };
+    window.__rankingTestOpen = async (cat, mode)=>{
+      window.__aramonFetchRanking = async ()=> Object.keys(ELEMENTS).slice(0,20).flatMap((k,i)=> [0,1].map(j=>({
+        name:'とても長い名前のひと'+i, element:k, season:seasonStateKey(), mastermonName:'なまえのながいこ', mastermonLevel:99-i,
+        killsNormal:29-i-j, damageNormal:12400-i*90-j, rankPoint:2900-i*30, rankRpSum:1120-i*9 })));
+      currentRankingMapType = cat; currentRankingMode = mode;
+      await openRankingScreen(true);
+    };
+    window.__expeditionTestOpen = (pickSlot)=>{
+      const mms = loadMastermons(), base = mms.suezo || Object.values(mms)[0], now = Date.now();
+      Object.keys(ELEMENTS).slice(0,6).forEach(k=>{ if(!mms[k]) mms[k] = { ...base, element:k, name:'なまえのながいこ' }; });
+      saveMastermons(mms);
+      const ks = Object.keys(mms);
+      saveExpeditions({ slots:[{ dest:EXPEDITIONS[0].id, mmKey:ks[0], startAt:now-3600e3, done:false },
+                               { dest:EXPEDITIONS[5].id, mmKey:ks[1], startAt:now, done:true }, null] });
+      document.getElementById('openExpeditionBtn').click();
+      if(pickSlot===undefined) return;
+      openExpeditionPick(pickSlot);
+      expeditionPickState.destId = EXPEDITIONS[4].id; expeditionPickState.mmKey = ks[3];
+      renderExpeditionPick();
     };
     window.__raidTestOpen = async ()=>{
       if(!game.selectedElement) game.selectedElement = 'dullahan';
