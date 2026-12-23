@@ -44,8 +44,8 @@ const lod = ()=>{ meshes.forEach((m, i)=> m.visible = i === (low ? 1 : 0)); $('i
 const first = Q.get('m') || Object.keys(MODELS)[0];
 if(Q.get('sheet')){
   // 1行 = [動作, 続く秒数, [見る時刻…], 速さ, 進む向き(度), 見る角度(度)]
-  const rows = JSON.parse(Q.get('sheet')), W = 300, C = Math.max(...rows.map(x=> x[2].length));
-  $('ui').remove(); r.setSize(W*C, W*rows.length, false); r.setScissorTest(true); cam.fov = 20; cam.updateProjectionMatrix();
+  const rows = JSON.parse(Q.get('sheet')), W = +Q.get('w') || 300, one = !!Q.get('one'), C = one ? rows.length : Math.max(...rows.map(x=> x[2].length)), N = one ? 1 : rows.length;
+  $('ui').remove(); r.setSize(W*C, W*N, false); r.setScissorTest(true); cam.fov = 20; cam.updateProjectionMatrix();
   await load(first).catch(()=>{}); low = Q.get('lod') === '1'; meshes.forEach((m, i)=> m.visible = i === (low ? 1 : 0));
   rows.forEach((R, j)=>{
     const g = new MonsterRig(node, node.userData.motion, 1), inp = { speed:R[3] || 0, dir:(R[4] || 0)*Math.PI/180 };
@@ -53,8 +53,9 @@ if(Q.get('sheet')){
     if(R[0]) g.play(R[0], R[1]);
     let t = 0;
     R[2].forEach((T, i)=>{ while(t < T - 1e-6){ g.update(1/60, inp); t += 1/60; }
-      r.setViewport(i*W, (rows.length - 1 - j)*W, W, W); r.setScissor(i*W, (rows.length - 1 - j)*W, W, W);
-      aim((R[5] ?? -40)*Math.PI/180, .2, 1.08, 9); r.render(s, cam); });
+      const X = (one ? j : i)*W, Y = (one ? 0 : N - 1 - j)*W;
+      r.setViewport(X, Y, W, W); r.setScissor(X, Y, W, W);
+      aim((R[5] ?? -40)*Math.PI/180, .2, 1.08, one ? 7 : 9); r.render(s, cam); });
   });
   document.title = 'ok';
 } else {

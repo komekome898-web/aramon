@@ -3,7 +3,8 @@
    node tools/mon3d/check.mjs fire          動きのコマを並べた画像 shots/mon3d_fire.jpg を作る
    node tools/mon3d/check.mjs --match 12    全員を3Dのモンスターにした試合を、本物のループのまま12秒回して
                                             エラー・立体で描けた数・1コマの計算時間を出す
-   --map wild_real / --shot <画像> / --skin fire:blue も使える                                    */
+   node tools/mon3d/check.mjs fire --close  立ち姿を4方向から大きく見る
+   --map wild_real / --shot <画像> / --skin fire:blue / --only rock,hum も使える                                    */
 import fs from 'fs'; import http from 'http'; import path from 'path';
 import { createRequire } from 'module'; import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -27,7 +28,7 @@ let bad = false;
 if(opt('match')){
   await pg.goto(`${url}/index.html?harness=1`, { waitUntil:'domcontentloaded' });
   await pg.waitForFunction(()=> window.__aramonMon3D && typeof startGame === 'function', null, { timeout:30000 });
-  const els = JSON.parse(await pg.evaluate(async ()=> JSON.stringify(Object.keys((await import('./mon3d.js')).MODELS))));
+  const els = opt('only') ? opt('only').split(',') : JSON.parse(await pg.evaluate(async ()=> JSON.stringify(Object.keys((await import('./mon3d.js')).MODELS))));
   await pg.evaluate((els)=> els.forEach(e=> __aramonMon3D.preload(e)), els);
   await pg.waitForFunction((els)=> els.every(e=> __aramonMon3D.ready(e)), els, { timeout:30000 });
   await pg.evaluate(({ els, map, skin })=>{
@@ -46,9 +47,10 @@ if(opt('match')){
   const m = await pg.evaluate(()=>{ const a = __m.ms.slice(5).sort((x, y)=> x - y); return { コマ:a.length, 中央値ms:+a[a.length >> 1].toFixed(1), 最大同時:Math.max(...__m.tiles), 最後:__aramonMon3D.stats() }; });
   console.log(JSON.stringify(m)); bad = !m.最大同時 || m.最後.failed;
 } else {
-  const n = A[0] || 'fire', rows = [[null, 0, [0, .1, .2, .3, .4], 7, 0, -80], [null, 0, [0, .7, 1.4, 2.1, 2.8], 0, 0, -30], ['shot', 0, [.04, .1, .18, .3, .45], 0, 0, -60],
+  const n = A[0] || 'fire', close = A.includes('--close');
+  const rows = close ? [-25, 30, 90, 180].map(a=> [null, 0, [.1], 0, 0, a]) : [[null, 0, [0, .1, .2, .3, .4], 7, 0, -80], [null, 0, [0, .7, 1.4, 2.1, 2.8], 0, 0, -30], ['shot', 0, [.04, .1, .18, .3, .45], 0, 0, -60],
     ['sp', 1.2, [.1, .3, .6, .9, 1.1], 0, 0, -30], ['hurt', 0, [.03, .06, .12, .2, .3], 0, 0, -60], ['roar', 0, [.3, .7, 1, 1.4, 1.9], 0, 0, -30]];
-  await pg.goto(`${url}/tools/mon3d/viewer.html?m=${n}&lod=${opt('lod', 0)}&sheet=${encodeURIComponent(JSON.stringify(rows))}`);
+  await pg.goto(`${url}/tools/mon3d/viewer.html?m=${n}&lod=${opt('lod', 0)}${close ? '&one=1&w=' + opt('w', 560) : ''}&sheet=${encodeURIComponent(JSON.stringify(rows))}`);
   await pg.waitForFunction(()=> document.title === 'ok', null, { timeout:40000 });
   const out = path.resolve(opt('shot', path.join(ROOT, `shots/mon3d_${n}.jpg`))); fs.mkdirSync(path.dirname(out), { recursive:true });
   fs.writeFileSync(out, Buffer.from((await pg.evaluate(()=> document.getElementById('c').toDataURL('image/jpeg', .9))).split(',')[1], 'base64')); console.log(out);

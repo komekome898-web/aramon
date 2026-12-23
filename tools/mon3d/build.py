@@ -118,9 +118,12 @@ def undo_xf(P, xf):
 
 def simplify(v, t, target):
     import pyfqmr
-    m = pyfqmr.Simplify(); m.setMesh(v, t)
-    m.simplify_mesh(target_count=target, aggressiveness=4, preserve_border=False, verbose=False)
-    v2, t2, _ = m.getMesh()
+    v2, t2 = v, t
+    for ag in (4, 6, 8, 10):          # 角ばった形は1回では減りきらないので、目標に届くまで強める
+        m = pyfqmr.Simplify(); m.setMesh(v2, t2)
+        m.simplify_mesh(target_count=target, aggressiveness=ag, preserve_border=False, verbose=False)
+        v2, t2, _ = m.getMesh()
+        if len(t2) <= target * 1.1: break
     return v2, t2
 
 

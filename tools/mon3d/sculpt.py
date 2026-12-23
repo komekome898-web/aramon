@@ -89,6 +89,46 @@ class Box:
         return out + np.minimum(np.maximum(np.maximum(q[0], q[1]), q[2]), 0) - self.rd
 
 
+class Block:
+    """面取りした岩のかたまり。taper=(x,y) は上の面の広さの割合、chip は角の欠け方(0-1)、seed で欠け方が変わる"""
+    def __init__(self, c, half, R=None, taper=(1, 1), chip=.25, seed=0):
+        self.c, self.h = np.asarray(c, float), np.asarray(half, float)
+        self.R = np.eye(3) if R is None else R
+        rng = np.random.default_rng(seed)
+        h, pl = self.h, []
+        for s in (1, -1):
+            pl.append(((0, 0, s), h[2]))
+            for i in (0, 1):                      # 側面: 上と下で広さが違う
+                top, bot = h[i] * min(1, taper[i]), h[i] * min(1, 1 / taper[i])
+                n = np.zeros(3); n[i] = s * 2 * h[2]; n[2] = bot - top
+                L = np.linalg.norm(n); pl.append((n / L, (top + bot) / 2 * 2 * h[2] / L))
+        for a, b in ((0, 1), (0, 2), (1, 2)):     # 辺と角を斜めに落とす
+            for sa in (1, -1):
+                for sb in (1, -1):
+                    n = np.zeros(3); n[a], n[b] = sa / h[a], sb / h[b]; n += rng.normal(0, .12, 3) / h
+                    L = np.linalg.norm(n); pl.append((n / L, (2 - chip * rng.uniform(.6, 1.5)) / L))
+        for sx in (1, -1):
+            for sy in (1, -1):
+                for sz in (1, -1):
+                    n = np.array([sx, sy, sz]) / h; L = np.linalg.norm(n)
+                    pl.append((n / L, (3 - chip * rng.uniform(1.6, 3.2)) / L))
+        self.pl = pl
+
+    def bounds(self):
+        e = (np.abs(self.R) * self.h * 1.02).sum(1)
+        return self.c - e, self.c + e
+
+    def dist(self, x, y, z):
+        x, y, z = x - self.c[0], y - self.c[1], z - self.c[2]
+        M = self.R.T
+        u = [M[i, 0] * x + M[i, 1] * y + M[i, 2] * z for i in range(3)]
+        d = None
+        for n, o in self.pl:
+            v = n[0] * u[0] + n[1] * u[1] + n[2] * u[2] - o
+            d = v if d is None else np.maximum(d, v)
+        return d
+
+
 class _Mirror:
     def __init__(self, s): self.s = s
 
@@ -117,6 +157,8 @@ class Part:
     def ball(self, c, r, R=None, **kw): return self.add(Ball(c, r, R), **kw)
 
     def box(self, c, h, R=None, round=0.01, **kw): return self.add(Box(c, h, R, round), **kw)
+
+    def block(self, c, h, R=None, taper=(1, 1), chip=.25, seed=0, **kw): return self.add(Block(c, h, R, taper, chip, seed), **kw)
 
     def chain(self, pts, n=6, **kw):
         """pts=[(x,y,z,太さ),…] をなめらかな1本に"""
@@ -162,8 +204,9 @@ class Part:
         x, y, z = P.T
         for shape, _, mat, cut in self.items:
             if cut and mat == 'skin': continue
-            d = np.abs(shape.dist(x, y, z)) if cut else shape.dist(x, y, z)
-            W[:, names.index(mat)] += np.exp(-np.clip(d, -0.05, 1) / soft)
+            d = shape.dist(x, y, z)
+            # けずった面は、けずった道具の色にする(元のかたまりの中なので、強く勝たせないと地の色に負ける)
+            W[:, names.index(mat)] += 400 * np.exp(-(d / 0.006) ** 2) if cut else np.exp(-np.clip(d, -0.05, 1) / soft)
         return W / (W.sum(1, keepdims=True) + 1e-30)
 
 

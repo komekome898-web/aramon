@@ -6,6 +6,7 @@
 pip install -r tools/mon3d/requirements.txt      # 最初の1回だけ
 python3 tools/mon3d/build.py fire                # 作る
 node tools/mon3d/check.mjs fire                  # 動きのコマを1枚の画像で見る(shots/mon3d_fire.jpg)
+node tools/mon3d/check.mjs fire --close        # 立ち姿を4方向から大きく見る
 node tools/mon3d/check.mjs --match 12            # 本物の試合のループで検査
 ```
 手で回して見るには `tools/mon3d/viewer.html` をブラウザで開く(公開サイトでもそのまま開ける)。
@@ -20,7 +21,7 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 |---|---|
 | `PALETTE` | 部品の色(sRGB) |
 | `BONES` | 骨 `名前:(親, 付け根, 先)`。`L` で終わる骨は右側を自動で作る。`BONE_R` は太さ |
-| `parts()` | `Part` に `ball`(楕円の塊)`cone`(先細りの棒)`chain`(なめらかな曲線)`box` を足していく。`k`=なじませ幅、`cut=True`=削る、`mirror=True`=左右両方 |
+| `parts()` | `Part` に `ball`(楕円の塊)`cone`(先細りの棒)`chain`(なめらかな曲線)`box` `block`(面取りした岩)を足していく。`k`=なじませ幅、`cut=True`=削る、`mirror=True`=左右両方 |
 | `sheets()` | 翼・ひれなど、うすい膜 |
 | `displace` / `detail` | 腹の段などの大きな凹凸 / うろこ・筋などの細かい凹凸(画像に焼く) |
 | `paint` / `paint_sheet` | 模様の色 |
@@ -32,6 +33,7 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 ## 動き
 アニメのファイルは無い。`mon3d_motion.js` の `MOTIONS[型]` に角度の表で書いてあり、**同じ型のモンスター全員に効く**。
 骨の名前を型にそろえておけば、増やしたモンスターは最初から歩き、技を撃ち、よろこぶ。足は地面に置く計算(IK)をしている。
+今ある型: `biped_wing`(二本足+翼。`flap` が羽ばたき)/ `golem`(重い巨人)/ `chubby`(ずんぐり。長い耳 `ear1` `ear2` も揺れる)。
 新しい体つき(四つ足・浮遊・蛇など)が要るときだけ型を足す。
 
 ## 落とし穴
