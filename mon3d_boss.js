@@ -17,7 +17,7 @@ import * as THREE from './vendor/three.module.min.js';
    cut = 部位破壊で欠ける所。中心c・半径rの球の中で、点oより向きnの側を消す */
 const DOZE_BIPED = { root:[0, -.48, 0], hips:[8, 0, 0], spine:[6, 0, 0], neck:[8, 8, 0], head:[14, 0, 8], arm:[-30, 0, 8], wingA:[0, 10, -26] };
 export const BOSS3D = {
-  metag_ssr:     { top:2.12, eye:[.106, 1.843, .370], eyeR:.055, lid:[.52, .22, .03], doze:DOZE_BIPED, cut:{ c:[0, 2.10, .06],   r:.36, o:[0, 2.015, 0],     n:[0, 1, 0] } },
+  metag_ssr:     { top:2.12, eye:[.142, 1.815, .385], eyeR:.055, lid:[.52, .22, .03], doze:DOZE_BIPED, cut:{ c:[0, 2.10, .46],   r:.24, o:[0, 1.985, .47],   n:[0, 1, .25] } },
   garurumon_ssr: { top:2.10, eye:[.091, 1.572, .700], eyeR:.055, lid:[.42, .50, .68], doze:{ root:[0, -.48, 0], hips:[0, 0, 8], neck:[12, 8, 0], head:[14, 0, 6], tail1:[-20, 0, 0] }, cut:{ c:[.24, 1.98, .40], r:.30, o:[.20, 1.83, .40],  n:[.35, .94, 0] } },
   ganon_ssr:     { top:2.00, eye:[.083, 1.357, .223], eyeR:.045, lid:[.10, .06, .05], doze:{ root:[0, -.42, 0], hips:[4, 0, 0], neck:[12, 8, 0], head:[14, 0, 8], wingA:[0, 10, -34], wingB:[0, 10, -20] }, cut:{ c:[0, 1.62, -.02],  r:.34, o:[0, 1.50, 0],      n:[0, 1, .1] } },
   zod_ssr:       { top:2.04, eye:[.071, 1.790, .312], eyeR:.055, lid:[.030, .028, .034], doze:DOZE_BIPED, cut:{ c:[-.42, 1.94, .30], r:.37, o:[-.24, 1.96, .09],  n:[-1, 0, 0] } },   // 大きい角は本人の右だけ
