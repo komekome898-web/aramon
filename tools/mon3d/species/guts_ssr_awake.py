@@ -3,7 +3,7 @@ import numpy as np
 import guts_ssr as S
 import human as H
 from sculpt import Blade, Part, rot, smoothstep as ss
-from guts_ssr import MOTION, CRISP, SHADE, BONES, BONE_R, displace, sheets, UARM, FARM, THIGH, SHIN, CUIR, P_
+from guts_ssr import MOTION, CRISP, SHADE, BONES_AWAKE as BONES, BONE_R, displace, UARM, FARM, THIGH, SHIN, CUIR, P_
 
 NAME = 'guts_ssr_awake'
 EXTRA = {'glow': .36, 'dim': .72, 'bound': 1.9}
@@ -60,4 +60,4 @@ def blade_base(P, C):
     q = (np.c_[np.abs(P[:, 0]), P[:, 1], P[:, 2]] - S.O) @ S.R8; return np.where((q[:, 1] < -.21)[:, None], np.array(S.PALETTE['steel']) / 255, np.where((np.hypot(q[:, 0], q[:, 2]) < .028)[:, None], np.array(S.PALETTE['grip']) / 255, np.array(S.PALETTE['iron']) / 255))
 
 
-detail, paint_sheet = S.detail, S.paint_sheet
+detail, paint_sheet, sheets = S.detail, S.paint_sheet, lambda: S.sheets(None)
