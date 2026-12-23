@@ -210,6 +210,20 @@ class Part:
         return W / (W.sum(1, keepdims=True) + 1e-30)
 
 
+def tuft(p, a, d, ln, r, bend=(0, 0, -.35), **kw):
+    """毛束: 付け根 a から d の向きへ ln の長さで、先へ細く曲がる"""
+    a, d, b = np.array(a, float), np.array(d, float), np.array(bend, float); d /= np.linalg.norm(d)
+    q = [(*(a - d * r * .8), r), (*(a + d * ln * .45 + b * ln * .10), r * .72), (*(a + d * ln + b * ln * .42), .003)]
+    p.chain(q, n=3, **kw)
+
+
+def feather(p, d, side, ln, w, tip=.35):
+    """羽1枚の左右の縁。付け根 p から d の向きへ長さ ln、side の向きへ幅 w。build.py の sheets() の a / b に渡す"""
+    p, d, s = (np.array(v, float) for v in (p, d, side)); d /= np.linalg.norm(d); s -= d * (s @ d); s /= np.linalg.norm(s)
+    line = lambda k: [tuple(p + s * k * w * .35), tuple(p + d * ln * .35 + s * k * w * .95), tuple(p + d * ln * (1 - tip * .5) + s * k * w * .75), tuple(p + d * ln + s * k * w * .06)]
+    return dict(a=line(-1), b=line(1), top=None, scallop=0)
+
+
 def normals(v, t):
     fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     n = np.zeros_like(v)

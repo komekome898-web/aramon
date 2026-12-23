@@ -24,12 +24,14 @@ export const MODELS = {
   fire: { scale: 1.06 },
   rock: { scale: 1 },
   mocchi: { scale: 1 },
+  phoenix: { scale: 1.05 },
+  spark: { scale: 1.1 },
   hum: { scale: 1.15 },   // 耳のぶん体が小さく見えるので大きめ
 };
 const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
 const MIN_PX = 12;                      // これより小さく映るときは立体にする意味がないので従来の絵
-const BOUND = { r: 1.75, y: 1.12 };     // 翼と尻尾まで入る球(モデル単位)
+const BOUND = { r: 1.75, y: 1.12 };     // 翼と尻尾まで入る球(モデル単位)。もっと大きいものは設計図の EXTRA の bound で決める
 const FADE_FORGET_MS = 4000;            // しばらく画面に出ていない個体の骨は片付ける
 
 let renderer = null, failed = false, scene = null, cam = null, amb = null, sun = null, rim = null;
@@ -105,8 +107,10 @@ export function makeInstance(model, seed){
   const root = cloneSkinned(model.base), mat = model.mat.clone(), lod = [];
   root.traverse(o=>{ if(o.isSkinnedMesh){ o.material = mat; o.frustumCulled = false; lod[+o.name.slice(3) || 0] = o; } });
   const holder = new THREE.Group(); holder.add(root); holder.visible = false;
-  return { root:holder, mat, lod, rig:new MonsterRig(root, model.info.motion, seed) };
+  return { root:holder, mat, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig:new MonsterRig(root, model.info.motion, seed) };
 }
+/* 色の画像を着せる。glow(設計図の EXTRA)のあるモンスターは、同じ画像で自分から光る */
+function wear(it, map){ it.mat.map = map; if(it.glow && it.mat.emissiveMap !== map){ it.mat.emissiveMap = map; it.mat.needsUpdate = true; } }
 function dispose(it){ it.root.removeFromParent(); it.mat.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
@@ -205,12 +209,12 @@ function frame(list, view){
     it.seen = now;
     step(it, e, dt, J.unit, shots.get(e.id), view.time);
     // 翼と尻尾まで入る球を写した範囲。カメラに近すぎてはみ出すときは画面の中だけ
-    const r = BOUND.r*J.unit*J.scale*1.04, c = view.project(e.x, e.y, (e.z || 0) + BOUND.y*J.unit);
+    const r = (J.m.info.bound || BOUND.r)*J.unit*J.scale*1.04, c = view.project(e.x, e.y, (e.z || 0) + BOUND.y*J.unit);
     if(!c || !place(e, c.x - r, c.y - r, c.x + r, c.y + r, view.dpr*(view.heavy ? .8 : 1))) continue;
     const useLow = J.px < (view.heavy ? LOD_PX*1.8 : LOD_PX) && it.lod[1];
     if(it.lod[1]) it.lod[1].visible = !!useLow; it.lod[0].visible = !useLow;
-    it.mat.map = J.look.map;
-    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*.75 : 0; it.mat.emissive.setRGB(fl, fl, fl);
+    wear(it, J.look.map);
+    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*.75 : 0; it.mat.emissive.setScalar(it.glow + (it.glow ? fl*2.5 : fl));
     it.root.position.set(e.x, e.z || 0, e.y); it.root.rotation.y = Math.PI/2 - it.yaw; it.root.scale.setScalar(J.unit);
     it.root.visible = true;
     renderer.render(scene, cam);
@@ -255,7 +259,7 @@ class Stage {
     if(!m) return !!MODELS[element] && models[element].state === 'loading' ? 'loading' : false;
     const look = lookOf({ element, skinId }, m); if(!look) return false;
     if(this.element !== element){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.element = element; }
-    this.it.mat.map = look.map;
+    wear(this.it, look.map); this.it.mat.emissive.setScalar(this.it.glow);
     if(!this.on){ this.on = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
     return true;
   }
@@ -273,7 +277,7 @@ class Stage {
     if(this.canvas.width !== W || this.canvas.height !== H) this.r.setSize(W, H, false);
     this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
     // 余白を除いた高さに体が収まる距離を決め、余白のぶんだけ引いて上を向く(体の大きさと足の位置は変わらない)
-    const a = w/h, H0 = Math.max(2.45, 2.75/(a*STAGE_HEAD)), up = H0*(STAGE_HEAD - 1)/2, d = H0*STAGE_HEAD/2/Math.tan(11*Math.PI/180);
+    const a = w/h, z = this.it.bound/BOUND.r, H0 = Math.max(2.45, 2.75/(a*STAGE_HEAD))*z, up = H0*(STAGE_HEAD - 1)/2, d = H0*STAGE_HEAD/2/Math.tan(11*Math.PI/180);
     this.cam.aspect = a; this.cam.position.set(0, 1.35 + up, d); this.cam.lookAt(0, 1.10 + up, 0); this.cam.updateProjectionMatrix();
     this.r.render(this.s, this.cam);
   }

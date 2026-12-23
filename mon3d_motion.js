@@ -175,7 +175,93 @@ MOTIONS.chubby = {
   },
 };
 
-const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), e0 = new THREE.Euler();
+/* 鳥: 地面に降りず、羽ばたき続けて浮く。脚はぶら下がる */
+MOTIONS.bird = {
+  fly: true,
+  stance: { hips: [-6, 0, 0], neck: [4, 0, 0], thigh: [10, 0, 0], shin: [14, 0, 0], foot: [22, 0, 0] },
+  run: { root: [0, .04, 0], hips: [40, 0, 0], spine: [6, 0, 0], neck: [-22, 0, 0], head: [-22, 0, 0], thigh: [34, 0, 0], shin: [26, 0, 0], tail1: [22, 0, 0], tail2: [14, 0, 0], tail3: [10, 0, 0] },
+  gait: { stride: 0, lift: 0, bob: 0, sway: 1.5, width: 1, armSwing: 0, freq: [1, 1.4] },
+  flap: { idle: .8, calm: .8, every: 5, bout: 0, run: 1, hz: [.9, 1.75], bob: .06, wing: { y:12, a:36, a0:-30, b:20, b0:-10, c:24, c0:-6 },
+          act: { shot:.7, burst:.7, sp:1.1, melee:.9, dash:1.2, roar:.7, joy:1.15, angry:1.1, love:.6, sad:.45, hurt:.5 } },
+  downed: { root: [0, -.42, 0], hips: [30, 0, 14], neck: [20, 14, 0], wingA: [0, 10, -40], wingB: [0, 10, -20] },
+  acts: {
+    ...eased(MOTIONS.biped_wing.acts, { wingA:.3, wingB:.3, wing1:.3, wing2:.3, chest:.6, spine:.6 }),
+    shot: { dur: .50, keys: [
+      [.07, { root: [0, .05, -.10], hips: [-14, 0, 0], neck: [-14, 0, 0], head: [-8, 0, 0], wingA: [0, 20, 18] }, 'out'],
+      [.24, { root: [0, -.03, .20], hips: [16, 0, 0], neck: [14, 0, 0], head: [-18, 0, 0], jaw: [30, 0, 0], wingA: [0, -22, -26], thigh: [16, 0, 0], tail1: [-14, 0, 0] }, 'out'],
+      [.48, { root: [0, -.02, .12], hips: [10, 0, 0], neck: [10, 0, 0], head: [-12, 0, 0], jaw: [20, 0, 0], wingA: [0, -14, -14] }, 's'],
+    ] },
+    sp: { dur: 1.15, hold: true, keys: [        // 奥義: 高く舞い上がり、翼を打ち下ろして炎を浴びせる
+      [.14, { root: [0, .30, -.12], hips: [-26, 0, 0], spine: [-10, 0, 0], neck: [-12, 0, 0], head: [-8, 0, 0], jaw: [18, 0, 0], wingA: [0, 14, 22], wingB: [0, 0, 10], tail1: [18, 0, 0], thigh: [-20, 0, 0] }, 'out'],
+      [.30, { root: [0, .10, .22], hips: [18, 0, 0], spine: [8, 0, 0], neck: [10, 0, 0], head: [-26, 0, 0], jaw: [44, 0, 0], wingA: [0, -30, -34], wingB: [0, -10, -14], tail1: [-16, 0, 0], thigh: [-34, 0, 0] }, 'out'],
+      [.70, { root: [0, .12, .16], hips: [10, 0, 0], neck: [8, 0, 0], head: [-20, 0, 0], jaw: [36, 0, 0], wingA: [0, -16, 0], thigh: [-20, 0, 0] }, 's'],
+    ] },
+    dash: { dur: .42, keys: [
+      [.16, { root: [0, -.06, .22], hips: [20, 0, 0], wingA: [0, 44, -10], wingB: [0, 26, 0], thigh: [20, 0, 0], tail1: [10, 0, 0] }, 'out'],
+      [.60, { root: [0, 0, .08], hips: [10, 0, 0], wingA: [0, 16, 0] }, 's'],
+    ] },
+    joy: { dur: 1.4, keys: [
+      [.14, { root: [0, -.08, 0], hips: [6, 0, 0] }, 'out'], [.34, { root: [0, .14, 0], hips: [-12, 0, 0], neck: [-12, 0, 0], jaw: [26, 0, 0] }, 'out'],
+      [.50, { root: [0, 0, 0], hips: [0, 14, 10] }, 's'], [.70, { root: [0, .12, 0], hips: [-12, -14, -10], neck: [-12, 0, 0], jaw: [26, 0, 0] }, 's'],
+    ] },
+  },
+};
+/* 四つ足: 速いときは後ろ脚と前脚で交互に蹴る走り。技は頭と前半身を突き出す */
+MOTIONS.quad = {
+  stance: { root: [0, -.03, 0], neck: [6, 0, 0], head: [2, 0, 0], tail1: [16, 0, 0], tail2: [8, 0, 0] },
+  run: { root: [0, -.08, 0], hips: [3, 0, 0], neck: [26, 0, 0], head: [-22, 0, 0], tail1: [8, 0, 0], tail2: [-6, 0, 0], ear1: [-30, 0, 0] },
+  gait: { stride: .52, lift: .26, bob: .045, sway: 3, width: .82, armSwing: 0, freq: [1.5, 2.6], gallop: 8, order: { L:[0, 0], R:[.5, .14], fL:[.5, .52], fR:[0, .66] } },
+  downed: { root: [0, -.62, 0], hips: [0, 0, 10], neck: [30, 14, 0], head: [10, 0, 0], tail1: [-20, 0, 0] },
+  acts: {
+    shot: { dur: .46, keys: [
+      [.07, { root: [0, -.05, -.08], spine: [4, 0, 0], neck: [-14, 0, 0], head: [6, 0, 0] }, 'out'],
+      [.24, { root: [0, .02, .16], spine: [-5, 0, 0], neck: [20, 0, 0], head: [-20, 0, 0], jaw: [36, 0, 0], ear1: [-24, 0, 0], tail1: [16, 0, 0] }, 'out'],
+      [.48, { root: [0, 0, .10], neck: [14, 0, 0], head: [-14, 0, 0], jaw: [22, 0, 0] }, 's'],
+    ] },
+    burst: { dur: .60, hold: true, keys: [
+      [.10, { root: [0, -.06, .08], neck: [12, 0, 0], head: [-14, 0, 0], jaw: [38, 0, 0], ear1: [-20, 0, 0], tail1: [14, 0, 0] }, 'out'],
+      [.32, { neck: [12, 9, 0], jaw: [28, 0, 0] }, 's'], [.54, { neck: [12, -9, 0], jaw: [40, 0, 0] }, 's'],
+      [.76, { root: [0, -.05, .07], neck: [12, 3, 0], head: [-13, 0, 0], jaw: [30, 0, 0], tail1: [12, 0, 0] }, 's'],
+    ] },
+    sp: { dur: 1.10, hold: true, keys: [       // 奥義: 後ろ脚で立って吠え、前脚で地面を踏み鳴らす
+      [.16, { root: [0, -.02, -.10], hips: [-34, 0, 0], spine: [-8, 0, 0], neck: [4, 0, 0], head: [10, 0, 0], jaw: [20, 0, 0], tail1: [26, 0, 0] }, 'out'],
+      [.30, { root: [0, -.14, .16], hips: [4, 0, 0], spine: [6, 0, 0], neck: [10, 0, 0], head: [-24, 0, 0], jaw: [46, 0, 0], ear1: [-30, 0, 0], tail1: [30, 0, 0] }, 'in'],
+      [.72, { root: [0, -.10, .13], spine: [4, 0, 0], neck: [6, 0, 0], head: [-18, 0, 0], jaw: [38, 0, 0], ear1: [-20, 0, 0], tail1: [24, 0, 0] }, 's'],
+    ] },
+    melee: { dur: .50, keys: [
+      [.12, { root: [0, -.10, -.12], neck: [-10, 0, 0] }, 'out'],
+      [.32, { root: [0, .08, .34], hips: [-10, 0, 0], neck: [22, 0, 0], head: [-20, 0, 0], jaw: [44, 0, 0] }, 'out'], [.56, { root: [0, 0, .16], jaw: [6, 0, 0] }, 's'],
+    ] },
+    hurt: { dur: .34, keys: [
+      [.16, { root: [0, -.05, -.12], spine: [-4, 5, 0], neck: [-18, 12, 0], head: [16, 8, 0], jaw: [22, 0, 0], tail1: [-14, 0, 0] }, 'out'], [.45, { neck: [-8, 5, 0], head: [6, 3, 0] }, 's'],
+    ] },
+    dash: { dur: .40, keys: [
+      [.16, { root: [0, -.12, .20], neck: [18, 0, 0], head: [-14, 0, 0], ear1: [-30, 0, 0], tail1: [14, 0, 0] }, 'out'], [.60, { root: [0, -.05, .08], neck: [8, 0, 0], head: [-6, 0, 0] }, 's'],
+    ] },
+    roar: { dur: 2.0, keys: [
+      [.18, { root: [0, -.08, -.04], neck: [24, 0, 0], head: [16, 0, 0] }, 's'],
+      [.36, { root: [0, .02, 0], hips: [-6, 0, 0], neck: [-20, 0, 0], head: [-34, 0, 0], jaw: [42, 0, 0], ear1: [-26, 0, 0], tail1: [20, 0, 0] }, 'back'],
+      [.56, { neck: [-22, 5, 0], jaw: [36, 0, 0] }, 's'], [.76, { root: [0, .02, 0], hips: [-6, 0, 0], neck: [-20, -4, 0], head: [-32, 0, 0], jaw: [40, 0, 0], tail1: [18, 0, 0] }, 's'],
+    ] },
+    joy: { dur: 1.3, keys: [
+      [.12, { root: [0, -.12, 0], neck: [8, 0, 0] }, 'out'], [.30, { root: [0, .06, 0], hips: [-18, 0, 0], neck: [-8, 0, 0], head: [-10, 0, 0], jaw: [26, 0, 0], tail1: [26, 26, 0] }, 'out'],
+      [.48, { root: [0, -.10, 0], tail1: [26, -26, 0] }, 'in'], [.66, { root: [0, .05, 0], hips: [-16, 0, 0], neck: [-8, 0, 0], jaw: [26, 0, 0], tail1: [26, 26, 0] }, 'out'], [.84, { root: [0, -.05, 0], tail1: [16, -20, 0] }, 'in'],
+    ] },
+    love: { dur: 1.7, keys: [
+      [.22, { neck: [6, 0, -8], head: [0, 0, -16], tail1: [18, 24, 0] }, 's'], [.48, { neck: [6, 0, 8], head: [0, 0, 16], tail1: [18, -24, 0] }, 's'], [.76, { neck: [6, 0, -6], head: [0, 0, -12], tail1: [18, 24, 0] }, 's'],
+    ] },
+    sad: { dur: 2.2, keys: [
+      [.30, { root: [0, -.12, 0], neck: [34, 0, 0], head: [22, 0, 0], tail1: [-34, 0, 0], tail2: [-16, 0, 0], ear1: [20, 0, 14] }, 's'], [.55, { head: [22, 8, 0] }, 's'],
+      [.78, { root: [0, -.12, 0], neck: [34, 0, 0], head: [22, -8, 0], tail1: [-34, 0, 0], tail2: [-16, 0, 0], ear1: [20, 0, 14] }, 's'],
+    ] },
+    angry: { dur: 1.3, keys: [
+      [.16, { root: [0, -.12, -.06], neck: [22, 0, 0], head: [-14, 0, 0], jaw: [16, 0, 0], ear1: [-34, 0, 0], tail1: [22, 0, 0] }, 'out'], [.38, { neck: [22, 8, 0], jaw: [28, 0, 0] }, 's'], [.58, { neck: [22, -8, 0], jaw: [18, 0, 0] }, 's'],
+      [.78, { root: [0, -.10, 0], neck: [20, 0, 0], head: [-12, 0, 0], jaw: [24, 0, 0], ear1: [-28, 0, 0], tail1: [18, 0, 0] }, 's'],
+    ] },
+  },
+};
+
+const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e0 = new THREE.Euler();
 const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 
 // 動作の表を、骨ごとの「時刻と値の列」へ並べ替えておく(毎コマの検索をなくす)
@@ -208,9 +294,10 @@ export class MonsterRig {
     this.run = 0; this.vx = 0; this.vz = 1; this.act = null; this.hurt = null;
     this.tail = Object.keys(this.bones).filter(b=> /^tail\d+$/.test(b)).sort();
     this.lag = this.tail.map(()=> ({ y:0, v:0 })); this.flap = { amp:0, ph:seed % 6.28 };
-    this.legs = ['L', 'R'].filter(s=> this.bones['thigh'+s] && this.bones['shin'+s] && this.bones['foot'+s]).map(s=>{
-      const h = this.absRest('thigh'+s), k = this.absRest('shin'+s), a = this.absRest('foot'+s);
-      return { s, h, k, a, l1: h.distanceTo(k), l2: k.distanceTo(a), d1: k.clone().sub(h).normalize(), d2: a.clone().sub(k).normalize() };
+    // 脚。四つ足は前脚の骨に f が付く(fthighL など)。飛ぶ型は足を地面に置かない
+    this.legs = this.def.fly ? [] : ['L', 'R', 'fL', 'fR'].map(n=> ({ s:n.slice(-1), f:n.length > 1 ? 'f' : '' })).filter(({ s, f })=> this.bones[f+'thigh'+s] && this.bones[f+'shin'+s] && this.bones[f+'foot'+s]).map(({ s, f })=>{
+      const h = this.absRest(f+'thigh'+s), k = this.absRest(f+'shin'+s), a = this.absRest(f+'foot'+s);
+      return { s, f, up:this.bones[f+'thigh'+s].parent, h, k, a, l1: h.distanceTo(k), l2: k.distanceTo(a), d1: k.clone().sub(h).normalize(), d2: a.clone().sub(k).normalize() };
     });
   }
   absRest(n){ const v = new THREE.Vector3(); let b = this.bones[n]; while(b && b.isBone){ v.add(this.rest[b.name]); b = b.parent; } return v; }
@@ -260,6 +347,9 @@ export class MonsterRig {
     this.add('neck', [br*1.4, lk*5, 0], idle); this.add('head', [-br*1.0, lk*5, sw*2], idle); this.add('jaw', [2 + 1.6*br, 0, 0], 1);
     this.add('arm', [br*1.6, 0, 1.2 + br*1.2], idle);
 
+    if(D0.fly){ this.off[1] += Math.sin(t*1.7)*.03; this.add('thigh', [Math.sin(t*1.7 - .6)*5, 0, 0], 1); this.add('shin', [Math.sin(t*1.7 - 1.2)*6, 0, 0], 1); }
+    if(g.gallop){ const s = Math.sin(ph + 1.1)*run; this.add('hips', [s*g.gallop, 0, 0], 1); this.add('spine', [-s*g.gallop*1.5, 0, 0], 1); this.add('chest', [-s*g.gallop*.6, 0, 0], 1); this.add('neck', [s*g.gallop*.8, 0, 0], 1); }
+
     // 走り: 1周期に2回沈む。腰と胸は逆へひねる
     const st = Math.sin(ph), c2 = Math.cos(ph*2);
     this.off[1] += c2*g.bob*run;
@@ -284,11 +374,11 @@ export class MonsterRig {
       const want = downed ? 0 : an != null ? an : Math.max(idle*(fl.calm + (fl.idle - fl.calm)*bout), run*fl.run);
       F.amp += (want - F.amp)*(1 - Math.exp(-dt*7));
       F.ph = (F.ph + dt*Math.PI*2*(fl.hz[0] + (fl.hz[1] - fl.hz[0])*Math.min(1, F.amp))) % (Math.PI*2);
-      const p = F.ph + .45*Math.cos(F.ph), A = F.amp, up = (l)=> Math.sin(p - l), rise = (l)=> Math.cos(p - l);
-      this.add('wingA', [0, rise(0)*8, up(0)*28 - 16], A); this.add('wingB', [0, rise(.7)*7, up(.7)*13 - 4], A);
-      this.add('wing1', [0, 0, up(1.3)*14 + 6], A); this.add('wing2', [0, 0, up(1.4)*9 + 3], A); this.add('wing3', [0, 0, up(1.5)*6], A);
+      const p = F.ph + .45*Math.cos(F.ph), A = F.amp, w = fl.wing || { y:8, a:28, a0:-16, b:13, b0:-4, c:14, c0:6 }, up = (l)=> Math.sin(p - l), rise = (l)=> Math.cos(p - l);
+      this.add('wingA', [0, rise(0)*w.y, up(0)*w.a + w.a0], A); this.add('wingB', [0, rise(.7)*7, up(.7)*w.b + w.b0], A);
+      this.add('wing1', [0, 0, up(1.3)*w.c + w.c0], A); this.add('wing2', [0, 0, up(1.4)*9 + 3], A); this.add('wing3', [0, 0, up(1.5)*6], A);
       this.add('wingA', [0, -16, 0], A*idle); this.add('wing1', [0, 0, 8], A*idle);      // 立っているときも、羽ばたく間は翼を広げる
-      this.off[1] -= rise(.3)*.022*A; this.add('chest', [rise(.2)*2.2, 0, 0], A);
+      this.off[1] -= rise(.3)*(fl.bob || .022)*A; this.add('chest', [rise(.2)*2.2, 0, 0], A);
     }
 
     // 尻尾: 付け根の動きが先へ遅れて伝わる(ばね)
@@ -300,7 +390,8 @@ export class MonsterRig {
       drive = s.y;
     });
 
-    if(downed){ this.off[1] -= .46; this.add('hips', [44, 0, 0], 1); this.add('spine', [18, 0, 0], 1); this.add('neck', [22, 12, 0], 1); this.add('wingA', [0, 20, -34], 1); this.add('arm', [-50, 0, 10], 1); }
+    if(downed && D0.downed){ for(const b in D0.downed) this.add(b, D0.downed[b], 1); }
+    else if(downed){ this.off[1] -= .46; this.add('hips', [44, 0, 0], 1); this.add('spine', [18, 0, 0], 1); this.add('neck', [22, 12, 0], 1); this.add('wingA', [0, 20, -34], 1); this.add('arm', [-50, 0, 10], 1); }
 
     // 骨へ反映
     for(const n in this.bones){
@@ -314,25 +405,27 @@ export class MonsterRig {
 
   /* 足を地面に置く。接地している間は体の動きと同じ速さで後ろへ流れ、離れたら前へ振り出す */
   solveLegs(run, downed){
-    const g = this.def.gait, hips = this.bones.hips;
+    const g = this.def.gait;
     for(const L of this.legs){
-      const u = (this.phase + (L.s === 'L' ? 0 : .5)) % 1, duty = .62 - .24*run;
+      const o = g.order ? g.order[L.f + L.s] : null;      // 四つ足: [歩き, 全速] での足運びのずれ
+      const u = (this.phase + (o ? o[0] + (o[1] - o[0])*run : L.s === 'L' ? 0 : .5)) % 1, duty = .62 - .24*run;
       let along, lift = 0, pitch = 0;
       if(u < duty){ const w = u/duty; along = .5 - w; pitch = w > .72 ? (w - .72)/.28*30 : 0; }
       else { const w = (u - duty)/(1 - duty), s = EASE.s(w); along = -.5 + s; lift = Math.sin(Math.PI*w)*(1 - .25*w); pitch = 30*(1 - w)*(1 - w) + 24*Math.sin(Math.PI*w) - 14*w*w*Math.sin(Math.PI*w); }
       const amp = g.stride*2*run*(.55 + .45*Math.max(0, this.vz));
       v0.set(L.a.x*(1 - (1 - g.width)*run) + this.vx*along*amp, L.a.y + lift*g.lift*Math.min(1, run*1.3), L.a.z + this.vz*along*amp + .02);
       if(downed) v0.z -= .25;
-      // 腰から見た足首の行き先へ、膝を前に向けて曲げる
-      v1.copy(L.h).sub(this.rest.hips).applyQuaternion(hips.quaternion).add(hips.position);
+      // 腰から見た足首の行き先へ、膝を前(前脚のひじは後ろ)に向けて曲げる
+      v1.copy(this.rest[L.f+'thigh'+L.s]); q2.identity();
+      for(let b = L.up; b && b.isBone; b = b.parent){ v1.applyQuaternion(b.quaternion).add(b.position); q2.premultiply(b.quaternion); }
       v2.subVectors(v0, v1);
       const reach = (L.l1 + L.l2)*.995, d = clamp(v2.length(), Math.abs(L.l1 - L.l2)*1.05, reach); v2.normalize();
       const ca = clamp((L.l1*L.l1 + d*d - L.l2*L.l2)/(2*L.l1*d), -1, 1), sa = Math.sqrt(1 - ca*ca);
-      v3.set(L.s === 'L' ? .22 : -.22, 0, 1).addScaledVector(v2, -v3.dot(v2)).normalize();
+      v3.set(L.s === 'L' ? .22 : -.22, 0, L.f ? -1 : 1).addScaledVector(v2, -v3.dot(v2)).normalize();
       v4.copy(v2).multiplyScalar(ca).addScaledVector(v3, sa);                 // 太ももの向き
-      const thigh = this.bones['thigh'+L.s], shin = this.bones['shin'+L.s], foot = this.bones['foot'+L.s], toe = this.bones['toe'+L.s];
+      const thigh = this.bones[L.f+'thigh'+L.s], shin = this.bones[L.f+'shin'+L.s], foot = this.bones[L.f+'foot'+L.s], toe = this.bones[L.f+'toe'+L.s];
       q0.setFromUnitVectors(L.d1, v4);                                        // 太ももの向き(全体から見た)
-      thigh.quaternion.copy(hips.quaternion).invert().multiply(q0);
+      thigh.quaternion.copy(q2).invert().multiply(q0);
       v3.copy(v1).addScaledVector(v2, d).sub(v1.addScaledVector(v4, L.l1)).normalize();
       q1.setFromUnitVectors(L.d2, v3);
       shin.quaternion.copy(q0).invert().multiply(q1);

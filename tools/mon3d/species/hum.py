@@ -1,6 +1,6 @@
 """ハム(属性 hum)。長い耳と太い腰の、けんかっ早いウサギ。"""
 import numpy as np
-from sculpt import Part, rot, spline, smoothstep as ss
+from sculpt import Part, rot, spline, tuft, smoothstep as ss
 
 NAME = 'hum'
 MOTION = 'chubby'
@@ -30,13 +30,6 @@ BONES = {
 }
 BONE_R = {'hips': .22, 'spine': .22, 'chest': .18, 'neck': .12, 'head': .18, 'jaw': .05, 'ear1': .08, 'ear2': .08, 'tail1': .08, 'thigh': .16, 'shin': .09, 'foot': .08, 'clav': .10, 'arm': .08, 'fore': .08, 'hand': .08}
 TEXEL = {'head': 1.7, 'eyes': 2.6, 'jaw': 1.5, 'hair': 1.0, 'claws': .8, 'ears': .9}
-
-
-def tuft(p, a, d, ln, r, bend=(0, 0, -.35), **kw):
-    """毛束: 付け根 a から d の向きへ ln の長さで、先へ細く曲がる"""
-    a, d, b = np.array(a, float), np.array(d, float), np.array(bend, float); d /= np.linalg.norm(d)
-    q = [(*(a - d * r * .8), r), (*(a + d * ln * .45 + b * ln * .10), r * .72), (*(a + d * ln + b * ln * .42), .003)]
-    p.chain(q, n=3, **kw)
 
 
 def parts():
