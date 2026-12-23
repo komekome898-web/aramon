@@ -846,7 +846,7 @@ function updateLobbyPickLabels(){
    値は復元時に必ず存在チェックする(消したマスモン・古いマップキーが残っていても壊れないように)。 */
 const LOBBY_PREFS_KEY = 'aramon_lobby_prefs_v1';
 /* 【必須】復元が済むまでは保存しない。
-   起動時のトップレベルで `setRealMapMode(false)` などの初期化が走り、その中から
+   起動時のトップレベルで `setRealMapMode(…)` などの初期化が走り、その中から
    saveLobbyPrefs() が呼ばれる。復元より先なので、**前回の選択が既定値で上書きされて
    消えていた**(記憶しているのに毎回ランダム・ソロで始まる、という不具合の原因)。 */
 let lobbyPrefsReady = false;
@@ -4618,8 +4618,8 @@ function setRealMapMode(on){
   });
   const note = document.getElementById('mapModeNote');
   if(note) note.textContent = game.realMapMode
-    ? '地面が立体になった上級者向けマップ。獲得ゴールド・ダイヤが2倍になります'
-    : '従来のマップ。地面は平らです';
+    ? '地形が立体のマップ。獲得ゴールド・ダイヤが2倍になります'
+    : '地面が平らで軽いマップ。動きが重いときはこちら';
   updateMapPreview();
   if(typeof updateLobbyPickLabels==='function') updateLobbyPickLabels();
   if(typeof saveLobbyPrefs==='function') saveLobbyPrefs();
@@ -4640,7 +4640,7 @@ document.querySelectorAll('.map-tab').forEach(tab=>{
     saveLobbyPrefs();
   });
 });
-setRealMapMode(false);   // 起動時は通常マップ
+setRealMapMode(true);   // 初めての人はリアルマップから。前に選んだことがある人は restoreLobbyPrefs がその選択へ戻す
 document.querySelectorAll('.cap-tab').forEach(tab=>{
   tab.addEventListener('click', ()=>{
     document.querySelectorAll('.cap-tab').forEach(t=>t.classList.remove('active'));
@@ -14431,7 +14431,7 @@ function initTitleScreen(){
   buildLobbyBanner();
   buildMonsterGrid();
   /* 前回のマップ/プレイモード/参戦モンスターを復元する。
-     【順番が重要】起動時の初期値(top-levelの setRealMapMode(false) など)より後で、
+     【順番が重要】起動時の初期値(top-levelの setRealMapMode(…) など)より後で、
      かつ **buildMonsterGrid() より後** に呼ぶこと。復元の最後に renderSelectorCards() が
      走るので、先に呼ぶと #mastermonSelectCard がまだ無くて例外→初期化が止まり、
      「読み込み中」から進まなくなる(実際に起きた)。 */
