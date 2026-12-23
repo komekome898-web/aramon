@@ -5,10 +5,11 @@ from scipy.spatial import cKDTree
 
 import human as H
 import ogre
-from ogre import MOTION, Solid
+from ogre import Solid
 from sculpt import Blade, rot, spline, smoothstep as ss
 
 NAME = 'satsuki_ssr'
+MOTION = 'bigclaw'
 CRISP = True
 EXTRA = {'bound': 1.6, 'glow': .43, 'dim': .61}
 SHADE = (.62, .51, .51)

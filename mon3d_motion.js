@@ -573,6 +573,261 @@ MOTIONS.paw = { ...MOTIONS.biped,
     };
   })(),
 };
+/* 大剣。右肩で斜め後ろを向く刀身を、頭の外で起こしてから前へ返す。 */
+MOTIONS.greatsword = { ...MOTIONS.knight,
+  // 走りも加算されるため、肩は水平に近く保ち、歩幅と腰で速度を出す。
+  run: { root: [0, -.018, 0], hips: [9, -6, 0], spine: [-3, 4, 0], chest: [-4, 2, 0], head: [-3, 0, 0],
+         armR: [-3, 0, -1], foreR: [3, 0, 0], armL: [-6, 0, 1], foreL: [4, 0, 2], cape1: [14, 0, 0], cape2: [6, 0, 0] },
+  gait: { ...MOTIONS.knight.gait, armSwing: -2 },
+  acts: (()=>{
+    // 肘を伸ばす角度と、握りを支点にした刀身の向きは別々に指定する。
+    const sword = (armR, foreR, handR, toolR)=> ({ armR, foreR, handR, toolR });
+    // 肩を離れる瞬間は切っ先を後ろに残し、戻すときも同じ位置を通す。
+    const clear = sword([-20, 0, -6], [15, 0, -5], [0, 0, 0], [16, 28, 42]);
+    const raise = sword([-36, 1, 7], [42, 0, -4], [0, -9, 0], [26, -26, 59]);
+    const high = sword([-56, 0, 9], [81, 3, -4], [0, -25, 2], [5, -114, 43]);
+    const point = sword([-78, 9, 12], [129, -6, 0], [-40, 9, -28], [-27, -163, -21]);
+    const pull = sword([-46, 3, 9], [66, 6, 0], [0, -14, 0], [13, -89, 55]);
+
+    // 水平斬りは刀身を寝かせ、胸のひねりと腕で左右を切り返す。
+    const right = sword([-48, 0, 7], [96, 4, 1], [-28, -37, 10], [-52, -141, 26]);
+    const left = sword([-58, 9, 18], [112, 6, 0], [-30, -30, 6], [-55, -135, 40]);
+    const wide = sword([-40, 0, 5], [80, -3, 0], [-24, -45, 20], [-58, -142, 37]);
+    const finish = sword([-65, 12, 26], [122, 12, 0], [-31, -28, 5], [-57, -145, 35]);
+    const wind = sword([-22, -3, 2], [45, 0, 0], [0, 6, 0], [-30, 63, 5]);
+    const low = sword([-19, -10, -3], [62, -5, 0], [-12, 13, 1], [-25, 128, -19]);
+    // 突きは先に切っ先を水平にそろえ、肘を伸ばす間は高さを保つ。
+    const aim = sword([-13, 0, 4], [62, 3, 0], [-53, 4, -26], [-11, -121, -34]);
+    const lunge = sword([-78, 7, 13], [129, -5, 0], [-46, 2, -19], [-23, -155, -19]);
+
+    // 左手で柄尻をつかむ。振り上げ、頭上、打ち下ろしで左右の手をそろえる。
+    const both = (arm, fore, hand, tool, armL, foreL, handL)=> ({
+      ...sword([arm, 17, 28], [fore, 0, -10], hand, tool), armL, foreL, handL,
+    });
+    const grip = both(-107, 119, [3, -14, -4], [25, -124, 60], [-74, 0, -17], [-4, 73, -86], [4, 2, -2]);
+    const overhead = both(-145, 144, [0, -21, 0], [23, -88, 101], [-113, 0, -22], [-10, 44, -52], [-4, 0, 0]);
+    const arc = both(-90, 122, [6, -3, -6], [32, -149, 41], [-50, 0, -7], [6, 76, -93], [6, 5, -4]);
+    const down = both(-78, 125, [-2, 4, -12], [22, -179, 0], [-36, 0, -1], [21, 74, -99], [9, -4, 3]);
+    const slam = both(-60, 125, [-27, 20, -23], [-23, -190, -35], [-33, 0, 0], [40, 64, -103], [14, -26, 23]);
+
+    // 感情表現は左腕で。技に重なる被弾は両手を離さず、上体で受ける。
+    const carry = name=>{
+      const act = MOTIONS.knight.acts[name];
+      return { ...act, keys: act.keys.map(([t, pose, ease])=>{
+        const { arm, fore, armR, foreR, toolR, ...body } = pose;
+        if(arm && name !== 'hurt') body.armL = arm;
+        if(fore) body.foreL = fore;
+        return [t, body, ease];
+      }) };
+    };
+    return {
+      ...MOTIONS.knight.acts,
+      hurt: carry('hurt'), roar: carry('roar'), joy: carry('joy'),
+      love: carry('love'), angry: carry('angry'), sad: carry('sad'),
+      shot: { dur: .56, keys: [
+        [.05, clear, 's'],
+        [.10, { ...raise, spine: [-2, -5, 0], chest: [-3, -6, 0], head: [2, 9, 0], root: [0, -.018, -.05] }, 'l'],
+        [.19, { ...high, spine: [-1, -2, 0], chest: [-1, -2, 0], armL: [8, 0, 8], root: [0, -.02, 0] }, 'l'],
+        [.33, { ...point, spine: [4, 9, 0], chest: [5, 9, 0], head: [-8, -14, 0], armL: [23, 0, 14], root: [0, -.055, .14], cape1: [8, 0, 0] }, 'out'],
+        [.54, { ...point, spine: [4, 9, 0], chest: [5, 9, 0], head: [-8, -14, 0], armL: [20, 0, 12], root: [0, -.05, .12] }, 's'],
+        [.78, { ...pull, spine: [1, 0, 0], chest: [0, 1, 0], root: [0, -.02, .03] }, 's'],
+        [.90, clear, 's'],
+      ] },
+      burst: { dur: .85, hold: true, keys: [
+        [.035, clear, 's'],
+        [.07, { ...raise, spine: [-2, -6, 0], chest: [-2, -7, 0], root: [0, -.035, -.04] }, 'l'],
+        [.17, { ...right, spine: [5, -10, 0], chest: [6, -10, 0], head: [-9, 17, 0], armL: [-9, 0, 12], root: [0, -.09, 0] }, 's'],
+        [.35, { ...left, spine: [5, 15, 0], chest: [6, 15, 0], head: [-9, -22, 0], armL: [15, 0, 16], root: [0, -.08, .14], cape1: [9, 0, -5] }, 's'],
+        [.53, { ...right, spine: [5, -10, 0], chest: [6, -10, 0], head: [-9, 17, 0], armL: [-11, 0, 12], root: [0, -.09, .07], cape1: [7, 0, 6] }, 's'],
+        [.71, { ...left, spine: [5, 15, 0], chest: [6, 15, 0], head: [-9, -22, 0], armL: [15, 0, 16], root: [0, -.08, .12], cape1: [8, 0, -4] }, 's'],
+        [.87, { ...pull, spine: [1, 1, 0], chest: [1, 1, 0], root: [0, -.03, .02] }, 's'],
+        [.94, clear, 's'],
+      ] },
+      charge: { dur: .82, hold: true, keys: [
+        [.12, { ...wind, spine: [3, -8, 0], chest: [3, -8, 0], root: [0, -.04, -.025] }, 's'],
+        [.28, { ...low, spine: [5, -17, 0], chest: [6, -17, 0], head: [-9, 25, 0], armL: [-23, 0, 14], foreL: [-15, 0, 0], root: [0, -.09, -.055] }, 's'],
+        [.72, { ...low, spine: [4, -18, 0], chest: [6, -18, 0], head: [-9, 27, 0], armL: [-26, 0, 13], foreL: [-18, 0, 0], root: [0, -.10, -.08] }, 's'],
+        [.87, { ...wind, spine: [2, -8, 0], chest: [3, -8, 0], root: [0, -.04, -.025] }, 's'],
+      ] },
+      dash: { dur: .48, keys: [
+        [.05, clear, 's'],
+        [.10, { ...pull, spine: [2, -2, 0], chest: [2, -3, 0], root: [0, -.06, .02] }, 'l'],
+        [.18, { ...aim, spine: [3, -4, 0], chest: [4, -2, 0], root: [0, -.056, .02] }, 's'],
+        [.33, { ...lunge, spine: [5, 9, 0], chest: [6, 9, 0], head: [-10, -14, 0], armL: [30, 0, 14], root: [0, -.09, .23], cape1: [16, 0, 0] }, 'out'],
+        [.62, { ...lunge, spine: [5, 9, 0], chest: [6, 9, 0], head: [-10, -14, 0], armL: [26, 0, 14], root: [0, -.08, .18], cape1: [13, 0, 0] }, 's'],
+        [.74, { ...aim, spine: [3, -4, 0], chest: [4, -2, 0], root: [0, -.056, .05] }, 's'],
+        [.84, { ...pull, spine: [1, 0, 0], chest: [1, 1, 0], root: [0, -.035, .05] }, 's'],
+        [.92, clear, 's'],
+      ] },
+      melee: { dur: .60, keys: [
+        [.045, clear, 's'],
+        [.09, { ...raise, spine: [-2, -7, 0], chest: [-3, -8, 0], root: [0, -.025, -.05] }, 'l'],
+        [.22, { ...wide, spine: [4, -14, 0], chest: [4, -14, 0], head: [-6, 19, 0], armL: [-10, 0, 16], root: [0, -.06, -.03] }, 's'],
+        [.43, { ...finish, spine: [4, 20, 0], chest: [4, 20, 0], head: [-6, -29, 0], armL: [24, 0, 21], root: [0, -.085, .18], cape1: [11, 0, -6] }, 's'],
+        [.57, { ...finish, spine: [4, 19, 0], chest: [4, 18, 0], head: [-6, -28, 0], armL: [19, 0, 18], root: [0, -.06, .12] }, 's'],
+        [.81, { ...pull, spine: [1, 1, 0], chest: [1, 2, 0], root: [0, -.025, .02] }, 's'],
+        [.91, clear, 's'],
+      ] },
+      sp: { dur: 1.2, hold: true, keys: [
+        [.04, clear, 's'],
+        [.08, { ...raise, armL: [-34, 0, 7], foreL: [-39, 17, -28], root: [0, -.05, -.04], spine: [0, -5, 0], chest: [1, -6, 0] }, 'l'],
+        [.15, { ...grip, root: [0, -.025, 0], spine: [0, 0, 0], chest: [1, 0, 0] }, 'l'],
+        [.26, { ...overhead, root: [0, .018, -.06], spine: [-3, 0, 0], chest: [-2, 0, 0], head: [-4, 0, 0], cape1: [-3, 0, 0] }, 's'],
+        [.32, { ...overhead, root: [0, .016, -.07], spine: [-3, 0, 0], chest: [-2, 0, 0] }, 's'],
+        [.40, { ...grip, root: [0, -.02, 0], spine: [0, 0, 0], chest: [1, 0, 0] }, 'in'],
+        [.435, { ...arc, root: [0, -.036, .06], spine: [3, 0, 0], chest: [4, 0, 0] }, 'l'],
+        [.463, { ...down, root: [0, -.072, .12], spine: [6, 0, 0], chest: [7, 0, 0] }, 'l'],
+        [.50, { ...slam, root: [0, -.143, .20], spine: [10, 0, 0], chest: [11, 0, 0], head: [-15, 0, 0], cape1: [19, 0, 0], cape2: [8, 0, 0] }, 'l'],
+        [.62, { ...slam, root: [0, -.14, .18], spine: [10, 0, 0], chest: [11, 0, 0], head: [-15, 0, 0], cape1: [10, 0, 0] }, 's'],
+        [.74, { ...down, root: [0, -.072, .12], spine: [6, 0, 0], chest: [7, 0, 0] }, 's'],
+        [.80, { ...arc, root: [0, -.036, .06], spine: [3, 0, 0], chest: [4, 0, 0] }, 'l'],
+        [.874, { ...pull, armL: [-31, 0, 8], foreL: [-28, 21, -18], root: [0, -.025, .02], spine: [1, 0, 0], chest: [0, 0, 0] }, 's'],
+        [.943, clear, 's'],
+      ] },
+    };
+  })(),
+};
+/* ジョーカー。肩の後ろに横たえた大鎌を、頭上を通して前へ出す。 */
+MOTIONS.scythe = { ...MOTIONS.reaper,
+  acts: (()=>{
+    // すべて担いだ姿勢からの差。袖と手はひじで一緒に動かし、握りを支点に柄を返す。
+    const lift = { armR: [-11, 0, -7], foreR: [34, 0, 5], toolR: [52, 70, 81] };
+    const open = { armR: [-19, 0, -9], foreR: [80, 0, 7], toolR: [83, 44, 61],
+      hips: [0, 4, 0], spine: [2, 8, 0], chest: [4, 10, 0], head: [-5, -17, 0], armL: [22, 0, 13] };
+    const front = { armR: [-22, 0, -8], foreR: [84, 0, 6], toolR: [82, -5, 40],
+      hips: [0, 1, 0], spine: [2, 3, 0], chest: [3, 5, 0], head: [-4, -7, 0], armL: [14, 0, 18] };
+    const across = { armR: [-17, 0, -9], foreR: [72, 0, 5], toolR: [103, -29, 31],
+      hips: [0, -3, 0], spine: [1, -5, -1], chest: [2, -8, -1], head: [-3, 13, 2], armL: [-14, 0, 14] };
+    const recover = { ...lift,
+      hips: [0, 0, 0], spine: [0, 2, 0], chest: [-1, 3, 0], head: [1, -4, 0], armL: [4, 0, 7] };
+    // 刃の内側を相手に向け、前へ伸ばしたひじを引きながらすくう。
+    const reach = { ...front, armR: [-21, 0, -10], foreR: [80, 1, 4], toolR: [89, -27, 13] };
+    const hook = { armR: [-25, 0, -11], foreR: [61, 1, 6], toolR: [128, -32, 31],
+      hips: [0, -4, 0], spine: [1, -8, -1], chest: [2, -10, -2], head: [-3, 17, 2], armL: [-18, 0, 15] };
+    return {
+      ...MOTIONS.reaper.acts,
+      shot: { dur: .54, keys: [
+        [.12, { ...lift, root: [0, .02, -.03], chest: [-3, 6, 0] }, 's'],
+        [.23, { ...open, root: [0, 0, .05] }, 'l'],
+        [.35, { ...front, root: [0, -.02, .17] }, 'l'],
+        [.51, { ...across, root: [0, -.03, .12] }, 's'],
+        [.59, { ...across, armR: [-19, 0, -10], root: [0, -.01, .08] }, 's'],
+        [.79, { ...recover, root: [0, .02, 0] }, 's'],
+      ] },
+      burst: { dur: .84, hold: true, keys: [
+        [.08, { ...lift, root: [0, .02, -.02] }, 's'],
+        [.16, { ...open, root: [0, 0, .07] }, 'l'],
+        [.32, { ...across, root: [0, -.03, .13] }, 's'],
+        [.50, { ...open, armR: [-23, 0, -10], root: [0, .01, .09] }, 's'],
+        [.67, { ...across, armR: [-15, 0, -12], root: [0, -.02, .15] }, 's'],
+        [.83, { ...recover, root: [0, .02, 0] }, 's'],
+      ] },
+      sp: { dur: 1.16, hold: true, keys: [
+        [.10, { armR: [-16, 0, -10], foreR: [41, 0, 6], toolR: [21, 55, 44], root: [0, .03, -.04],
+                hips: [-2, -2, 0], spine: [-3, -5, 1], chest: [-4, -4, 1], head: [5, 8, 0], armL: [-15, 0, 12] }, 's'],
+        [.24, { armR: [-30, 0, -10], foreR: [80, 0, 8], toolR: [12, 112, 48], root: [0, .13, -.12],
+                hips: [-3, -3, 0], spine: [-5, -6, -2], chest: [-6, -6, -1], head: [8, 12, 2], armL: [-28, 0, 21], cape1: [-6, 0, 0] }, 's'],
+        [.34, { armR: [-33, 0, -11], foreR: [90, 0, 10], toolR: [19, 119, 83], root: [0, .14, .02],
+                hips: [-1, 0, 0], spine: [0, 2, 0], chest: [1, 2, 0], head: [0, -3, 0], armL: [4, 0, 24] }, 'in'],
+        [.43, { armR: [-26, 0, -11], foreR: [82, 0, 12], toolR: [2, 143, 135], root: [0, .07, .18],
+                hips: [1, 3, 0], spine: [2, 5, 0], chest: [4, 6, 0], head: [-6, -11, 0], armL: [25, 0, 23] }, 'l'],
+        // 振り下ろしの途中でひじを外へ張り、柄の末端を袖の外に通す。
+        [.47, { armR: [-22, 0, -11], foreR: [72, -10, 12], toolR: [-22, 154, 159] }, 'l'],
+        [.51, { armR: [-17, 0, -11], foreR: [64, 0, 7], toolR: [-52, 134, 161], root: [0, -.02, .28],
+                hips: [2, 5, 0], spine: [5, 8, 0], chest: [8, 10, 0], head: [-10, -18, 0], armL: [38, 0, 24], cape1: [13, 0, 0] }, 'l'],
+        [.65, { armR: [-17, 0, -10], foreR: [61, 0, 7], toolR: [-43, 136, 170], root: [0, -.02, .18],
+                hips: [2, 4, 0], spine: [4, 6, 0], chest: [6, 8, 0], head: [-9, -14, 0], armL: [24, 0, 16], cape1: [8, 0, 0] }, 's'],
+        [.77, { armR: [-17, 0, -10], foreR: [60, 0, 9], toolR: [1, 151, 160], chest: [3, 6, 0], root: [0, .01, .07] }, 's'],
+        [.88, { ...lift, root: [0, .04, 0], chest: [-2, 2, 0] }, 's'],
+      ] },
+      dash: { dur: .46, keys: [
+        [.13, { ...lift, root: [0, .02, .04] }, 's'],
+        [.23, { ...open, root: [0, 0, .19], cape1: [9, 0, 0] }, 'l'],
+        [.38, { ...reach, root: [0, 0, .32], cape1: [15, 0, 0] }, 'l'],
+        [.57, { ...hook, root: [0, 0, .12], cape1: [8, 0, 0] }, 's'],
+        [.80, { ...recover, root: [0, .01, .03] }, 's'],
+      ] },
+      melee: { dur: .56, keys: [
+        [.14, { ...lift, root: [0, .03, -.06] }, 's'],
+        [.25, { ...open, root: [0, 0, .12] }, 'l'],
+        [.36, { ...reach, root: [0, -.04, .28], armR: [-15, 0, -10] }, 'l'],
+        [.55, { ...hook, root: [0, -.03, .03], armR: [-21, 0, -13] }, 's'],
+        [.77, { ...recover, root: [0, .01, .01] }, 's'],
+      ] },
+    };
+  })(),
+};
+/* 咲津鬼: 右手を腰に添えた構えから、左の岩の爪で攻める。 */
+MOTIONS.bigclaw = { ...MOTIONS.brawler,
+  // 右の肘を後ろへ引いて手を腰からほどき、脚と交互に振る。
+  run: { ...MOTIONS.brawler.run, arm: [0, 0, 0], fore: [0, 0, 0],
+         root: [0, 0, 0], hips: [4, -10, 0], spine: [2, 5, 0], chest: [1, 5, 0], neck: [-3, 0, 0], head: [-4, 0, 0],
+         armR: [-12, -10, 28], foreR: [-2, -67, 22], handR: [0, 20, -13],
+         armL: [-8, 0, 3], foreL: [1, 0, 0] },
+  gait: { ...MOTIONS.brawler.gait, armSwing: 15, stride: .46, lift: .145, bob: .021, sway: 4,
+          order: { L: [.20, .14], R: [.70, .64] } },
+  acts: (()=>{
+    const draw = { clavL: [0, 5, 3], armL: [-12, 7, 10], foreL: [-24, 0, -6], handL: [3, 0, 0] };
+    const thrust = { clavL: [0, -12, 4], armL: [-85, 5, -6], foreL: [9, 0, -5], handL: [-4, 0, 0],
+      spine: [4, -9, 0], chest: [5, -10, 0], head: [-9, 17, 0], root: [0, -.045, .12] };
+    const recoil = { armL: [-77, 8, -4], foreL: [-3, 0, -6], chest: [2, -7, 0], root: [0, -.035, .065] };
+    // 左の脇を開いてから正面を横切り、爪を体の前に離したまま引き戻す。
+    const open = { clavL: [0, 5, 7], armL: [-62, 32, 11], foreL: [-9, 0, -4], handL: [0, 0, 12],
+      spine: [0, 9, 0], chest: [-3, 11, 0], head: [2, -16, 0] };
+    const cut = { clavL: [0, -12, 3], armL: [-81, -20, -10], foreL: [4, -6, -10], handL: [-2, -4, -8],
+      spine: [6, -15, 0], chest: [7, -19, 0], head: [-12, 26, 0] };
+    const retract = { clavL: [0, -3, 0], armL: [-36, -4, 3], foreL: [-11, 0, -6], handL: [0, 0, 0],
+      spine: [3, -4, 0], chest: [2, -5, 0], head: [-4, 7, 0] };
+    return {
+      ...MOTIONS.brawler.acts,
+      // 右の手先が髪に入らないよう、剣を掲げる代わりに両腕を開く。
+      roar: MOTIONS.biped.acts.roar,
+      joy: MOTIONS.biped.acts.joy,
+      shot: { dur: .52, keys: [
+        [.08, { ...draw, chest: [-3, 6, 0], root: [0, -.02, -.035] }, 'out'],
+        [.24, thrust, 'out'],
+        [.49, recoil, 's'],
+        [.75, { ...draw, armL: [-25, 4, 7], chest: [1, -2, 0] }, 's'],
+      ] },
+      burst: { dur: .74, hold: true, keys: [
+        [.14, thrust, 'out'],
+        [.28, recoil, 's'],
+        [.41, { ...thrust, armL: [-83, 1, -6] }, 'out'],
+        [.55, recoil, 's'],
+        [.68, { ...thrust, armL: [-84, 9, -6] }, 'out'],
+        [.80, recoil, 's'],
+      ] },
+      // 肩から振りかぶり、腰を落として膝より前へ打ち下ろす。爪を残して上体から起こす。
+      sp: { dur: 1.2, hold: true, keys: [
+        [.08, { ...draw, root: [0, -.07, -.04], spine: [6, 8, 0], chest: [4, 6, 0] }, 'out'],
+        [.25, { root: [0, .01, -.07], hips: [-4, 3, 0], spine: [-7, 6, 0], chest: [-9, 7, 3], head: [10, -14, -3],
+                clavL: [0, 0, 9], armL: [-123, 0, 6], foreL: [-15, 0, -6], handL: [-9, 0, 0] }, 's'],
+        [.30, { armL: [-127, 0, 5], foreL: [-17, 0, -6], chest: [-8, 4, 2] }, 's'],
+        [.48, { root: [0, -.16, .29], hips: [21, -5, 0], spine: [22, -6, -3], chest: [19, -9, -5],
+                neck: [-25, 9, 0], head: [-21, 10, 3], hair1: [11, 0, 0],
+                clavL: [0, -15, -7], armL: [-86, 13, -8], foreL: [15, 0, -5], handL: [13, 0, 0],
+                armR: [8, -8, -16], foreR: [5, 0, -24] }, 'in'],
+        [.57, { root: [0, -.139, .25], hips: [19, -5, 0], spine: [21, -6, -3], chest: [18, -8, -4],
+                armL: [-82, 12, -7], foreL: [12, 0, -5] }, 's'],
+        [.74, { root: [0, -.103, .13], hips: [13, -3, 0], spine: [13, -4, -1], chest: [9, -4, -2],
+                neck: [-13, 5, 0], head: [-15, 6, 1], hair1: [8, 0, 0], armL: [-44, 9, 3], foreL: [-4, 0, -5],
+                armR: [4, -4, -8], foreR: [2, 0, -12] }, 's'],
+      ] },
+      dash: { dur: .46, keys: [
+        [.15, { ...open, root: [0, -.07, .04], hips: [6, 0, 0] }, 'out'],
+        [.33, { ...thrust, root: [0, -.11, .23], hips: [10, 0, 0], armL: [-96, 5, -4], head: [-16, 16, 0] }, 's'],
+        [.52, { ...cut, root: [0, -.095, .20], hips: [8, 0, 0], head: [-18, 26, 0] }, 's'],
+        [.77, { ...retract, root: [0, -.04, .07], hips: [3, 0, 0] }, 's'],
+      ] },
+      melee: { dur: .58, keys: [
+        [.18, { ...open, root: [0, -.035, -.05] }, 'out'],
+        [.39, { ...cut, root: [0, -.075, .14] }, 's'],
+        [.53, { armL: [-67, -23, -9], foreL: [2, -9, -11], chest: [9, -21, 0], root: [0, -.06, .12] }, 's'],
+        [.77, { ...retract, root: [0, -.025, .04] }, 's'],
+      ] },
+    };
+  })(),
+};
 export class MonsterRig {
   /* root: 骨の入った Object3D。type: 動きの型 */
   constructor(root, type, seed = 0){

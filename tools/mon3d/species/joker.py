@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 from sculpt import Part, rot, smoothstep as ss, spline
 
 NAME = 'joker'
-MOTION = 'reaper'
+MOTION = 'scythe'
 CRISP = True
 EXTRA = {'bound': 1.94, 'glow': .42, 'dim': .64}
 SHADE = (.44, .38, .58)
