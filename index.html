@@ -2140,6 +2140,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <!-- モンスターの3Dモデル(models/*.glb)。無いモンスターは従来の絵のまま -->
 <script type="module" src="mon3d.js"></script>
 <script type="module" src="cine3d.js"></script>
+<script type="module" src="loot3d.js"></script>
 <!-- トランスポート抽象化(rtdb/WebRTC)。network.jsが参照するのでその前に置く。
      __aramon*のラップはDOMContentLoaded(=firebase.jsモジュール実行後)で行うため、
      firebase.jsのタグ位置より後である必要はない -->

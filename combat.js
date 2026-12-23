@@ -2621,6 +2621,7 @@ const SUMMON_CHUPIIN_AT = 0.45;
 const SUMMON_IMPACT_AT  = 1.25;
 const SUMMON_SHUWAA_AT   = 1.6;
 function beginSummonIntro(){
+  if(window.__aramonLoot) window.__aramonLoot.warm();   // 落ちているアイテムの立体は召喚の間に焼いておく
   introState.active = true;
   introState.timer = SUMMON_INTRO_DURATION;
   introState.duration = SUMMON_INTRO_DURATION;
