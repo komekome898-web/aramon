@@ -161,6 +161,7 @@ const PANELS = [
   { id:'myStatsScreen',     name:'マイ記録(チーム戦)', open:[{call:['__myStatsTestOpen']},{sel:'.mystat-mode-tab',idx:2}], noScroll:['myStatsScreen','myStatsBody','myStatsOverall'] },
   { id:'monsterListScreen', name:'モンスター一覧', open:[{call:['openMonsterListScreen']}], noScroll:[] },
   { id:'monsterListScreen', name:'モンスター詳細', open:[{call:['openMonsterListScreen']},{call:['openMonsterDetail','suezo']}], noScroll:[] },
+  { id:'shareOverlay', name:'シェア', open:[{call:['__shareTestOpen']}], noScroll:['shareOverlay'] },
   { id:'mastermonScreen', name:'マスモン選択', open:[{call:['openMastermonScreen']}], noScroll:[] },
   /* るすばん報告: 一覧(#ghostNewsList)だけがスクロールする作りなので、overlay本体は送れてはいけない */
   { id:'ghostNewsOverlay',  name:'るすばん報告',   open:[{call:['openGhostNewsOverlay']}], noScroll:['ghostNewsOverlay'] },
@@ -721,6 +722,7 @@ for(const dev of DEVICES){
       expeditionPickState.destId = EXPEDITIONS[4].id; expeditionPickState.mmKey = ks[3];
       renderExpeditionPick();
     };
+    window.__shareTestOpen = ()=>{ const r = buildMastermonShare(Object.keys(loadMastermons())[0]); return openShareOverlay(r.spec, r.text); };
     window.__raidTestOpen = async ()=>{
       if(!game.selectedElement) game.selectedElement = 'dullahan';
       if(typeof openRaidOverlay==='function') await openRaidOverlay();

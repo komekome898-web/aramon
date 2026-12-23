@@ -1799,22 +1799,24 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 
 <!-- Xへのシェア。画像は render.js の shareCardCanvas() が描き、開いた時点でFileまで作り終える。
      見た目の出し分けは data-state 属性1つに寄せてあるので、JS側でクラスを付け替えない -->
-<div id="shareOverlay" class="mastermon-confirm-overlay hidden" data-state="building">
+<div id="shareOverlay" class="mastermon-confirm-overlay page-full hidden" data-state="building">
   <div class="mastermon-confirm-box share-box">
     <button id="closeShareBtn" class="overlay-close-btn">✕</button>
-    <div class="share-title"><span class="share-ico"></span> SNSでシェア</div>
-    <div class="share-preview-wrap">
-      <!-- 長押しで保存できるよう、input.js と style.css でこの画像だけ例外にしてある -->
-      <img id="sharePreviewImg" class="share-preview-img" alt="シェア画像">
-      <div id="shareBuilding" class="share-building">画像を作っています…</div>
-    </div>
-    <div id="shareTextBox" class="share-text-box"></div>
-    <div id="shareHint" class="share-hint"></div>
-    <div class="share-btnrow">
-      <button id="shareDoBtn" class="share-do-btn"><span class="share-ico"></span> SNSでシェア</button>
-      <button id="shareCopyBtn" class="share-copy-btn">文をコピー</button>
-      <!-- PWAでは window.open が塞がれることがあるので、素の<a>で外へ出す -->
-      <a id="shareOpenXBtn" class="share-openx-btn" target="_blank" rel="noopener">投稿画面を開く</a>
+    <div class="page-head"><div class="page-head-title">シェア</div></div>
+    <div class="share-main">
+      <div class="share-preview-wrap">
+        <!-- 長押しで保存できるよう、input.js と style.css でこの画像だけ例外にしてある -->
+        <img id="sharePreviewImg" class="share-preview-img" alt="シェア画像">
+        <div id="shareBuilding" class="share-building">画像を作っています…</div>
+      </div>
+      <div class="share-side">
+        <div id="shareTextBox" class="share-text-box"></div>
+        <div id="shareHint" class="share-hint"></div>
+        <button id="shareDoBtn" class="share-do-btn"><span class="share-ico"></span> シェアする</button>
+        <!-- PWAでは window.open が塞がれることがあるので、素の<a>で外へ出す -->
+        <a id="shareOpenXBtn" class="share-openx-btn" target="_blank" rel="noopener">投稿画面を開く</a>
+        <button id="shareCopyBtn" class="share-copy-btn">文をコピー</button>
+      </div>
     </div>
   </div>
 </div>

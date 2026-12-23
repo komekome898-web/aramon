@@ -42,6 +42,7 @@ const SHOTS = [
   ['expeditionrun', `const d=EXPEDITIONS;saveExpeditions({slots:[{dest:d[1].id,mmKey:'suezo',startAt:Date.now()-3600e3,done:false}]});` + click('openExpeditionBtn'), 5000],
   ['expedition3', `const m=loadMastermons();['fire','dullahan','undine','phoenix','worm'].forEach((k,i)=>{if(ELEMENTS[k])m[k]={...m.suezo,element:k,name:['レッド','ガレオス','しずく','ほむら','ワム'][i],level:40+i}});saveMastermons(m);saveExpeditions({slots:[{dest:'trail',mmKey:'fire',startAt:Date.now()-5*3600e3,done:false},{dest:'library',mmKey:'suezo',startAt:Date.now(),done:true},null]});` + click('openExpeditionBtn'), 7000],
   ['expeditionpick', `const m=loadMastermons();['fire','dullahan','phoenix'].forEach((k,i)=>{m[k]={...m.suezo,element:k,name:['レッド','ガレオス','ほむら'][i],level:40+i}});saveMastermons(m);` + click('openExpeditionBtn') + `;openExpeditionPick(0);expeditionPickState.destId='crater';expeditionPickState.mmKey='fire';renderExpeditionPick()`, 7000],
+  ['share', `const r=buildMastermonShare('suezo');openShareOverlay(r.spec,r.text)`, 7000],
   ['expeditionresult', `saveExpeditions({slots:[{dest:'abyss',mmKey:'suezo',startAt:Date.now(),done:true}]});` + click('openExpeditionBtn') + `;expeditionClaim(0)`, 4000],
   ['missionseason', click('openMissionBtn') + `;missionShowTab('season')`],
   ['missionlife', click('openMissionBtn') + `;missionShowTab('lifetime')`],

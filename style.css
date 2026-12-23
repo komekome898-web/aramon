@@ -6022,48 +6022,23 @@ button:active{ transform:scale(0.96); }
      building=生成中 / ready=共有シートが使える / unsupported=使えない /
      sharing=呼び出し中 / done=完了 / error=失敗                                  */
 #shareOverlay{ z-index:760; }
-.share-box{
-  max-width:calc(78 * var(--vw)); width:100%;
-  display:flex; flex-direction:column; align-items:stretch; gap:6px;
-  padding:14px 18px; text-align:center;
-}
-.share-title{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:15px; letter-spacing:2px; color:var(--ink); }
-.share-preview-wrap{
-  position:relative; display:flex; align-items:center; justify-content:center;
-  min-height:0; flex:0 1 auto;
-}
+/* 左=できあがった画像(16:9。入る大きさまで) / 右=投稿文(送れる)と操作(固定) */
+.share-main{ flex:1 1 0; min-height:0; display:grid; grid-template-columns:1.9fr 1fr; grid-template-rows:minmax(0,1fr); gap:16px; }
+.share-preview-wrap{ position:relative; min-width:0; min-height:0; }
 .share-preview-img{
-  display:block; width:auto; max-width:100%; max-height:calc(28 * var(--vh));
-  flex:0 1 auto; object-fit:contain; border-radius:8px; border:1px solid var(--panel-line);
+  display:block; width:100%; height:100%; object-fit:contain; object-position:0 0;
   /* 共有シートが使えない端末では長押し保存が唯一の手段。* の指定をここだけ打ち消す
      (input.js の contextmenu/selectstart 抑止にも同じ例外を入れてある) */
   -webkit-touch-callout:default; -webkit-user-select:auto; user-select:auto;
 }
-.share-building{
-  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  font-size:12px; letter-spacing:1px; color:var(--ink-dim); background:rgba(6,9,15,0.85); border-radius:8px;
-}
-.share-text-box{
-  font-size:11px; line-height:1.6; color:var(--ink-dim); text-align:left; white-space:pre-wrap;
-  /* 投稿文は7行あって横長・低い画面には収まりきらないので、**枠内でスクロールさせる**。
-     下端をぼかして「まだ続きがある」ことを見せる(切れているのか終わりなのか分からない状態にしない)。
-     全文はコピー済みなので、ここで全部読ませる必要はない。 */
-  flex:0 1 auto; min-height:0; word-break:break-all;
-  max-height:calc(28 * var(--vh)); overflow-y:auto;
-  -webkit-mask:linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
-          mask:linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
-  background:rgba(255,255,255,0.04); border:1px solid var(--panel-line); border-radius:6px; padding:7px 9px;
-}
-.share-hint{ font-size:10px; line-height:1.5; color:var(--ink-dim); min-height:14px; }
-.share-btnrow{ display:flex; gap:8px; }
-.share-btnrow > *{
-  flex:1 1 0; min-width:0; padding:9px 0; border-radius:6px; cursor:pointer; text-align:center;
-  font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px; letter-spacing:1px;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:none; line-height:1.4;
-}
-.share-do-btn{ background:#fff; color:#0b0d12; border:none; }
-.share-openx-btn{ background:#fff; color:#0b0d12; border:none; }
-.share-copy-btn{ background:rgba(255,255,255,0.08); color:var(--ink); border:1px solid var(--panel-line); }
+.share-building{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:14px; line-height:1.5; color:var(--ink-dim); background:var(--surf-row); }
+.share-side{ min-width:0; min-height:0; display:flex; flex-direction:column; gap:8px; }
+.share-text-box{ flex:1 1 0; min-height:0; overflow-y:auto; touch-action:pan-y; padding:9px 11px; font-size:12px; line-height:1.6; color:var(--ink); text-align:left; white-space:pre-wrap; word-break:break-all; background:var(--surf-row); border-left:3px solid var(--surf-line); }
+.share-hint{ flex:0 0 auto; font-size:11px; line-height:1.5; color:var(--ink-dim); }
+.share-side > button, .share-side > a{ flex:0 0 auto; width:100%; box-sizing:border-box; min-height:var(--tap-pick); display:flex; align-items:center; justify-content:center; gap:7px; border-radius:4px; font-weight:700; font-size:14px; line-height:1.4; text-decoration:none; cursor:pointer; }
+.share-side > .share-do-btn, .share-side > .share-openx-btn{ min-height:var(--tap-main); color:#1a1306; background:var(--cta); border:0; font-weight:800; font-size:16px; }
+.share-do-btn .share-ico{ background:#1a1306; }
+.share-side > .share-copy-btn{ color:var(--ink); background:var(--surf-row); border:1px solid var(--surf-line); }
 /* 状態ごとの出し分け */
 #shareOverlay[data-state="building"] .share-do-btn,
 #shareOverlay[data-state="sharing"]  .share-do-btn{ opacity:0.45; pointer-events:none; }
@@ -6074,7 +6049,7 @@ button:active{ transform:scale(0.96); }
 #shareOverlay[data-state="done"]     .share-openx-btn{ display:none; }
 #shareOverlay[data-state="unsupported"] .share-do-btn,
 #shareOverlay[data-state="error"]       .share-do-btn{ display:none; }
-#shareOverlay:not([data-state="building"]) .share-building{ display:none; }
+#shareOverlay:not([data-state="building"]) .share-building{ display:none; } #shareOverlay[data-state="building"] .share-preview-img{ visibility:hidden; }
 #shareOverlay[data-state="error"] .share-hint{ color:#ff9a8a; }
 
 /* 各画面に置くシェアボタン。等分にすると隣のボタンの文字が切れるので固定幅にする。

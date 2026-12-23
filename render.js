@@ -245,6 +245,8 @@ function skinnedImageForEntity(entity){
      headline        : 大見出し(必須)
      sub             : 見出しの下の1行
      image           : Image|Canvas|null … 主役の絵(スキン反映済み。無ければプレースホルダ)
+     mon             : {element, skin} … 立体で描くモンスター。ui.jsのshareLoadArt()が先に絵へ焼いてimageへ入れる
+     bg              : 背景の絵のURL(同じくbgImgへ読み込まれる)。無ければ基調色の光条
      imageLabel      : 絵の下のラベル
      rows            : [{label,value}] 2〜4個。valueは桁区切り済みの**文字列**で渡す
      bars            : [{label,rank,value,max,color}] … rowsの代わりに縦並びのバーで見せる
@@ -318,9 +320,9 @@ function _shareDrawArt(cx, spec, x, y, w, h){
   cx.fillText(String(spec.imageLabel || '？').slice(0, 1), cxx, cyy + 2);
   cx.restore();
 }
-/* ===== トレカ風の装飾(2026-08-19に刷新) =====
+/* ===== 装飾 =====
    **色は決め打ちしない。**すべて accent から作るので、勝敗・属性・レアリティで
-   自動的に色が変わる。地紋・光沢・金具は全カード共通で、レアリティ(spec.foil)の
+   自動的に色が変わる。光沢は全カード共通で、レアリティ(spec.foil)の
    ときだけ虹色の層を1枚足す。 */
 function _shareShade(hex, k){          // k>0で明るく、k<0で暗く
   try{
@@ -339,33 +341,13 @@ function _shareMetal(cx, x0, y0, x1, y1, accent){
   g.addColorStop(1.00, _shareShade(accent, 0.60));
   return g;
 }
-/* 虹の箔。**SSRのカードはこれが主役の色**になる(枠・金具・見出し・ネームプレート)。
+/* 虹の箔。**SSRのカードはこれが主役の色**になる(縁・見出し・数字)。
    accentから作る金属グラデ(_shareMetal)と差し替えて使うので、引数の形をそろえてある。 */
 const SHARE_RAINBOW = ['#ff5f8f','#ffb03c','#ffe94d','#5fffa8','#5fd0ff','#c98bff','#ff5f8f'];
 function _shareRainbowGrad(cx, x0, y0, x1, y1){
   const g = cx.createLinearGradient(x0, y0, x1, y1);
   SHARE_RAINBOW.forEach((c, i, arr)=> g.addColorStop(i/(arr.length-1), c));
   return g;
-}
-// 六角の地紋。カード全面にうっすら敷いて「紙の質感」を出す
-function _shareDrawPattern(cx, accent){
-  const r = 34, dx = r*1.5, dy = r*Math.sqrt(3);
-  cx.save();
-  cx.globalAlpha = 0.06;
-  cx.strokeStyle = _shareShade(accent, 0.4);
-  cx.lineWidth = 1.5;
-  for(let col = 0, x = -r; x < SHARE_CARD_W + r; col++, x += dx){
-    for(let y = (col % 2 ? dy/2 : 0) - dy; y < SHARE_CARD_H + dy; y += dy){
-      cx.beginPath();
-      for(let i = 0; i < 6; i++){
-        const a = Math.PI/180 * (60*i);
-        const px = x + Math.cos(a)*r, py = y + Math.sin(a)*r;
-        if(i === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
-      }
-      cx.closePath(); cx.stroke();
-    }
-  }
-  cx.restore();
 }
 // 斜めに走る箔の光沢。SSRのときだけ虹色を1枚重ねる
 function _shareDrawSheen(cx, foil){
@@ -403,19 +385,6 @@ function _shareDrawSheen(cx, foil){
     cx.lineTo(bx + SHARE_CARD_H*0.55 + bw, 0); cx.lineTo(bx + bw, SHARE_CARD_H);
     cx.closePath(); cx.fill();
   }
-  cx.restore();
-}
-// 四隅のL字金具。カードの「額装されている感じ」はここで出る
-function _shareDrawCorners(cx, x, y, w, h, accent, grad){
-  const L = 54, T = 5;
-  cx.save();
-  cx.strokeStyle = grad || _shareMetal(cx, x, y, x + w, y + h, accent);
-  cx.lineWidth = T; cx.lineCap = 'square';
-  [[x, y, 1, 1], [x+w, y, -1, 1], [x, y+h, 1, -1], [x+w, y+h, -1, -1]].forEach(([px, py, sx, sy])=>{
-    cx.beginPath();
-    cx.moveTo(px + sx*L, py); cx.lineTo(px, py); cx.lineTo(px, py + sy*L);
-    cx.stroke();
-  });
   cx.restore();
 }
 /* 見出しの箔押し文字。濃い縁取り+落ち影+金属グラデで、背景に負けないようにする。
@@ -575,159 +544,91 @@ function shareCardCanvas(spec){
 function _shareDrawCard(cx, spec){
   const accent  = spec.accent  || '#f4c430';
   const accent2 = spec.accent2 || '#1b2740';
-  const W = SHARE_CARD_W, H = SHARE_CARD_H;
-  /* **SSRのカードは虹色が主役。** 枠・金具・見出し・ネームプレートの「箔」をすべて虹に
-     差し替える(呼び出し方は同じなので、以降の組み立ては1本のまま)。 */
-  const isSsr = spec.foil === 'ssr';
-  const foilGrad = (x0, y0, x1, y1)=> isSsr ? _shareRainbowGrad(cx, x0, y0, x1, y1)
-                                            : _shareMetal(cx, x0, y0, x1, y1, accent);
+  const W = SHARE_CARD_W, H = SHARE_CARD_H, BAR = 66;      // BAR=下の帯(ロゴとURL)の高さ
+  const isSsr = spec.foil === 'ssr';                       // SSRのカードは縁・見出し・数字が虹になる
+  const CX = 318, FLOOR = H - BAR - 74;                    // 主役の立ち位置(足元)
+  const fill = (g)=>{ cx.fillStyle = g; cx.fillRect(0, 0, W, H); };
+  const lin = (x0, y0, x1, y1, stops)=>{ const g = cx.createLinearGradient(x0, y0, x1, y1); stops.forEach(([t, c])=> g.addColorStop(t, c)); return g; };
+  const rad = (x, y, r, stops)=>{ const g = cx.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([t, c])=> g.addColorStop(t, c)); return g; };
 
-  /* ---- 地: 基調色から暗い地へ + 六角の地紋 + 四辺のビネット ---- */
-  const g = cx.createLinearGradient(0, 0, W*0.42, H);
-  g.addColorStop(0, _shareShade(accent2, 0.18));
-  g.addColorStop(0.5, '#0a1120');
-  g.addColorStop(1, '#05080e');
-  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-  _shareDrawPattern(cx, accent);
-  const vg = cx.createRadialGradient(W*0.42, H*0.48, 120, W*0.42, H*0.48, W*0.72);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.62)');
-  cx.fillStyle = vg; cx.fillRect(0, 0, W, H);
-
-  /* ---- 主役の後ろの光(放射) ---- */
-  const AX = 60, AY = 86, AW = 420, AH = 420;       // 絵の窓
-  const glow = cx.createRadialGradient(AX+AW/2, AY+AH/2, 20, AX+AW/2, AY+AH/2, 330);
-  glow.addColorStop(0, _hexA(accent, 0.42));
-  glow.addColorStop(0.55, _hexA(accent, 0.10));
-  glow.addColorStop(1, 'rgba(0,0,0,0)');
-  cx.fillStyle = glow; cx.fillRect(0, 0, 760, H);
-
-  /* ---- 枠: 二重 + 四隅の金具。カードらしさはここで決まる ---- */
-  cx.save();
-  cx.strokeStyle = foilGrad(16, 16, W-16, H-16);
-  cx.lineWidth = isSsr ? 7 : 6;
-  _shareRoundRect(cx, 16, 16, W-32, H-32, 26); cx.stroke();
-  cx.strokeStyle = _hexA(_shareShade(accent, 0.5), 0.55); cx.lineWidth = 1.5;
-  _shareRoundRect(cx, 28, 28, W-56, H-56, 20); cx.stroke();
-  cx.restore();
-  _shareDrawCorners(cx, 34, 34, W-68, H-68, accent, isSsr ? foilGrad(34, 34, W-34, H-34) : null);
-
-  /* ---- 左: 絵の窓 ---- */
-  cx.save();
-  _shareRoundRect(cx, AX, AY, AW, AH, 18);
-  const ig = cx.createLinearGradient(AX, AY, AX, AY+AH);
-  ig.addColorStop(0, _hexA(_shareShade(accent2, 0.25), 0.9));
-  ig.addColorStop(1, 'rgba(4,7,12,0.9)');
-  cx.fillStyle = ig; cx.fill();
-  cx.clip();
-  // 窓の中の放射線(トレカの背景によくある光条)
-  cx.save();
-  cx.globalAlpha = 0.16; cx.strokeStyle = _shareShade(accent, 0.35); cx.lineWidth = 12;
-  for(let i = 0; i < 16; i++){
-    const a = Math.PI*2/16*i + 0.2;
-    cx.beginPath(); cx.moveTo(AX+AW/2, AY+AH/2);
-    cx.lineTo(AX+AW/2 + Math.cos(a)*520, AY+AH/2 + Math.sin(a)*520); cx.stroke();
-  }
-  cx.restore();
-  // 台座の影
-  cx.save();
-  cx.globalAlpha = 0.35; cx.fillStyle = '#000';
-  cx.beginPath(); cx.ellipse(AX+AW/2, AY+AH-46, 148, 24, 0, 0, Math.PI*2); cx.fill();
-  cx.restore();
-  cx.save();
-  cx.globalAlpha = 0.32; cx.fillStyle = accent;
-  cx.beginPath(); cx.ellipse(AX+AW/2, AY+AH-50, 132, 18, 0, 0, Math.PI*2); cx.fill();
-  cx.restore();
-  /* 絵は2回描く。1回目は基調色の影をぼかして**輪郭の光**にし、2回目で本体を重ねる
-     (スプライトの形に沿って光るので、切り抜き画像がそのまま主役に見える) */
-  const art = { ...spec, accent, accent2 };
-  cx.save();
-  cx.shadowColor = _hexA(accent, 0.85); cx.shadowBlur = 34;
-  _shareDrawArt(cx, art, AX+26, AY+18, AW-52, AH-96);
-  cx.restore();
-  _shareDrawArt(cx, art, AX+26, AY+18, AW-52, AH-96);
-  cx.restore();
-  cx.save();
-  cx.strokeStyle = _hexA(_shareShade(accent, 0.35), 0.75); cx.lineWidth = 2;
-  _shareRoundRect(cx, AX, AY, AW, AH, 18); cx.stroke();
-  cx.restore();
-
-  /* ---- 絵の下のネームプレート ---- */
-  if(spec.imageLabel){
-    const NY = AY + AH + 14, NH = 54;
-    cx.save();
-    _shareRoundRect(cx, AX, NY, AW, NH, 10);
-    const ng = cx.createLinearGradient(AX, NY, AX, NY+NH);
-    ng.addColorStop(0, 'rgba(14,20,32,0.95)'); ng.addColorStop(1, 'rgba(6,9,16,0.95)');
-    cx.fillStyle = ng; cx.fill();
-    cx.strokeStyle = foilGrad(AX, NY, AX+AW, NY+NH); cx.lineWidth = 2.5; cx.stroke();
+  /* ---- 背景: 戦った場所の景色。無いとき(スキン獲得など)は主役から広がる光条 ---- */
+  fill(lin(0, 0, W*0.6, H, [[0, _shareShade(accent2, 0.10)], [1, '#070b14']]));
+  if(spec.bgImg && _imgW(spec.bgImg)){
+    const iw = _imgW(spec.bgImg), ih = _imgH(spec.bgImg), k = Math.max(W/iw, H/ih);
+    cx.drawImage(spec.bgImg, (W - iw*k)/2, (H - ih*k)*0.6, iw*k, ih*k);
+    cx.save(); cx.globalCompositeOperation = 'soft-light'; fill(_hexA(accent, 0.35)); cx.restore();
+  } else {
+    cx.save(); cx.globalCompositeOperation = 'lighter';
+    for(let i = 0; i < 26; i++){
+      const a = Math.PI*2/26*i + 0.12, w = i%3 ? 0.045 : 0.085, y = FLOOR - 230;
+      cx.fillStyle = rad(CX, y, 980, [[0, _hexA(isSsr ? SHARE_RAINBOW[i%6] : accent, 0.42)], [1, 'rgba(0,0,0,0)']]);
+      cx.beginPath(); cx.moveTo(CX, y); cx.lineTo(CX + Math.cos(a-w)*1300, y + Math.sin(a-w)*1300); cx.lineTo(CX + Math.cos(a+w)*1300, y + Math.sin(a+w)*1300); cx.closePath(); cx.fill();
+    }
     cx.restore();
-    cx.fillStyle = SHARE_INK; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    _shareFitText(cx, spec.imageLabel, AX+AW/2, NY+NH/2+1, AW-36, 30, 16, 700);
-    cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
+  }
+  // 右は文字を読ませるために暗く、左は主役の後ろを光らせる
+  fill(lin(0, 0, W, 0, [[0, 'rgba(5,8,15,0.10)'], [0.38, 'rgba(5,8,15,0.22)'], [0.56, 'rgba(5,8,15,0.80)'], [1, 'rgba(5,8,15,0.93)']]));
+  fill(lin(0, 0, 0, H, [[0, 'rgba(5,8,15,0.34)'], [0.3, 'rgba(5,8,15,0)'], [0.62, 'rgba(5,8,15,0)'], [1, 'rgba(5,8,15,0.74)']]));
+  cx.save(); cx.globalCompositeOperation = 'lighter'; fill(rad(CX, FLOOR - 230, 430, [[0, _hexA(accent, 0.46)], [0.55, _hexA(accent, 0.12)], [1, 'rgba(0,0,0,0)']])); cx.restore();
+
+  /* ---- 主役。足元の影 → 輪郭の光(影をぼかして1回) → 本体 ---- */
+  cx.save(); cx.translate(CX, FLOOR); cx.scale(1, 0.17);
+  cx.fillStyle = rad(0, 0, 250, [[0, 'rgba(0,0,0,0.72)'], [0.55, 'rgba(0,0,0,0.42)'], [1, 'rgba(0,0,0,0)']]);
+  cx.fillRect(-260, -260, 520, 520); cx.restore();
+  const art = { ...spec, accent, accent2 }, AW = 560, AH = FLOOR - 26;
+  const drawArt = ()=>{
+    const im = spec.image, iw = im && _imgW(im), ih = im && _imgH(im);
+    if(!iw){ _shareDrawArt(cx, art, CX - 190, FLOOR - 400, 380, 380); return; }
+    const k = Math.min(AW/iw, AH/ih); cx.drawImage(im, CX - iw*k/2, FLOOR + 8 - ih*k, iw*k, ih*k);   // 足元をそろえる
+  };
+  cx.save(); cx.shadowColor = _hexA(_shareShade(accent, 0.25), 0.9); cx.shadowBlur = 38; drawArt(); cx.restore();
+  drawArt();
+
+  /* ---- 主役の名前(足元) ---- */
+  if(spec.imageLabel){
+    const NY = H - BAR - 58;
+    cx.fillStyle = lin(48, 0, 600, 0, [[0, 'rgba(5,8,15,0.86)'], [0.7, 'rgba(5,8,15,0.6)'], [1, 'rgba(5,8,15,0)']]); cx.fillRect(48, NY, 552, 44);
+    cx.fillStyle = accent; cx.fillRect(48, NY, 5, 44);
+    cx.fillStyle = SHARE_INK; cx.textAlign = 'left'; cx.textBaseline = 'middle';
+    _shareFitText(cx, spec.imageLabel, 68, NY + 23, 470, 28, 16, 700);
   }
 
   /* ---- 右: 文字組み ---- */
-  const RX = 528, RW = W - RX - 64;
+  const RX = 610, RW = W - RX - 52, useBars = !!(spec.bars && spec.bars.length), TOP = useBars ? 44 : 84;
   cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
   if(spec.player){
-    // プレイヤー名は小さな札に入れる(見出しとぶつからないように)
-    cx.font = _shareFont(17, 700);
-    const tagW = cx.measureText('PLAYER').width + 20;
-    cx.fillStyle = _hexA(accent, 0.85);
-    _shareRoundRect(cx, RX, 92, tagW, 26, 4); cx.fill();
-    cx.fillStyle = '#0a0d14'; cx.textBaseline = 'middle';
-    cx.fillText('PLAYER', RX + 10, 106);
-    cx.textBaseline = 'alphabetic';
+    cx.fillStyle = accent; cx.fillRect(RX, TOP + 5, 34, 4);
     cx.fillStyle = SHARE_INK;
-    _shareFitText(cx, spec.player, RX + tagW + 12, 114, RW - tagW - 12, 24, 15, 600);
+    _shareFitText(cx, spec.player, RX + 46, TOP + 16, RW - 46, 25, 15, 600);
   }
-  _shareFoilText(cx, spec.headline || '', RX, 196, RW, 78, 40, accent, isSsr);
+  _shareFoilText(cx, spec.headline || '', RX, TOP + 104, RW, 88, 40, accent, isSsr);
   if(spec.sub){
     cx.fillStyle = SHARE_INK;
     /* サブの位置は**固定**。見出しの実サイズに連動させると、見出しが縮んだときに
-       サブがせり上がって重なる(レイドの「🐉 レイドボスを討伐！」で実際に起きた)。 */
-    _shareFitText(cx, spec.sub, RX, 244, RW, 30, 18, 600);
+       サブがせり上がって重なる(レイドの「レイドボスを討伐！」で実際に起きた)。 */
+    _shareFitText(cx, spec.sub, RX, TOP + 152, RW, 30, 18, 600);
   }
-  _shareDrawChips(cx, spec.chips, RX, 268, RW);
+  _shareDrawChips(cx, spec.chips, RX, TOP + 174, RW);
 
-  /* ---- 右下: ステータス欄(トレカの下部パネル) ---- */
-  const useBars = !!(spec.bars && spec.bars.length);
-  const PY = useBars ? 318 : 336, PH = useBars ? 284 : 148;
-  cx.save();
-  _shareRoundRect(cx, RX-18, PY, RW+36, PH, 14);
-  cx.fillStyle = 'rgba(2,5,10,0.55)'; cx.fill();
-  cx.strokeStyle = _hexA(_shareShade(accent, 0.3), 0.35); cx.lineWidth = 1.5; cx.stroke();
-  cx.restore();
-  // バーは6本(マスモンの全ステータス)入る。**パネルの高さから逆算した間隔**にする
-  if(useBars) _shareDrawBars(cx, spec.bars, RX, PY + 38, RW, 42);
-  else _shareDrawRows(cx, spec.rows, RX, PY + 44, RW, accent, isSsr);
+  /* ---- 右下: 数字。バーは6本(マスモンの全ステータス)入る間隔にする ---- */
+  const PY = TOP + (useBars ? 226 : 248), PH = useBars ? 312 : 170;
+  cx.fillStyle = lin(RX - 20, 0, W, 0, [[0, _hexA(accent, 0.20)], [0.5, 'rgba(150,180,225,0.08)'], [1, 'rgba(150,180,225,0.02)']]); cx.fillRect(RX - 20, PY, W - RX + 20, PH);
+  cx.fillStyle = isSsr ? _shareRainbowGrad(cx, RX, PY, W, PY) : lin(RX - 20, 0, W, 0, [[0, accent], [1, _hexA(accent, 0)]]); cx.fillRect(RX - 20, PY, W - RX + 20, 3);
+  if(useBars) _shareDrawBars(cx, spec.bars, RX, PY + 38, RW, 47);
+  else _shareDrawRows(cx, spec.rows, RX, PY + 56, RW, accent, isSsr);
 
-  /* ---- 下: ロゴとURL ---- */
-  const logo = _shareLogo();
-  /* **四隅の金具(x=34..88 / y=587..641)を避ける。** 以前はロゴが金具の上に重なっていた。
-     左右の余白は金具の外側+余裕で 104px 取り、上下は金具より下に置かない。 */
-  const FX = 104, FY = H - 68, FH = 36;
-  cx.save();
-  cx.strokeStyle = _hexA(_shareShade(accent, 0.2), 0.30); cx.lineWidth = 1;
-  cx.beginPath(); cx.moveTo(FX, FY - 14); cx.lineTo(W - FX, FY - 14); cx.stroke();
-  cx.restore();
-  if(logo){
-    const lw = Math.min(_imgW(logo) * (FH / _imgH(logo)), 240);
-    cx.save(); cx.globalAlpha = 0.95;
-    cx.drawImage(logo, FX, FY, lw, FH);
-    cx.restore();
-  } else {
-    cx.fillStyle = SHARE_DIM; cx.font = _shareFont(24, 700);
-    cx.textBaseline = 'middle'; cx.fillText('荒野モン動', FX, FY + FH/2);
-    cx.textBaseline = 'alphabetic';
-  }
-  cx.fillStyle = 'rgba(154,167,184,0.85)'; cx.font = _shareFont(18, 600);
+  _shareDrawSheen(cx, spec.foil);   // 箔の光沢(帯より下に敷く)
+
+  /* ---- 下の帯: ロゴとURL ---- */
+  cx.fillStyle = 'rgba(4,7,13,0.90)'; cx.fillRect(0, H - BAR, W, BAR);
+  cx.fillStyle = isSsr ? _shareRainbowGrad(cx, 0, 0, W, 0) : lin(0, 0, W, 0, [[0, _shareShade(accent, 0.4)], [0.5, accent], [1, _hexA(accent, 0.25)]]); cx.fillRect(0, H - BAR, W, 4);
+  const logo = _shareLogo(), FY = H - BAR/2 + 2;
+  if(logo){ const lh = 46, lw = Math.min(_imgW(logo)*(lh/_imgH(logo)), 330); cx.drawImage(logo, 44, FY - lh/2, lw, lh); }
+  else { cx.fillStyle = SHARE_INK; cx.font = _shareFont(28, 700); cx.textBaseline = 'middle'; cx.fillText('荒野モン動', 48, FY); }
+  cx.fillStyle = 'rgba(200,210,224,0.9)'; cx.font = _shareFont(20, 600);
   cx.textAlign = 'right'; cx.textBaseline = 'middle';
-  cx.fillText(typeof SHARE_URL!=='undefined' ? SHARE_URL.replace(/^https?:\/\//, '') : '', W - FX, FY + FH/2);
+  cx.fillText(typeof SHARE_URL!=='undefined' ? SHARE_URL.replace(/^https?:\/\//, '').replace(/index\.html$/, '') : '', W - 48, FY);
   cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
-
-  /* ---- 仕上げ: 箔の光沢を全面に(最後に重ねる) ---- */
-  _shareDrawSheen(cx, spec.foil);
 }
 // 描画が落ちたときの最後の砦。見出しだけでも読める1枚にする
 function _shareDrawFallback(cx, spec){

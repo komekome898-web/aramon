@@ -8777,6 +8777,8 @@ async function openShareOverlay(spec, text){
     if(document.fonts && document.fonts.ready) await document.fonts.ready;
   }catch(err){}
   if(seq !== _shareState.seq) return;
+  await shareLoadArt(spec);
+  if(seq !== _shareState.seq) return;
   let canvas = null;
   try{ canvas = shareCardCanvas(spec); }
   catch(err){ console.warn('シェア画像を作れませんでした', err); }
@@ -8827,7 +8829,7 @@ function copyShareText(silent){
 // clipboard APIが無い/拒否された端末向けの保険。*のuser-select:noneを避けるためtextareaを使う
 function shareLegacyCopy(t){
   const ta = document.createElement('textarea');
-  ta.value = t;
+  ta.value = t; ta.dataset.noPopup = '1';   // 印が無いと、文字入力の共通ポップアップが開いてしまう(input.js)
   ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
   document.body.appendChild(ta);
   ta.select(); ta.setSelectionRange(0, t.length);
@@ -8860,6 +8862,33 @@ function sharePlayerName(){
   const raw = el ? (el.value||'').trim() : '';
   return raw ? raw.slice(0, 12) : '名無しのモンスター';
 }
+/* カードに使う絵をそろえる。モンスターは立体の立ち姿を大きく焼き、背景は景色の絵を読む。
+   **どちらも間に合わなければあきらめて先へ進む**(立体→いつもの絵 / 景色→光条。シェアは止めない)。 */
+const SHARE_MON_PX = 1000, SHARE_ART_WAIT_MS = 6000;
+async function shareLoadArt(spec){
+  const until = Date.now() + SHARE_ART_WAIT_MS, wait = ms=> new Promise(r=> setTimeout(r, ms));
+  const load = src=> Promise.race([ new Promise(ok=>{ const im = new Image(); im.onload = ()=> ok(im); im.onerror = ()=> ok(null); im.src = src; }), wait(SHARE_ART_WAIT_MS).then(()=> null) ]);
+  const mon = async ()=>{
+    const m3 = window.__aramonMon3D, m = spec.mon;
+    if(!m || !m3 || !m3.has(m.element)) return null;
+    const cv = stageCanvas();
+    if(!lobbyStage3D && cv) lobbyStage3D = m3.stage(cv);
+    while(lobbyStage3D && Date.now() < until){
+      const u = lobbyStage3D.snap(m.element, m.skin || null, SHARE_MON_PX, SHARE_MON_PX, MON_SHOT_YAW);
+      if(!u) return null;
+      if(u !== 'loading') return load(u);
+      await wait(120);
+    }
+    return null;
+  };
+  try{
+    const [im, bg] = await Promise.all([mon(), spec.bg ? load(spec.bg) : null]);
+    if(im) spec.image = im;
+    if(bg) spec.bgImg = bg;
+  }catch(err){ console.warn('シェア画像の絵を用意できませんでした', err); }
+}
+// 戦った場所の景色(リアル版も同じ絵)
+function shareMapBg(){ return `images/map_${isSelectableMap(game.activeMapKey) ? game.activeMapKey : 'wild'}_l.jpg`; }
 /* モンスターの絵。装備スキンがあればそれを反映する。
    **未ロードなら null**(カード側がプレースホルダに切り替える)。 */
 function shareArtImage(elementKey, skinId){
@@ -8966,7 +8995,8 @@ function buildResultShare(o){
   const spec = {
     ...(o.isWin ? SHARE_ACCENT.win : SHARE_ACCENT.lose),
     player: sharePlayerName(),
-    headline: o.isWin ? '👑 WINNER' : ('#' + o.placement),
+    headline: o.isWin ? 'WINNER' : ('#' + o.placement),
+    bg: shareMapBg(), mon: { element:o.element, skin:o.skinId },
     sub: `${o.mapLabel} ／ ${shareModeLabel()}`,
     image: shareArtImage(o.element, o.skinId),
     imageLabel: monName === label ? label : `${monName}（${label}）`,
@@ -8996,7 +9026,8 @@ function buildRaidShare(o){
   const spec = {
     ...SHARE_ACCENT.raid,
     player: sharePlayerName(),
-    headline: head,
+    headline: head.replace(/^\S+ /, ''),   // 絵文字は投稿文だけに残す
+    bg: 'images/map_kaurea_l.jpg', mon: { element:o.element, skin:o.skinId },
     sub: (typeof RAID_BOSS!=='undefined' ? RAID_BOSS.name : 'レイドボス'),
     image: shareArtImage(o.element, o.skinId),
     imageLabel: monName === label ? label : `${monName}（${label}）`,
@@ -9040,6 +9071,7 @@ function buildMastermonShare(key){
     ...SHARE_ACCENT.mm,
     player: sharePlayerName(),
     headline: mm.name,
+    bg: 'images/training/bg.webp', mon: { element:key, skin:skinId },
     sub: `Lv.${mm.level}${skinName ? ` ／ ${skinName}` : ''}`,
     image: shareArtImage(key, skinId),
     // 絵は着せ替え後の姿なので、ラベルもスキン名にそろえる(未装備なら種族名)
@@ -9071,6 +9103,7 @@ function buildSkinShare(skinId){
     player: sharePlayerName(),
     headline: `${rar} ${m.name} 獲得！`,
     sub: el ? `${el.label} のスキン` : 'スキン',
+    mon: { element:m.element, skin:skinId },
     image: img || shareArtImage(m.element, null),
     imageLabel: m.name,
     foil: rar === 'SSR' ? 'ssr' : null,   // SSRのカードだけ虹色の箔を1枚重ねる
@@ -9098,6 +9131,7 @@ function buildRankShare(o){
     player: sharePlayerName(),
     headline: `${o.rank} 位`,
     sub: o.title,
+    bg: `images/map_${o.raid ? 'kaurea' : 'wild'}_l.jpg`, mon: { element:o.element || game.selectedElement, skin:o.skinId },
     image: shareArtImage(o.element || game.selectedElement, o.skinId),
     imageLabel: o.monsterLabel || '',
     rows: [

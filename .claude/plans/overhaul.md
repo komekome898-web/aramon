@@ -32,6 +32,7 @@
 | トレーニング・着せ替え・あゆみ・詳細 | 育てている子がそこに立ち、鍛えると反応する | 小さいカードと文字だけのボタン、章ごとに「戻る」 | 第26弾(`.tr-view`。舞台=`renderDetailStage`、訓練場の背景と10種の絵=`tools/training_items.js`を`explore_bake.mjs --only training`で焼く。覚醒・転生・秘伝は1つの章) |
 | 遊び方ガイド・ヘルプ | 実際の画面の写真に番号を振って教える | 古い画面の写真、同じ話が「ヘルプ」と「遊び方」に2つ | 第27弾(`#howToPlayScreen`の9章1画面。`GUIDE_CHAPTERS`、写真=`guide/*.jpg`を`ui_shot --only g_`で撮る) |
 | 遠征 | 送り出した子が、その土地の景色の中を歩いている | 単色の空と地面に絵文字の草 | 第28弾(行き先6つの景色=`tools/expedition_scenes.js`→`images/expedition/`。進み具合で絵を送る=`expeditionArtPos`、本人は立体の立ち姿=`monShotImgTag`) |
+| シェア画像 | 戦った場所に自分のモンスターが大きく写る1枚 | 枠の中の平らな絵と六角の地紋 | 第29弾(`shareLoadArt()`が立体の立ち姿と景色を先に読み、`_shareDrawCard`が描く。確認=`tools/share_shot.mjs`) |
 | ガチャ・ショップ・図鑑 | 商品と演出が主役 | 並びが表のまま | 第7弾 |
 
 ## 土台(ブラウザ)で届く所・届かない所
