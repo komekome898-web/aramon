@@ -57,7 +57,7 @@ function buildSplash(){
   return o;
 }
 
-let kind = null, parts = [], lastT = 0, flashAt = 0;
+let kind = null, parts = [], lastT = 0, flashAt = 0, rolled = false;   // rolled=今の稲光の雷鳴を頼んだか
 export function setWeather(scene, fx){
   for(const o of parts){ scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
   parts = []; kind = fx || null; lastT = 0;
@@ -89,6 +89,7 @@ export function updateWeather(t, cp, px){
   pos.needsUpdate = at.needsUpdate = true; splash.material.uniforms.uPx.value = px;
   // 稲光: 2回またたく
   const d = t - flashAt;
-  if(d > 0.5){ flashAt = t + 11 + Math.random()*16; return 0; }
+  if(d > 0.5){ flashAt = t + 11 + Math.random()*16; rolled = false; return 0; }
+  if(d >= 0 && !rolled){ rolled = true; if(window.__aramonThunder) window.__aramonThunder(); }
   return d < 0 ? 0 : Math.max(0, 1 - Math.abs(d - 0.05)/0.05, (1 - Math.abs(d - 0.24)/0.16)*0.7);
 }

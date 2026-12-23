@@ -9,6 +9,7 @@ description: 荒野モン動の音(audio.js)。BGMトラック/intensity・SE定
 
 - 原則Web Audio合成。初回タップ後に`audioInit()`。合成ヘルパーは`seTone`/`seNoise`/`seNoiseLfo`、定義は`SE_DEFS`。
 - `playSe(name, opts)`は**負荷対策で自分の操作モンスターに関わる音のみ**鳴らす。`SE_MIN_GAP`で連打間引き、`SE_VOL_BOOST`で技SEを増幅。tier3は`MOVE_SE_BY_STYLE`(combat.js)、技名個別は`move.seStyle`。
+- **試合の音は`audio_match.js`**(audio.jsの直後に読む)。環境音=`AMB_WEATHER`/`AMB_LAND`の表へ足す、試合中の曲=`bgmBattleStep`(マップごとの楽器は`MATCH_BGM_LAND`)、技・命中・撃破などの合成SEは`SE_DEFS`への上書き。属性の色は`SE_ELEMENT_FLAVOR`(モンスターを足したら1行)。**大きさは`node tools/audio_measure.mjs`で測る**(耳で聞けないので数字で比べる)。効果音は`seOutput()`のリミッターを通るので、`actx.destination`へ直接つながない。
 - BGM: タイトル / 試合中(intensity 0〜2)/ 決戦(3)/ ラストバトル(4)/ ショップ / ロビー / トレーニング。`bgmSetTrack()`と`bgmUpdateBattleIntensity(aliveCount)`。全ノードは`bgmTrackGain`→`bgmGain`→出力。
 - **intensityを増やしたら`bgmStepDur()`のbpm配列も伸ばす**(配列外でBPMがNaNになる)。
 - **トラック/intensityを追加したら管理者画面の`BGM_TEST_ITEMS`にも足す。**

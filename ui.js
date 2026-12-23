@@ -14134,10 +14134,10 @@ function renderAdminRaidAnalysis(){
 const SE_TEST_LABELS = {
   bossStep:'大型モンスターの足音 ズン', bossSlam:'大技が地面を打つ ドゴッ',
   tap:'ボタン ポン', cardSwipe:'カード送り シュッ', jakiin:'開始/状態変化 ジャキーン', train:'トレーニング ポワポワ', pickup:'取得 ピュイン',
-  fire:'技発射 バァン', hitTaken:'被弾 ドスッ', noGuts:'ガッツ不足 ピピピ', fireRoar:'炎 ボオオオ',
-  hitDealt:'命中 ピシッ', miss:'空振り スカッ', zoneWarn:'安置縮小の予告',
+  fire:'技発射(属性で変わる)', hitTaken:'被弾 ドスッ', noGuts:'ガッツ不足 ブブッ', fireRoar:'炎 ボオオオ',
+  step:'自分の足音', dash:'ダッシュ', ping:'ピン', revive:'蘇生', hitDealt:'命中 カッ', miss:'空振り スカッ', zoneWarn:'安置縮小の予告',
   iceCrack:'氷 パリパリ', tornado:'竜巻 ゴオオオ', spin:'回転 シュルル', beam:'ビーム', whoosh:'風切り シュン',
-  bell:'鐘 リンリン', chupiin:'召喚・柱 チュピーン', shuwaa:'召喚・収束 シュワァー', kill:'撃破 ズバシュ',
+  bell:'鐘 リンリン', chupiin:'召喚・柱 チュピーン', shuwaa:'召喚・収束 シュワァー', kill:'撃破',
   fanfare:'勝利ファンファーレ', sad:'敗北', godRising:'ゴッドライジング 運命', ssrJackpot:'SSR大当たり', zashu:'ダークホウスト ズバシュ×5',
   chocoSummon:'ちょこ 召喚', chocoVanish:'ちょこ ヴァニッシュ', chocoHit:'ちょこ 被弾',
   titleStart:'タイトル TAP START',

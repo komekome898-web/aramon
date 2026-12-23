@@ -50,10 +50,11 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 
 | 場所 | 担当 |
 |---|---|
-| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → world.js → combat.js → render.js → cine.js → raid_cine.js → input.js → ui.js → tutorial.js → network.js |
+| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → audio_match.js → world.js → combat.js → render.js → cine.js → raid_cine.js → input.js → ui.js → tutorial.js → network.js |
 | `style.css` | 全スタイル。CSS変数は`:root` |
 | `data.js` | 定数・マスタ: WORLD/MAPS/ELEMENTS/SIGNATURE_MOVES、マスモン(育成/EXP/倍率)、試合内アイテム、アカウント系(通貨・バッグ・ガチャ・ショップ・報酬)、`UPDATE_HISTORY`、オーラ/SSRスキン、SSRスキン専用メディア(`SKIN_MEDIA`=昇格演出・専用BGM/SE・宣伝画像)、色スキン(`SKIN_CONFIG`/`recolorToCanvas`)、歩行アニメ(`WALK_ANIM`/`getDisplayImage`)、`real3dHeightAt`、`OBST_SHAPES` |
 | `audio.js` | BGM/SE。原則Web Audio合成、一部のみ実音源 |
+| `audio_match.js` | 試合の音。天気と土地の環境音(`AMB_*`)・足音・雷、試合中の曲(`bgmBattleStep`)、技・命中・撃破・勝敗の効果音(`SE_DEFS`へ上書き) |
 | `world.js` | ワールド生成、安全圏、地形判定、移動・衝突、視点設定、強制横向き/リサイズ |
 | `combat.js` | 攻撃・ダメージ・AoE・状態変化・Bot AI |
 | `render.js` | 3D風投影(`project`)、全描画、ミニマップ、touchmove制御 |
@@ -92,7 +93,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |
 | `vendor/` | Three.js r160(MIT) |
-| `tools/` | モンスター追加ツール、`measure_layout.mjs`(画面の寸法測定・持ち方での文字サイズ差)、`hud_check.mjs`(試合中の画面の重なり・はみ出し)、`layout_test.mjs`(全画面の見切れ/押しやすさ/文字/重なり/スクロールを10端末で検査。画面ごとの方針の表 `PANELS` を持つ)、`changelog_check.mjs`(更新履歴の形・日付・重複)、`undef_check.mjs`(未定義の識別子)、`ops_check.mjs`(シーズン・レイドの期限切れと用意忘れ。`--date`で未来の日を試せる)、`economy_sim.mjs`(ダイヤ・ゴールドの収支を実際の試合記録で見積もる)、`make_variant_skins.py`/`make_promo_art.py`(ゲーム内の絵から報酬スキンと告知絵を作る)、`hooks/`(下の絶対ルールを自動で止めるフック。`.claude/settings.json`から呼ばれる)。開発用でゲームには読み込まない |
+| `tools/` | モンスター追加ツール、`measure_layout.mjs`(画面の寸法測定・持ち方での文字サイズ差)、`hud_check.mjs`(試合中の画面の重なり・はみ出し)、`layout_test.mjs`(全画面の見切れ/押しやすさ/文字/重なり/スクロールを10端末で検査。画面ごとの方針の表 `PANELS` を持つ)、`audio_measure.mjs`(合成した音の大きさを数字で出す)、`changelog_check.mjs`(更新履歴の形・日付・重複)、`undef_check.mjs`(未定義の識別子)、`ops_check.mjs`(シーズン・レイドの期限切れと用意忘れ。`--date`で未来の日を試せる)、`economy_sim.mjs`(ダイヤ・ゴールドの収支を実際の試合記録で見積もる)、`make_variant_skins.py`/`make_promo_art.py`(ゲーム内の絵から報酬スキンと告知絵を作る)、`hooks/`(下の絶対ルールを自動で止めるフック。`.claude/settings.json`から呼ばれる)。開発用でゲームには読み込まない |
 | `guide/` | 遊び方ガイドの写真(撮り直し方は `guide/README.md`) |
 
 ## 全画面に効く決まり(詳細は aramon-layout)

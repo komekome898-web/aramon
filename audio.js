@@ -29,7 +29,7 @@ function audioInit(){
   const AC = window.AudioContext || window.webkitAudioContext;
   if(!AC) return;
   actx = new AC();
-  seGain = actx.createGain(); seGain.connect(actx.destination);
+  seGain = actx.createGain(); seGain.connect(seOutput());   // リミッターと野外の響き(audio_match.js)
   bgmGain = actx.createGain(); bgmGain.connect(actx.destination);
   bgmTrackGain = actx.createGain(); bgmTrackGain.gain.value = 1; bgmTrackGain.connect(bgmGain);
   applyAudioVolumes();
@@ -1136,7 +1136,7 @@ function startBgmScheduler(){
 function bgmStepDur(){
   if(bgmState.current==='explore') return bgmExploreStepDur();   // 探検の曲は地域・ボスごとのテンポ(下の探検の節)
   if(bgmState.current==='title' || bgmState.current==='shop' || bgmState.current==='training' || bgmState.current==='lobbyFile') return 60/92/4;
-  const bpm = [116,126,138,126,132][bgmState.intensity] || 126;
+  const bpm = [100,112,126,126,132][bgmState.intensity] || 126;
   return 60/bpm/4;
 }
 function bgmScheduler(){
@@ -1147,6 +1147,7 @@ function bgmScheduler(){
     bgmState.nextTime = Math.max(bgmState.nextTime, actx.currentTime + 0.08);
   }
   updateBgmFileLoops(); // 動画音源ループ(決戦/ラストバトル/ショップ)の開始・停止を状態に追従させる
+  matchAudioTick();     // 試合中の環境音と足音(audio_match.js)
   bgmExploreTick();     // 探検の曲の切り替え(地域・ボス)と環境音。探検の曲でないときは環境音を止めるだけ
   if(!bgmState.current || audioSettings.bgm<=0.005){
     bgmState.nextTime = actx.currentTime + 0.1; // 復帰時にまとめ鳴りしないよう追従だけさせる
@@ -1282,33 +1283,7 @@ function bgmTitleStep(step, t){
   if(s===30 || s===94){ bNote(t, 96, dur, 'sine', 0.05); bNote(t+dur, 98, dur, 'sine', 0.04); }
 }
 
-// --- 試合中BGM: 緊張感のあるマイナー進行(残り人数で厚み・速さが増す) ---
-// コード進行: Am - Am - F - G(1小節=16ステップ、4小節ループ)
-const BATTLE_CHORDS = [ [57,60,64],[57,60,64],[53,57,60],[55,59,62] ];
-function bgmBattleStep(step, t, lv){
-  const s = step % 64;
-  const bar = Math.floor(s/16), sb = s%16;
-  const chord = BATTLE_CHORDS[bar];
-  const root = chord[0]-24;
-  const dur = bgmStepDur();
-  // ベース: 8分刻みのパルス
-  if(sb%2===0) bNote(t, root, dur*1.6, 'sawtooth', lv>=1?0.13:0.1);
-  // ハイハット: 序盤は8分、終盤は16分
-  if(lv>=2 || sb%2===0) bHat(t, sb%4===2?0.13:0.08);
-  // キック: 中盤から4つ打ち
-  if(lv>=1 && sb%4===0) bKick(t, 0.42);
-  if(lv===0 && sb===0) bKick(t, 0.3);
-  // スネア: 終盤から2・4拍
-  if(lv>=2 && (sb===4 || sb===12)) bSnare(t);
-  // アルペジオ: 序盤4分→中盤8分→終盤16分で刻みが細かくなる
-  const arpEvery = lv>=2 ? 1 : lv>=1 ? 2 : 4;
-  if(sb%arpEvery===0){
-    const arpNote = chord[Math.floor(sb/arpEvery)%3]+12;
-    bNote(t, arpNote, dur*1.4, 'square', 0.05);
-  }
-  // 終盤: 小節頭に不穏なスタブ
-  if(lv>=2 && sb===0) bNote(t, chord[0], dur*6, 'sawtooth', 0.08, 8);
-}
+// --- 試合中BGM(残り6人以上)は audio_match.js の bgmBattleStep ---
 
 // --- 残り5人以下: 重厚で禍々しい決戦BGM(8小節=128ステップループ) ---
 // コード進行: Am - F - Dm - E / Am - B♭ - F - E(B♭の半音上行とEの導音で禍々しさを出す)
