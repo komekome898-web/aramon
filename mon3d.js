@@ -316,6 +316,11 @@ const clampDt = (d)=> d > 0 ? Math.min(d, .1) : 0;
 
 /* ---- 画面(ロビー等)で1体だけを見せる舞台 ---- */
 const STAGE_HEAD = 1.25;   // 舞台の上に足した余白(style.css の #lobbyMonster3d の height と同じ値)
+// 立ち姿の背の高さ(モデル単位)。横に長い剣を持つ子を、剣の長さぶん小さく見せないために使う
+function topOf(it){
+  const g = it.lod[0].geometry; if(!g.boundingBox) g.computeBoundingBox();
+  return g.boundingBox.max.y;
+}
 class Stage {
   constructor(canvas){
     this.canvas = canvas;
@@ -326,7 +331,7 @@ class Stage {
     const k = new THREE.DirectionalLight(0xfff0da, 3.4); k.position.set(-2.4, 3.2, 3.2); this.s.add(k);
     const b = new THREE.DirectionalLight(0xffa566, 2.2); b.position.set(2.2, 2.2, -3); this.s.add(b);
     this.cam = new THREE.PerspectiveCamera(22, 1, .1, 50);
-    this.yaw = -.42; this.on = false;
+    this.yaw = -.42; this.spin = 0; this.fit = false; this.on = false;   // spin=ゆっくり回し続ける速さ(ラジアン毎秒) / fit=枠いっぱいに大きく(頭上の余白を取らない)
     this.tick = this.tick.bind(this);
   }
   /* element を出す。モデルが無ければ false(呼び出し側は絵のまま) */
@@ -335,7 +340,7 @@ class Stage {
     const mk = modelKey(element, skinOf({ element, skinId })), m = mk && modelFor(mk);
     if(!m) return mk && models[mk].state === 'loading' ? 'loading' : false;
     const look = lookOf(element, skinOf({ element, skinId }), m); if(!look) return false;
-    if(this.mk !== mk){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
+    if(this.mk !== mk){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; this.it.top = topOf(this.it); if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
     wear(this.it, look.map); this.it.mat.emissive.setScalar(this.it.glow);
     if(!this.on){ this.on = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
     return true;
@@ -352,9 +357,10 @@ class Stage {
   draw(w, h, dt){
     const px = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w*px), H = Math.round(h*px);
     if(this.canvas.width !== W || this.canvas.height !== H) this.r.setSize(W, H, false);
-    this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
+    this.yaw += this.spin*dt; this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
     // 余白を除いた高さに体が収まる距離を決め、余白のぶんだけ引いて上を向く(体の大きさと足の位置は変わらない)
-    const a = w/h, z = this.it.bound/BOUND.r, H0 = Math.max(2.45, 2.75/(a*STAGE_HEAD))*z, up = H0*(STAGE_HEAD - 1)/2, d = H0*STAGE_HEAD/2/Math.tan(11*Math.PI/180);
+    const a = w/h, z = this.it.bound/BOUND.r, head = this.fit ? 1.06 : STAGE_HEAD, tall = this.fit && !this.it.rig.def.flap ? Math.min(z, Math.max(.9, (this.it.top + .30)/2.45)) : z;
+    const H0 = Math.max(2.45*tall, 2.75*z/(a*head)), up = H0*(head - 1)/2, d = H0*head/2/Math.tan(11*Math.PI/180);
     this.cam.aspect = a; this.cam.position.set(0, 1.35 + up, d); this.cam.lookAt(0, 1.10 + up, 0); this.cam.updateProjectionMatrix();
     this.r.render(this.s, this.cam);
   }
