@@ -1116,22 +1116,24 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <div id="mastermonScreen" class="resultScreen hidden">
   <button class="overlay-close-btn" id="closeMastermonBtn" aria-label="閉じる">✕</button>
 
-  <!-- カルーセル(一覧)ビュー -->
-  <div id="mmCarouselView">
-    <div class="ml-head">
-      <div class="ml-title">MASTERMON</div>
-      <div class="ml-sub">スワイプして選ぶ / カードをタップで詳細</div>
+  <!-- 一覧: 左=顔の一覧 / 中央=選んでいる1体(3Dはロビーの#lobbyMonster3dを借りる) / 右=強さと技。
+       中身は ui.js の createRosterSelect が描く -->
+  <div id="mmCarouselView" class="mp-view">
+    <div class="mp-left">
+      <div class="mp-head"><span class="mp-title">マスモン</span><span class="mp-count"></span></div>
+      <div class="mp-grid"></div>
     </div>
-    <div id="mmStage">
-      <div id="mmGlow"></div>
-      <div id="mmTrack"></div>
+    <div class="mp-stage">
+      <div class="mp-model"><div class="mp-img"></div></div>
+      <button type="button" class="mp-arrow mp-prev" aria-label="前へ">‹</button>
+      <button type="button" class="mp-arrow mp-next" aria-label="次へ">›</button>
+      <div class="mp-name"></div>
     </div>
-    <div class="ml-foot">
-      <div id="mmDots"></div>
-      <div class="ml-foot-row">
-        <button class="ml-nav" id="mmPrevBtn" aria-label="前のマスモン">‹</button>
-        <div class="ml-counter"><span id="mmCounterNow">1</span><span class="ml-counter-sep">/</span><span id="mmCounterAll">0</span></div>
-        <button class="ml-nav" id="mmNextBtn" aria-label="次のマスモン">›</button>
+    <div class="mp-info">
+      <div class="mp-info-body"></div>
+      <div class="mp-actions">
+        <button type="button" class="mp-detail">育てる</button>
+        <button type="button" class="mp-use">この子で参戦</button>
       </div>
     </div>
   </div>
@@ -1140,7 +1142,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   <div id="mmDetailView" class="hidden">
     <div id="mmDetailLeft">
       <div id="mmDetailCardSlot"></div>
-      <button id="mastermonUseBtn" class="mastermon-use-btn mm-detail-use-btn">このマスモンで参戦</button>
+      <button id="mastermonUseBtn" class="mastermon-use-btn mm-detail-use-btn">この子で参戦</button>
       <div id="mmDetailTabGrid">
         <button class="mm-tab-btn" data-tab="edit">✏️ 編集</button>
         <button class="mm-tab-btn" id="mmBackToListBtn">↩ 一覧へ</button>
@@ -1154,22 +1156,24 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <div id="monsterListScreen" class="resultScreen hidden">
   <button class="overlay-close-btn" id="closeMonsterListBtn" aria-label="閉じる">✕</button>
 
-  <!-- カルーセル(一覧)ビュー -->
-  <div id="mlCarouselView">
-    <div class="ml-head">
-      <div class="ml-title">MONSTER SELECT</div>
-      <div class="ml-sub">スワイプして選ぶ / カードをタップで詳細</div>
+  <!-- 一覧: 左=顔の一覧 / 中央=選んでいる1体(3Dはロビーの#lobbyMonster3dを借りる) / 右=強さと技。
+       中身は ui.js の createRosterSelect が描く -->
+  <div id="mlCarouselView" class="mp-view">
+    <div class="mp-left">
+      <div class="mp-head"><span class="mp-title">モンスター選択</span><span class="mp-count"></span></div>
+      <div class="mp-grid"></div>
     </div>
-    <div id="mlStage">
-      <div id="mlGlow"></div>
-      <div id="mlTrack"></div>
+    <div class="mp-stage">
+      <div class="mp-model"><div class="mp-img"></div></div>
+      <button type="button" class="mp-arrow mp-prev" aria-label="前へ">‹</button>
+      <button type="button" class="mp-arrow mp-next" aria-label="次へ">›</button>
+      <div class="mp-name"></div>
     </div>
-    <div class="ml-foot">
-      <div id="mlDots"></div>
-      <div class="ml-foot-row">
-        <button class="ml-nav" id="mlPrevBtn" aria-label="前のモンスター">‹</button>
-        <div class="ml-counter"><span id="mlCounterNow">1</span><span class="ml-counter-sep">/</span><span id="mlCounterAll">15</span></div>
-        <button class="ml-nav" id="mlNextBtn" aria-label="次のモンスター">›</button>
+    <div class="mp-info">
+      <div class="mp-info-body"></div>
+      <div class="mp-actions">
+        <button type="button" class="mp-detail">詳しく</button>
+        <button type="button" class="mp-use">この子で参戦</button>
       </div>
     </div>
   </div>
@@ -1179,7 +1183,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <div id="mlDetailLeft">
       <div id="mlDetailCardSlot"></div>
       <div id="mlDetailBtnRow">
-        <button id="mlEntryBtn">このモンスターで参戦</button>
+        <button id="mlEntryBtn">この子で参戦</button>
         <button id="mlBackBtn">一覧へ戻る</button>
       </div>
     </div>

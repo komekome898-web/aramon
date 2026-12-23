@@ -3824,13 +3824,7 @@
   .selector-card .m-stat{ grid-area:stat; margin-top:1px; }
   .selector-card .m-trait{ grid-area:trait; margin-top:3px; font-size:9px; }
   .selector-card.selected{ border-color:var(--accent,var(--amber)); box-shadow:0 0 0 2px var(--accent,var(--amber)); }
-  /* =====================================================================
-     モンスター一覧(カルーセル選択画面)
-     - 5枚のカードを弧状に並べ、中央だけ1.2倍・他は暗く小さく表示する
-     - #mlStage は overflow:hidden なので両端のカードが見切れ、スワイプ可能だと直感的に伝わる
-     - 位置は全てJS(renderMonsterCarousel)がtransformで指定する。段送り幅は --ml-step を
-       JS側が getComputedStyle で読むので、CSSの値を変えるだけで間隔が変わる
-     ===================================================================== */
+  /* モンスター選択(一覧は末尾の .mp-*、ここは詳細) */
   #monsterListScreen{
     justify-content:center; padding:10px 12px; overflow:hidden;
     /* 他の.resultScreenは半透明だが、この画面は「選ぶこと」に集中させたいので不透明にする
@@ -3841,43 +3835,10 @@
       repeating-linear-gradient(115deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 7px),
       linear-gradient(180deg,#080b13,#04060a 58%,#070a12);
   }
-  #mlCarouselView, #mlDetailView, #mmCarouselView, #mmDetailView{ width:100%; max-width:min(940px, calc(96 * var(--vw))); }
-  #mlCarouselView, #mmCarouselView{ display:flex; flex-direction:column; align-items:center; gap:calc(1.4 * var(--vh)); }
-  .ml-head{ text-align:center; }
-  .ml-title{
-    font-family:'Russo One',sans-serif; font-size:clamp(17px, calc(4.6 * var(--vh)), 27px); letter-spacing:3px;
-    background:linear-gradient(180deg,#fff3c4,#f4c430 55%,#c48f12);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-    filter:drop-shadow(0 0 14px rgba(244,196,48,0.35));
-  }
-  .ml-sub{ margin-top:2px; font-size:10px; letter-spacing:1.2px; color:var(--ink-dim); }
-
-  #mlStage, #mmStage{
-    /* 強制横向き(端末が縦画面ロック)ではCSSの生のvh/メディアクエリが「縦向きの実画面」
-       基準になり論理サイズと食い違うため、必ず --vh 基準で決める(メディアクエリ禁止) */
-    --ml-card-h: clamp(124px, calc(45 * var(--vh)), 182px);
-    --ml-card-w: calc(var(--ml-card-h) * 0.70);
-    --ml-step:   calc(var(--ml-card-w) * 0.95);
-    /* 幅はカード間隔基準。中央+左右2枚(計5枚)を並べると一番外の2枚がこの枠から
-       はみ出すので、overflow:hidden により「少しだけ見切れる」= スワイプできると伝わる */
-    position:relative; width:min(100%, calc(var(--ml-step) * 4.4)); height:calc(var(--ml-card-h) * 1.34);
-    perspective:1000px; overflow:hidden; touch-action:none; cursor:grab;
-  }
-  #mlStage:active, #mmStage:active{ cursor:grabbing; }
-  /* 中央カードの真後ろに置く光。選択中のオーラ色を --ml-glow で受け取る */
-  #mlGlow, #mmGlow{
-    position:absolute; left:50%; top:50%; width:calc(var(--ml-card-w) * 2.1); height:calc(var(--ml-card-w) * 2.1);
-    transform:translate(-50%,-50%); border-radius:50%; pointer-events:none;
-    background:radial-gradient(circle, var(--ml-glow,rgba(244,196,48,0.55)) 0%, transparent 68%);
-    opacity:0.5; transition:background .35s;
-  }
-  #mlTrack, #mmTrack{ position:absolute; inset:0; transform-style:preserve-3d; }
-  /* JSがカード間隔(--ml-step)の解決後のpxを offsetWidth で読むための見えない目印 */
-  .caro-step-probe{ position:absolute; left:0; top:0; width:var(--ml-step); height:0; visibility:hidden; pointer-events:none; }
-
+  #mlDetailView, #mmDetailView{ width:100%; max-width:min(940px, calc(96 * var(--vw))); }
+  /* 詳細の左に置く大きなカード */
   .ml-card{
-    position:absolute; left:50%; top:50%; width:var(--ml-card-w); height:var(--ml-card-h);
-    margin-left:calc(var(--ml-card-w) / -2); margin-top:calc(var(--ml-card-h) / -2);
+    position:absolute; inset:0;
     border-radius:12px; overflow:hidden; cursor:pointer;
     background:linear-gradient(165deg, rgba(28,38,56,0.96), rgba(8,12,20,0.98));
     border:1px solid rgba(255,255,255,0.12);
@@ -3976,30 +3937,16 @@
   .ml-card-bar-fill{ height:100%; border-radius:2px; }
   .ml-card-bar-val{ font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--ink); width:22px; text-align:right; }
 
-  /* 送りボタンはカードに重ねず下段に置く(カードの絵を隠さないため) */
-  .ml-nav{
-    width:32px; height:26px; border-radius:7px; cursor:pointer;
-    font-family:'Russo One',sans-serif; font-size:18px; line-height:1; color:var(--amber);
-    background:rgba(255,255,255,0.05); border:1px solid var(--panel-line);
-    display:flex; align-items:center; justify-content:center;
-  }
-  .ml-nav:active{ background:rgba(244,196,48,0.2); }
 
-  .ml-foot{ display:flex; flex-direction:column; align-items:center; gap:7px; }
-  .ml-foot-row{ display:flex; align-items:center; gap:12px; }
-  #mlDots, #mmDots{ display:flex; gap:5px; justify-content:center; flex-wrap:wrap; max-width:min(420px, calc(80 * var(--vw))); }
   .ml-dot{ width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,0.22); transition:background .2s, transform .2s; }
   .ml-dot.active{ background:var(--amber); transform:scale(1.5); }
-  .ml-counter{ font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--ink-dim); letter-spacing:1px; }
-  #mlCounterNow, #mmCounterNow{ color:var(--amber); font-size:14px; font-weight:700; }
-  .ml-counter-sep{ margin:0 3px; opacity:0.5; }
 
   /* ---- 詳細ビュー ---- */
   #mlDetailView{ display:flex; gap:12px; align-items:stretch; text-align:left; height:calc(84 * var(--vh)); }
   #mlDetailLeft{ flex:0 0 clamp(136px, calc(28 * var(--vw)), 200px); display:flex; flex-direction:column; gap:8px; min-width:0; }
   #mlDetailCardSlot, #mmDetailCardSlot{ flex:1 1 auto; position:relative; min-height:0; }
   /* 詳細のカードは一覧のカードをそのまま拡大したもの。left/topの中央寄せを解除して枠いっぱいに使う */
-  /* 一覧のカードをcloneNodeで持ち込むので、カルーセルがインラインで書いた
+  /* 一覧のカードをcloneNodeで持ち込むので、一覧側がインラインで書いた
      transform/filter/opacity/z-index を打ち消す。z-indexを消さないと、カード(z:50)が
      上に乗って ≪≫ ボタン(z:12)が見えなくなる */
   #mlDetailCardSlot .ml-card, #mmDetailCardSlot .ml-card{
@@ -4015,8 +3962,6 @@
     position:relative; left:auto; right:auto; bottom:auto; top:auto; flex:0 0 auto; padding:7px 10px 13px;
   }
   #mlDetailCardSlot .ml-card-name, #mmDetailCardSlot .ml-card-name{ font-size:clamp(13px, calc(3.8 * var(--vh)), 17px); }
-  /* FLIP: 一覧のカード位置から詳細の位置へ飛んで拡大する演出 */
-  #mlDetailCardSlot.ml-flip .ml-card, #mmDetailCardSlot.ml-flip .ml-card{ transition:transform .42s cubic-bezier(.2,.75,.25,1); }
   /* カードの絵(アイコン部分)の両サイドに重ねる「隣のモンスターへ」ボタン */
   /* カードの絵(アイコン部分)の両サイドに重ねる「隣へ」ボタン。
      背景・枠は持たせず記号だけを置く(絵を隠さないため)。影で視認性を確保する */
@@ -5308,7 +5253,7 @@
   .mystat-jump-note{ flex-shrink:0; font-size:10px; color:var(--ink-dim); text-align:center; padding:4px 0 0; }
 
   /* ---------- MASTERMON (マスモン) ---------- */
-  /* カルーセル + 詳細(モンスター選択と同じ作り)。背景は不透明にして裏のHUDを透かさない */
+  /* 一覧 + 詳細(モンスター選択と同じ作り)。背景は不透明にして裏のHUDを透かさない */
   #mastermonScreen{
     display:flex; flex-direction:column; align-items:center;
     justify-content:center; padding:10px 12px; overflow:hidden;
@@ -7603,3 +7548,66 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .page-full .bag-icon-cell.active{ border-color:var(--amber); box-shadow:inset 0 0 0 1px var(--amber); }
 .gacha-cell .gacha-rar-tag.rar-SSR{ text-shadow:none; filter:drop-shadow(0 1px 1px #000); }
 .gacha-bottom{ --gacha-ms-band:30px; }
+
+/* ===== モンスターを選ぶ画面(モンスター選択 / マスモン選択で共用) =====
+   箱は画面から決める: 左=顔の一覧(ここだけ送れる) / 中央=選んだ1体 / 右=強さと技(送れる)+ボタン(固定)。
+   縦が足りないときは 右の情報 → 一覧 の順に送りで吸う。ボタンは縮めない。
+   色は選んでいるモンスターのオーラ色 --mp-c(ui.js の createRosterSelect が入れる) */
+#mlCarouselView.mp-view, #mmCarouselView.mp-view{ --mp-c:var(--amber); --mp-glow:rgba(244,196,48,0.34);
+  position:absolute; inset:0; display:flex; text-align:left; background:#0a0f19;
+  padding:var(--safe-t, 0px) var(--safe-r, 0px) var(--safe-b, 0px) var(--safe-l, 0px); }
+#mlCarouselView.mp-view.hidden, #mmCarouselView.mp-view.hidden{ display:none; }
+.mp-left{ flex:0 0 31%; min-width:0; display:flex; flex-direction:column; padding:0 0 0 9px; background:rgba(150,180,225,0.045); border-right:1px solid var(--surf-line); }
+.mp-head{ flex:0 0 auto; padding-left:3px; height:50px; display:flex; align-items:center; gap:10px; white-space:nowrap; }
+.mp-title{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:20px; line-height:1.2; letter-spacing:1px; color:var(--ink); }
+.mp-count{ font-size:12px; color:var(--ink-dim); }
+.mp-grid{ flex:1 1 0; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; position:relative;
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(66px,1fr)); grid-auto-rows:78px; align-content:start; gap:7px; padding:2px 12px 12px 3px; }
+.mp-tile{ position:relative; min-width:0; height:78px; padding:0; border:1px solid var(--surf-line); border-radius:4px; cursor:pointer; color:var(--ink);
+  background:linear-gradient(0deg, rgba(0,0,0,0.55), rgba(0,0,0,0) 45%), radial-gradient(90% 70% at 50% 40%, var(--mp-c), transparent 130%) , #101725; }
+.mp-tile img{ position:absolute; left:4%; top:2px; width:92%; height:58px; object-fit:contain; }
+.mp-tile-n{ position:absolute; left:2px; right:2px; bottom:3px; font-size:10px; line-height:1.3; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 2px #000; }
+.mp-tile-b{ position:absolute; left:0; top:0; padding:1px 5px; font-size:9px; line-height:1.4; font-weight:700; color:#1a1306; background:var(--amber); }
+.mp-tile-b.is-away{ background:#8fc4ff; }
+.mp-tile-lv{ position:absolute; right:3px; top:1px; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:14px; line-height:1.2; text-shadow:0 1px 3px #000, 0 0 2px #000; }
+.mp-tile.is-on{ border-color:#fff; box-shadow:0 0 0 1px #fff, 0 0 16px var(--mp-c); }
+
+.mp-stage{ position:relative; flex:1 1 0; min-width:0; touch-action:none; cursor:grab; overflow:hidden;
+  background:radial-gradient(58% 52% at 50% 46%, var(--mp-glow), transparent 100%),
+    radial-gradient(44% 8% at 50% 80%, var(--mp-glow), transparent 100%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,0.013) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg,#0b111d,#121b2c 62%,#0a0f19); }
+.mp-model{ position:absolute; left:4%; right:4%; top:16%; bottom:19%; }
+.mp-img{ position:absolute; inset:0; } .mp-model.is-3d .mp-img{ display:none; }
+.mp-img img{ width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 12px 14px rgba(0,0,0,0.55)); }
+.mp-in{ animation:mpIn 0.28s cubic-bezier(0.2,0.8,0.3,1); }
+@keyframes mpIn{ from{ opacity:0; transform:translateY(10px) scale(0.94); } to{ opacity:1; transform:none; } }
+.mp-name{ position:absolute; left:0; right:0; bottom:9px; text-align:center; font-weight:800; font-size:21px; line-height:1.3; color:var(--ink); text-shadow:0 2px 6px #000; pointer-events:none; }
+.mp-sub{ display:block; font-size:12px; font-weight:600; color:var(--mp-c); filter:brightness(1.25); }
+.mp-arrow{ position:absolute; top:50%; z-index:2; width:44px; height:64px; margin-top:-32px; padding:0; border:0; background:none; cursor:pointer;
+  font-family:'Rajdhani',sans-serif; font-size:42px; line-height:1; color:rgba(255,255,255,0.62); }
+.mp-prev{ left:0; } .mp-next{ right:0; } .mp-arrow:active{ color:var(--amber); }
+.is-single .mp-arrow{ display:none; }
+
+.mp-info{ flex:0 0 max(33%, 214px); min-width:0; display:flex; flex-direction:column; padding:0 12px 10px 14px; background:rgba(150,180,225,0.045); border-left:1px solid var(--surf-line); }
+.mp-info-body{ flex:1 1 0; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; margin-top:58px; padding-bottom:6px; }
+.mp-actions{ flex:0 0 auto; display:flex; gap:8px; padding-top:8px; }
+.mp-actions button{ min-height:var(--tap-main); flex-shrink:0; padding:0 10px; border-radius:4px; font-weight:800; font-size:14px; white-space:nowrap; cursor:pointer; }
+.mp-actions .mp-detail{ color:var(--ink); background:var(--surf-row); border:1px solid var(--surf-line); }
+.mp-actions .mp-use{ flex:1 1 auto; color:#1a1306; background:var(--cta); border:0; }
+.mp-h{ margin:9px 0 4px; font-size:11px; font-weight:700; color:var(--ink-dim); }
+.mp-text{ font-size:12px; line-height:1.55; color:var(--ink); }
+.mp-bar{ display:flex; align-items:center; gap:8px; height:24px; }
+.mp-bar-k{ flex:0 0 28px; font-size:12px; color:var(--ink-dim); white-space:nowrap; }
+.mp-bar-t{ flex:1 1 0; height:7px; background:rgba(255,255,255,0.10); } .mp-bar-f{ height:100%; background:var(--mp-c); filter:brightness(1.1); transition:width 0.3s ease-out; }
+.mp-bar-v{ flex:0 0 38px; text-align:right; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:20px; line-height:1.2; color:var(--ink); }
+.mp-bar-v.ml-fig-v-orange{ color:#ffb060; } .mp-bar-v.ml-fig-v-gold{ color:#ffd700; } .mp-bar-v.ml-fig-v-rainbow{ color:#ff9df2; }
+.mp-move{ display:flex; align-items:center; gap:8px; min-height:29px; padding:0 8px 0 6px; margin-bottom:4px; background:var(--surf-row); border-left:3px solid var(--mp-c); }
+.mp-move-i{ flex:0 0 22px; text-align:center; font-size:17px; line-height:1.2; } .mp-move-n{ flex:1 1 0; min-width:0; font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mp-move-t{ flex:0 0 auto; font-size:11px; color:var(--ink-dim); }
+.mp-exp{ display:flex; align-items:center; gap:8px; font-size:11px; color:var(--ink-dim); white-space:nowrap; margin-bottom:3px; }
+.mp-exp-t{ flex:1 1 0; height:5px; background:rgba(255,255,255,0.10); } .mp-exp-f{ height:100%; background:var(--amber); }
+.mp-stats{ display:grid; grid-template-columns:1fr 1fr; gap:3px 12px; }
+.mp-stat{ position:relative; display:flex; justify-content:space-between; align-items:baseline; padding-bottom:4px; font-size:11px; color:var(--ink-dim); white-space:nowrap; }
+.mp-stat b{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:15px; line-height:1.2; color:var(--ink); }
+.mp-stat i{ position:absolute; left:0; bottom:0; height:2px; }

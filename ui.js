@@ -42,7 +42,7 @@ function buildMonsterGrid(){
     <div class="monster-card selector-card" id="monsterListSelectCard"></div>
   `;
   // 分岐カードを押したら、この選択オーバーレイを閉じてから目的の画面を開く
-  // (閉じないと上に残り続けてカルーセルが操作できない)
+  // (閉じないと上に残り続けて選ぶ画面が操作できない)
   document.getElementById('mastermonSelectCard').addEventListener('click', ()=>{
     lobbyCloseOverlay('monsterPickOverlay');
     openMastermonScreen(false);
@@ -78,7 +78,7 @@ function renderSelectorCards(){
   if(mmData){
     const el = ELEMENTS[mmData.element];
     // 実戦力(mmEffectiveStats)と同じ式を使う。ここだけ基礎値アイテムの加算(rb)を忘れると
-    // マスモンカルーセルの表示より低いHP/速さが出てしまう(実際に食い違っていた)
+    // マスモン選択の表示より低いHP/速さが出てしまう(実際に食い違っていた)
     const eff = mmEffectiveStats(mmData);
     const effHp = eff.hp, effSpeed = eff.speed;
     mmCard.classList.add('selected');
@@ -125,235 +125,139 @@ function renderSelectorCards(){
 }
 
 /* =====================================================================
-   カードカルーセルの共通エンジン(モンスター選択 / マスモン選択で共用)
-   ・弧状に並べたカードを左右スワイプで送る。中央だけ拡大・他は暗くする
-   ・両端が繋がって無限にスワイプできる(位置は「環状の最短距離」で計算する)
-   ・位置は全部JSがtransformで書く。CSS側にtransitionを付けてはいけない(追従が鈍る)
-   画面固有の「カードの中身」「タップしたときの動き」だけを cfg で渡す。
+   モンスターを選ぶ画面の共通エンジン(モンスター選択 / マスモン選択で共用)
+   左=顔の一覧 / 中央=選んでいる1体を大きく(3D) / 右=強さと技・参戦ボタン。
+   ・一覧のタップ、中央の左右スワイプ、‹ › のどれでも選べる(両端は繋がっている)
+   ・画面固有の中身(顔の札・右の情報・ボタンの動き)だけを cfg で渡す
    ===================================================================== */
-const CARO_VISIBLE_SIDE = 2;        // 中央の左右に何枚見せるか(中央+左右2枚=計5枚)
-const CARO_CENTER_SCALE = 1.2;      // 中央カードの拡大率(他は1.0)
-const CARO_SIDE_BRIGHTNESS = 0.55;  // 隣のカードの明るさ(中央=1.0)
-const CARO_SNAP_RATE = 0.22;        // 吸着アニメの追従率(1フレームあたり)
-const CARO_FLICK_THRESHOLD = 0.45;  // これ以上の速さで離したら1枚送る(枚/秒相当)
+const ROSTER_SWIPE_PX = 34;         // 中央をこれだけ払ったら隣の1体へ送る
 
-// cfg: { stage, track, dots, counterNow, counterAll, glow, prevBtn, nextBtn,
-//        keys:()=>[...], cardHtml:(key)=>html, accent:(key)=>'#rrggbb',
-//        art:(key)=>{a,b}, onPick:(key, cardEl)=>void }
-function createCardCarousel(cfg){
-  const st = {
-    pos: 0, target: 0, raf: null,
-    dragging: false, pointerId: null,
-    dragStartX: 0, dragStartY: 0, dragStartPos: 0, dragMoved: 0,
-    lastX: 0, lastT: 0, velocity: 0,
-    suppressClick: false,   // ドラッグ直後のclickを1回だけ無視する
-    lastCenterIdx: null,    // 中央が変わった瞬間だけSEを鳴らすための直前値
-    built: false, cards: [], keys: [],
-  };
-  const el = id => document.getElementById(id);
-  const stageEl = () => el(cfg.stage);
-  // カード間隔はCSSの --ml-step が正。ただし getComputedStyle は未登録のカスタム
-  // プロパティを「calc(...)」の文字列で返すので数値にできない。そこで幅が --ml-step の
-  // 見えない要素(プローブ)を1つ置き、その offsetWidth で解決後のpxを読む。
-  // (JS側に数字を書かないため。@property は古いiOSで使えないので採用しない)
-  let stepProbe = null;
-  function stepPx(){
-    if(!stepProbe){
-      stepProbe = document.createElement('div');
-      stepProbe.className = 'caro-step-probe';
-      stageEl().appendChild(stepProbe);
-    }
-    return stepProbe.offsetWidth || 118;
+/* 中央に出す3Dモデル。描画の土台(WebGL)は1画面に1つでも重いので、ロビーの物(#lobbyMonster3d)を
+   借りてきて、画面を閉じるときに返す。モデルが無い・読み込み中は絵を出しておく。 */
+let rosterStageWait = null;
+function rosterStageShow(host, key, skinId){
+  const cv = document.getElementById('lobbyMonster3d'), m3 = window.__aramonMon3D;
+  clearTimeout(rosterStageWait);
+  const usable = !!(cv && m3 && m3.has(key));
+  if(usable && !lobbyStage3D) lobbyStage3D = m3.stage(cv);
+  let r = false;
+  if(usable && lobbyStage3D){
+    if(cv.parentNode !== host) host.appendChild(cv);
+    r = lobbyStage3D.show(key, skinId);
+    if(r === true) lobbyStage3D.yaw = -0.42; else lobbyStage3D.stop();
+    if(r === 'loading') rosterStageWait = setTimeout(()=> rosterStageShow(host, key, skinId), 200);
   }
+  if(cv) cv.classList.toggle('hidden', r !== true);
+  host.classList.toggle('is-3d', r === true);
+}
+function rosterStageRelease(){
+  clearTimeout(rosterStageWait);
+  const cv = document.getElementById('lobbyMonster3d'), home = document.getElementById('lobbyMonsterStage');
+  if(!cv || !home || cv.parentNode === home) return;
+  if(lobbyStage3D) lobbyStage3D.stop();
+  cv.classList.add('hidden');
+  home.insertBefore(cv, document.getElementById('lobbyMonsterEmpty'));
+}
 
-  // 環状の最短距離(-n/2 〜 n/2)。これで先頭と末尾が繋がる
-  function ringDelta(i, pos){
-    const n = st.keys.length;
-    if(!n) return 0;
-    let d = (i - pos) % n;
-    if(d > n/2) d -= n;
-    if(d < -n/2) d += n;
-    return d;
-  }
-  function centerIndex(){
-    const n = st.keys.length;
-    return n ? ((Math.round(st.pos) % n) + n) % n : 0;
-  }
+// cfg: { root, keys:()=>[...], tileHtml:(key)=>html, tileClass:(key)=>class, accent:(key)=>'#rrggbb',
+//        img:(key)=>html(3Dが無いときの絵), skinId:(key)=>id|null, nameHtml, infoHtml,
+//        onDetail:(key)=>void, onUse:(key)=>void }
+function createRosterSelect(cfg){
+  const st = { pos:0, built:false, keys:[], tiles:[] };
+  const root = document.getElementById(cfg.root);
+  const q = (sel)=> root.querySelector(sel);
+  const grid = q('.mp-grid'), stage = q('.mp-stage'), model = q('.mp-model');
+
+  function centerIndex(){ const n = st.keys.length; return n ? ((st.pos % n) + n) % n : 0; }
   function centerKey(){ return st.keys[centerIndex()]; }
-
+  function tileInner(key){ return cfg.tileHtml(key); }
+  function dressTile(t, key){
+    t.className = 'mp-tile' + (cfg.tileClass ? ' ' + cfg.tileClass(key) : '');
+    t.style.setProperty('--mp-c', cfg.accent(key));
+    t.innerHTML = tileInner(key);
+  }
   function build(){
-    const track = el(cfg.track), dots = el(cfg.dots);
     st.keys = cfg.keys() || [];
-    track.innerHTML = '';
-    dots.innerHTML = '';
-    st.cards = st.keys.map((key, i)=>{
-      const card = document.createElement('div');
-      card.className = 'ml-card' + (cfg.cardClass ? ' ' + cfg.cardClass(key) : '');
-      card.dataset.key = key;
-      card.dataset.index = String(i);
-      card.style.setProperty('--ml-accent', cfg.accent(key));
-      const art = cfg.art(key);
-      card.style.setProperty('--ml-art-a', art.a);
-      card.style.setProperty('--ml-art-b', art.b);
-      card.innerHTML = cfg.cardHtml(key);
-      track.appendChild(card);
-      const dot = document.createElement('div');
-      dot.className = 'ml-dot';
-      dots.appendChild(dot);
-      return card;
+    grid.innerHTML = '';
+    st.tiles = st.keys.map((key, i)=>{
+      const t = document.createElement('button');
+      t.type = 'button'; t.dataset.key = key;
+      dressTile(t, key);
+      t.addEventListener('click', ()=>{ if(i !== centerIndex()) select(i); });
+      grid.appendChild(t);
+      return t;
     });
-    if(cfg.counterAll) el(cfg.counterAll).textContent = String(st.keys.length);
-    // 1枚しかないときは送りボタン・ドットを出さない
-    const single = st.keys.length <= 1;
-    [cfg.prevBtn, cfg.nextBtn].forEach(id=>{ if(id && el(id)) el(id).classList.toggle('hidden', single); });
-    dots.classList.toggle('hidden', single);
+    q('.mp-count').textContent = `${st.keys.length}体`;
+    root.classList.toggle('is-single', st.keys.length <= 1);
     st.built = true;
-    render();
+    if(st.pos >= st.keys.length) st.pos = 0;
   }
-  // カードの中身だけ作り直す(選択中バッジ・レベル等が変わったとき)
-  function refreshCards(){
-    st.keys.forEach((key,i)=>{
-      const c = st.cards[i];
-      if(!c) return;
-      // 位置は render() がインラインで書くので、クラスの付け替えは中身の作り直しと一緒に行う
-      const center = c.classList.contains('is-center');
-      c.className = 'ml-card' + (cfg.cardClass ? ' ' + cfg.cardClass(key) : '') + (center ? ' is-center' : '');
-      // 着せ替えでオーラ色(枠・上端ライン・数値の発光)も変わるので、アクセント色も更新する
-      c.style.setProperty('--ml-accent', cfg.accent(key));
-      const art = cfg.art(key);
-      c.style.setProperty('--ml-art-a', art.a);
-      c.style.setProperty('--ml-art-b', art.b);
-      c.innerHTML = cfg.cardHtml(key);
-    });
-  }
-
+  function refreshCards(){ st.keys.forEach((key,i)=> dressTile(st.tiles[i], key)); render(); }
+  function visible(){ return root.offsetParent !== null || root.getClientRects().length > 0; }
   function render(){
-    if(!st.built) return;
-    const step = stepPx();
-    const centerIdx = centerIndex();
-    st.cards.forEach((card, i)=>{
-      const d = ringDelta(i, st.pos);
-      const ad = Math.abs(d);
-      if(ad > CARO_VISIBLE_SIDE + 0.75){
-        card.style.opacity = '0';
-        card.style.pointerEvents = 'none';
-        card.style.transform = 'translate3d(0,0,-600px)';
-        card.classList.remove('is-center');
-        return;
-      }
-      const near = Math.max(0, 1 - ad);                    // 中央でだけ1、隣で0
-      const scale = 1 + (CARO_CENTER_SCALE - 1) * near;
-      const bright = 1 - (1 - CARO_SIDE_BRIGHTNESS) * Math.min(1, ad);
-      const z = -Math.min(ad, CARO_VISIBLE_SIDE) * 60;     // 奥に引いて弧に見せる
-      // 一番外側は少しだけ薄くして、見切れが自然に見えるようにする
-      const fade = ad > CARO_VISIBLE_SIDE ? Math.max(0, 1 - (ad - CARO_VISIBLE_SIDE) / 0.75) : 1;
-      card.style.opacity = String(fade);
-      card.style.pointerEvents = fade > 0.35 ? 'auto' : 'none';
-      card.style.zIndex = String(50 - Math.round(ad * 10));
-      card.style.transform = `translate3d(${d * step}px,0,${z}px) rotateY(${-d * 13}deg) scale(${scale})`;
-      card.style.filter = `brightness(${bright}) saturate(${0.7 + 0.3 * near})`;
-      card.classList.toggle('is-center', i === centerIdx);
-    });
-    if(cfg.glow && el(cfg.glow) && st.keys.length){
-      el(cfg.glow).style.setProperty('--ml-glow', caroHexToRgba(cfg.accent(st.keys[centerIdx]), 0.5));
-    }
-    if(cfg.counterNow) el(cfg.counterNow).textContent = String(centerIdx + 1);
-    const dotEls = el(cfg.dots).children;
-    for(let i=0;i<dotEls.length;i++) dotEls[i].classList.toggle('active', i === centerIdx);
-    // 中央のカードが切り替わった瞬間に「シュッ」を鳴らす。ドラッグ・送りボタン・隣カードの
-    // タップ・詳細の≪≫ のどの経路でもここを通るので、鳴らす場所はこの1か所に集約している
-    if(st.lastCenterIdx !== centerIdx){
-      if(st.lastCenterIdx != null && typeof playSe==='function') playSe('cardSwipe');
-      st.lastCenterIdx = centerIdx;
-    }
+    if(!st.built || !st.keys.length) return;
+    const ci = centerIndex(), key = st.keys[ci];
+    st.tiles.forEach((t,i)=> t.classList.toggle('is-on', i === ci));
+    root.style.setProperty('--mp-c', cfg.accent(key));
+    root.style.setProperty('--mp-glow', caroHexToRgba(cfg.accent(key), 0.34));
+    q('.mp-name').innerHTML = cfg.nameHtml(key);
+    const info = q('.mp-info-body');
+    info.innerHTML = cfg.infoHtml(key);
+    info.scrollTop = 0;
+    // 隠れている間は3Dを借りない(ロビーや詳細の裏で描き続けない)
+    if(!visible()) return;
+    q('.mp-img').innerHTML = cfg.img(key);
+    rosterStageShow(model, key, cfg.skinId(key));
+    const t = st.tiles[ci];
+    if(t.offsetTop < grid.scrollTop || t.offsetTop + t.offsetHeight > grid.scrollTop + grid.clientHeight)
+      grid.scrollTop = Math.max(0, t.offsetTop - (grid.clientHeight - t.offsetHeight)/2);
   }
-
-  // 吸着アニメ: target へ滑らかに寄せる。十分近づいたら整数にスナップして停止する
-  function startAnim(){
-    if(st.raf) return;
-    const tick = ()=>{
-      st.raf = null;
-      if(st.dragging){ render(); return; }
-      const diff = st.target - st.pos;
-      if(Math.abs(diff) < 0.004){ st.pos = st.target; render(); return; }
-      st.pos += diff * CARO_SNAP_RATE;
-      render();
-      st.raf = requestAnimationFrame(tick);
-    };
-    st.raf = requestAnimationFrame(tick);
-  }
-  function goTo(target){ st.target = target; startAnim(); }
-  // 隣のカードへ即座に送る(詳細画面の≪≫用。アニメを待たず位置を確定させる)
-  function jump(dir){
-    const n = st.keys.length;
-    if(n <= 1) return centerKey();
-    const next = Math.round(st.pos) + dir;
-    st.pos = next; st.target = next;
+  // 選び替えたときの音はここ1か所(一覧・スワイプ・‹ ›・詳細の送りのどれも通る)
+  function select(i){
+    st.pos = i;
+    if(typeof playSe==='function') playSe('cardSwipe');
     render();
+    model.classList.remove('mp-in'); void model.offsetWidth; model.classList.add('mp-in');
+  }
+  function jump(dir){
+    if(st.keys.length > 1) select(centerIndex() + dir);
     return centerKey();
   }
-  function stopAnim(){ if(st.raf){ cancelAnimationFrame(st.raf); st.raf = null; } st.dragging = false; }
-  // 指定キーを中央にしてSEを鳴らさずに開く
-  function reset(key){
-    const idx = Math.max(0, st.keys.indexOf(key));
-    st.pos = idx; st.target = idx; st.lastCenterIdx = null;
-    render();
-  }
+  // 指定した1体を選んだ状態で開く(音は鳴らさない)
+  function reset(key){ st.pos = Math.max(0, st.keys.indexOf(key)); render(); }
+  function stopAnim(){ rosterStageRelease(); }
 
-  function onDown(e){
-    if(e.pointerType === 'mouse' && e.button !== 0) return;
-    st.dragging = true; st.pointerId = e.pointerId;
-    st.dragStartX = e.clientX; st.dragStartY = e.clientY;
-    st.dragStartPos = st.pos; st.dragMoved = 0;
-    st.lastX = 0; st.lastT = performance.now(); st.velocity = 0;
-    try{ stageEl().setPointerCapture(e.pointerId); }catch(_){}
-  }
-  function onMove(e){
-    if(!st.dragging || e.pointerId !== st.pointerId) return;
-    // 強制横向き(端末が縦画面ロック)のときはUI全体がCSSで回転しているので、
-    // 実画面の移動量を toLogicalDelta で回転補正してから横方向として使う
-    const d = (typeof toLogicalDelta==='function')
-      ? toLogicalDelta(e.clientX - st.dragStartX, e.clientY - st.dragStartY)
-      : { x: e.clientX - st.dragStartX };
-    st.dragMoved = Math.max(st.dragMoved, Math.abs(d.x));
-    st.pos = st.dragStartPos - d.x / stepPx();
-    const now = performance.now(), dt = now - st.lastT;
-    if(dt > 0){ st.velocity = (d.x - st.lastX) / dt; st.lastX = d.x; st.lastT = now; }
-    render();
-  }
-  function onUp(e){
-    if(!st.dragging || (e && e.pointerId !== st.pointerId)) return;
-    st.dragging = false; st.pointerId = null;
-    // ドラッグして離した直後は click も飛んでくるので、その1回だけ無視する
-    st.suppressClick = st.dragMoved > 8;
-    // 基本は最寄りへ吸着。少しだけ払って離したときだけフリック扱いで1枚送る
-    // (既にドラッグで1枚以上動いている場合は上乗せしない=1回のスワイプで2枚飛ばない)
-    const flick = -st.velocity * 1000 / stepPx();
-    let target = Math.round(st.pos);
-    if(Math.abs(flick) > CARO_FLICK_THRESHOLD && target === Math.round(st.dragStartPos)){
-      target += (flick > 0 ? 1 : -1);
-    }
-    goTo(target);
-  }
-  function onClick(e){
-    if(st.suppressClick){ st.suppressClick = false; return; }
-    const card = e.target.closest('.ml-card');
-    if(!card) return;
-    const i = parseInt(card.dataset.index, 10);
-    if(i === centerIndex()) cfg.onPick(st.keys[i], card);
-    else goTo(st.pos + ringDelta(i, st.pos));
-  }
+  let sx = 0, sy = 0, pid = null;
+  stage.addEventListener('pointerdown', (e)=>{ if(e.target.closest('button')) return; pid = e.pointerId; sx = e.clientX; sy = e.clientY; });
+  stage.addEventListener('pointerup', (e)=>{
+    if(e.pointerId !== pid) return;
+    pid = null;
+    // 強制横向き(端末が縦画面ロック)ではUI全体が回転しているので、移動量を画面の向きへ直す
+    const d = (typeof toLogicalDelta==='function') ? toLogicalDelta(e.clientX - sx, e.clientY - sy) : { x:e.clientX - sx };
+    if(Math.abs(d.x) > ROSTER_SWIPE_PX) jump(d.x < 0 ? 1 : -1);
+  });
+  stage.addEventListener('pointercancel', ()=>{ pid = null; });
+  q('.mp-prev').addEventListener('click', ()=> jump(-1));
+  q('.mp-next').addEventListener('click', ()=> jump(1));
+  q('.mp-detail').addEventListener('click', ()=> cfg.onDetail(centerKey()));
+  q('.mp-use').addEventListener('click', ()=> cfg.onUse(centerKey()));
 
-  const stage = stageEl();
-  stage.addEventListener('pointerdown', onDown);
-  stage.addEventListener('pointermove', onMove);
-  stage.addEventListener('pointerup', onUp);
-  stage.addEventListener('pointercancel', onUp);
-  stage.addEventListener('click', onClick);
-  if(cfg.prevBtn) el(cfg.prevBtn).addEventListener('click', (e)=>{ e.stopPropagation(); goTo(Math.round(st.pos) - 1); });
-  if(cfg.nextBtn) el(cfg.nextBtn).addEventListener('click', (e)=>{ e.stopPropagation(); goTo(Math.round(st.pos) + 1); });
-
-  return { st, build, refreshCards, render, goTo, jump, stopAnim, reset, centerIndex, centerKey, ringDelta };
+  return { st, build, refreshCards, render, jump, stopAnim, reset, centerIndex, centerKey };
+}
+/* 右の情報の部品 */
+// 全モンスターの中での位置を棒の長さで見せる(いちばん高い子が満タン)
+function rosterBarHtml(label, value, max, cls){
+  return `<div class="mp-bar"><span class="mp-bar-k">${label}</span><div class="mp-bar-t"><div class="mp-bar-f" style="width:${Math.min(100, Math.round(value/max*100))}%"></div></div><b class="mp-bar-v ${cls||''}">${value}</b></div>`;
+}
+function rosterMovesHtml(key, entity){
+  const rows = (SIGNATURE_MOVES[key] || []).filter(m=> m.tier>=1 && m.tier<=3).map(base=>{
+    const mv = (typeof skinTier3Move==='function') ? skinTier3Move(base, entity) : base;
+    const name = (typeof getMoveName==='function') ? getMoveName(mv, entity) : mv.name;
+    const aura = (typeof getMoveAura==='function') ? getMoveAura(mv, entity) : mv.aura;
+    const icon = (aura && typeof AURA_EMOJI!=='undefined' && AURA_EMOJI[aura]) || mv.icon || '✨';
+    return `<div class="mp-move"><span class="mp-move-i">${icon}</span><span class="mp-move-n">${name}</span><span class="mp-move-t">技${mv.tier}</span></div>`;
+  }).join('');
+  return `<div class="mp-moves">${rows}</div>`;
 }
 function caroHexToRgba(hex, a){
   const m = /^#?([0-9a-f]{6})$/i.exec(hex||'');
@@ -363,7 +267,7 @@ function caroHexToRgba(hex, a){
 }
 
 /* =====================================================================
-   モンスター選択(モンスター一覧カルーセル)
+   モンスター選択(モンスター一覧)
    この画面は「素のモンスター」を選ぶ画面なので、装備スキンを一切見ない。
    ===================================================================== */
 const ML_KEYS = Object.keys(ELEMENTS);
@@ -427,15 +331,27 @@ function mlCardInnerHtml(key){
     </div>`;
 }
 
-const mlCarousel = createCardCarousel({
-  stage:'mlStage', track:'mlTrack', dots:'mlDots', glow:'mlGlow',
-  counterNow:'mlCounterNow', counterAll:'mlCounterAll',
-  prevBtn:'mlPrevBtn', nextBtn:'mlNextBtn',
+const mlMaxOf = (f)=> Math.max(...ML_KEYS.map(f));
+const mlCarousel = createRosterSelect({
+  root:'mlCarouselView',
   keys: ()=>ML_KEYS,
-  cardHtml: mlCardInnerHtml,
+  tileHtml: (key)=>`${defaultMonsterImgTag(key, '')}<span class="mp-tile-n">${ELEMENTS[key].label}</span>`
+    + ((game.selectedElement===key && !game.selectedMastermonKey) ? '<span class="mp-tile-b">選択中</span>' : ''),
   accent: mlAccentOf,
-  art: (key)=>({ a: ELEMENTS[key].color, b: ELEMENTS[key].dark }),
-  onPick: (key, cardEl)=>openMonsterDetail(key, cardEl),
+  img: (key)=> defaultMonsterImgTag(key, ELEMENTS[key].label),
+  skinId: ()=> null,                        // 素の姿を選ぶ画面なので装備スキンは見ない
+  nameHtml: (key)=>{
+    const aura = mlAuraOf(key);
+    return `${ELEMENTS[key].label}${aura && typeof AURA_JP!=='undefined' ? `<span class="mp-sub">${AURA_JP[aura]}オーラ</span>` : ''}`;
+  },
+  infoHtml: (key)=>{
+    const el = ELEMENTS[key];
+    return rosterBarHtml('HP', el.hp, mlMaxOf(k=>ELEMENTS[k].hp)) + rosterBarHtml('速さ', mlSpeedOf(key), mlMaxOf(mlSpeedOf))
+      + `<div class="mp-h">特性</div><div class="mp-text">${TRAIT_DESC[el.trait] || ''}</div>`
+      + `<div class="mp-h">技</div>` + rosterMovesHtml(key, { element:key, isPlayer:false, skinId:null });
+  },
+  onDetail: (key)=> openMonsterDetail(key),
+  onUse: (key)=>{ mlDetailKey = key; mlConfirmEntry(); },
 });
 // 旧関数名(トップ画面の初期化から呼ばれる)を残しておく
 function buildMonsterListScreenGrid(){ mlCarousel.build(); }
@@ -501,23 +417,18 @@ function caroDetailNavHtml(){
     <button class="ml-card-nav ml-card-nav-prev" aria-label="前へ">«</button>
     <button class="ml-card-nav ml-card-nav-next" aria-label="次へ">»</button>`;
 }
-// 詳細ビューの中身(カード+情報)を描く。srcCardがあると一覧の位置から飛ぶ演出(FLIP)を付ける
-function renderMonsterDetail(key, srcCard){
+// 詳細ビューの中身(カード+情報)を描く
+function renderMonsterDetail(key){
   mlDetailKey = key;
   const slot = document.getElementById('mlDetailCardSlot');
   const right = document.getElementById('mlDetailRight');
-  let clone;
-  if(srcCard){
-    clone = srcCard.cloneNode(true);
-  } else {
-    clone = document.createElement('div');
-    clone.className = 'ml-card';
-    clone.dataset.key = key;
-    clone.style.setProperty('--ml-accent', mlAccentOf(key));
-    clone.style.setProperty('--ml-art-a', ELEMENTS[key].color);
-    clone.style.setProperty('--ml-art-b', ELEMENTS[key].dark);
-    clone.innerHTML = mlCardInnerHtml(key);
-  }
+  const clone = document.createElement('div');
+  clone.className = 'ml-card';
+  clone.dataset.key = key;
+  clone.style.setProperty('--ml-accent', mlAccentOf(key));
+  clone.style.setProperty('--ml-art-a', ELEMENTS[key].color);
+  clone.style.setProperty('--ml-art-b', ELEMENTS[key].dark);
+  clone.innerHTML = mlCardInnerHtml(key);
   clone.classList.add('is-center');
   slot.innerHTML = '';
   slot.appendChild(clone);
@@ -530,50 +441,24 @@ function renderMonsterDetail(key, srcCard){
   attachVisibleScrollbar(scrollEl, right.querySelector('.mm-scrollbar'));
   return clone;
 }
-// 詳細を開いたまま隣のモンスターへ移動する(カード送りSEはカルーセル側が鳴らす)
+// 詳細を開いたまま隣のモンスターへ移動する(送りの音は createRosterSelect 側が鳴らす)
 function mlDetailStep(dir){
   const key = mlCarousel.jump(dir);
   if(!key) return;
-  const card = renderMonsterDetail(key, null);
+  const card = renderMonsterDetail(key);
   card.classList.add(dir > 0 ? 'ml-slide-in-right' : 'ml-slide-in-left');
 }
-// 一覧のカードの見た目をそのまま詳細へ持ち込み、元の位置から左へ飛んで拡大させる(FLIP)
-function openMonsterDetail(key, srcCard){
-  const srcRect = srcCard ? srcCard.getBoundingClientRect() : null;
-  const clone = renderMonsterDetail(key, srcCard);
-  const slot = document.getElementById('mlDetailCardSlot');
+function openMonsterDetail(key){
+  renderMonsterDetail(key);
   document.getElementById('mlCarouselView').classList.add('hidden');
   document.getElementById('mlDetailView').classList.remove('hidden');
-  if(srcRect) caroFlipCard(slot, clone, srcRect);
-}
-// 表示後の位置を測り、元の位置へ一旦戻してからtransitionで戻す(=飛んで拡大して見える)
-function caroFlipCard(slot, clone, srcRect){
-  const dstRect = clone.getBoundingClientRect();
-  // getBoundingClientRectは実画面基準なので、強制横向き時は幅と高さ・座標軸が入れ替わる。
-  // カードのローカル座標系(=論理座標系)に直してから差分を出す
-  const forced = (typeof isForcedLandscape==='function') && isForcedLandscape();
-  const srcW = forced ? srcRect.height : srcRect.width;
-  const srcH = forced ? srcRect.width  : srcRect.height;
-  const dstW = forced ? dstRect.height : dstRect.width;
-  const dstH = forced ? dstRect.width  : dstRect.height;
-  const sx = dstW ? srcW / dstW : 1;
-  const sy = dstH ? srcH / dstH : 1;
-  const toL = (typeof toLogicalPoint==='function') ? toLogicalPoint : ((x,y)=>({x,y}));
-  const sc = toL(srcRect.left + srcRect.width/2, srcRect.top + srcRect.height/2);
-  const dc = toL(dstRect.left + dstRect.width/2, dstRect.top + dstRect.height/2);
-  slot.classList.remove('ml-flip');
-  clone.style.setProperty('transform', `translate(${sc.x-dc.x}px,${sc.y-dc.y}px) scale(${sx},${sy})`, 'important');
-  requestAnimationFrame(()=>{
-    slot.classList.add('ml-flip');
-    clone.style.setProperty('transform', 'none', 'important');
-  });
 }
 function closeMonsterDetail(){
   document.getElementById('mlDetailView').classList.add('hidden');
   document.getElementById('mlCarouselView').classList.remove('hidden');
   mlCarousel.render();
 }
-// 「このモンスターで参戦」= 選択を確定してトップ画面へ戻る
+// 「この子で参戦」= 選択を確定してトップ画面へ戻る
 function mlConfirmEntry(){
   const key = mlDetailKey;
   if(!key) return;
@@ -593,17 +478,18 @@ function openMonsterListScreen(){
   else mlCarousel.refreshCards();
   // 選択中のモンスター(あれば)を中央にして開く
   const cur = (game.selectedElement && !game.selectedMastermonKey) ? game.selectedElement : ML_KEYS[0];
-  mlCarousel.reset(cur);
   document.getElementById('mlDetailView').classList.add('hidden');
   document.getElementById('mlCarouselView').classList.remove('hidden');
   document.getElementById('monsterListScreen').classList.remove('hidden');
   document.getElementById('startScreen').classList.add('hidden');
+  mlCarousel.reset(cur);          // 見えてから描く(隠れている間は中央の3Dを出さない)
 }
 function closeMonsterListScreen(){
   mlCarousel.stopAnim();
   document.getElementById('monsterListScreen').classList.add('hidden');
   if(game.trainingRange) return; // 射撃訓練場から開いた場合はロビーを出さずに訓練場へ戻る
   document.getElementById('startScreen').classList.remove('hidden');
+  renderLobbyMonster();
 }
 document.getElementById('mlBackBtn').addEventListener('click', closeMonsterDetail);
 document.getElementById('mlEntryBtn').addEventListener('click', mlConfirmEntry);
@@ -615,9 +501,9 @@ window.addEventListener('keydown', (e)=>{
     else if(e.key==='ArrowRight') mlDetailStep(1);
     return;
   }
-  if(e.key==='ArrowLeft') mlCarousel.goTo(Math.round(mlCarousel.st.pos) - 1);
-  else if(e.key==='ArrowRight') mlCarousel.goTo(Math.round(mlCarousel.st.pos) + 1);
-  else if(e.key==='Enter') openMonsterDetail(mlCarousel.centerKey(), mlCarousel.st.cards[mlCarousel.centerIndex()]);
+  if(e.key==='ArrowLeft') mlCarousel.jump(-1);
+  else if(e.key==='ArrowRight') mlCarousel.jump(1);
+  else if(e.key==='Enter') openMonsterDetail(mlCarousel.centerKey());
 });
 function updateMastermonEntryCount(){
   const countEl = document.getElementById('mastermonEntryCount');
@@ -1119,6 +1005,8 @@ let lobbyStage3D = null, lobbyStage3DWait = null;
 function showLobbyMonster3D(key, skinId){
   const cv = document.getElementById('lobbyMonster3d'), m3 = window.__aramonMon3D;
   clearTimeout(lobbyStage3DWait);
+  // モンスターを選ぶ画面へ貸している間は触らない(返ってきたときに描き直す)
+  if(cv && cv.parentNode && cv.parentNode.id !== 'lobbyMonsterStage') return false;
   if(!cv || !m3 || !m3.has(key)){
     if(cv) cv.classList.add('hidden');
     if(lobbyStage3D) lobbyStage3D.stop();
@@ -3027,7 +2915,7 @@ function showBagJumpBtn(kind, mmKey){
     // マスモン画面を開いてから、そのマスモンの詳細→トレーニングタブまで一気に進める
     mastermonDetailKey = mmKey;
     openMastermonScreen(false);
-    openMastermonDetail(mmKey, null);
+    openMastermonDetail(mmKey);
     mmOpenTab('training');
   };
 }
@@ -10369,8 +10257,8 @@ let mastermonDetailTab = null; // 'info'(既定) / 'moves' / 'training' / 'dress
 
 let mastermonOpenedFrom = 'title';
 /* =====================================================================
-   マスモン選択(カルーセル + 詳細)
-   モンスター選択と同じカードカルーセルのエンジン(createCardCarousel)を共用する。
+   マスモン選択(一覧 + 詳細)
+   モンスター選択と同じエンジン(createRosterSelect)を共用する。
    違いは「登録済みマスモンだけを並べる」「装備スキンを反映する」「詳細の右側が
    既存のサブビュー(詳細情報/技一覧/トレーニング/着せ替え/編集)になる」の3点。
    ===================================================================== */
@@ -10439,16 +10327,42 @@ function mmCardInnerHtml(key){
     </div>`;
 }
 
-const mmCarousel = createCardCarousel({
-  stage:'mmStage', track:'mmTrack', dots:'mmDots', glow:'mmGlow',
-  counterNow:'mmCounterNow', counterAll:'mmCounterAll',
-  prevBtn:'mmPrevBtn', nextBtn:'mmNextBtn',
+const mmCarousel = createRosterSelect({
+  root:'mmCarouselView',
   keys: mmKeys,
-  cardHtml: mmCardInnerHtml,
-  cardClass: mmShineClass,
+  tileHtml: (key)=>{
+    const mm = loadMastermons()[key];
+    if(!mm) return '';
+    const busy = (typeof expeditionIsBusy==='function') && expeditionIsBusy(key);
+    const ready = (typeof awakenReadyFor==='function') && awakenReadyFor(mm);
+    const badge = busy ? '遠征中' : (game.selectedMastermonKey===key ? '選択中' : (ready ? '覚醒可' : ''));
+    return `${equippedIconImgTag(key, '')}<span class="mp-tile-n">${rankEscape(mm.name)}</span><span class="mp-tile-lv">${mm.level}</span>`
+      + (badge ? `<span class="mp-tile-b${busy ? ' is-away' : ''}">${badge}</span>` : '');
+  },
   accent: mmAccentOf,
-  art: (key)=>({ a: ELEMENTS[key].color, b: ELEMENTS[key].dark }),
-  onPick: (key, cardEl)=>openMastermonDetail(key, cardEl),
+  img: (key)=> equippedIconImgTag(key, ELEMENTS[key].label),
+  skinId: (key)=> (typeof getEquippedSkin==='function' && getEquippedSkin(key)) || null,   // 着せ替え済みの姿
+  nameHtml: (key)=>{
+    const mm = loadMastermons()[key];
+    return mm ? `${rankEscape(mm.name)}<span class="mp-sub">${ELEMENTS[key].label} / Lv.${mm.level}</span>` : '';
+  },
+  infoHtml: (key)=>{
+    const mm = loadMastermons()[key];
+    if(!mm) return '';
+    const eff = mmEffectiveStats(mm), need = mastermonExpToNext(mm), maxed = mm.level >= MASTERMON_LEVEL_CAP;
+    const keys = mmKeys(), all = loadMastermons();
+    const maxHp = Math.max(...ML_KEYS.map(k=>ELEMENTS[k].hp), ...keys.map(k=>mmEffectiveStats(all[k]).hp));
+    const maxSp = Math.max(...ML_KEYS.map(mlSpeedOf), ...keys.map(k=>mmEffectiveStats(all[k]).speed));
+    const top = Math.max(100, ...MASTERMON_STATS.map(s=> mm.stats[s.key]||0));
+    return `<div class="mp-exp"><div class="mp-exp-t"><div class="mp-exp-f" style="width:${maxed ? 100 : Math.round(mm.exp/need*100)}%"></div></div>`
+      + `<span>${maxed ? 'MAX LEVEL' : `EXP ${mm.exp} / ${need}`}</span><span>🎫 ${mm.tickets}</span></div>`
+      + rosterBarHtml('HP', eff.hp, maxHp, mmStatValueColorClass(eff.hp)) + rosterBarHtml('速さ', eff.speed, maxSp, mmStatValueColorClass(eff.speed))
+      + `<div class="mp-h">育ち具合</div><div class="mp-stats">` + MASTERMON_STATS.map(s=>
+          `<div class="mp-stat"><span>${s.label}</span><b>${mm.stats[s.key]||0}</b><i style="width:${Math.round((mm.stats[s.key]||0)/top*100)}%;background:${s.color}"></i></div>`).join('') + `</div>`
+      + `<div class="mp-h">技</div>` + rosterMovesHtml(key, { element:key, isPlayer:true });
+  },
+  onDetail: (key)=> openMastermonDetail(key),
+  onUse: (key)=> mmUseMastermon(key),
 });
 // 旧関数名(削除・改名・トレーニング後などから呼ばれる)。カードの中身を作り直す
 function renderMastermonList(){
@@ -10459,20 +10373,15 @@ function renderMastermonList(){
 }
 
 // 詳細ビューのカードだけ描く(右側の内容は既存の renderMastermonDetail が担当)
-function renderMastermonCard(key, srcCard){
+function renderMastermonCard(key){
   const slot = document.getElementById('mmDetailCardSlot');
-  let clone;
-  if(srcCard){
-    clone = srcCard.cloneNode(true);
-  } else {
-    clone = document.createElement('div');
-    clone.className = 'ml-card ' + mmShineClass(key);
-    clone.dataset.key = key;
-    clone.style.setProperty('--ml-accent', mmAccentOf(key));
-    clone.style.setProperty('--ml-art-a', ELEMENTS[key].color);
-    clone.style.setProperty('--ml-art-b', ELEMENTS[key].dark);
-    clone.innerHTML = mmCardInnerHtml(key);
-  }
+  const clone = document.createElement('div');
+  clone.className = 'ml-card ' + mmShineClass(key);
+  clone.dataset.key = key;
+  clone.style.setProperty('--ml-accent', mmAccentOf(key));
+  clone.style.setProperty('--ml-art-a', ELEMENTS[key].color);
+  clone.style.setProperty('--ml-art-b', ELEMENTS[key].dark);
+  clone.innerHTML = mmCardInnerHtml(key);
   clone.classList.add('is-center');
   slot.innerHTML = '';
   slot.appendChild(clone);
@@ -10484,7 +10393,7 @@ function renderMastermonCard(key, srcCard){
   }
   return clone;
 }
-// 詳細を開いたまま隣のマスモンへ移動する(カード送りSEはカルーセル側が鳴らす)
+// 詳細を開いたまま隣のマスモンへ移動する(送りの音は createRosterSelect 側が鳴らす)
 function mmDetailStep(dir){
   const key = mmCarousel.jump(dir);
   if(!key) return;
@@ -10492,21 +10401,19 @@ function mmDetailStep(dir){
   mastermonSelectedTraining = null;
   mastermonPreviewSkin = null;   // 切替先の装備中スキンをプレビュー初期値にする
   mastermonDetailTab = null;     // 隣へ移ったらメニューに戻す
-  const card = renderMastermonCard(key, null);
+  const card = renderMastermonCard(key);
   card.classList.add(dir > 0 ? 'ml-slide-in-right' : 'ml-slide-in-left');
   renderMastermonDetail(key);
 }
-function openMastermonDetail(key, srcCard){
+function openMastermonDetail(key){
   mastermonDetailKey = key;
   mastermonSelectedTraining = null;
   mastermonPreviewSkin = null;
   mastermonDetailTab = null;   // 初期はステータスの右に「詳細情報/トレーニング/着せ替え」の3ボタン
-  const srcRect = srcCard ? srcCard.getBoundingClientRect() : null;
-  const clone = renderMastermonCard(key, srcCard);
+  renderMastermonCard(key);
   document.getElementById('mmCarouselView').classList.add('hidden');
   document.getElementById('mmDetailView').classList.remove('hidden');
   renderMastermonDetail(key);
-  if(srcRect) caroFlipCard(document.getElementById('mmDetailCardSlot'), clone, srcRect);
 }
 function closeMastermonDetail(){
   mastermonDetailTab = null;
@@ -11384,7 +11291,7 @@ function afterRebirthRefresh(key){
   mastermonSelectedTraining = null;
   mmCarousel.build();
   mmCarousel.reset(key);
-  renderMastermonCard(key, null);
+  renderMastermonCard(key);
   renderMastermonDetail(key);
   renderSelectorCards();
 }
@@ -11477,12 +11384,13 @@ function openMastermonScreen(fromResult){
   mastermonPreviewSkin = null;
   mastermonDetailTab = null;
   mmCarousel.build();
-  mmCarousel.reset(game.selectedMastermonKey && data[game.selectedMastermonKey] ? game.selectedMastermonKey : mastermonDetailKey);
   document.getElementById('mmDetailView').classList.add('hidden');
   document.getElementById('mmCarouselView').classList.remove('hidden');
   document.getElementById('mastermonScreen').classList.remove('hidden');
   document.getElementById('startScreen').classList.add('hidden');
   document.getElementById('resultScreen').classList.add('hidden');
+  // 見えてから描く(隠れている間は中央の3Dを出さない)
+  mmCarousel.reset(game.selectedMastermonKey && data[game.selectedMastermonKey] ? game.selectedMastermonKey : mastermonDetailKey);
 }
 let mastermonNoticeTimer = null;
 document.getElementById('closeMastermonBtn').addEventListener('click', ()=>{
@@ -11493,6 +11401,7 @@ document.getElementById('closeMastermonBtn').addEventListener('click', ()=>{
     document.getElementById('resultScreen').classList.remove('hidden');
   } else {
     document.getElementById('startScreen').classList.remove('hidden');
+    renderLobbyMonster();
   }
 });
 document.getElementById('viewMastermonBtn').addEventListener('click', ()=>openMastermonScreen(true));
@@ -11535,6 +11444,26 @@ function deleteMastermonConfirmed(deletedKey){
   closeMastermonDetail();   // 消したマスモンの詳細に留まらないよう一覧へ戻す
 }
 
+// このマスモンで参戦する(一覧の画面と詳細の画面の両方から呼ぶ)
+function mmUseMastermon(key){
+  const mm = loadMastermons()[key];
+  if(!mm) return;
+  // 遠征中の子は連れて行けない(拘束の判定は expeditionIsBusy 1か所)
+  if(typeof expeditionIsBusy==='function' && expeditionIsBusy(key)){
+    pushToast(`${mm.name}は遠征中です。🧭遠征から呼び戻すと参戦できます`);
+    return;
+  }
+  game.selectedElement = key;
+  game.selectedMastermonKey = key;
+  saveLobbyPrefs();
+  updatePlayButtonsEnabled();
+  mmCarousel.stopAnim();
+  document.getElementById('mastermonScreen').classList.add('hidden');
+  if(game.trainingRange) rangeApplyMonsterChange();   // 訓練場では即その場で乗り換える
+  else document.getElementById('startScreen').classList.remove('hidden');
+  renderSelectorCards();
+  pushToast(`${mm.name} で参戦準備完了`);
+}
 function renderMastermonDetail(key){
   const data = loadMastermons();
   const mm = data[key];
@@ -11544,23 +11473,7 @@ function renderMastermonDetail(key){
   panel.classList.remove('hidden');
 
   // フッターの参戦ボタンは常設なので、選択中のマスモンに応じてハンドラを差し替える
-  document.getElementById('mastermonUseBtn').onclick = ()=>{
-    // 遠征中の子は連れて行けない(拘束の判定は expeditionIsBusy 1か所)
-    if(typeof expeditionIsBusy==='function' && expeditionIsBusy(key)){
-      pushToast(`${mm.name}は遠征中です。🧭遠征から呼び戻すと参戦できます`);
-      return;
-    }
-    game.selectedElement = key;
-    game.selectedMastermonKey = key;
-    saveLobbyPrefs();
-    updatePlayButtonsEnabled();
-    mmCarousel.stopAnim();
-    document.getElementById('mastermonScreen').classList.add('hidden');
-    if(game.trainingRange) rangeApplyMonsterChange();   // 訓練場では即その場で乗り換える
-    else document.getElementById('startScreen').classList.remove('hidden');
-    renderSelectorCards();
-    pushToast(`${mm.name} で参戦準備完了`);
-  };
+  document.getElementById('mastermonUseBtn').onclick = ()=> mmUseMastermon(key);
 
   // 再描画でDOMが作り直されるとスクロール位置が失われるため、事前に保存しておく
   const prevStatsCol = panel.querySelector('.ml-sec-status');
@@ -11666,7 +11579,7 @@ function renderMastermonDetail(key){
       mm.name = newName;
       data[key] = mm;
       saveMastermons(data);
-      renderMastermonList();      // 一覧のカルーセルのカード
+      renderMastermonList();      // 一覧の札
       renderMastermonCard(key);   // 詳細ビュー左のカード(cloneなので作り直さないと古い名前のまま)
       renderSelectorCards();
       renderMastermonDetail(key);
@@ -11841,7 +11754,7 @@ function mmFmtMult(v){ return `×${(Math.round(v*100)/100).toFixed(2)}`; }
 function buildMastermonInfoHtml(key, mm, el){
   const mults = mastermonEffectMults(mm);
   // mmEffectiveStats()と同じ式(基礎値アイテムの加算(rb)込み)で出す。ここだけ別式だと
-  // マスモンカルーセルの表示と食い違う(実際に食い違っていた)
+  // マスモン選択の表示と食い違う(実際に食い違っていた)
   const eff = mmEffectiveStats(mm);
   const effHp = eff.hp, effSpeed = eff.speed;
   const fireRateMult = 1/mults.cooldownMult;

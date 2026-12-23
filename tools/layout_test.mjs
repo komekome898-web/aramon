@@ -153,6 +153,8 @@ const PANELS = [
   /* チーム戦タブは項目が違う(K/Dの代わりに平均キル・勝率の見出しが長い)ので別に見る */
   { id:'myStatsScreen',     name:'マイ記録(チーム戦)', open:[{call:['openMyStatsScreen']},{sel:'.mystat-mode-tab',idx:2}], noScroll:[] },
   { id:'monsterListScreen', name:'モンスター一覧', open:[{call:['openMonsterListScreen']}], noScroll:[] },
+  { id:'monsterListScreen', name:'モンスター詳細', open:[{call:['openMonsterListScreen']},{call:['openMonsterDetail','suezo']}], noScroll:[] },
+  { id:'mastermonScreen', name:'マスモン選択', open:[{call:['openMastermonScreen']}], noScroll:[] },
   /* るすばん報告: 一覧(#ghostNewsList)だけがスクロールする作りなので、overlay本体は送れてはいけない */
   { id:'ghostNewsOverlay',  name:'るすばん報告',   open:[{call:['openGhostNewsOverlay']}], noScroll:['ghostNewsOverlay'] },
   { id:'modePickOverlay',  name:'プレイモード',         open:[{btn:'openModePickBtn'}], noScroll:['modePickOverlay'] },
@@ -353,7 +355,9 @@ for(const dev of DEVICES){
            (枠自身もこのループで別に測っている)。ここを見ていなかったので、
            カードの上を横切る光(.ml-card-shine)のように「わざと枠より大きく作って
            overflow:hidden で切る」飾りが、毎回「190px外へ出ている」と報告されていた。 */
-        if(clippedUp(el)) continue;
+        /* ただし**押せる物は別**。画面そのもの(#monsterListScreen 等)が overflow:hidden だと、
+           右端で切れたボタンまで見逃していた(2026-12-23「この子で参戦」が8px切れたまま合格した)。 */
+        if(el.tagName !== 'BUTTON' && clippedUp(el)) continue;
         const r = el.getBoundingClientRect();
         const over = Math.max(rb.left-r.left, r.right-rb.right, rb.top-r.top, r.bottom-rb.bottom);
         if(over > 1) outside.push({ id: el.id || el.className.toString().slice(0,40), over: Math.round(over) });
