@@ -47,6 +47,7 @@ if(opt('match')){
   }, { els, map: opt('map', 'wild_real'), skin: opt('skin', '') });
   await pg.waitForTimeout(1500); if(opt('shot')) await pg.screenshot({ path: opt('shot'), type:'jpeg', quality:88 });
   await pg.waitForTimeout(+opt('match')*1000 - 1500);
+  await pg.waitForFunction(()=> __m.ms.length > 12, null, { timeout:120000 });   // 計算機が混んでいても、決まったコマ数は必ず描かせる
   const m = await pg.evaluate(()=>{ const a = __m.ms.slice(5).sort((x, y)=> x - y); return { コマ:a.length, 中央値ms:+a[a.length >> 1].toFixed(1), 最大同時:Math.max(...__m.tiles), 最後:__aramonMon3D.stats() }; });
   console.log(JSON.stringify(m)); bad = !m.最大同時 || m.最後.failed;
 } else {
