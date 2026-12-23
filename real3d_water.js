@@ -95,6 +95,10 @@ const U = {
   uFoam:     { value: new THREE.Color(0xeef6ff) },   // 泡
   uSkyHi:    { value: new THREE.Color(0x24344f) },   // 環境マップが無いときの映り込み(天頂)
   uSkyLo:    { value: new THREE.Color(0x8b9aab) },   // 同(地平)
+  uEx:       { value: 0 },                           // 探検フィールドの川べり(石・浅瀬・氷)を描くか
+  uFrost:    { value: 0 },                           // 探検: いまの地域が凍った高地(0〜1)
+  uBank:     { value: new THREE.Color(0x857d5e) },   // 探検: 岸の砂利の色(地域の gravel)
+  uBankTex:  { value: null },                        // 探検: 岸の小石
   uSunDir:   { value: SUN_DIR.clone() },
   uSunCol:   { value: new THREE.Color(0xfff1d6) },
 };
@@ -234,6 +238,7 @@ function syncTheme(){
   const th = R3.theme;
   if(!th || themeApplied === th) return;
   themeApplied = th;
+  U.uEx.value = 0; U.uFrost.value = 0;   // 探検以外では使わない(探検は exploreTintWater が毎フレーム立てる)
   const sky = new THREE.Color(th.skyTop), hsl = {};
   sky.getHSL(hsl, SRGB);
   const hue = mixHue(hsl.h, 0.525, 0.74);          // 空の色相を残しつつ青緑へ
@@ -253,10 +258,48 @@ function syncTheme(){
   if(zoneMatCache && zoneMatCache.sand) zoneMatCache.sand.color.copy(U.uWet.value).multiplyScalar(1.25);
 }
 
+/* 岸の小石(rg=傾き b=石ごとの明るさ a=石の高さ。0は石の隙間の砂)。
+   大小の石をばらまいた「いちばん近い石の丸み」で作る。1周=BANK_TILE */
+const BANK_TILE = 96;
+function bankTexture(){
+  const S = 256, H = new Float32Array(S*S), B = new Float32Array(S*S);
+  const lay = (N, rMin, rMax, keep, seed)=>{
+    const cell = S/N;
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const cx = Math.floor(x/cell), cy = Math.floor(y/cell), i = y*S + x;
+      for(let oy=-1;oy<=1;oy++) for(let ox=-1;ox<=1;ox++){
+        const gx = (cx+ox+N)%N, gy = (cy+oy+N)%N;
+        if(h2(gx+seed, gy+seed*3) > keep) continue;
+        const px = (cx+ox+0.2+0.6*h2(gx+seed*2, gy+7))*cell - x, py = (cy+oy+0.2+0.6*h2(gx+5, gy+seed*2))*cell - y;
+        const a = h2(gx+seed, gy+13)*3.14, r = cell*(rMin + (rMax-rMin)*h2(gx+17, gy+seed));
+        const u = (px*Math.cos(a) + py*Math.sin(a))/r, v = (py*Math.cos(a) - px*Math.sin(a))/(r*(0.62 + 0.3*h2(gx+seed, gy+23)));
+        const d = u*u + v*v;
+        if(d >= 1) continue;
+        const h = Math.sqrt(1 - d)*(0.35 + 0.65*r/28);
+        if(h > H[i]){ H[i] = h; B[i] = h2(gx+31, gy+seed*5); }
+      }
+    }
+  };
+  lay(22, 0.30, 0.50, 0.85, 3); lay(9, 0.32, 0.52, 0.62, 11);
+  return makeTexture(S, (d)=>{
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const i = y*S + x, at = (X, Y)=> H[((Y+S)%S)*S + (X+S)%S];
+      const c8 = (v)=> Math.max(0, Math.min(255, 127.5 + v*127.5));
+      d[i*4]   = c8((at(x-1,y) - at(x+1,y))*2.4);
+      d[i*4+1] = c8((at(x,y-1) - at(x,y+1))*2.4);
+      d[i*4+2] = B[i]*255;
+      d[i*4+3] = Math.min(255, H[i]*255);
+    }
+  }, false);
+}
+
 /* 探検フィールドだけ: 水辺の底・濡れた岸の色を「その場の地域の地面色」に差し替える
    (全体テーマの low から作ると、雪原の池に草原の緑の縁が付いた)。real3d_explore.js が
    カメラのいる地域の色で毎フレーム呼ぶ。他のマップからは呼ばれない。 */
-export function exploreTintWater(low){
+export function exploreTintWater(low, bank, frost){
+  U.uBank.value.copy(bank);
+  if(!U.uBankTex.value) U.uBankTex.value = bankTexture();
+  U.uEx.value = 1; U.uFrost.value = frost || 0;
   U.uBed.value.copy(low).multiplyScalar(0.62).lerp(U.uShallow.value, 0.34);
   U.uWet.value.copy(low).multiplyScalar(0.42);
   if(zoneMatCache && zoneMatCache.sand) zoneMatCache.sand.color.copy(U.uWet.value).multiplyScalar(1.25);
@@ -303,6 +346,16 @@ const WATER_FRAG = `
               + ((tA.z - 0.5) * 0.9 + (tB.z - 0.5) * 1.1) * (0.25 + 0.16*wobA);
     float run = (vCrest - 0.5) * (kSea*7.0 + kRiver*2.0 + kOas*1.8);
     float wl  = vDepth + run + wob;
+    /* 探検の川べり(uEx)。岸の線を動かない大小のノイズで入り組ませ、小石をまく。
+       bankS=石の高さ(a) bankK=この場所に岸の石を出す割合 */
+    vec4 bankT = vec4(0.5, 0.5, 0.5, 0.0);
+    float bankK = 0.0, exK = uEx * (1.0 - kSea), exN = 0.5, exN2 = 0.5;
+    if(uEx > 0.5){
+      exN  = texture2D(normalMap, wxz * 0.00115 + vec2(0.13, 0.71)).z;
+      exN2 = texture2D(normalMap, wxz * 0.0047  + vec2(0.52, 0.09)).z;
+      wl += ((exN - 0.5)*13.0 + (exN2 - 0.5)*8.0) * exK * (1.0 - smoothstep(9.0, 20.0, vDepth));
+      bankT = texture2D(uBankTex, wxz * (1.0/${BANK_TILE}.0));
+    }
     float wd  = max(0.0, wl);                          // 水の厚み
     float dry = clamp(-wl * (1.0/${WET_SPAN}.0), 0.0, 1.0);   // 0=水際 1=乾いた地面
 
@@ -310,6 +363,13 @@ const WATER_FRAG = `
     vec2 nxy = (tA.xy*2.0 - 1.0)*0.85 + (tB.xy*2.0 - 1.0)*1.15;
     vec3 mapN = normalize(vec3(nxy, 1.0));
     mapN.xy *= normalScale * (0.30 + 0.70*det) * (1.0 - 0.92*dry);
+    if(uEx > 0.5){
+      // 川面は穏やかに(一面のざらつきを消し、場所ごとに静かな所と流れる所を作る)
+      mapN.xy *= mix(1.0, 0.16 + 0.26*smoothstep(0.2, 0.7, exN), exK);
+      bankK = exK * (1.0 - smoothstep(1.5, 9.0, wd)) * det;
+      float stoneN = bankK * (1.0 - smoothstep(0.0, 6.0, wd)*0.75) * (1.0 - 0.7*uFrost);
+      mapN = normalize(vec3(mapN.xy*(1.0 - 0.6*bankK) + (bankT.rg*2.0 - 1.0)*0.9*stoneN, mapN.z));
+    }
     normal = normalize( tbn * mapN );
 
     /* ---- 深さで色が変わる ----
@@ -326,6 +386,29 @@ const WATER_FRAG = `
     body *= 0.86 + 0.28*vCrest;
     // 水際の外は「濡れて暗い地面」。水の色とは連続につなぐ
     vec3 col = mix(uWet, body, smoothstep(0.0, 1.6, wd));
+    float iceK = 0.0;
+    if(uEx > 0.5){
+      /* 岸の地面: ぬれた砂の上に小石。水際ほど暗く、離れるほど乾いて明るい。
+         浅瀬では同じ石が水の色を帯びて透ける */
+      float wetK = mix(0.42, 1.0, smoothstep(0.02, 0.45, dry));
+      vec3 sand = uBank * wetK * (0.82 + 0.3*exN2);
+      vec3 stone = mix(vec3(dot(uBank, vec3(0.3333))), uBank, 0.45) * (0.55 + 1.15*bankT.b) * mix(0.62, 1.0, wetK);
+      sand *= 1.0 - 0.35*(1.0 - smoothstep(0.0, 0.12, bankT.a));   // 石のすき間の陰
+      vec3 snowBank = vec3(1.0, 1.04, 1.08);
+      sand = mix(sand, snowBank, uFrost); stone = mix(stone, snowBank, uFrost);
+      vec3 bed = mix(sand, stone, smoothstep(0.05, 0.22, bankT.a));
+      vec3 under = mix(bed, uShallow, 0.18 + 0.72*(1.0 - exp(-wd*0.24)));
+      under = mix(under, body, smoothstep(5.0, 12.0, wd));
+      col = mix(col, mix(bed, under, smoothstep(0.0, 0.8, wd)), exK);
+      /* 凍った高地: 岸から張り出した氷と、ところどころに浮く氷。縁は細く明るい */
+      float ie = wl - 13.0 - (exN2 - 0.5)*20.0 - (exN - 0.5)*12.0;
+      iceK = exK * uFrost * (1.0 - smoothstep(-0.5, 0.5, ie));
+      float rim = exK * uFrost * smoothstep(-2.2, -0.3, ie) * iceK;
+      vec3 ice = mix(vec3(0.30, 0.62, 0.78), vec3(1.0, 1.04, 1.08), clamp(0.25 + dry + 0.9*(1.0 - smoothstep(0.0, 7.0, wd)) - 0.25, 0.0, 1.0));
+      col = mix(col, ice + rim*0.35, iceK);
+      mapN.xy *= 1.0 - 0.85*iceK;
+      normal = mix(normal, normalize(tbn * mapN), iceK);
+    }
 
     /* ---- 泡 ----
        水際をまたぐ帯を作る。内側(水の中)へ長く、外側(濡れた地面)へ短く伸ばすと
@@ -346,6 +429,7 @@ const WATER_FRAG = `
     // 波頭の白(海だけ)
     float caps = kSea * smoothstep(0.80, 1.0, vCrest) * smoothstep(0.45, 0.92, nz) * 0.8;
     float foam = clamp(max(shoreFoam, caps), 0.0, 1.0) * (0.30 + 0.70*det);
+    foam *= 1.0 - exK*mix(0.45, 1.0, iceK);
     col = mix(col, uFoam, foam);
 
     /* ---- 空を映す(フレネル)----
@@ -387,12 +471,22 @@ const WATER_FRAG = `
        (1-dry)^2 だけにしていると水面じゅうで下限0.8の不透明度がかかり、
        せっかく厚み0へ透明に抜いた水際がまた硬い線に戻る。                */
     float wetA = smoothstep(0.0, 0.10, dry) * (1.0 - dry) * (1.0 - dry) * 0.85;
+    if(uEx > 0.5){
+      // 岸の外の縁は、線ではなく石の並びとまだらで地面へ消す
+      float edge = 1.0 - dry - (exN2 - 0.5)*0.9 - 0.12 - 0.55*uFrost;   // 凍った高地は雪がすぐ水際まで来る
+      float bankA = smoothstep(0.0, 0.30, edge + bankT.a*0.30*(1.0 - uFrost));
+      wa = mix(wa, max(wa, 0.96), exK);
+      wetA = mix(wetA, bankA * step(0.0001, dry) * (1.0 - smoothstep(0.86, 1.0, dry)), exK);
+      wa *= mix(1.0, step(dry, 0.0001), exK);
+    }
     diffuseColor.a = clamp(max(max(wa, wetA), foam*0.92), 0.0, 1.0);
+    diffuseColor.a *= 1.0 - clamp(vShore - 1.0, 0.0, 1.0);   // 探検: 川が湖へ入る所は湖へ溶かす(他は vShore<=1)
 
     // ---- 粗さ(遠いほど粗く=ちらつき止め / 泡と濡れた地面はざらざら)----
     roughnessFactor = mix(${WATER_ROUGH_NEAR}, ${WATER_ROUGH_FAR}, 1.0 - det);
     roughnessFactor = mix(roughnessFactor, 0.80, foam);
     roughnessFactor = mix(roughnessFactor, 0.95, dry);
+    roughnessFactor = mix(roughnessFactor, 0.55, iceK);
 
     // ---- 太陽のきらめき ----
     vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
@@ -456,7 +550,7 @@ export function waterMaterial(){
           // 川: 流れる向きへ小さなさざ波が進む
           float ph = dot(wp0, aFlow)*0.055 - uTime*3.0;
           crest = sin(ph)*0.6 + sin(ph*2.3 + wp0.x*0.010)*0.4;
-          transformed.y += crest * 1.4 * (1.0 - aShore*0.85) * sub;
+          transformed.y += crest * 1.4 * (1.0 - min(aShore, 1.0)*0.85) * sub;
         } else {
           // オアシス: 風で寄る細かい波
           float ph = dot(wp0, aFlow)*0.050 - uTime*1.7;
@@ -473,6 +567,7 @@ export function waterMaterial(){
         uniform vec3 uWet;  uniform vec3 uFoam;
         uniform vec3 uSkyHi; uniform vec3 uSkyLo;
         uniform vec3 uSunDir; uniform vec3 uSunCol;
+        uniform float uEx; uniform float uFrost; uniform vec3 uBank; uniform sampler2D uBankTex;
         varying float vShore; varying float vDepth; varying float vKind; varying float vCrest;
         varying vec2  vFlow;  varying vec3  vWorldPos;`)
       .replace('#include <normal_fragment_maps>', WATER_FRAG)
@@ -897,6 +992,56 @@ export function buildRiverMesh(chain){
     for(let k=0;k<RIVER_CROSS-1;k++){
       index.push(a+k, b+k, a+k+1, a+k+1, b+k, b+k+1);
     }
+  }
+  return buildWaterMesh(pos, shore, depth, kind, flow, index);
+}
+
+/* 探検フィールドの川。当たり判定は円の列=端の丸い帯なので、見た目もそのとおりにする。
+   ・芯をなめらかに取り直す(角ばった曲がりと、太さの急な変化を消す)
+   ・両端は半円で閉じる(前は端がまっすぐ切れて三角の角が出ていた)
+   ・浅瀬を広く取り、岸の小石の帯を川幅の外へ張る(深さ<0。シェーダーの uEx が描く)
+   ・湖に入った所は aShore>1 で薄くする(湖の上に川の岸を描かない)                */
+const EX_RIVER_PROFILE = [-1.42, -1.28, -1.14, -1.0, -0.90, -0.78, -0.64, -0.46, -0.24, 0.0,
+                           0.24, 0.46, 0.64, 0.78, 0.90, 1.0, 1.14, 1.28, 1.42];
+const EX_RIVER_BANK = 0.42;    // 川幅の何倍ぶん外まで岸を張るか
+const EX_RIVER_SUB = 3;        // 芯の円と円の間を何つに割るか
+export function buildExploreRiverMesh(chain, lakes){
+  const N = chain.length, line = [];
+  const at = (i)=> chain[Math.max(0, Math.min(N-1, i))];
+  const rad = (i)=> (at(i-1).radius + at(i).radius*2 + at(i+1).radius)/4;
+  const cr = (a,b,c,d,t)=> 0.5*((2*b) + (-a+c)*t + (2*a-5*b+4*c-d)*t*t + (-a+3*b-3*c+d)*t*t*t);
+  for(let i=0;i<N-1;i++) for(let k=0;k<EX_RIVER_SUB;k++){
+    const t = k/EX_RIVER_SUB;
+    line.push({ x:cr(at(i-1).x, at(i).x, at(i+1).x, at(i+2).x, t), y:cr(at(i-1).y, at(i).y, at(i+1).y, at(i+2).y, t),
+                r:rad(i)*(1-t) + rad(i+1)*t, end:0 });
+  }
+  line.push({ x:at(N-1).x, y:at(N-1).y, r:rad(N-1), end:0 });
+  // 両端の外へ、半円ぶんの行を足す(end = 端の円の中心から何倍外か)
+  const cap = [0.3, 0.55, 0.78, 0.94, 1.08, 1.24, 1.42];
+  const tip = (p, q)=>{
+    const l = Math.hypot(p.x-q.x, p.y-q.y) || 1, dx = (p.x-q.x)/l, dy = (p.y-q.y)/l;
+    return cap.map(e=> ({ x:p.x + dx*p.r*e, y:p.y + dy*p.r*e, r:p.r, end:e }));
+  };
+  const rows = [...tip(line[0], line[1]).reverse(), ...line, ...tip(line[line.length-1], line[line.length-2])];
+  const pos = [], shore = [], depth = [], kind = [], flow = [], index = [], K = EX_RIVER_PROFILE.length;
+  rows.forEach((p, i)=>{
+    const a = rows[Math.max(0,i-1)], b = rows[Math.min(rows.length-1,i+1)];
+    const len = Math.hypot(b.x-a.x, b.y-a.y) || 1, dx = (b.x-a.x)/len, dy = (b.y-a.y)/len;
+    for(const s of EX_RIVER_PROFILE){
+      const x = p.x - dy*p.r*s, y = p.y + dx*p.r*s, d = Math.hypot(s, p.end);
+      const out = Math.min(1, Math.max(0, (d - 1)/EX_RIVER_BANK));
+      let lake = 0;
+      for(const z of (lakes || [])) lake = Math.max(lake, 1 - (Math.hypot(x-z.x, y-z.y)/z.radius - 0.62)/0.20);
+      pos.push(x, heightAt(x, y) + SEA_LIFT*0.6*(1-out*0.6) + 0.4, y);
+      shore.push(Math.min(1, d*d) + Math.min(1, Math.max(0, lake)));
+      depth.push(d <= 1 ? RIVER_DEPTH*Math.pow(1 - d*d, 1.25) : -WET_SPAN*out);
+      kind.push(1);
+      flow.push(dx, dy);
+    }
+  });
+  for(let i=0;i<rows.length-1;i++) for(let k=0;k<K-1;k++){
+    const a = i*K + k, b = a + K;
+    index.push(a, b, a+1, a+1, b, b+1);
   }
   return buildWaterMesh(pos, shore, depth, kind, flow, index);
 }

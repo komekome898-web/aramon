@@ -94,6 +94,24 @@ const CUTS = [
       const p = clearObstaclePoint(c.x - Math.cos(dir)*c.r*0.45, c.y - Math.sin(dir)*c.r*0.45, 80);
       return { x:p.x, y:p.y, yaw:dir, pitch:0.10, warm:0.3 };`),
   })),
+  /* 雪原と川べりを近くから見る。水辺は「川の円の1つ」を表から選び、岸(半径の少し外)に立つ */
+  { name:'snow_drift', kind:'field', desc:'雪原(湖の外)。吹きだまりと風紋',
+    at: ()=>{ const z = oasisZones.find(o=> exploreRegionAt(o.x, o.y).id === 'frost'), p = clearObstaclePoint(z.x - 900, z.y + 1100, 200);
+      return { x:p.x, y:p.y, yaw:0.5, pitch:0.16, warm:0.3 }; } },
+  { name:'snow_river', kind:'field', desc:'雪原の川(岸から張り出した氷)',
+    at: ()=>{ const c = exploreRegionCircle(exploreRegion('frost')), p = clearObstaclePoint(c.x + 500, c.y + 700, 200);
+      return { x:p.x, y:p.y, yaw:-2.2, pitch:0.22, warm:0.3 }; } },
+  { name:'snow_lake', kind:'field', desc:'凍った湖の上(吹き寄せた雪・ひび・濃い氷)',
+    at: ()=>{ const c = exploreRegionCircle(exploreRegion('frost')), p = clearObstaclePoint(c.x - 700, c.y + 300, 200);
+      return { x:p.x, y:p.y, yaw:0.9, pitch:0.12, warm:0.3 }; } },
+  ...[['meadow',0.35],['meadow',0.7],['jungle',0.5]].map(([id, t], i)=>({
+    name:`river_bank${i+1}`, kind:'field', desc:`川べり(${id})。岸に立って川下を見る`,
+    at: new Function(`
+      const c = exploreRegionCircle(exploreRegion('${id}'));
+      const L = riverZones.filter(z=> Math.hypot(z.x-c.x, z.y-c.y) < c.r*1.1); if(L.length < 6) return null;
+      const k = Math.min(L.length-5, Math.floor(L.length*${t})), z = L[k], n = L[k+3];
+      const a = Math.atan2(n.y-z.y, n.x-z.x), r = z.radius*1.35;
+      return { x:z.x - Math.sin(a)*r, y:z.y + Math.cos(a)*r, yaw:a - 0.45, pitch:0.20, warm:0.3 };`) })),
   { name:'wild', kind:'field', desc:'野生モンスターの近く(気づいて寄ってくるところ)',
     at: ()=>{
       const w = exploreState.wild.map(r=>getEntity(r.id)).find(e=> e && e.alive && e.exploreRegion==='meadow')

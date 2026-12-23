@@ -22,7 +22,7 @@ import { ENV_INTENSITY, heightAt, hash2, tileNoise, mergeGeos,
          EXPLORE_ATMO, exploreWeights, exploreRegionColors, exploreMixColor, exploreMixNum } from './real3d_common.js';
 import { applySurfaceDetail, paintGeo, cavityShade, patchTint, chipBox,
          leafGeo, doubleSided, tintTop, mixColor } from './real3d_props.js';
-import { buildFarTerrain, syncFarTerrain } from './real3d_terrain.js';
+import { buildFarTerrain, syncFarTerrain, snowDriftTexture, SNOW_DRIFT_U, SNOW_DRIFT_V } from './real3d_terrain.js';
 import { zoneMaterial, exploreTintWater } from './real3d_water.js';
 import { foliageTexture, solidUv, LeafCards } from './real3d_plants.js';
 import { buildExploreFx, updateExploreFx, clearExploreFx } from './real3d_explore_fx.js';
@@ -2176,10 +2176,40 @@ function getCrackTex(){
 }
 /* 凍った湖: 水面の上に氷の板を張る(凍った高地の湖だけ)。縁はノイズで透かして雪へ溶かし、
    岸から離れるほど深い青。空は環境光の映り込み(つやのある材質)で出す */
+/* 氷の上に吹き寄せた雪。一面を白くすると雪原と見分けがつかない(氷だと分からない)ので、
+   雪原の吹きだまりと同じ模様(snowDriftTexture)で「雪の残る所」と「透けた濃い氷」に分ける。
+   氷は暗く・つるつる、雪は白く・ざらざら。岸(頂点色の明るい所)ほど雪が多い */
+function iceMaterial(o){
+  const mat = new THREE.MeshStandardMaterial(o);
+  mat.onBeforeCompile = (sh)=>{
+    sh.uniforms.uDrift = { value: snowDriftTexture() };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vIceP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIceP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vIceP; uniform sampler2D uDrift; float iceSnow;')
+      .replace('#include <color_fragment>', `
+        vec2 iw = vec2(vIceP.x*0.819 + vIceP.z*0.574, vIceP.z*0.819 - vIceP.x*0.574);
+        vec3 id = texture2D(uDrift, iw * vec2(${(2.2/SNOW_DRIFT_U).toFixed(7)}, ${(2.2/SNOW_DRIFT_V).toFixed(7)})).rgb;
+        float ig = texture2D(uDrift, iw * vec2(${(13/SNOW_DRIFT_U).toFixed(7)}, ${(13/SNOW_DRIFT_V).toFixed(7)})).r;
+        float edge = smoothstep(0.42, 0.95, vColor.r);
+        iceSnow = smoothstep(0.50, 0.66, id.r + (ig - 0.5)*0.30 + edge*0.75 - 0.06);
+        vec3 crack = diffuseColor.rgb;                       // ひびの絵(白いほど何も無い)
+        float line = clamp(1.0 - crack.r*1.32, 0.0, 1.0);
+        vec3 ice = mix(vec3(0.035, 0.145, 0.24), vec3(0.16, 0.38, 0.50), clamp(ig*0.9 + edge*0.5, 0.0, 1.0));
+        ice = mix(ice, vec3(0.62, 0.80, 0.90), line);        // 割れ目は白く濁る
+        diffuseColor.rgb = mix(ice, mix(vec3(0.52, 0.68, 0.88), vec3(0.95, 0.97, 1.0), smoothstep(0.1, 0.7, id.r)), iceSnow);
+        diffuseColor.a *= vColor.a;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.16, 0.95, iceSnow);');
+  };
+  mat.customProgramCacheKey = ()=> 'aramonExploreIce';
+  return mat;
+}
+// 凍った湖か。氷の板が全面を覆うので、real3d.js は下の水面と濡れた縁を張らない(見えない物を3枚重ねて塗っていた)
+export function lakeFrozen(z){ return exploreWeights(z.x, z.y)[1] >= 0.5; }
 function buildIceLakes(group, world){
   for(const z of (world.oasis || [])){
-    const w = exploreWeights(z.x, z.y);
-    if(w[1] < 0.5) continue;
+    if(!lakeFrozen(z)) continue;
     const rings = 10, segs = 96, P = [], C = [], UV = [], I = [];
     const EXT = 1.12;
     for(let r=0;r<=rings;r++) for(let s2=0;s2<=segs;s2++){
@@ -2208,7 +2238,7 @@ function buildIceLakes(group, world){
     g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
     g.setIndex(I);
     faceUp(g);
-    const mat = shared('ice', ()=> new THREE.MeshStandardMaterial({ name:'exIce', map:getCrackTex(), vertexColors:true, transparent:true,
+    const mat = shared('ice', ()=> iceMaterial({ name:'exIce', map:getCrackTex(), vertexColors:true, transparent:true,
       roughness:0.30, metalness:0.0, envMapIntensity:ENV_INTENSITY*1.0, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4 }));
     const m = new THREE.Mesh(g, mat);
     m.renderOrder = 4;
@@ -2292,7 +2322,7 @@ export function buildExploreWorld(group, world){
 let baseSky = null, fogX = null, savedFog = null, sunBase = null, hemi = null;
 const EXPLORE_HEMI_INTENSITY = 1.3;   // 影を地域色へ寄せる半球ライトの強さ(上げすぎると白飛び)
 const _hz = new THREE.Color(), _sun = new THREE.Color(), _tmp = new THREE.Color(), _zen = new THREE.Color();
-const _low = new THREE.Color(), _ct = new THREE.Color();
+const _low = new THREE.Color(), _bank = new THREE.Color(), _ct = new THREE.Color();
 const SUN_BASE = new THREE.Color(0xfff1d6);
 const _cl = [0, 0, 0, 0];
 const ASH_FALL = 55, ASH_DRIFT = 24;   // 灰の落ちる速さ・横に流れる速さ(単位/秒)
@@ -2318,7 +2348,8 @@ export function updateExplore(t, cp, ctx){
   }
   // 水辺の岸の色は、その場の地域の地面から
   exploreMixColor(exploreRegionColors('low'), w, _low);
-  exploreTintWater(_low);
+  exploreMixColor(exploreRegionColors('gravel'), w, _bank);
+  exploreTintWater(_low, _bank, w[1]);
   /* 影の色を地域から作る。環境マップ(PMREM)は空をそのまま焼いたものだが、探検では
      マップ切り替え時の1回しか作り直さない(テーマが1つのまま地域だけ混ぜるため)ので、
      直射日光の届かない面(影)は常にその環境マップの色=晴れた高原の青空へ寄ってしまい、
