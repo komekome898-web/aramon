@@ -68,7 +68,8 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
-| `fx_vol.js` | 技の立体エフェクト(炎)。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
+| `fx_vol.js` | 技の立体エフェクト。技の種類ごとの組み立て(`BUILD`)と、炎・煙のかたまり。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
+| `fx_solid.js` | 立体エフェクトの部品(殻=竜巻・筒・ドーム / かけら=結晶・岩・葉 / 光の筋=稲妻・光)。置き方は知らない |
 | `models/` | 3Dモデル。**手で直さない。** `tools/mon3d/species/`の設計図から`build.py`で作る(手順は`tools/mon3d/README.md`) |
 | `sw.js` / `manifest.json` | SW(コード=ネットワーク優先 / 素材=stale-while-revalidate) / PWAマニフェスト |
 | `audio/` | `bgm_*.mp3`(final5 / lastbattle / shop / lobby / training / gokongo・aquaの専用3曲ずつ)、`se_*.mp3`、`best_update.mp3`、昇格演出・転生演出の音声。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
