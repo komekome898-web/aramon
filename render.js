@@ -1041,14 +1041,14 @@ function drawMonsterPortrait(e, img, flash, precomputedLayout){
 /* ---- 3Dモンスター(mon3d.js)----
    画面に出るモンスターのうちモデルのあるものを、毎コマ先に裏キャンバスへまとめて描いておき、
    drawMonster が絵の代わりにここで貼る。モデルが無ければ tile() が null で、従来の絵のまま。
-   探検のボスの姿勢・弱点の光・怒り・欠けは、何をしているか(explore.js の exploreBoss3d)だけ渡してモデル側で見せる。 */
+   探検のボスの姿勢・弱点の光・怒り・欠けは、何をしているか(explore.js の exploreBoss3d / raid_cine.js の raidBoss3d)だけ渡してモデル側で見せる。 */
 function prepareMonsters3D(drawables){
   const m3 = window.__aramonMon3D;
   if(!m3) return;
   const list = [];
   for(const d of drawables){
     if(d.kind !== 'mon' || !m3.has(d.obj.element)) continue;
-    const boss = game.explore && d.obj.isExploreBoss ? exploreBoss3d(d.obj) : null;
+    const boss = game.explore && d.obj.isExploreBoss ? exploreBoss3d(d.obj) : game.raid && d.obj.isRaidBoss ? raidBoss3d(d.obj) : null;
     const m = 60 + d.obj.radius*(boss ? 4 : 3)*d.p.scale;
     if(d.p.x<-m || d.p.x>viewW+m || d.p.y<-m || d.p.y>viewH+m) continue;
     list.push({ e:d.obj, scale:d.p.scale, boss });
@@ -1071,20 +1071,20 @@ function drawMonsterTile(e, t, p){
 /* ---- 倒れて消える瞬間 ----
    生きていた1体が居なくなったコマで、最後に描いた姿を小さなキャンバスへ切り出し、上から削れて光の粒になって昇らせる。
    見た目だけの処理で、描画が「生きている→居ない」の変わり目を自分で見つける(マルチのゲストでも同じに出る。通信も当たり判定も増やさない)。
-   探検の大型ボスは explore.js が別の倒れ方を持つので出さない。 */
+   探検の大型ボスは explore.js、レイドのボスは raid_cine.js が別の倒れ方を持つので出さない。 */
 const FALLEN_SEC = 1.25;          // 消えきるまでの秒数
 const FALLEN_MAX = 8;             // 同時に出す数(多いときは古い物から消す)
 let fallenFx = [], aliveSeen = new Set();
 function noteFallen(){
   const now = performance.now()/1000;
-  for(const e of aliveSeen){ if(!e.alive && e.deathAt > 0 && !(game.explore && e.isExploreBoss)) startFallen(e, now); }
+  for(const e of aliveSeen){ if(!e.alive && e.deathAt > 0 && !(game.explore && e.isExploreBoss) && !e.isRaidBoss) startFallen(e, now); }
   aliveSeen = new Set(); for(const e of entities) if(e.alive) aliveSeen.add(e);
   if(player && player.alive) aliveSeen.add(player);
   if(fallenFx.length) fallenFx = fallenFx.filter(f=> now - f.t0 < FALLEN_SEC).slice(-FALLEN_MAX);
 }
 function startFallen(e, now){
   const f = { x:e.x, y:e.y, z:e.z||0, r:e.radius, color:(ELEMENTS[e.element]||{}).color || '#ffd98a', t0:now, seed:e.id*13 || 1, img:null };
-  const t = monsterTile(e), L = e._lastP, cut = (sw, sh, draw)=>{ const k = Math.min(1, 220/Math.max(sw, sh)); const mk = ()=>{ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw*k)); c.height = Math.max(1, Math.round(sh*k)); return c; };
+  const t = monsterTile(e), L = e._lastP, cut = (sw, sh, draw)=>{ const k = Math.min(1, (e.isRaidBoss ? 640 : 220)/Math.max(sw, sh)); const mk = ()=>{ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw*k)); c.height = Math.max(1, Math.round(sh*k)); return c; };
     f.img = mk(); draw(f.img.getContext('2d'), f.img.width, f.img.height);
     f.lit = mk(); const g = f.lit.getContext('2d'); g.drawImage(f.img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = f.color; g.fillRect(0, 0, f.lit.width, f.lit.height); g.globalAlpha = 0.62; g.fillStyle = '#fff'; g.fillRect(0, 0, f.lit.width, f.lit.height);
     // 体のある所だけから粒を出す(縮めた絵の不透明な点を拾う)
@@ -1423,13 +1423,13 @@ function monsterSpriteSpanY(e, p){
 function drawMonster(e,p,clipY){
   const el = ELEMENTS[e.element];
   // 召喚演出中: せり上がりはせず、光が収束するにつれてその場で姿を現す
-  if(introState.active){
+  if(summonElapsed() >= 0){
     const reveal = summonRevealAlpha();
     if(reveal <= 0) return; // まだ光に隠れている
   }
   ctx.save();
   if(clipY != null){ ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, clipY + 1e5); ctx.clip(); }
-  if(introState.active) ctx.globalAlpha = summonRevealAlpha();
+  if(summonElapsed() >= 0) ctx.globalAlpha = summonRevealAlpha();
   ctx.translate(p.x, p.y);
   ctx.scale(p.scale,p.scale);
   _monDrawScale = p.scale;
@@ -4194,10 +4194,12 @@ function drawDownedOverlay(){
 }
 // 安全圏の中心方向を指すコンパス矢印。視点の向きに関係なく常に正しい方向を示すため、
 // 地面の塗り分けに頼らずに「どちらが安置内か」を確実に伝えられる。
+const outsideZone = (e)=> dist(e, zoneState.center) > zoneState.radius;
 function drawZoneCompass(){
   if(game.trainingRange) return; // 射撃訓練場は安置なし
   // 観戦中は見ている本体基準(drawDangerVignetteと同じ理由。2026-08-19)
   const ve = (typeof currentViewEntity==='function') ? currentViewEntity() : player;
+  if(cineHidesLabels() || (game.raid && !outsideZone(ve))) return;   // 演出の間は出さない。レイドは圏内ならボスの顔に重なるだけなので出さない
   if(compassStripOn()) return;   // 方位バーが安置の方角と距離を出しているときは重ねない
   const d = dist(ve, zoneState.center);
   const outside = d > zoneState.radius;
@@ -8016,6 +8018,7 @@ function render(){
     // 海は円の集合ではなく海岸線の式そのものから水面を張る(seaEdgeXはworld.jsの純関数)
     seaEdge: (currentMap && currentMap.hasSea) ? seaEdgeX : null,
     bounds: { w: WORLD.w, h: WORLD.h },
+    raid: game.raid ? raidArenaSpec() : null,   // レイドの闘技場(巣の割れ目と囲む柱)
     /* 安置線と技の地面円は3D側で描く。2Dで描くと3Dの上に重なって深度判定を受けず、
        丘や大きな物の向こうにあっても手前に見えてしまうため(実機で報告された不具合)。 */
     zone: game.trainingRange ? null : {
@@ -8048,8 +8051,8 @@ function render(){
   }
   safeDraw(drawLandingMarkers);
   let cine3d = false;   // 演出の石と光を立体で描けたか(描けなければ従来の絵)
-  if(introState.active || victoryElapsed() >= 0) safeDraw(()=>{ cine3d = cineDrawLayer('back'); });
-  if(introState.active && !cine3d) safeDraw(drawSummonIntro);
+  if(summonElapsed() >= 0 || victoryElapsed() >= 0) safeDraw(()=>{ cine3d = cineDrawLayer('back'); });
+  if(summonElapsed() >= 0 && !cine3d) safeDraw(drawSummonIntro);
 
   const drawables = [];
   // 岩等の大きな障害物と正しく前後関係が付くよう、他のdrawablesと同じ深度ソートに乗せる
@@ -8085,7 +8088,7 @@ function render(){
   // 地平線に沿って粒が数珠つなぎに並んで浮いて見えるので、一定より遠いものは描かない
   const cineClear = cineHidesLabels() && player ? player.radius*14 : 0;   // 演出の視点の目の前に来る物は出さない
   for(const it of lootItems){
-    if(cineClear && dist(it, player) < cineClear) continue;
+    if(cineClear && (game.raid || dist(it, player) < cineClear)) continue;
     if(it.predictedPickup != null || it.respawnAt > matchTime) continue;
     if(occludedByMountain(it.x, it.y, it.z||0)) continue;
     const p = project(it.x,it.y,it.z||0);
@@ -8098,7 +8101,7 @@ function render(){
   for(const pr of projectiles){ if(occludedByMountain(pr.x, pr.y, pr.z+20)) continue; const p = project(pr.x,pr.y,pr.z+20); if(p) drawables.push({kind:'proj', obj:pr, p}); }
   // 狙撃の構え中はカメラが自機の目の位置に入るので、自分の絵は描かない(画面を塞ぐ)
   const hideSelf = (typeof sniperHidesSelf === 'function') && sniperHidesSelf();
-  for(const e of entities){ if(!e.alive || (hideSelf && e === player)) continue; const p = project(e.x,e.y,e.z); if(p){ // 自分だけは山に隠さない(カメラが山にめり込んだ時に自機が消えるのを防ぐ)
+  for(const e of entities){ if((!e.alive && !raidFallingBoss(e)) || (hideSelf && e === player)) continue; const p = project(e.x,e.y,e.z); if(p){ // 自分だけは山に隠さない(カメラが山にめり込んだ時に自機が消えるのを防ぐ)
     if(e.isPlayer) drawables.push({kind:'mon', obj:e, p});
     else {
       // 探検: 地形の稜線で切る(丸ごと隠れていれば積まない)。山の円錐は従来どおり足元+半径の1点で見る
@@ -8152,7 +8155,8 @@ function render(){
     if(faded) ctx.globalAlpha = 1;
   }
   if(cine3d) safeDraw(()=> cineDrawLayer('front'));
-  else if(introState.active) safeDraw(drawSummonIntroFront);
+  else if(summonElapsed() >= 0) safeDraw(drawSummonIntroFront);
+  if(game.raid) safeDraw(drawRaidFx);     // レイド: ボスのまわりの光・咆哮の輪(raid_cine.js)
   safeDraw(drawDangerVignette);
   safeDraw(drawHitDirection);    // 被弾方向の円弧+一瞬の赤ビネット(最も新しい情報なので警告類の最後)
   safeDraw(drawDownedOverlay);   // チーム戦: 自分がダウン中の赤いビネット+蘇生待ちの案内
@@ -8160,7 +8164,8 @@ function render(){
   safeDraw(drawZoneCompass);
   safeDraw(drawArenaScoreHud);   // アリーナ: 両チームの生存数と残り時間(アリーナ以外では何も描かない)
   safeDraw(exploreDrawScreen);   // 探検: ボスのHPバー・名前の札・咆哮・討伐完了・弾ける素材(探検以外では何も描かない)
-  if(introState.active) safeDraw(drawSummonTitle);
+  if(summonElapsed() >= 0) safeDraw(drawSummonTitle);
+  if(game.raid) safeDraw(drawRaidTitle);  // レイド: 出現・討伐の文字(raid_cine.js)
   /* 技エフェクトのWebGL層(fx_gl.js)。2Dの技の芯を描き終えたあとに、粒・軌跡・
      地面の輪を加算で重ねる。**2Dの上・ミニマップとHUDの下**。
      この層が無くても技は成立する(芯は2D側が描いている)ので、

@@ -31,6 +31,7 @@ import { buildZoneMesh, zoneMaterial, buildSeaMesh, buildLavaDress, buildExplore
          animateWater, lavaMats, resetDynamicLists, ZONE_LIFT } from './real3d_water.js';
 import { buildMountainMesh, updateObstacles, obstacleCullDist, obstacleDrawn, resetObstacles, obstacleFadeAt } from './real3d_props.js';
 import { buildZoneLayer, updateZoneLayer, resetZoneLayer } from './real3d_zone.js';
+import { buildRaidArena, animateRaidArena } from './real3d_raid.js';
 import { buildExploreWorld, updateExplore, resetExplore, lakeFrozen } from './real3d_explore.js';
 
 // フォグはパッチの半分(3600)より手前で完全に霞ませる。こうしないとパッチの切れ目が見える
@@ -194,7 +195,7 @@ function worldSignature(w){
     const f = arr[0], l = arr[arr.length-1];
     return arr.length+':'+Math.round(f.x)+','+Math.round(f.y)+','+Math.round(l.x)+','+Math.round(l.y);
   };
-  return [part(w.volcanoes), part(w.lava), part(w.sea), part(w.river), part(w.oasis), w.seaEdge?'s':'-'].join('|');
+  return [part(w.volcanoes), part(w.lava), part(w.sea), part(w.river), part(w.oasis), w.seaEdge?'s':'-', w.raid?'r'+w.raid.glow:'-'].join('|');
 }
 
 function buildWorldObjects(w){
@@ -227,6 +228,7 @@ function buildWorldObjects(w){
     w.lava.forEach(z=>{ if(!z.noMesh) worldGroup.add(buildZoneMesh(z, lavaMat, z.radius, ZONE_LIFT)); });
     worldGroup.add(buildLavaDress(w.lava.filter(z=> !z.noMesh)));   // 岸の岩と火の粉
   }
+  if(w.raid) worldGroup.add(buildRaidArena(w.raid, w.bounds, w.volcanoes));   // レイドの闘技場(real3d_raid.js)
   // 探検フィールドだけ: 山を種類ごとにまとめ、ランドマークを足す(real3d_explore.js)
   if(R3.theme.explore) buildExploreWorld(worldGroup, w);
   scene.add(worldGroup);
@@ -357,6 +359,7 @@ const api = {
     const tSec = performance.now()*0.001;
     animateWater(tSec);
     animatePano(tSec);
+    if(world && world.raid) animateRaidArena(tSec);
     animateSky(tSec);   // 雲を風で流す(空のuniformを進めるだけ)
     // 探検フィールド: いま立っている地域の空気(霞・日差し・空の地平)とランドマークの動き
     if(R3.theme.explore) updateExplore(tSec, cp, { scene, sun, sky, ridge });

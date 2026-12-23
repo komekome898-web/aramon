@@ -21,7 +21,8 @@ let cineSaved = null;              // 描く前の本当の視点
 let cineRoared = false;
 let victoryYaw = null;
 
-function summonElapsed(){ return introState.active ? introState.duration - introState.timer : -1; }
+// 召喚の経過秒。出していなければ -1(レイドは召喚の代わりにボスの出現を見せる。raid_cine.js)
+function summonElapsed(){ return introState.active && !game.raid ? introState.duration - introState.timer : -1; }
 // 勝ちの演出の経過秒。出していなければ -1
 function victoryElapsed(){
   if(!victoryWorldOn() || !matchFinishFreezeActive()) return -1;
@@ -59,6 +60,7 @@ function cineCamPose(){
 }
 function cineCamApply(){
   cineCamRestore();
+  if(raidCamApply()) return;
   const c = player ? cineCamPose() : null;
   const on = !!c && summonElapsed() >= 0 && c.k < 0.75;
   if(document.body.classList.contains('cine-intro') !== on) document.body.classList.toggle('cine-intro', on);

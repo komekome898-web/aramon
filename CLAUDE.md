@@ -50,7 +50,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 
 | 場所 | 担当 |
 |---|---|
-| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → world.js → combat.js → render.js → cine.js → input.js → ui.js → tutorial.js → network.js |
+| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → world.js → combat.js → render.js → cine.js → raid_cine.js → input.js → ui.js → tutorial.js → network.js |
 | `style.css` | 全スタイル。CSS変数は`:root` |
 | `data.js` | 定数・マスタ: WORLD/MAPS/ELEMENTS/SIGNATURE_MOVES、マスモン(育成/EXP/倍率)、試合内アイテム、アカウント系(通貨・バッグ・ガチャ・ショップ・報酬)、`UPDATE_HISTORY`、オーラ/SSRスキン、SSRスキン専用メディア(`SKIN_MEDIA`=昇格演出・専用BGM/SE・宣伝画像)、色スキン(`SKIN_CONFIG`/`recolorToCanvas`)、歩行アニメ(`WALK_ANIM`/`getDisplayImage`)、`real3dHeightAt`、`OBST_SHAPES` |
 | `audio.js` | BGM/SE。原則Web Audio合成、一部のみ実音源 |
@@ -67,10 +67,11 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `real3d.js` | リアルマップのWebGL描画(`window.__aramonReal3D`) |
 | `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
 | `cine.js` / `cine3d.js` | 節目の演出(召喚・決着・ガチャ・SSR獲得・転生/覚醒/秘伝)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`/`EVO_AT`・カメラ・文字・`evoStart()`(転生/覚醒/秘伝の進行)、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`。`summon`/`gacha`/`stand`=台に立たせる)。撮影は`tools/cine_shot.mjs` |
+| `raid_cine.js` / `real3d_raid.js` | レイドの見せ方。`raid_cine.js`=ボスの出現・怒り・決着のカメラと文字(時間割`RAID_OPEN_T`/`RAID_FIN_T`)、`real3d_raid.js`=闘技場の光る地割れと囲む柱。**見た目だけで当たり判定・通信は増やさない** |
 | `loot3d.js` | 落ちているアイテムと円盤石の立体(`window.__aramonLoot`)。10種×20方向を1枚の絵に焼いてから貼る(焼き終えたら裏のWebGLは捨てる)。焼けるまでは従来の絵 |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
-| `mon3d_boss.js` | 探検のボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`が渡す |
+| `mon3d_boss.js` | 探検とレイドのボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`/`raid_cine.js`の`raidBoss3d()`が渡す |
 | `fx_vol.js` | 技の立体エフェクト。技の種類ごとの組み立て(`BUILD`)と、炎・煙のかたまり。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
 | `fx_solid.js` | 立体エフェクトの部品(殻=竜巻・筒・ドーム / かけら=結晶・岩・葉 / 物=こぶし・門・列車 / 光の筋=稲妻・光)。置き方は知らない |
 | `fx_props.js` | 技で出す「物」の形(こぶし・手のひら・ハート・いちご・貝がら・7・列車・門・触手・大剣)。three の基本の形を寄せ集めて作る |

@@ -1297,6 +1297,7 @@ let raidState = { bossId:null, nextAttackAt:0, pending:null, marks:[], repositio
    ボスAI・レイドの安置・レイドの決着判定が同時に走って試合が続行不能になる。      */
 function raidResetState(){
   game.raid = false;
+  raidCineReset();   // 出現・怒り・決着の見せ方(raid_cine.js)
   if(typeof netState!=='undefined') netState.raid = false;
   raidState = { bossId:null, nextAttackAt:0, pending:null, marks:[], repositionAt:0, endsAt:0, nextLootAt:0 };
   const hud = document.getElementById('raidHud');
@@ -2638,6 +2639,8 @@ function beginSummonIntro(){
 function updateSummonIntro(dt){
   introState.timer -= dt;
   const elapsed = introState.duration - introState.timer;
+  if(game.raid) raidOpenSounds(elapsed);   // レイドはボスの出現(raid_cine.js)。召喚の音は鳴らさない
+  else {
   if(!introState.chupiinPlayed && elapsed >= SUMMON_CHUPIIN_AT){
     introState.chupiinPlayed = true;
     playSe('chupiin');    // 光の柱が落ちる「チュピーン」
@@ -2650,6 +2653,7 @@ function updateSummonIntro(dt){
     introState.shuwaaPlayed = true;
     // 光が細くなっていく「シュワァー」。スキン専用の召喚SEがあればそれに差し替える
     playSe(skinSummonSeName(player) || 'shuwaa');
+  }
   }
   updateCameraSnap(dt);
   updateCamera(dt);
@@ -2677,7 +2681,8 @@ function summonImpactBurst(){
 function endSummonIntro(){
   introState.active = false;
   introState.timer = 0;
-  pushToast(netState.mode==='multi' ? 'バトル開始！（マルチプレイ）' : 'バトル開始！');
+  if(game.raid) pushToast(raidRunDemo ? '🐉 デモプレイ:記録は残りません' : `🐉 レイド開始！ ${RAID_BOSS.name}に総力戦を挑め`);
+  else pushToast(netState.mode==='multi' ? 'バトル開始！（マルチプレイ）' : 'バトル開始！');
   playSe('jakiin');       // 従来の試合開始SE
   bgmSetTrack('battle');
 }

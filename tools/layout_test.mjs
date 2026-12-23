@@ -180,6 +180,8 @@ const PANELS = [
   /* レイド入口。「部屋を作る」の2行化(注釈付き)で .raid-actions が見切れないかを見る。
      開き方は __raidTestOpen(上で定義)。中身の一覧(#raidScroll)だけがスクロールしてよい。 */
   { id:'raidOverlay',       name:'レイド入口',     open:[{call:['__raidTestOpen']}], noScroll:['raidOverlay'] },
+  { id:'raidOverlay',       name:'レイド入口(戦い方)', open:[{call:['__raidTestOpen']},{click:'[data-rt=plan]'}], noScroll:['raidOverlay'] },
+  { id:'raidRankOverlay',   name:'レイドランキング', open:[{call:['__raidTestRank']}], noScroll:['raidRankOverlay'] },
   /* マスモン詳細の4タブ。**丈夫さが実行ボタンの下敷きになっていた画面**(2026-08-26)。
      タブごとに中身の作りが違うので4つとも見る。 */
   { id:'mastermonScreen', name:'マスモン詳細(詳細情報)', open:[{call:['openMastermonScreen']},{call:['openMastermonDetail','suezo']},{call:['mmOpenTab','info']}], noScroll:['mastermonDetailPanel'] },
@@ -714,6 +716,11 @@ for(const dev of DEVICES){
     window.__raidTestOpen = async ()=>{
       if(!game.selectedElement) game.selectedElement = 'dullahan';
       if(typeof openRaidOverlay==='function') await openRaidOverlay();
+    };
+    window.__raidTestRank = ()=>{      // 通信を使わず、名前の長い人を含む12人で開く
+      const names = ['おりょう','さびょうさびょうさびょう','たろう'];
+      window.__aramonFetchRaidRanking = async ()=> Array.from({length:12}, (_,i)=>({ name:names[i] || '挑戦者'+i, dmg:1240000-i*90000, best:58200-i*3000, runs:30-i }));
+      return openRaidRanking();
     };
     /* 【R2の検査】操作がスクロールの中で貼り付いていないか。
        スクロールする箱の中に position:sticky/fixed の押せる物があると、

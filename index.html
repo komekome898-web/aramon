@@ -788,11 +788,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <span class="raid-hud-name" id="raidBossName">🐉</span>
       <span class="raid-hud-time" id="raidTimeLeft">03:00</span>
     </div>
-    <div class="raid-hud-bar"><div class="raid-hud-fill" id="raidBossFill"></div></div>
+    <!-- 後ろの白い帯は、削った量が分かるように遅れて縮む -->
+    <div class="raid-hud-bar"><div class="raid-hud-lag" id="raidBossLag"></div><div class="raid-hud-fill" id="raidBossFill"></div><i></i><i></i><i></i></div>
     <div class="raid-hud-bottom">
       <span id="raidBossHpText">-</span>
       <span id="raidMyDmg">与ダメ 0</span>
-      <span class="raid-hud-rage" id="raidRage">怒り 0%</span>
+      <span class="raid-hud-rage" id="raidRage"><b>怒り</b><span class="raid-hud-ragebar"><span id="raidRageFill"></span></span></span>
     </div>
   </div>
   <!-- 探検モード中だけ出すHUD。描くのは explore_hud.js。役割を分けてある:
@@ -1952,38 +1953,63 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
-<!-- レイド: 入口画面(累計ゲージ・報酬・挑戦ボタン)。中身はui.jsが組み立てる -->
+<!-- レイド: 入口画面。左=ボス(立体)・残り体力・挑戦ボタン / 右=報酬と作戦(タブ)。中身はui.jsの renderRaidOverlay が書く -->
 <div id="raidOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box raid-box">
+  <div class="raid-page">
+    <canvas id="raidFx"></canvas>
     <button class="overlay-close-btn" id="raidCloseBtn">✕</button>
-    <div class="raid-title raid-title-main">レイドバトル<span class="raid-title-dash" id="raidTitleDash">〜不死の黒角獣〜</span><span class="raid-title-sub" id="raidTitleSub"></span></div>
-    <div class="raid-scroll-wrap">
-      <div class="raid-scroll" id="raidScroll"></div>
-      <div class="mm-scrollbar hidden" id="raidScrollbar"><div class="mm-scrollbar-thumb"></div></div>
+    <div class="raid-left">
+      <div class="raid-head">
+        <div class="raid-kicker"><span id="raidTitleEd">レイドバトル</span><span class="raid-left-time" id="raidTitleSub"></span></div>
+        <div class="raid-name" id="raidTitleDash"></div>
+      </div>
+      <div class="raid-stage" id="raidStage"></div>
+      <div class="raid-boss-hp" id="raidBossHp"></div>
+      <!-- 【1人で挑む廃止】部屋を作る=1人でも開始できるので、専用ボタンは持たず注釈で案内する -->
+      <div class="raid-actions">
+        <button id="raidMultiBtn" class="raid-go-btn raid-go-multi">👥 部屋を作る<span class="raid-go-note">1人でも始められます</span></button>
+        <button id="raidFindRoomBtn" class="raid-go-btn raid-go-find">🔍 部屋を探す</button>
+      </div>
     </div>
-    <!-- 【1人で挑む廃止】部屋を作る=1人でも開始できるので、専用ボタンは持たず注釈で案内する -->
-    <div class="raid-actions">
-      <button id="raidMultiBtn" class="raid-go-btn raid-go-multi">👥 部屋を作る<span class="raid-go-note">1人でも始められます</span></button>
-      <button id="raidFindRoomBtn" class="raid-go-btn raid-go-find">🔍 部屋を探す</button>
+    <div class="raid-right">
+      <div class="raid-tabs" id="raidTabs">
+        <button class="raid-tab" data-rt="total">全員報酬</button>
+        <button class="raid-tab" data-rt="mine">自分報酬</button>
+        <button class="raid-tab" data-rt="plan">戦い方</button>
+        <button class="raid-tab" data-rt="item">特効・限定</button>
+      </div>
+      <div class="raid-scroll-wrap">
+        <div class="raid-scroll" id="raidScroll"></div>
+        <div class="mm-scrollbar hidden" id="raidScrollbar"><div class="mm-scrollbar-thumb"></div></div>
+      </div>
+      <button id="raidRankOpenBtn" class="raid-rank-open-btn">🏆 レイドランキング</button>
     </div>
   </div>
 </div>
 
-<!-- レイド: ランキング(総ダメージ / 参加回数) -->
+<!-- レイド: ランキング。左=上位3人の台 / 右=4位から下と自分の順位 -->
 <div id="raidRankOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box raid-box">
+  <div class="raid-page raid-rank-page">
     <button class="overlay-close-btn" id="raidRankCloseBtn">✕</button>
-    <div class="raid-title raid-title-main">レイドランキング<span class="raid-title-sub" id="raidRankSub"></span></div>
-    <div id="raidRankTabs" class="raid-rank-tabs">
-      <button class="raid-rank-tab active" data-rk="dmg">総ダメージ</button>
-      <button class="raid-rank-tab" data-rk="best">最大ダメージ</button>
-      <button class="raid-rank-tab" data-rk="runs">参加回数</button>
-      <!-- 自分が一覧に載っているときだけ出す -->
-      <button id="shareRaidRankBtn" class="share-icon-btn hidden" aria-label="SNSでシェア"><span class="share-ico"></span></button>
+    <div class="raid-rank-top">
+      <div class="raid-head"><div class="raid-kicker"><span>レイドランキング</span><span class="raid-left-time" id="raidRankSub"></span></div></div>
+      <div id="raidRankTabs" class="raid-tabs">
+        <button class="raid-tab raid-rank-tab active" data-rk="dmg">総ダメージ</button>
+        <button class="raid-tab raid-rank-tab" data-rk="best">最大ダメージ</button>
+        <button class="raid-tab raid-rank-tab" data-rk="runs">参加回数</button>
+        <!-- 自分が一覧に載っているときだけ出す -->
+        <button id="shareRaidRankBtn" class="share-icon-btn hidden" aria-label="SNSでシェア"><span class="share-ico"></span></button>
+      </div>
     </div>
-    <div class="raid-scroll-wrap">
-      <div class="raid-scroll" id="raidRankScroll"></div>
-      <div class="mm-scrollbar hidden" id="raidRankScrollbar"><div class="mm-scrollbar-thumb"></div></div>
+    <div class="raid-rank-body">
+      <div class="raid-podium" id="raidPodium"></div>
+      <div class="raid-rank-side">
+        <div class="raid-scroll-wrap">
+          <div class="raid-scroll" id="raidRankScroll"></div>
+          <div class="mm-scrollbar hidden" id="raidRankScrollbar"><div class="mm-scrollbar-thumb"></div></div>
+        </div>
+        <div id="raidRankMine" class="hidden"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -2142,6 +2168,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script src="render.js"></script>
 <!-- 召喚・決着のカメラと時間割(cine.js)。立体の石と光は cine3d.js -->
 <script src="cine.js"></script>
+<!-- レイドのボスの出現・怒り・決着の見せ方 -->
+<script src="raid_cine.js"></script>
 <!-- 狙撃銃とスコープ(探検モード専用)。input.js が呼ぶ関数を持つので必ずその前 -->
 <script src="sniper.js"></script>
 <script src="input.js"></script>

@@ -1,8 +1,8 @@
 /* =====================================================================
-   探検モードのボスを立体で見せるときの、ボスだけの見せ方(mon3d.js から使う)
+   探検とレイドのボスを立体で見せるときの、ボスだけの見せ方(mon3d.js から使う)
 
    ・姿勢: 溜め・ひるみ・咆哮・眠り・足を引きずる・討伐で横倒し。
-     何をしているか(b)は explore.js の exploreBoss3d() が1か所で決める。ここは「どう見せるか」だけ。
+     何をしているか(b)は、探検は explore.js の exploreBoss3d()、レイドは raid_cine.js の raidBoss3d() が決める。ここは「どう見せるか」だけ。
    ・体の色: 弱点に当たった光・怒りの目と縁の光・溜めの脈打つ光・討伐で色が抜ける・部位破壊の欠け。
      絵のときは画面の上に重ねていたが、立体では体そのもの(シェーダー)で光らせるので、動いてもずれない。
    ・座標はすべてモデルの元の形(骨を動かす前)での位置。y=上、z=正面、+x=本人の左。
@@ -21,12 +21,16 @@ export const BOSS3D = {
   garurumon_ssr: { top:2.10, eye:[.091, 1.572, .700], eyeR:.055, lid:[.42, .50, .68], doze:{ root:[0, -.48, 0], hips:[0, 0, 8], neck:[12, 8, 0], head:[14, 0, 6], tail1:[-20, 0, 0] }, cut:{ c:[.24, 1.98, .40], r:.30, o:[.20, 1.83, .40],  n:[.35, .94, 0] } },
   ganon_ssr:     { top:2.00, eye:[.083, 1.357, .223], eyeR:.045, lid:[.10, .06, .05], doze:{ root:[0, -.42, 0], hips:[4, 0, 0], neck:[12, 8, 0], head:[14, 0, 8], wingA:[0, 10, -34], wingB:[0, 10, -20] }, cut:{ c:[0, 1.62, -.02],  r:.34, o:[0, 1.50, 0],      n:[0, 1, .1] } },
   zod_ssr:       { top:2.12, eye:[.106, 1.843, .370], eyeR:.055, lid:[.030, .028, .034], doze:DOZE_BIPED, cut:{ c:[.36, 1.98, .20], r:.36, o:[.215, 2.0, .06],  n:[1, 0, 0] } },
+  glacies_ssr:   { top:2.10, eye:[.088, 1.826, .322], eyeR:.050, lid:[.24, .35, .55], doze:DOZE_BIPED, cut:{ c:[0, 9, 0], r:.01, o:[0, 9, 0], n:[0, 1, 0] } },   // レイドだけのボス(部位破壊は無い)
 };
+/* 表に無いボス(レイドの新しい版など)。目の光・まぶた・欠けは出ないが、姿勢と縁の光は同じに動く */
+const BOSS_ANY = { top:2, eye:[0, 9, 0], eyeR:.001, lid:[.3, .3, .3], doze:DOZE_BIPED, cut:{ c:[0, 9, 0], r:.01, o:[0, 9, 0], n:[0, 1, 0] } };
+export const bossDefOf = (key)=> BOSS3D[key] || BOSS_ANY;
 const v = (a)=> new THREE.Vector3(...a);
 
 /* 材質へボスの光り方を足す(個体ごとの材質。ほかのモンスターには影響しない) */
 export function dressBoss(it, key){
-  const D = BOSS3D[key]; if(!D) return;
+  const D = bossDefOf(key);
   const u = it.bossU = {
     uEye:{ value:v(D.eye) }, uEyeR:{ value:D.eyeR }, uRage:{ value:0 }, uWeak:{ value:0 }, uGrey:{ value:0 },
     uPulse:{ value:new THREE.Color(0) }, uTime:{ value:0 }, uFloor:{ value:-1e6 }, uCut:{ value:0 }, uShut:{ value:0 }, uLid:{ value:v(D.lid) },

@@ -83,6 +83,8 @@ description: 荒野モン動のシーズン運用とレイドバトルの手順�
 **開催ごとに動かす数字は`RAID_EDITIONS`が版ごとに1組で持つ。切り替えは`RAID_EDITION`の1行だけ。**
 期間・ボスHP・報酬しきい値は互いに噛み合っているので、別々の場所に置くと片方だけ直して食い違う。
 
+**舞台(`map`)には`glow`(出現・地割れ・咆哮の光の色)も入れる。** 無ければ火の色。新しいボスは`mon3d_boss.js`の`BOSS3D`へ目の位置を1行足すと、怒りで目が光る(無くても動く)。
+
 版が持つもの: `startDate` / `durationDays` / `baseHp` / `totalTiers` / `personalTiers` /
 `repeatPersonal` / `repeatTotal` / `moveDmg`(ボスの技の威力の**上書きだけ**。表そのものは複製しない)。
 `RAID_START_DATE`・`RAID_TOTAL_TIERS`・`RAID_BOSS.baseHp`等は選ばれている版を指すだけなので、

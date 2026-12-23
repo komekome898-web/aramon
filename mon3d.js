@@ -18,7 +18,7 @@ import { clone as cloneSkinned } from './vendor/SkeletonUtils.js';
 import { MonsterRig } from './mon3d_motion.js';
 import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
-import { BOSS3D, dressBoss, poseBoss } from './mon3d_boss.js';
+import { bossDefOf, dressBoss, poseBoss } from './mon3d_boss.js';
 
 /* モデルのあるモンスター(属性)と、専用モデルのあるSSRスキン(スキンid)。models/<名前>.glb を作ったらここへ足す。
    scale は見た目の大きさの微調整。ここに無いSSRスキンは従来の絵で出る */
@@ -232,11 +232,11 @@ function frame(list, view){
     const skin = skinOf(e), mk = modelKey(e.element, skin), m = mk && modelFor(mk); if(!m) continue;
     const look = lookOf(e.element, skin, m); if(!look) continue;
     // 探検のボスは、頭の高さが当たりの背とちょうど合う大きさにする(ねらう所と見た目をずらさない)
-    const unit = boss && BOSS3D[mk] ? boss.height/BOSS3D[mk].top : 2*e.radius*view.bodyRatio*view.drawScale(e)*(MODELS[mk].scale || 1)/2;   // モデルの1が画面のどれだけか(体高は約2)
+    const unit = boss && boss.height ? boss.height/bossDefOf(mk).top : 2*e.radius*view.bodyRatio*view.drawScale(e)*(MODELS[mk].scale || 1)/2;   // モデルの1が画面のどれだけか(体高は約2)
     const px = unit*2*scale*view.dpr;
     if(px < MIN_PX) continue;
     if(boss) anyBoss = true;
-    jobs.push({ e, mk, m, look, unit, px, scale, boss: BOSS3D[mk] ? boss : null });
+    jobs.push({ e, mk, m, look, unit, px, scale, boss });
   }
   const fxList = [];
   for(const o of view.projectiles) if(!o.sniper){ const k = volKindFor(o); if(k) fxList.push({ o, k }); }
@@ -278,10 +278,10 @@ function frame(list, view){
     if(it && it.mk !== J.mk){ dispose(it); live.delete(e); it = null; }
     if(!it){ it = makeInstance(J.m, e.id || 0); it.mk = J.mk; if(J.boss) dressBoss(it, J.mk); scene.add(it.root); live.set(e, it); }
     it.seen = now; it.boss = it.bossU ? J.boss : null;
-    if(it.boss) poseBoss(it, it.boss, view.time);
+    if(it.boss) poseBoss(it, it.boss, it.boss.clock != null ? it.boss.clock : view.time)   // clock=試合の時計が止まっている演出の間の時刻;
     step(it, e, dt, J.unit, shots.get(e.id), view.time);
     // 翼と尻尾まで入る球を写した範囲。カメラに近すぎてはみ出すときは画面の中だけ
-    const r = (J.m.info.bound || BOUND.r)*J.unit*J.scale*1.04, c = view.project(e.x, e.y, (e.z || 0) + BOUND.y*J.unit);
+    const r = (J.m.info.bound || BOUND.r)*J.unit*J.scale*(J.boss && J.boss.state === 'dying' ? 1.6 : 1.04), c = view.project(e.x, e.y, (e.z || 0) + BOUND.y*J.unit);
     if(!c || !place(e, c.x - r, c.y - r, c.x + r, c.y + r, view.dpr*(view.heavy ? .8 : 1), !!it.boss)) continue;
     const useLow = J.px < (view.heavy ? LOD_PX*1.8 : LOD_PX) && it.lod[1];
     if(it.lod[1]) it.lod[1].visible = !!useLow; it.lod[0].visible = !useLow;
