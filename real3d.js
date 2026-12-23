@@ -27,7 +27,7 @@ import { R3, DEFAULT_THEME, SUN_DIR, heightAt } from './real3d_common.js';
 import { buildSky, applySkyTheme, buildDistantRidge, buildEnvironment, animateSky } from './real3d_sky.js';
 import { buildPano, applyPanoTheme, animatePano, bakeExploreClouds } from './real3d_pano.js';
 import { buildTerrain, updateTerrain, applyTerrainTheme, terrainStats, resetPatch } from './real3d_terrain.js';
-import { buildZoneMesh, zoneMaterial, buildSeaMesh, buildRiverMesh, buildExploreRiverMesh, splitRivers,
+import { buildZoneMesh, zoneMaterial, buildSeaMesh, buildLavaDress, buildExploreRiverMesh, splitRivers,
          animateWater, lavaMats, resetDynamicLists, ZONE_LIFT } from './real3d_water.js';
 import { buildMountainMesh, updateObstacles, obstacleCullDist, obstacleDrawn, resetObstacles, obstacleFadeAt } from './real3d_props.js';
 import { buildZoneLayer, updateZoneLayer, resetZoneLayer } from './real3d_zone.js';
@@ -201,7 +201,7 @@ function buildWorldObjects(w){
   if(worldGroup){
     // 材質は種類ごとに共有しているものがあるので、共有印の無いものだけ捨てる
     worldGroup.traverse(o=>{
-      if(!o.isMesh) return;
+      if(!o.isMesh && !o.isPoints) return;
       o.geometry.dispose();
       if(!o.material.userData.shared) o.material.dispose();
     });
@@ -219,12 +219,13 @@ function buildWorldObjects(w){
   });
   // 海と川は円を並べず、1枚のつながった水面として張る
   if(w.seaEdge && (w.sea||[]).length) worldGroup.add(buildSeaMesh(w.seaEdge, (w.bounds && w.bounds.h) || 18100));
-  if((w.river||[]).length) splitRivers(w.river).forEach(ch=> worldGroup.add(R3.theme.explore ? buildExploreRiverMesh(ch, w.oasis) : buildRiverMesh(ch)));
+  if((w.river||[]).length) splitRivers(w.river).forEach(ch=> worldGroup.add(buildExploreRiverMesh(ch, w.oasis)));
   if((w.lava||[]).length){
     const lavaMat = zoneMaterial('lava');   // 材質は全部の溶岩で共有(脈動もまとめて効く)
     lavaMats.push(lavaMat);
     // noMesh の溶岩(探検フィールドの溶岩の川)は当たりだけ。帯は real3d_explore.js が描く
     w.lava.forEach(z=>{ if(!z.noMesh) worldGroup.add(buildZoneMesh(z, lavaMat, z.radius, ZONE_LIFT)); });
+    worldGroup.add(buildLavaDress(w.lava.filter(z=> !z.noMesh)));   // 岸の岩と火の粉
   }
   // 探検フィールドだけ: 山を種類ごとにまとめ、ランドマークを足す(real3d_explore.js)
   if(R3.theme.explore) buildExploreWorld(worldGroup, w);

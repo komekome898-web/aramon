@@ -45,9 +45,9 @@ import { TERRAIN_CELL } from './real3d_terrain.js';
    css/width/dash/glow は render.js の drawZoneRings / drawRaidTelegraph の引数そのもの。 */
 const RING_STYLES = {
   // drawOneZoneRing(zoneState.center, radius, 'rgba(244,196,48,0.85)', 4, [20,16], {blur:16,color:'rgba(244,196,48,0.6)'})
-  zone:      { css:'rgba(244,196,48,0.85)', width:4, dash:[20,16], glow:{ blur:16, alpha:0.6 } },
-  // 予測の輪。雪山だけ青系(白い点線が雪面と同化するため)
-  next:      { css:'rgba(255,255,255,0.32)', width:2, dash:[6,9], glow:null },
+  zone:      { css:'rgba(244,196,48,0.85)', width:4, dash:null, glow:{ blur:16, alpha:0.6 } },
+  // 予測の輪(明るい地面に埋もれないよう、通常マップより濃く太い)。雪山だけ青系(白い点線が雪面と同化するため)
+  next:      { css:'rgba(255,255,255,0.75)', width:2.6, dash:[6,9], glow:null },
   nextSnow:  { css:'rgba(80,150,255,0.8)',   width:2, dash:[6,9], glow:null },
   // strokeProjectedRing(arc, col, 4, [12,9], {blur:14, color:col}) / inner は 2, [7,7], glowなし
   mark:      { css:'#ffffff', width:4, dash:[12,9], glow:{ blur:14, alpha:1.0 } },
@@ -235,6 +235,48 @@ function parseColor(css){
   }
   colorCache.set(css, c);
   return c;
+}
+
+/* ---- 安全圏の壁(光の幕) ----
+   輪の真上に立てる。下ほど濃く、上へ溶ける六角の網目と、昇っていく筋。向こう側が見えなくならない濃さに抑え、
+   すぐ目の前(WALL_NEAR)では薄めて視界をふさがない。縮んでいる間は明るく速くなる。
+   通常マップの壁は render.js の drawZoneWall(同じ高さ。**対で直すこと**)。リアルマップは砂や雪が明るく、
+   線と同じ黄では埋もれるので、幕だけ橙に寄せる */
+const WALL_H = 460, WALL_NEAR = [40, 420];
+const WALL_VERT = `
+  attribute float aV, aU; uniform float uFadeNear, uFadeFar; varying vec2 vP; varying float vFade, vNear;
+  void main(){ vec3 wp = position; wp.y += aV*${WALL_H.toFixed(1)} - 6.0; float d = length(cameraPosition - wp);
+    vP = vec2(aU, aV*${WALL_H.toFixed(1)}); vFade = 1.0 - smoothstep(uFadeNear, uFadeFar, d); vNear = mix(.35, 1.0, smoothstep(${WALL_NEAR[0].toFixed(1)}, ${WALL_NEAR[1].toFixed(1)}, d));
+    gl_Position = projectionMatrix*viewMatrix*vec4(wp, 1.0); }`;
+const WALL_FRAG = `
+  uniform vec3 uColor; uniform float uTime, uHot; varying vec2 vP; varying float vFade, vNear;
+  float hex(vec2 p){ p = abs(p); return max(dot(p, vec2(.5, .8660254)), p.x); }
+  void main(){
+    float v = vP.y/${WALL_H.toFixed(1)};
+    vec2 q = vP/46.0, r = vec2(1.0, 1.7320508), h = r*.5, a = mod(q, r) - h, b = mod(q - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b; vec2 id = q - g;
+    float w = max(fwidth(q.x) + fwidth(q.y), .001), line = 1.0 - smoothstep(.0, .045 + w, .5 - hex(g)); line *= 1.0 - smoothstep(.25, .8, w);   // 遠くで網目が潰れる所は消す
+    float rnd = fract(sin(dot(id, vec2(12.9898, 78.233)))*43758.5453), cell = smoothstep(.80, 1.0, sin(uTime*(1.2 + uHot*2.0) + rnd*6.283))*.35;
+    float up = fract(v*1.3 - uTime*(.16 + .34*uHot)), wave = smoothstep(.0, .10, up)*(1.0 - smoothstep(.10, .55, up));
+    float base = exp(-v*13.0), body = pow(1.0 - v, 1.8);
+    float al = (body*(.12 + .46*line + cell*.32 + wave*.10) + base*.42)*(1.0 + .55*uHot);
+    al *= vFade*vNear; if(al < .004) discard;
+    gl_FragColor = vec4(mix(uColor, vec3(1.0, .96, .80), clamp(base*.55, 0.0, 1.0)), min(al, .8)); }`;
+function makeWall(cap){
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(cap*6), v = new Float32Array(cap*2), u = new Float32Array(cap*2), idx = new Uint16Array((cap - 1)*6);
+  for(let i=0;i<cap;i++) v[i*2 + 1] = 1;
+  for(let i=0;i<cap-1;i++){ const a = i*2, o = i*6; idx[o] = a; idx[o+1] = a+1; idx[o+2] = a+3; idx[o+3] = a; idx[o+4] = a+3; idx[o+5] = a+2; }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aV', new THREE.BufferAttribute(v, 1)); geo.setAttribute('aU', new THREE.BufferAttribute(u, 1)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
+  const mat = new THREE.ShaderMaterial({ uniforms:Object.assign({}, uShared, { uColor:{ value:new THREE.Vector3(1.0, .56, .10) }, uTime:{ value:0 }, uHot:{ value:0 } }), vertexShader:WALL_VERT, fragmentShader:WALL_FRAG, transparent:true, depthTest:true, depthWrite:false, side:THREE.DoubleSide });
+  mat.toneMapped = false; mat.extensions = { derivatives:true };
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false;
+  return { geo, mesh, pos, u };
+}
+// 輪(rb)の点をそのまま持ち上げて幕にする。u は中心から見た角度×半径(カメラが動いても網目が滑らない)
+function setWall(wl, rb, n, a0, a1, radius){
+  for(let i=0;i<n;i++){ const s = i*6, uu = (a0 + (i/(n - 1))*(a1 - a0))*radius;
+    for(let k=0;k<2;k++){ wl.pos[s + k*3] = rb.pos[s]; wl.pos[s + k*3 + 1] = rb.pos[s + 1]; wl.pos[s + k*3 + 2] = rb.pos[s + 2]; wl.u[i*2 + k] = uu; } }
+  wl.geo.attributes.position.needsUpdate = wl.geo.attributes.aU.needsUpdate = true; wl.geo.setDrawRange(0, (n - 1)*6);
 }
 
 // 画面px系の値を持つ帯のマテリアル一覧(画素比が変わったらまとめて入れ直す)
@@ -536,6 +578,7 @@ function updateRing(rb, cx, cy, radius, cam, force){
   }
   if(closed){ sx[n-1] = sx[0]; sy[n-1] = sy[0]; }
   setRibbonPath(rb, sx, sy, n, closed);
+  if(rb.wall) setWall(rb.wall, rb, n, a0 - half, a0 + half, radius);
 }
 
 /* =====================================================================
@@ -551,7 +594,8 @@ function ensureBuilt(){
   group.name = 'aramonZoneLayer';
   ringMain = makeRibbon(RING_MAX, RING_STYLES.zone);
   ringNext = makeRibbon(RING_MAX, RING_STYLES.next);
-  group.add(ringMain.mesh, ringNext.mesh);
+  ringMain.wall = makeWall(RING_MAX);
+  group.add(ringMain.mesh, ringNext.mesh, ringMain.wall.mesh);
   for(let i=0;i<MARK_SLOTS;i++){
     const m = {
       fill:  makeFill(),
@@ -646,6 +690,9 @@ export function updateZoneLayer(zone, markList, camPos){
   }
 
   // ---- 技の地面円 ----
+  const wall = ringMain.wall; wall.mesh.visible = ringMain.mesh.visible;
+  if(wall.mesh.visible){ const u = wall.mesh.material.uniforms; u.uTime.value = performance.now()/1000 % 3600; u.uHot.value += ((zone.shrinking ? 1 : 0) - u.uHot.value)*0.05; }
+
   const list = markList || [];
   for(let i=0;i<marks.length;i++){
     const slot = marks[i];
@@ -807,7 +854,7 @@ function buildRectMark(slot, m){
 
 function hideAll(){
   if(!group) return;
-  ringMain.mesh.visible = false; ringMain.key = '';
+  ringMain.mesh.visible = false; ringMain.key = ''; ringMain.wall.mesh.visible = false;
   ringNext.mesh.visible = false; ringNext.key = '';
   for(const s of marks){
     s.fill.mesh.visible = false;

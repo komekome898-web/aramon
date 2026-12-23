@@ -60,6 +60,11 @@ const ALL_POSES = {
   river:   { feature:'river', offset:[-500, -420], pitch:0.16 },
   oasis:   { feature:'oasis', offset:[-620, -520], pitch:0.14 },
   lava:    { feature:'lava',  offset:[-700, -600], pitch:0.10 },
+  // 水辺・溶岩に寄る(質感を見る)
+  sea_near:   { feature:'sea',   offset:[90, 60], pitch:0.26 },
+  river_near: { feature:'river', offset:[-190, -160], pitch:0.24 },
+  oasis_near: { feature:'oasis', offset:[-330, -260], pitch:0.20 },
+  lava_near:  { feature:'lava',  offset:[-320, -270], pitch:0.20 },
   // 障害物(岩・木など)に寄る
   props:   { feature:'rock',  offset:[-330, -260], pitch:0.18 },
   // そのマップの木に寄る(ヤシ・広葉樹・針葉樹・枯れ木)

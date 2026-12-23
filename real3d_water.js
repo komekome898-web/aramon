@@ -50,7 +50,7 @@ const ZONE_WOBBLE = 0.10;
 const WATER_WOBBLE = 0.22;     // 水のしみ(オアシス)は真円に見えないよう強めに崩す
 const WATER_SEGS = 48;         // 水のしみの円周分割(縁の崩れを細かい波まで出すため多め)
 const WATER_RINGS = 9;         // 水のしみの半径分割(浅瀬の階調をここで作る)
-const LAVA_RIM_EXTRA = 1.34;   // 溶岩の外へどこまで熱の帯を描くか(当たり判定の半径の倍率)
+const LAVA_RIM_EXTRA = 1.60;   // 溶岩の外へどこまで熱の帯を描くか(当たり判定の半径の倍率)
 const WET_RING_INNER = 0.78;   // 濡れた砂を張り始める半径(内側は水に隠れるので張らない)
 
 /* 水の見た目の基準値。深さの単位はワールド座標(=当たり判定と同じ尺度)。
@@ -75,7 +75,6 @@ const DETAIL_NEAR = 420, DETAIL_FAR = 2300;   // 細かい波の法線が消え�
 const WET_SPAN = 11;           // これだけ水面より上へ行くと完全に乾いた地面
 const SEA_WET_BAND = 230;      // 海の波打ち際の外へ濡れた砂を張る幅(ワールド単位)
 const SEA_WET_COLS = 4;
-const RIVER_WET_OUT = 0.30;    // 川幅の何倍ぶん外まで濡れた岸を張るか
 
 /* 溶岩の材質(縁も同じ配列に入れる)と、水面シェーダー。
    【重要】配列そのものを作り直さない(import した側が古い配列を掴んでしまう)。 */
@@ -95,7 +94,7 @@ const U = {
   uFoam:     { value: new THREE.Color(0xeef6ff) },   // 泡
   uSkyHi:    { value: new THREE.Color(0x24344f) },   // 環境マップが無いときの映り込み(天頂)
   uSkyLo:    { value: new THREE.Color(0x8b9aab) },   // 同(地平)
-  uEx:       { value: 0 },                           // 探検フィールドの川べり(石・浅瀬・氷)を描くか
+  uEx:       { value: 0 },                           // 川と池の岸(石・浅瀬・氷)を描くか
   uFrost:    { value: 0 },                           // 探検: いまの地域が凍った高地(0〜1)
   uBank:     { value: new THREE.Color(0x857d5e) },   // 探検: 岸の砂利の色(地域の gravel)
   uBankTex:  { value: null },                        // 探検: 岸の小石
@@ -238,7 +237,9 @@ function syncTheme(){
   const th = R3.theme;
   if(!th || themeApplied === th) return;
   themeApplied = th;
-  U.uEx.value = 0; U.uFrost.value = 0;   // 探検以外では使わない(探検は exploreTintWater が毎フレーム立てる)
+  // 川と池の岸の作り(小石・浅瀬)。岸の色はそのマップの地面から(探検は exploreTintWater が地域の色で毎フレーム上書きする)
+  U.uEx.value = 1; U.uFrost.value = 0; U.uBank.value.setHex(th.low, SRGB).lerp(new THREE.Color().setHex(th.high, SRGB), 0.55);
+  if(!U.uBankTex.value) U.uBankTex.value = bankTexture();
   const sky = new THREE.Color(th.skyTop), hsl = {};
   sky.getHSL(hsl, SRGB);
   const hue = mixHue(hsl.h, 0.525, 0.74);          // 空の色相を残しつつ青緑へ
@@ -346,7 +347,7 @@ const WATER_FRAG = `
               + ((tA.z - 0.5) * 0.9 + (tB.z - 0.5) * 1.1) * (0.25 + 0.16*wobA);
     float run = (vCrest - 0.5) * (kSea*7.0 + kRiver*2.0 + kOas*1.8);
     float wl  = vDepth + run + wob;
-    /* 探検の川べり(uEx)。岸の線を動かない大小のノイズで入り組ませ、小石をまく。
+    /* 川べり(uEx)。岸の線を動かない大小のノイズで入り組ませ、小石をまく。
        bankS=石の高さ(a) bankK=この場所に岸の石を出す割合 */
     vec4 bankT = vec4(0.5, 0.5, 0.5, 0.0);
     float bankK = 0.0, exK = uEx * (1.0 - kSea), exN = 0.5, exN2 = 0.5;
@@ -382,6 +383,7 @@ const WATER_FRAG = `
     float tDeep = 1.0 - exp(-wd * (1.0/${DEEP_SCALE}));
     vec3 body = mix(uBed, uShallow, tBed);
     body = mix(body, uDeep, tDeep);
+    body *= 1.0 - 0.22*exK*smoothstep(8.0, 22.0, wd);          // 川と池の中ほどは底が見えない深さにする
     // 波の谷は薄く見える(光が抜ける)。うねりに合わせて明暗が出ると水らしくなる
     body *= 0.86 + 0.28*vCrest;
     // 水際の外は「濡れて暗い地面」。水の色とは連続につなぐ
@@ -390,7 +392,7 @@ const WATER_FRAG = `
     if(uEx > 0.5){
       /* 岸の地面: ぬれた砂の上に小石。水際ほど暗く、離れるほど乾いて明るい。
          浅瀬では同じ石が水の色を帯びて透ける */
-      float wetK = mix(0.42, 1.0, smoothstep(0.02, 0.45, dry));
+      float wetK = mix(0.50, 1.0, smoothstep(0.02, 0.45, dry));
       vec3 sand = uBank * wetK * (0.82 + 0.3*exN2);
       vec3 stone = mix(vec3(dot(uBank, vec3(0.3333))), uBank, 0.45) * (0.55 + 1.15*bankT.b) * mix(0.62, 1.0, wetK);
       sand *= 1.0 - 0.35*(1.0 - smoothstep(0.0, 0.12, bankT.a));   // 石のすき間の陰
@@ -409,6 +411,10 @@ const WATER_FRAG = `
       mapN.xy *= 1.0 - 0.85*iceK;
       normal = mix(normal, normalize(tbn * mapN), iceK);
     }
+
+    /* ---- 浅瀬の底でゆれる光の網 ---- 2枚の波の傾きが打ち消し合う所だけが明るい */
+    float cau = pow(clamp(1.0 - abs(tA.x - tB.y)*5.5, 0.0, 1.0), 3.0) + 0.6*pow(clamp(1.0 - abs(tA.y - tB.x)*6.5, 0.0, 1.0), 3.0);
+    col += uSunCol * cau * 0.16 * det * smoothstep(0.4, 2.5, wd) * exp(-wd*0.10) * (1.0 - iceK);
 
     /* ---- 泡 ----
        水際をまたぐ帯を作る。内側(水の中)へ長く、外側(濡れた地面)へ短く伸ばすと
@@ -455,6 +461,8 @@ const WATER_FRAG = `
       skyR = mix(uSkyLo, uSkyHi, clamp(rw.y*1.7, 0.0, 1.0));
     #endif
     skyR = min(skyR, vec3(2.2));
+    // 明るい空をそのまま映すと水の色が灰色に負ける。水の色へ寄せて抑える(海は控えめ)
+    skyR = mix(skyR, dot(skyR, vec3(0.3333))*(uShallow/max(0.001, max(uShallow.g, uShallow.b)))*0.72 + skyR*0.10, exK*(0.75 - 0.35*uFrost) + kSea*0.40);
     /* 太陽(SUN_INTENSITY=4.6)と環境光で、水の色はそのままだと1.2〜1.5倍に
        持ち上がる。水は「暗い所が暗いまま見える」ことが命なので、そのぶんを
        見越して下げる。濡れた地面は地面の一部なので下げない。               */
@@ -493,7 +501,7 @@ const WATER_FRAG = `
     // pow(x, 256) を二乗8回で作る(powより安い。見た目は変わらない)
     float sp = max(dot(normal, normalize(sunV + V)), 0.0);
     sp *= sp; sp *= sp; sp *= sp; sp *= sp; sp *= sp; sp *= sp; sp *= sp; sp *= sp;
-    totalEmissiveRadiance += uSunCol * sp * 0.60 * det * (1.0 - foam) * (1.0 - dry)
+    totalEmissiveRadiance += uSunCol * (sp * 0.60 + pow(max(dot(normal, normalize(sunV + V)), 0.0), 70.0) * 0.07) * mix(0.35, 1.0, det) * (1.0 - foam) * (1.0 - dry)
                              * smoothstep(0.0, 1.0, wd);
   #endif
 `;
@@ -694,48 +702,78 @@ export function buildZoneMesh(z, mat, radius, lift){
 const LAVA_FRAG = `
   #ifdef USE_NORMALMAP
     vec2 wxz = vWorldPos.xz;
-    // 地殻はゆっくり流れる。細かさの違う2枚を別の速さで流すと「板が動いている」ように見える
-    vec2 uvA = (wxz + vec2( 4.0, -3.0) * uTime) * 0.0060;
-    vec2 uvB = (wxz + vec2(-2.5,  1.6) * uTime) * 0.0165 + vec2(0.23, 0.61);
+    // ゆがみ: 流れの向きを場所ごとに曲げて、板の並びが格子に見えないようにする
+    vec2 bend = texture2D(normalMap, wxz * 0.0011 + vec2(0.31, 0.77)).xy - 0.5;
+    vec2 uvA = (wxz + vec2( 5.0, -3.6) * uTime) * 0.0034 + bend*0.22;       // 大きな板
+    vec2 uvB = (wxz + vec2(-3.0,  2.0) * uTime) * 0.0125 + bend*0.10 + vec2(0.23, 0.61);   // 細かいひび
     vec4 dA = texture2D(normalMap, uvA);
     vec4 dB = texture2D(normalMap, uvB);
-    vec2 nxy = (dA.xy*2.0 - 1.0)*1.15 + (dB.xy*2.0 - 1.0)*0.55;
-    vec3 mapN = normalize(vec3(nxy, 1.0));
+    float inside = 1.0 - smoothstep(0.90, 1.00, vRad + (dB.z - 0.35)*0.10);   // 溶岩の面か(縁はノイズで崩す)
+
+    // 割れ目。太い川筋は大きい板のすき間、細いひびは板の上に薄く
+    float wide = smoothstep(0.30, 0.86, dA.z), fine = smoothstep(0.45, 0.95, dB.z);
+    // 溶けた面がむき出しの所。ゆっくり場所を変える
+    float melt = smoothstep(0.50, 0.66, texture2D(uCrust, wxz*0.0016 + vec2(uTime*0.0035, 0.4)).r*1.9);
+    float pulse  = 0.78 + 0.22*sin(uTime*1.3 + wxz.x*0.0075 + wxz.y*0.0061);
+    // 岸に触れる所は冷えにくく、細く明るい線になる
+    float lip = exp(-pow((vRad - 0.93 + (dB.z - 0.35)*0.10)*17.0, 2.0));
+    float heat = clamp(max(max(wide, fine*0.42), max(melt*(0.42 + 0.40*dB.x), lip*0.62)) * pulse * uBreath, 0.0, 1.0);
+
+    // 冷えた地殻: 縄のようなしわと粒。割れ目に近いほど内側から赤い
+    float cv = texture2D(uCrust, uvB*1.7).r;
+    vec3 crust = uCrustCol * (0.35 + 1.25*cv);
+    vec2 nxy = (dA.xy*2.0 - 1.0)*1.0 + (dB.xy*2.0 - 1.0)*0.9;
+    vec3 mapN = normalize(vec3(nxy * (1.0 - 0.7*heat), 1.0));
     mapN.xy *= normalScale;
     normal = normalize( tbn * mapN );
+    vec3 glow = mix(uDark, uMid, smoothstep(0.12, 0.62, heat));
+    glow = mix(glow, uHot, smoothstep(0.74, 1.0, heat)*0.85);
+    float lum = smoothstep(0.10, 0.95, heat);
+    diffuseColor.rgb = mix(crust, glow*0.25, lum) * mix(0.55, 1.0, inside);
+    totalEmissiveRadiance += (glow * lum * 1.75 + uDark*0.10*(1.0 - lum)) * inside;
 
-    // 割れ目。大小2枚の濃い方を採ると網目が途切れずにつながる。
-    // しきい値を上げて「光るのは割れ目だけ / 大半は黒い板」にする
-    float crackRaw = max(dA.z, dB.z*0.80);
-    float crack = smoothstep(0.26, 0.92, crackRaw);
-    // 場所ごとに位相をずらした脈動(全体が同時に明滅すると作り物に見える)
-    float pulse  = 0.62 + 0.38*sin(uTime*1.9 + wxz.x*0.0075 + wxz.y*0.0061);
-    float pulse2 = 0.75 + 0.25*sin(uTime*0.7 - wxz.x*0.0021 + 1.7);
-    // 中ほどまで熱く、縁(vRad=1)の手前で急に冷える
-    float hot = 1.0 - smoothstep(0.55, 0.98, vRad);
-    float heat = clamp(crack * (0.20 + 0.80*hot) * pulse * pulse2 * uBreath, 0.0, 1.0);
-
-    // 冷えた地殻の色。テクスチャは明るさのばらつきだけを持ち、色はテーマの岩から
-    float cv = texture2D(uCrust, uvA).r;
-    vec3 crust = uCrustCol * (0.50 + 1.40*cv);
-    // 割れ目は 暗い赤 → 溶けた橙 → 白熱 と段階的に上がる
-    vec3 glow  = mix(uDark, uMid, smoothstep(0.05, 0.55, heat));
-    glow = mix(glow, uHot, smoothstep(0.62, 1.0, heat));
-    diffuseColor.rgb = mix(crust, glow*0.35, smoothstep(0.02, 0.35, heat));
-    totalEmissiveRadiance += glow * smoothstep(0.03, 0.9, heat) * 2.3;
-
-    // 縁の熱。溶岩の外側は「焼けた地面」。のっぺりした赤い輪にならないよう、
-    // 割れ目のノイズで濃淡を付けてから透明へ抜く
-    float rim = smoothstep(1.0, ${LAVA_RIM_EXTRA.toFixed(2)}, vRad);
-    diffuseColor.rgb = mix(diffuseColor.rgb, crust*0.70, rim);
-    float rimHeat = smoothstep(0.86, 1.06, vRad) * (1.0 - rim) * (0.25 + 1.10*crackRaw);
-    totalEmissiveRadiance += uDark * rimHeat * 1.15 * pulse;
-    // 縁をノイズで崩して硬い楕円にしない
-    float edge = vRad + (dB.z - 0.35)*0.14 + (dA.z - 0.45)*0.08;
-    diffuseColor.a = 1.0 - smoothstep(${(LAVA_RIM_EXTRA-0.30).toFixed(2)}, ${LAVA_RIM_EXTRA.toFixed(2)}, edge);
-    roughnessFactor = mix(0.92, 0.42, heat);
+    // 岸の外: 焼けた黒い地面に、溶岩の光が落ちて遠いほど暗くなる
+    float out1 = clamp((vRad - 1.0)/${(LAVA_RIM_EXTRA-1).toFixed(2)}, 0.0, 1.0);
+    float ember = smoothstep(0.62, 0.95, dB.z)*(1.0 - smoothstep(0.0, 0.45, out1));
+    totalEmissiveRadiance += (1.0 - inside) * (uMid*0.10*pow(1.0 - out1, 3.0) + uDark*0.55*ember) * pulse;
+    diffuseColor.a = mix(pow(1.0 - out1, 1.4)*(0.75 + 0.35*(dA.x - 0.5)), 1.0, inside);
+    roughnessFactor = mix(0.95, 0.40, lum*inside);
   #endif
 `;
+
+/* 溶岩のまわりの飾り: 岸の黒い岩と、立ちのぼる火の粉。当たり判定は無い(岩は低く、溶岩の円の縁に半分埋める) */
+export function buildLavaDress(zones){
+  const g = new THREE.Group(), list = zones.filter(z=> z.radius > 30), per = 18, sparks = 26;
+  if(!list.length) return g;
+  const geo = new THREE.DodecahedronGeometry(1, 1), p = geo.attributes.position;
+  for(let i=0;i<p.count;i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.78 + 0.42*h2(Math.round(x*9), Math.round(y*9) + Math.round(z*9)*7); p.setXYZ(i, x*k, y*k*0.72, z*k); }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color:0x0b0908, roughness:1.0, envMapIntensity:0.25, flatShading:true });
+  mat.onBeforeCompile = (sh)=>{      // 下の側だけ、溶岩の照り返しで赤い
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = 1.0 - smoothstep(-0.25, 0.42, position.y);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.80, 0.16, 0.02)*vLow*0.30;');
+  };
+  const rocks = new THREE.InstancedMesh(geo, mat, list.length*per), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(); let n = 0;
+  const pos = new Float32Array(list.length*sparks*3), seed = new Float32Array(list.length*sparks*2);
+  list.forEach((z, zi)=>{
+    const covered = (x, y)=> list.some((o)=> o !== z && Math.hypot(x - o.x, y - o.y) < o.radius*0.96);
+    for(let i=0;i<per;i++){
+      const a = (i + 0.7*h2(i, zi + 3))/per*6.283, r = z.radius*(0.98 + 0.13*h2(i + 5, zi)), x = z.x + Math.cos(a)*r, y = z.y + Math.sin(a)*r, s = Math.min(26, z.radius*0.10)*(0.35 + 0.9*Math.pow(h2(i + 9, zi + 1), 1.6));
+      if(covered(x, y)) continue;
+      E.set(h2(i, zi)*0.6, h2(i + 2, zi)*6.28, h2(i + 4, zi)*0.6); M.compose(new THREE.Vector3(x, heightAt(x, y) + s*0.12, y), Q.setFromEuler(E), new THREE.Vector3(s*1.25, s, s*1.05)); rocks.setMatrixAt(n++, M);
+    }
+    for(let i=0;i<sparks;i++){ const k = zi*sparks + i, a = h2(i, zi + 11)*6.283, r = z.radius*0.92*Math.sqrt(h2(i + 3, zi + 7)), x = z.x + Math.cos(a)*r, y = z.y + Math.sin(a)*r;
+      pos[k*3] = x; pos[k*3+1] = heightAt(x, y); pos[k*3+2] = y; seed[k*2] = h2(i + 21, zi); seed[k*2+1] = h2(i + 33, zi + 2); }
+  });
+  rocks.count = n; rocks.instanceMatrix.needsUpdate = true; rocks.frustumCulled = false; rocks.castShadow = false; g.add(rocks);
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 2));
+  const sm = new THREE.ShaderMaterial({ uniforms:{ uTime:U.uTime }, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    vertexShader:`attribute vec2 aSeed; uniform float uTime; varying float vA; void main(){ float k = fract(uTime*(0.10 + 0.16*aSeed.y) + aSeed.x); vec3 p = position; p.y += k*(90.0 + 190.0*aSeed.y); p.x += sin(k*7.0 + aSeed.x*6.28)*16.0 + k*22.0; p.z += cos(k*6.0 + aSeed.y*6.28)*16.0;
+      vec4 v = viewMatrix*vec4(p, 1.0); vA = sin(min(1.0, k*6.0)*1.57)*(1.0 - k)*(1.0 - smoothstep(1500.0, 2600.0, -v.z)); gl_PointSize = clamp((1.6 + 3.2*aSeed.x)*620.0/max(1.0, -v.z), 1.0, 16.0); gl_Position = projectionMatrix*v; }`,
+    fragmentShader:`varying float vA; void main(){ float d = length(gl_PointCoord - 0.5)*2.0; float a = exp(-d*d*4.0)*vA; if(a < 0.01) discard; gl_FragColor = vec4(mix(vec3(1.0, 0.28, 0.04), vec3(1.0, 0.86, 0.5), exp(-d*6.0))*a*1.6, a); }` });
+  const pts = new THREE.Points(sg, sm); pts.frustumCulled = false; pts.renderOrder = 5; g.add(pts);
+  return g;
+}
 
 // しみの材質は種類ごとに1つだけ作って共有する
 export function zoneMaterial(kind){
@@ -829,12 +867,6 @@ const SEA_ROW_STEP = 170;     // 海岸線に沿う分割の間隔
 const SEA_EXTENT = 4200;      // 海岸線から沖へどこまで水面を張るか
 const SEA_LIFT = 4;           // 地面に沿う浅瀬ぶんの持ち上げ
 const RIVER_SPLIT_DIST = 700; // これ以上離れていたら別の川とみなす
-/* 川の断面。|s|<=1 が水、その外は濡れた岸。
-   分割が粗いと深さの階調が最外周の1マスに潰れて「均一な水色の帯」になるので、
-   中央から岸へ向けて詰めて取る。                                            */
-const RIVER_PROFILE = [-1.30, -1.14, -1.0, -0.86, -0.70, -0.52, -0.32, 0.0,
-                        0.32, 0.52, 0.70, 0.86, 1.0, 1.14, 1.30];
-const RIVER_CROSS = RIVER_PROFILE.length;
 
 // 頂点配列から水面メッシュを組む(位置・法線はワールド座標そのまま)
 function buildWaterMesh(pos, shore, depth, kind, flow, index){
@@ -956,47 +988,7 @@ export function splitRivers(zones){
   return rivers.filter(r=>r.length >= 2);
 }
 
-export function buildRiverMesh(chain){
-  const pos = [], shore = [], depth = [], kind = [], flow = [], index = [];
-  const N = chain.length;
-  for(let i=0;i<N;i++){
-    const p = chain[i];
-    const a = chain[Math.max(0,i-1)], b = chain[Math.min(N-1,i+1)];
-    let dx = b.x-a.x, dy = b.y-a.y;
-    const len = Math.hypot(dx,dy) || 1;
-    dx/=len; dy/=len;                       // 流れる向き(海の方へ)
-    const nx = -dy, ny = dx;                // 川幅の向き
-    const w = p.radius*1.05;
-    for(let k=0;k<RIVER_CROSS;k++){
-      const s = RIVER_PROFILE[k];
-      const sa = Math.abs(s);
-      const x = p.x + nx*w*s, y = p.y + ny*w*s;
-      const gr = heightAt(x, y);
-      if(sa <= 1){
-        pos.push(x, gr + SEA_LIFT*0.6, y);
-        shore.push(sa*sa);                       // 0=中央 1=岸
-        depth.push(RIVER_DEPTH * (1 - sa*sa));   // 中央ほど深い(見かけ)
-      }else{
-        // 岸の外の濡れた土。aDepth を負にして「水面より上」を表す
-        const kk = (sa - 1)/RIVER_WET_OUT;
-        pos.push(x, gr + SEA_LIFT*0.6*(1-kk)*0.7 + 0.5, y);
-        shore.push(1);
-        depth.push(-WET_SPAN*kk);
-      }
-      kind.push(1);
-      flow.push(dx, dy);
-    }
-  }
-  for(let i=0;i<N-1;i++){
-    const a = i*RIVER_CROSS, b = (i+1)*RIVER_CROSS;
-    for(let k=0;k<RIVER_CROSS-1;k++){
-      index.push(a+k, b+k, a+k+1, a+k+1, b+k, b+k+1);
-    }
-  }
-  return buildWaterMesh(pos, shore, depth, kind, flow, index);
-}
-
-/* 探検フィールドの川。当たり判定は円の列=端の丸い帯なので、見た目もそのとおりにする。
+/* 川(リアルマップと探検フィールドの共通)。当たり判定は円の列=端の丸い帯なので、見た目もそのとおりにする。
    ・芯をなめらかに取り直す(角ばった曲がりと、太さの急な変化を消す)
    ・両端は半円で閉じる(前は端がまっすぐ切れて三角の角が出ていた)
    ・浅瀬を広く取り、岸の小石の帯を川幅の外へ張る(深さ<0。シェーダーの uEx が描く)

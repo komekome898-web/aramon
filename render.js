@@ -1702,7 +1702,51 @@ function lootTintOf(it){
   if(it.kind==='deathDisc') return DEATH_DISC_ACCENT;
   return '#ffffff';
 }
+/* ---- 立体の姿(loot3d.js が焼いた絵を貼る) ----
+   大きさは「絵の中の 1マス=VIEW の高さ」を描画単位(20=幅がモンスターの足元くらい)へ直した値。
+   足元の影と色の光で地面に置かれて見せ、めったに出ない物(トレーニング)だけ光の柱を立てて遠くから気づけるようにする */
+const LOOT_SIZE = { oilS:36, oilM:44, oilL:54, ticket:42, guts:40, training:58 };
+const LOOT_BEAM_H = 150;
+const lootGlowCache = {};
+function lootGlow(color){          // 色ごとに1回だけ作る光(地面のにじみ+柱)。毎コマの影ぼかしより軽い
+  if(lootGlowCache[color]) return lootGlowCache[color];
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 64; c.height = 192;
+  const m = document.createElement('canvas'), k = m.getContext('2d'); m.width = m.height = 1; k.fillStyle = color; k.fillRect(0, 0, 1, 1); const [r, gg, b] = k.getImageData(0, 0, 1, 1).data, col = (a)=> `rgba(${r},${gg},${b},${a})`;
+  const f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, col(0.75)); f.addColorStop(0.45, col(0.28)); f.addColorStop(1, col(0)); g.fillStyle = f; g.fillRect(0, 0, 64, 64);   // 上64=にじみ
+  const v = g.createLinearGradient(0, 64, 0, 192); v.addColorStop(0, col(0)); v.addColorStop(1, col(0.62));                                                                             // 下128=柱
+  g.fillStyle = v; g.fillRect(24, 64, 16, 128); g.fillStyle = v; g.fillRect(30, 64, 4, 128);
+  g.globalCompositeOperation = 'destination-in'; const h = g.createLinearGradient(20, 0, 44, 0); h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.5, '#000'); h.addColorStop(1, 'rgba(0,0,0,0)');
+  const t = document.createElement('canvas'); t.width = 64; t.height = 192; const tg = t.getContext('2d'); tg.fillStyle = '#000'; tg.fillRect(0, 0, 64, 64); tg.fillStyle = h; tg.fillRect(0, 64, 64, 128); g.drawImage(t, 0, 0);
+  return (lootGlowCache[color] = c);
+}
+function lootLabel(it){
+  if(it.kind==='heal'){ const hi = HEAL_ITEMS[it.type]; return `${hi.name} (+${healItemAmount(hi, player)})`; }   // 実際に自分が回復する数値を出す(見た目と結果を合わせる)
+  return it.kind==='ticket' ? TICKET_ITEM.name : it.kind==='guts' ? GUTS_ITEM.name : TRAINING_ITEMS[it.type].name;   // 効果は拾ったあとのカードで見せるので名前だけ
+}
+function drawLoot3d(it, p){
+  const L = window.__aramonLoot; if(!L || it.kind==='deathDisc') return false;
+  const size = (LOOT_SIZE[it.kind==='training' ? 'training' : it.kind==='heal' ? it.type : it.kind] || 40)*p.scale, key = (it.kind==='ticket' || it.kind==='guts') ? it.kind : it.type;
+  const far = p.depth > LOOT_SIMPLE_DEPTH, wave = matchTime*1.9 + it.bob, cy = p.y - size*(0.50 + 0.05*Math.sin(wave*1.25));
+  ctx.save();
+  if(far) ctx.globalAlpha = clamp((LOOT_VIEW - p.depth)/500, 0, 1);      // 遠くは溶けるように消す(地平線に粒が並ばない)
+  else {
+    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, size*0.27, size*0.085, 0, 0, Math.PI*2); ctx.fill();
+    const g = lootGlow(it.kind==='heal' ? HEAL_ITEMS[it.type].accent : lootTintOf(it)), w = size*1.25;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.65 + 0.2*Math.sin(wave);
+    ctx.drawImage(g, 0, 0, 64, 64, p.x - w/2, p.y - w*0.17, w, w*0.34);
+    if(it.kind==='training'){ const h = LOOT_BEAM_H*p.scale; ctx.drawImage(g, 0, 64, 64, 128, p.x - size*0.55, p.y - h, size*1.1, h); }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  }
+  const ok = L.draw(ctx, key, Math.sin(wave), p.x, cy, size);
+  if(ok && !far && !game.explore && !cineHidesLabels() && dist(it, player) < (it.kind==='training' ? 200 : 160)){   // 探検は名前を出さない(拾った物は左の通知へ)
+    ctx.font = `600 ${clamp(10*p.scale, 10, 17)}px 'Rajdhani', sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    const y = cy - size*0.50; ctx.strokeText(lootLabel(it), p.x, y); ctx.fillStyle = it.kind==='training' ? TRAINING_ITEMS[it.type].accent : '#f4f1e6'; ctx.fillText(lootLabel(it), p.x, y);
+  }
+  ctx.restore();
+  return ok;
+}
 function drawLootItem(it,p){
+  if(drawLoot3d(it, p)) return;
   if(p.depth > LOOT_SIMPLE_DEPTH){
     const col = lootTintOf(it);
     const r = Math.max(2, 10*p.scale);
@@ -1816,7 +1860,9 @@ function drawLootItem(it,p){
        ガチャと同じ厚み付き→平ら→手描き の順に落とす(画像が未ロードでも必ず何か出す)。
        DEATH_DISC_R は光のふち・柱と画像の大きさをそろえるための1つの基準。 */
     const R = DEATH_DISC_R, RY = R*DEATH_DISC_FACE_RATIO;
-    if(imgIsReady(summonDiskThickImg)){
+    const L3 = window.__aramonLoot;
+    if(L3 && L3.draw(ctx, 'deathDisc', 0.15, 0, 0, R*L3.VIEW)){ /* 立体の石(同じ絵を貼った物) */ }
+    else if(imgIsReady(summonDiskThickImg)){
       const S = R * DEATH_DISC_THICK_SCALE;   // 顔の直径が R*2 相当になるよう全体を拡縮
       ctx.drawImage(summonDiskThickImg, -S/2, -S/2 + R*DEATH_DISC_FACE_DY, S, S);
     } else if(imgIsReady(summonDiskImg)){
@@ -3887,10 +3933,42 @@ function projectCircleArcLocal(center, radius, segments, windowRad){
   }
   return pts;
 }
+/* 安全圏の光の幕(通常マップ)。リアルマップは real3d_zone.js の壁(高さは対で直すこと)。
+   六角の網目を1回だけ絵にしておき、輪の1区切りごとに底辺を地面の線へ合わせて貼る */
+const ZONE_WALL_H = 460, ZONE_WALL_TILE = 320;      // 高さ / 絵の横1周ぶん(どちらもワールド単位)
+let zoneWallTex = null;
+function zoneWallTexture(){
+  if(zoneWallTex) return zoneWallTex;
+  const W = 640, H = 460, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H;   // 横は2周ぶん(切り出しが端をまたがない)
+  g.fillStyle = 'rgba(244,196,48,0.16)'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,222,120,0.42)'; g.lineWidth = 1.6; g.beginPath();
+  const dx = 40, r = dx/Math.sqrt(3);
+  for(let row=0; row*r*1.5 < H + r; row++) for(let i=-1; i*dx < W + dx; i++){ const x = i*dx + (row%2)*dx/2, y = H - row*r*1.5;
+    for(let k=0;k<4;k++){ const an = Math.PI/6 + k*Math.PI/3; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(an)*r, y + Math.sin(an)*r); } }
+  g.stroke();
+  g.globalCompositeOperation = 'destination-in'; const m = g.createLinearGradient(0, 0, 0, H);
+  for(let i=0;i<=8;i++) m.addColorStop(i/8, `rgba(0,0,0,${Math.pow(i/8, 1.8).toFixed(3)})`); g.fillStyle = m; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'source-over'; const b = g.createLinearGradient(0, H - 90, 0, H); b.addColorStop(0, 'rgba(255,214,90,0)'); b.addColorStop(1, 'rgba(255,214,90,0.38)'); g.fillStyle = b; g.fillRect(0, H - 90, W, 90);
+  return (zoneWallTex = c);
+}
+function drawZoneWall(center, radius, threshold){
+  if(Math.abs(dist(player, center) - radius) >= threshold) return;
+  const big = radius > ZONE_HUGE_RADIUS_THRESHOLD, n = big ? 60 : 90, a0 = big ? angTo(center, player) - Math.PI/6 : 0, da = (big ? Math.PI/3 : Math.PI*2)/n;
+  const len = radius*da, tex = zoneWallTexture(); let prev = null;
+  ctx.save(); ctx.globalAlpha = (0.85 + 0.15*Math.sin(matchTime*(zoneState.shrinking ? 6 : 2)))*(zoneState.shrinking ? 1 : 0.8);
+  for(let i=0;i<=n;i++){
+    const a = a0 + i*da, p = projectRingPoint(center.x + Math.cos(a)*radius, center.y + Math.sin(a)*radius), q = prev; prev = p;
+    if(!p || !q || Math.abs(p.x - q.x) > viewW*1.2 || Math.max(p.x, q.x) < 0 || Math.min(p.x, q.x) > viewW || Math.abs(p.x - q.x) < 0.5) continue;
+    const u = (((a - da)*radius) % ZONE_WALL_TILE + ZONE_WALL_TILE) % ZONE_WALL_TILE, sw = Math.min(len, ZONE_WALL_TILE), h = ZONE_WALL_H*(p.scale + q.scale)/2;
+    ctx.save(); ctx.transform((p.x - q.x)/sw, (p.y - q.y)/sw, 0, h/ZONE_WALL_H, q.x, q.y); ctx.drawImage(tex, u, 0, sw, ZONE_WALL_H, 0, -ZONE_WALL_H, sw, ZONE_WALL_H); ctx.restore();
+  }
+  ctx.restore();
+}
 function drawZoneRings(){
   if(game.trainingRange) return; // 射撃訓練場は安置なし
   const ZONE_RENDER_THRESHOLD = 4000; // これより境界から離れていれば描画不要
-  drawOneZoneRing(zoneState.center, zoneState.radius, 'rgba(244,196,48,0.85)', 4, [20,16], {blur:16,color:'rgba(244,196,48,0.6)'}, ZONE_RENDER_THRESHOLD);
+  drawZoneWall(zoneState.center, zoneState.radius, ZONE_RENDER_THRESHOLD);
+  drawOneZoneRing(zoneState.center, zoneState.radius, 'rgba(244,196,48,0.85)', 4, null, {blur:16,color:'rgba(244,196,48,0.6)'}, ZONE_RENDER_THRESHOLD);
   // 縮小中だけでなく安定中も、次の縮小先(予測)を同じ点線スタイルで表示する。
   // 雪山マップでは白い点線が雪面と同化して見えないため青系に変える。
   if(zoneState.shrinking || zoneState.hasNext){
