@@ -1099,7 +1099,7 @@ function tryNonHostPlayerFireVisual(dt){
   if(mv.aoeShape){
     const width = (mv.rectWidth||mv.beamWidth||mv.zigzagWidth||0) * hbMult;
     const fillSpeed = Math.max(200, effProjSpeed||900);
-    // combat.jsのfireMoveと同じく、move側の指定を優先する(電王ライナー「俺、参上」は0.6秒)
+    // combat.jsのfireMoveと同じく、move側の指定を優先する(超特急ワームライナー「俺、参上」は0.6秒)
     const telegraphTime = mv.telegraphTime!=null ? mv.telegraphTime : 0.18;
     // combat.jsのfireMoveと同じく、連射(burst)ぶんを角度をずらして順番に出す。
     // 1発しか出していなかったため、ライトニング等の連射技がゲストだけ1発に見えていた。

@@ -162,6 +162,20 @@ def look(P, C, mix, iris, irisd, lash=(40, 20, 30), white=(255, 252, 252), x0=.0
     return mix(C, c(nose), .75 * ss(noser * 1.3, noser * .5, np.hypot(x, z - 1.450)) * f) if nose else C
 
 
+def mane(p, c, R, pts, w=.06, h=.02, mat='hair', k=.008, n=7, tip=.004, peak=.45, mirror=True):
+    """どんな球の頭にも沿う平たい毛束。pts=[(正面からの角度, 真上からの角度, 浮き), …]。R は球の半径(数か x,y,z)"""
+    q = spline(np.array(pts, float), n); m = len(q) - 1; c = np.array(c, float); R = np.ones(3) * R
+    def at(a, e, o): a, e = np.radians(a), np.radians(e); d = np.array([np.sin(a) * np.sin(e), -np.cos(a) * np.sin(e), np.cos(e)]); return c + d * (R + o), d
+    pro = lambda t: max(.62 + .38 * np.sin(np.pi / 2 * t / peak) if t < peak else np.cos(np.pi / 2 * (t - peak) / (1 - peak)) ** .8, 0); P = [at(*r) for r in q]
+    for i in range(m): a, b = pro(i / m), pro((i + 1) / m); p.add(Blade(P[i][0], P[i + 1][0], max(w * a, tip), max(w * b, tip), max(h * a ** .6, tip * .8), max(h * b ** .6, tip * .8), P[i][1] + P[i + 1][1]), k=k, mat=mat, mirror=mirror)
+
+
+def stack(p, rows, n=24, mat='skin', k=.03, d=0.0, **kw):
+    """だ円の輪切りを積んだ胴・上着。rows=[(z, 横の半径, 前後の半径, yの中心), …] を上から下へ"""
+    a = np.array(rows, float); t = np.linspace(0, len(a) - 1, n); q = np.stack([np.interp(t, range(len(a)), a[:, i]) for i in range(4)], 1); dz = abs(a[0, 0] - a[-1, 0]) / n * 1.7
+    for z, rx, ry, y in q: p.ball((0, y, z), (rx + d, ry + d, dz), k=k, mat=mat, **kw)
+
+
 def hairpaint(P, N, C, noise, mix, dark, light, shine=None, zs=1.690, line=34):
     """髪: 束に沿った細い影の線と、頭の丸みに沿うひし形のつや"""
     c = lambda q: np.array(q) / 255; x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; a = np.arctan2(x, -(y - .006)); g = noise(np.c_[np.sin(a) * line * .5, np.cos(a) * line * .5, z * 2.2])

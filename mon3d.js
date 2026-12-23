@@ -53,6 +53,14 @@ export const MODELS = {
   tamamo_ssr: { scale: 1.12 },
   choco_ssr: { scale: 1.12 },
   persephone_ssr: { scale: 1.12 },
+  rock_ssr: { scale: 1.05 },
+  oki_ssr: { scale: 1.12 },
+  leaf_ssr: { scale: 1 },
+  narga_ssr: { scale: 1 },
+  suezo_ssr: { scale: 1.05 },
+  zan_ssr: { scale: 1.05 },
+  warm_ssr: { scale: 1 },
+  ganon_ssr: { scale: 1.05 },
 };
 const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う

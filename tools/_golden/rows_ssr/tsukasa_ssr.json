@@ -1,6 +1,6 @@
 {
  "SSR_SKINS": [
-  "  tsukasa_ssr:    { element:'pixie', name:'西野ピかさ', iconImg:'tsukasa_ssr', playerImg:'tsukasa_player_ssr' }, /*@tsukasa_ssr*/"
+  "  tsukasa_ssr:    { element:'pixie', name:'都華咲・西', iconImg:'tsukasa_ssr', playerImg:'tsukasa_player_ssr' }, /*@tsukasa_ssr*/"
  ],
  "SSR_SKIN_AURA": [
   "  tsukasa_ssr:    'yellow', /*@tsukasa_ssr*/"
@@ -9,6 +9,6 @@
   "  tsukasa_ssr:    { name:'ずっとずっとキミのことが好き!!', dmgMult:1.15 }, /*@tsukasa_ssr*/"
  ],
  "LOBBY_BANNERS": [
-  "  { rar:'SSR', name:'西野ピかさ', tag:'新登場・ガチャ', img:'monsters/tsukasa_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@tsukasa_ssr*/"
+  "  { rar:'SSR', name:'都華咲・西', tag:'新登場・ガチャ', img:'monsters/tsukasa_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@tsukasa_ssr*/"
  ]
 }

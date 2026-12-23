@@ -1,6 +1,6 @@
 {
  "SSR_SKINS": [
-  "  leaf_ssr:       { element:'leaf', name:'メカビオギドラ', iconImg:'leaf_ssr', playerImg:'leaf_player_ssr' }, /*@leaf_ssr*/"
+  "  leaf_ssr:       { element:'leaf', name:'機械樹竜', iconImg:'leaf_ssr', playerImg:'leaf_player_ssr' }, /*@leaf_ssr*/"
  ],
  "SSR_SKIN_AURA": [
   "  leaf_ssr:       'white', /*@leaf_ssr*/"
@@ -9,6 +9,6 @@
   "  leaf_ssr:       { name:'引力光線', dmgMult:1.15 }, /*@leaf_ssr*/"
  ],
  "LOBBY_BANNERS": [
-  "  { rar:'SSR', name:'メカビオギドラ', tag:'新登場・ガチャ', img:'monsters/leaf_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@leaf_ssr*/"
+  "  { rar:'SSR', name:'機械樹竜', tag:'新登場・ガチャ', img:'monsters/leaf_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@leaf_ssr*/"
  ]
 }

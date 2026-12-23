@@ -91,7 +91,7 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 - **所持スキン一覧はここが正**(バッグは`アイテム`/`称号`の2タブで、スキンは持たない)。`renderGallerySkins()`の一覧はモンスターごとの見出しなしのフラットグリッド(レアリティ→種族→色の順)。
 - **タップすると`showSkinPreview(id, {selectable:true, selectLabel:'着せ替え画面へ', onSelect:...})`。** `showSkinPreview`の`opts.selectLabel`で下部ボタンの文言を上書きできる(未指定なら従来通り「このスキンを選ぶ」)。**新しい選択ボタンの用途を足すときはここへ`selectLabel`を追加するだけでよい**(ボタン自体・開閉・アニメは共通のまま)。
 - **着せ替えへの導線は`jumpToDressup(element)`1つ**: `openMastermonScreen()`→`openMastermonDetail(element)`→`mmOpenTab('dressup')`の3呼び出し。**そのマスモンが未作成なら遷移せずトーストのみ**(着せ替えタブ自体がマスモン前提のため)。マスモンは`loadMastermons()[element]`で**種族名がそのままキー**(1種族1体)なので、スキンの`element`をそのままキーに使える。
-- **ミュージアムの一覧対象は「所持していて`SKIN_MEDIA`か専用SE表のどちらかを持つSSR」**(`galleryMuseumSkinIds()`)。**SSRの専用SEは2系統ある**(轟金剛・大喰いの利世・ゼウス・ちょこ・ペルセポネのように`SKIN_MEDIA`導入より前から手書きで登録された古い方と、`SKIN_MEDIA.se`で登録する新しい方)。片方(`SKIN_MEDIA`だけ)しか見ないと、古いSSRの専用SEを「無い」と誤診断する(実際に起きた不具合。2026-08-13)。
+- **ミュージアムの一覧対象は「所持していて`SKIN_MEDIA`か専用SE表のどちらかを持つSSR」**(`galleryMuseumSkinIds()`)。**SSRの専用SEは2系統ある**(番長・轟・人喰い女・ゼウス・ちょこ・ペルセポネのように`SKIN_MEDIA`導入より前から手書きで登録された古い方と、`SKIN_MEDIA.se`で登録する新しい方)。片方(`SKIN_MEDIA`だけ)しか見ないと、古いSSRの専用SEを「無い」と誤診断する(実際に起きた不具合。2026-08-13)。
   動画・BGMは`SKIN_MEDIA`にしか無いので、無ければボタンごと出さない(`zod_ssr`はムービー無し、等)。
 - **既存のSSR専用メディア再生の仕組みをそのまま流用し、新しい配線を作らない**:
   - ムービー = `runSsrPromotionStage(ssrPromotionSkinMedia(id), id, onEnd)`を**共通演出を挟まず単独**で呼ぶ。再生先は共通の`#ssrPromoteOverlay`(z-index 701 > ギャラリーの600なので上に出る。**`#gachaOverlay`の中に置かない**——中に置くと`#gachaOverlay`がhiddenの間は子である動画も描画サイズ0×0になり、音だけ鳴って映像が出ない不具合になる。実際に起きたので独立した最上位オーバーレイにしてある)。

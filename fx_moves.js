@@ -1569,7 +1569,7 @@ function fxForwardRing(fx, p, c, o){
 FX_MOVES.warm = {
   cast(fx, ae, c){
     if(ae.style==='shinkansen'){
-      // 電王ライナー「俺、参上」: レール上に発車の光が灯る
+      // 超特急ワームライナー「俺、参上」: レール上に発車の光が灯る
       fx.ring({ x:ae.x, y:ae.y, r0:8, r1:70, life:0.55, color:c, width:9, bright:1.1 });
     } else if(ae.style==='rollingShell'){
       // シェルアタック(範囲技版): 転がり出す合図の土煙の輪
