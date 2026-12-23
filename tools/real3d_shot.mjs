@@ -69,6 +69,8 @@ const ALL_POSES = {
   props:   { feature:'rock',  offset:[-330, -260], pitch:0.18 },
   // そのマップの木に寄る(ヤシ・広葉樹・針葉樹・枯れ木)
   tree:    { feature:'flavor:palm|tree|pine|deadtree', offset:[-190, -150], pitch:-0.05 },
+  // 遮蔽物の建物(石壁・コンテナ・石柱・小屋)に寄る
+  build:   { feature:'flavor:ruinwall|container|ruinpillar|hut', offset:[-105, -90], pitch:0.10 },
   crystal: { feature:'crystal', offset:[-190, -150], pitch:0.06 },
 };
 

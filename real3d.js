@@ -20,6 +20,7 @@
      real3d_water.js   海・川・オアシス・溶岩
      real3d_props.js   山と障害物(岩・木・水晶)
      real3d_explore.js 探検フィールドのランドマークと地域の空気(R3.theme.explore のときだけ)
+     real3d_weather.js 天気の粒(雨・雪・砂・灰)と稲光
      real3d_explore_fx.js 探検の技の跡・岩の破片・雪と花粉
    ===================================================================== */
 import * as THREE from './vendor/three.module.min.js';
@@ -34,6 +35,7 @@ import { buildZoneLayer, updateZoneLayer, resetZoneLayer } from './real3d_zone.j
 import { buildRaidArena, animateRaidArena } from './real3d_raid.js';
 import { buildExploreWorld, updateExplore, resetExplore, lakeFrozen } from './real3d_explore.js';
 import { villageFolk } from './real3d_village.js';
+import { setWeather, updateWeather } from './real3d_weather.js';
 
 // フォグはパッチの半分(3600)より手前で完全に霞ませる。こうしないとパッチの切れ目が見える
 const FOG_NEAR = 700;
@@ -250,7 +252,7 @@ let appliedTheme = null, appliedLite = false;
 function applyTheme(){
   if(!scene) return;
   // 同じ景色のまま軽い描き方だけが変わったとき(通常マップ⇔リアルマップ)は地面の材質だけ替える
-  if(appliedTheme === R3.theme && appliedLite !== R3.lite){ appliedLite = R3.lite; applyTerrainTheme(); return; }
+  if(appliedTheme === R3.theme && appliedLite !== R3.lite){ appliedLite = R3.lite; applyTerrainTheme(); setWeather(scene, R3.theme.fx); return; }
   if(appliedTheme === R3.theme) return;
   appliedTheme = R3.theme; appliedLite = R3.lite;
   renderer.setClearColor(R3.theme.skyBot, 1);
@@ -259,6 +261,8 @@ function applyTheme(){
   resetExplore({ scene, sun, ridge, sky });
   scene.fog.color.setHex(R3.theme.haze);
   scene.fog.near = FOG_NEAR; scene.fog.far = FOG_FAR;
+  sun.intensity = SUN_INTENSITY * (R3.theme.sunK || 1);   // 天気と時間帯で日差しの強さが変わる
+  setWeather(scene, R3.theme.fx);
   applySkyTheme(sky);
   applyTerrainTheme();
   applyEnvironment();   // 空の色が変わったので環境光も作り直す
@@ -367,6 +371,8 @@ const api = {
     const tSec = performance.now()*0.001;
     animateWater(tSec);
     animatePano(tSec);
+    // 天気の粒。稲光は画面全体の明るさを一瞬だけ上げる
+    renderer.toneMappingExposure = EXPOSURE * (1 + 0.55*updateWeather(tSec, cp, (window.viewH || 400)*0.8));
     if(world && world.raid) animateRaidArena(tSec);
     animateSky(tSec);   // 雲を風で流す(空のuniformを進めるだけ)
     // 探検フィールド: いま立っている地域の空気(霞・日差し・空の地平)とランドマークの動き
