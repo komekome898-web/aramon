@@ -760,7 +760,7 @@ function applyResultScenery(){
   const scr = document.getElementById('resultScreen');
   if(!scr) return;
   const key = String(game.activeMapKey||'').replace(new RegExp(REAL_MAP_SUFFIX+'$'), '');
-  scr.style.setProperty('--rs-map', game.raid ? modeThumbUrl('raid') : mapThumbUrl(isSelectableMap(key) ? key : 'random'));
+  scr.style.setProperty('--rs-map', game.raid ? `url('${raidKeyImg()}')` : mapThumbUrl(isSelectableMap(key) ? key : 'random'));
 }
 function updateLobbyPickLabels(){
   const mapBtn = document.getElementById('openMapPickBtn');
@@ -5829,12 +5829,14 @@ function raidStart(multi, demo){
   boss.raidHomeX = cx; boss.raidHomeY = bossY;
   boss.facingAngle = Math.PI/2;
   entities.push(boss);
+  raidFaceBoss(boss);        // 始まったときに必ずボスが正面に見えるようにする
 
   /* 【2026-09-03】挑戦者(自分・味方bot・マスモン)を1チームにして、チーム戦の
      味方HP表示・ダウン・蘇生をそのまま使う(combat.jsのassignTeams。ボスはisRaidBossなので
      teamIdは付かない=teamResetStateの直後にここで立て直す)。 */
   assignTeams(RAID_CAPACITY);
 
+  raidCineReset();
   raidState = { bossId: boss.id, nextAttackAt: 3.0, pending:null, marks:[],
                 repositionAt: RAID_BOSS.repositionEvery, endsAt: RAID_TIME_LIMIT,
                 nextLootAt: RAID_LOOT_REFILL_EVERY };
@@ -5848,12 +5850,9 @@ function raidStart(multi, demo){
   document.getElementById('hud').classList.add('raid-mode');
   if(typeof applyHudLayout==='function') applyHudLayout();
   game.started = true;
-  // レイドは召喚演出を挟まないので、通常の試合(endSummonIntro)の代わりにここで戦闘BGMを鳴らす。
-  // 盛り上がりは常に「残り2人」相当(bgmUpdateBattleIntensityがレイドを固定する)。
-  bgmSetTrack('battle');
-  bgmUpdateBattleIntensity(2);
-  // ボス名は版ごと(RAID_BOSS.name)に変わる。「竜」を決め打ちしない
-  pushToast(demo ? '🐉 デモプレイ:記録は残りません' : `🐉 レイド開始！ ${RAID_BOSS.name}に総力戦を挑め`);
+  // ボスの出現を見せてから戦いを始める(raid_cine.js)。BGMと開始の知らせは endSummonIntro が出す
+  beginSummonIntro();
+  bgmUpdateBattleIntensity(2);   // 盛り上がりは常に「残り2人」相当(bgmUpdateBattleIntensityがレイドを固定する)
 }
 
 // レイドHUDの更新(毎フレーム。render側のHUD更新から呼ぶ)
@@ -5865,26 +5864,28 @@ function updateRaidHud(){
   hud.classList.remove('hidden');
   const b = (typeof raidBossEntity==='function') ? raidBossEntity() : null;
   const pct = b ? Math.max(0, b.hp/b.maxHp) : 0;
-  document.getElementById('raidBossName').textContent = '🐉 '+RAID_BOSS.name;
+  document.getElementById('raidBossName').textContent = RAID_BOSS.name;
   document.getElementById('raidBossFill').style.width = (pct*100).toFixed(1)+'%';
+  document.getElementById('raidBossLag').style.width = (pct*100).toFixed(1)+'%';
   document.getElementById('raidBossHpText').textContent = b ? `${Math.max(0,Math.round(b.hp)).toLocaleString()} / ${b.maxHp.toLocaleString()}` : '討伐！';
   document.getElementById('raidTimeLeft').textContent = fmtTime(Math.max(0, RAID_TIME_LIMIT - matchTime));
   document.getElementById('raidMyDmg').textContent = '与ダメ '+Math.round(player&&player.raidDamage||0).toLocaleString();
   const rage = Math.round(raidEscalation(matchTime)*100);
   const rageEl = document.getElementById('raidRage');
-  rageEl.textContent = '怒り '+rage+'%';
+  document.getElementById('raidRageFill').style.width = rage+'%';
+  rageEl.classList.toggle('is-hot', rage >= RAID_RAGE_AT[0]*100);
   rageEl.classList.toggle('is-max', rage>=100);
 }
 
 // 決着。与ダメを記録して結果画面へ
 function finishRaid(defeated){
-  if(game.over) return;
+  if(game.over || raidFinaleOn()) return;
   const dmg = Math.round((player && player.raidDamage) || 0);
   // 自己ベストの判定に使うので、記録を更新する前の値を控えておく
   const prevBest = Math.round(loadRaidProgress().best || 0);
   // デモプレイ中と準備中は、記録も報酬も一切残さない(公開時に全員が同じ位置から始められるように)
   if(!raidRunDemo && !raidRecordsDisabled()) raidRecordRun(dmg);
-  raidShowResult(defeated, dmg, prevBest);
+  raidFinaleStart(defeated, ()=> raidShowResult(defeated, dmg, prevBest));   // 倒れる(吠える)姿を見せてから結果へ(raid_cine.js)
 }
 // 与ダメを端末とサーバーの累計へ反映する
 function raidRecordRun(dmg){
@@ -6066,20 +6067,11 @@ function raidTierRowsHtml(tiers, reached, claimed, kind){
 }
 /* 最終段のあとも走り続けられることの説明。しきい値と報酬は RAID_REPEAT_* から作るので、
    数字を変えてもここは直さなくてよい(文言とデータを二重に持たない)。 */
-function raidRepeatSectionHtml(r){
-  const row = (label, rep, tiers, got)=>`
-    <div class="raid-repeat-row">
-      <span class="raid-repeat-cond">${label} ${rep.step.toLocaleString()} ごと</span>
-      <span class="raid-tier-reward">${raidRewardLabel(rep, true)}</span>
-      <span class="raid-claim-state">受取${got}回 / 次 ${raidRepeatNextAt(tiers, rep, got).toLocaleString()}</span>
-    </div>`;
-  return `<div class="raid-sec raid-sec-repeat">
-    <div class="raid-sec-title">🔥 倒してもレイドバトルは続く！<span class="raid-sec-note">刻んだぶんだけ報酬が増え続ける</span></div>
-    <div class="raid-repeat-list">
-      ${row('あなたの累計', RAID_REPEAT_PERSONAL, RAID_PERSONAL_TIERS, r.repeatPersonal||0)}
-      ${row('みんなの累計', RAID_REPEAT_TOTAL, RAID_TOTAL_TIERS, r.repeatTotal||0)}
-    </div>
-    <div class="raid-bonus-note">条件を満たすと<b>次にこの画面を開いた時点で自動で受け取れます</b>(受け取りボタンは要りません)。</div>
+function raidRepeatHtml(label, rep, tiers, got){
+  return `<div class="raid-repeat">
+    <div class="raid-repeat-head"><b>倒してもレイドは続く</b><span>${label} ${rep.step.toLocaleString()} ごと</span></div>
+    <div class="raid-tier-reward">${raidRewardLabel(rep, true)}</div>
+    <div class="raid-bonus-note">受取${got}回 / 次は ${raidRepeatNextAt(tiers, rep, got).toLocaleString()}。この画面を開いたときに自動で受け取ります。</div>
   </div>`;
 }
 // レイド限定の基礎値アイテムの説明。効果の文言は playerItemDesc に寄せて二重管理を避ける
@@ -6093,89 +6085,93 @@ function raidBaseItemLinesHtml(){
     </div>`;
   }).join('');
 }
+let raidTab = 'total';
 function renderRaidOverlay(){
   const box = document.getElementById('raidScroll');
   if(!box) return;
   const r = loadRaidProgress();
   const total = raidTotalCache.total;
   const last = RAID_TOTAL_TIERS[RAID_TOTAL_TIERS.length-1].at;
-  /* 討伐しきい値(last=2,500,000)に届いたあとも「倒してもレイドバトルは続く」ので、
-     ゲージの右端(=次にみんなの繰り返し報酬がもらえる値)は RAID_REPEAT_TOTAL.step(1,000,000)ごとに
-     2,500,000→3,500,000→4,500,000…と伸びていく。gotTimes は下の「倒してもレイドバトルは続く！」欄
-     (raidRepeatSectionHtml)と同じ r.repeatTotal を使う(二重に数え直さない)。 */
+  /* 討伐しきい値(last)に届いたあとも「倒してもレイドバトルは続く」ので、
+     ゲージは次にみんなの繰り返し報酬がもらえる値(RAID_REPEAT_TOTAL.step ごと)へ伸びていく。
+     gotTimes は下の「倒してもレイドバトルは続く！」欄(raidRepeatSectionHtml)と同じ r.repeatTotal を使う(二重に数え直さない)。 */
   const reachedLast = total >= last;
   const gotTimes = r.repeatTotal||0;
   const rightEnd = reachedLast ? raidRepeatNextAt(RAID_TOTAL_TIERS, RAID_REPEAT_TOTAL, gotTimes) : last;
   const rangeStart = reachedLast ? last + gotTimes*RAID_REPEAT_TOTAL.step : 0;
-  const pct = Math.min(100, (total-rangeStart)/(rightEnd-rangeStart)*100);
+  const pct = Math.max(0, 100 - Math.min(100, (total-rangeStart)/(rightEnd-rangeStart)*100));
   const left = raidSecondsLeft();
   const days = Math.floor(left/86400), hours = Math.floor((left%86400)/3600);
-  document.getElementById('raidTitleSub').textContent = raidOpenNow()
-    ? `残り ${days}日${hours}時間 ／ ${RAID_BOSS.name}` : '開催前';
-  document.getElementById('raidTitleDash').textContent = `〜${RAID_BOSS.name}〜`;
-  // ピックアップ全体ぶんの特効を並べる(2026-09-04以降は複数体になっている)
-  const skinBonuses = (typeof RAID_GACHA_PICKUP_IDS!=='undefined' ? RAID_GACHA_PICKUP_IDS : [])
-    .map(id=> RAID_EFFECT_SKINS[id]).filter(Boolean);
+  document.getElementById('raidTitleEd').textContent = `レイドバトル ${RAID_ED.label||''}`.trim();
+  document.getElementById('raidTitleSub').textContent = raidOpenNow() ? `残り ${days}日${hours}時間` : '開催前';
+  document.getElementById('raidTitleDash').textContent = RAID_BOSS.name;
   const preview = raidRecordsDisabled();
-  // レイド画面の絵は版ごとに持てる(RAID_EDITIONS[].keyImg)。無ければ既定の不死の黒角獣の絵
-  const keyImg = RAID_ED.keyImg || 'images/raid_key.jpg';
-  const bossLead = (RAID_ED.boss || RAID_EDITIONS.r1.boss).lead;
-  box.innerHTML = `
-    <div class="raid-head-cols">
-      <div class="raid-key"><img src="${keyImg}" alt="${RAID_BOSS.name}"></div>
-      <div class="raid-head-text">
-        <div class="raid-lead">
-          ${bossLead}ひとりでは到底届かない相手だ。
-          3人チームで挑み、<b>与えたダメージは全プレイヤーぶんが累計</b>される。倒しきれなくても、
-          刻んだダメージはすべて残る。
-        </div>
-        <div class="raid-rules">
-          <span>⏱ 制限時間 ${RAID_TIME_LIMIT}秒</span><span>👥 ${RAID_CAPACITY}人チーム</span>
-          <span>⚔ 技は最初から全解放</span><span>🛡 味方の攻撃は当たらない</span>
-          <span>⚠ 技の前に必ず予告が出る</span><span>🔥 時間が経つほど激しくなる</span>
-        </div>
-      </div>
-    </div>
-    ${preview ? '<div class="raid-preview-note">🚧 準備中: バトルが終わっても記録・報酬は残りません</div>' : ''}
-    <div class="raid-sec">
-      <div class="raid-sec-title">ボスの残り体力<span class="raid-sec-note">${reachedLast
-        ? `累計ダメージ ${Math.round(total).toLocaleString()} / ${rightEnd.toLocaleString()}`
-        : `${Math.max(0, last-Math.round(total)).toLocaleString()} / ${last.toLocaleString()}`}</span></div>
-      <div class="raid-gauge raid-gauge-boss"><div class="raid-gauge-fill" style="width:${Math.max(0,100-pct).toFixed(1)}%"></div></div>
-      <div class="raid-my-dmg">あなたが与えた累計ダメージ <b>${Math.round(r.dmg).toLocaleString()}</b>
-        <span class="raid-my-sub">（挑戦${r.runs}回 / 自己ベスト ${Math.round(r.best).toLocaleString()}）</span></div>
-      <button id="raidRankOpenBtn" class="raid-rank-open-btn">🏆 レイドランキングを見る</button>
-    </div>
-    <div class="raid-cols">
-      <div class="raid-sec">
-        <div class="raid-sec-title">みんなの累計で全員がもらえる報酬</div>
-        <div class="raid-tier-list">${raidTierRowsHtml(RAID_TOTAL_TIERS, total, r.claimedTotal, 'total')}</div>
-      </div>
-      <div class="raid-sec">
-        <div class="raid-sec-title">あなたの累計でもらえる報酬</div>
-        <div class="raid-tier-list">${raidTierRowsHtml(RAID_PERSONAL_TIERS, r.dmg, r.claimedPersonal, 'personal')}</div>
-      </div>
-    </div>
-    ${preview ? '' : raidRepeatSectionHtml(r)}
-    <div class="raid-cols">
-      ${skinBonuses.length ? `<div class="raid-sec raid-sec-bonus">
-        <div class="raid-sec-title">✦ レイド特効スキン</div>
-        <div class="raid-bonus-text">${skinBonuses.map(b=>
-          `「${b.name}」装備で、ボスへの<b>与ダメージ×${b.dmgDealt}</b>・ボスからの<b>被ダメージ×${b.dmgTaken}</b>`
-        ).join('<br>')}。レイドガチャで手に入ります。</div>
-      </div>` : ''}
-      <div class="raid-sec raid-sec-bonus">
-        <div class="raid-sec-title">✦ レイドでしか手に入らないアイテム</div>
-        ${raidBaseItemLinesHtml()}
-        <div class="raid-bonus-note">基礎値は上限が無く、育成の倍率が乗る前に足されます。育てたマスモンほど1個の効きが大きくなります。</div>
-      </div>
-    </div>`;
-  const rankBtn = document.getElementById('raidRankOpenBtn');
-  if(rankBtn) rankBtn.addEventListener('click', openRaidRanking);
+  // 左下: 全員で削っている体力と、自分の成績
+  document.getElementById('raidBossHp').innerHTML = `
+    <div class="raid-hp-head"><span>${reachedLast ? '討伐済み　次の報酬まで' : 'ボスの残り体力'}</span><b>${Math.max(0, rightEnd-Math.round(total)).toLocaleString()}</b></div>
+    <div class="raid-gauge raid-gauge-boss"><div class="raid-gauge-fill" style="width:${pct.toFixed(1)}%"></div>${reachedLast ? '' : RAID_TOTAL_TIERS.slice(0,-1).map(t=>`<i style="left:${(100-t.at/last*100).toFixed(1)}%"></i>`).join('')}</div>
+    <div class="raid-my-dmg"><span>自分の累計 <b>${Math.round(r.dmg).toLocaleString()}</b></span><span>最高 <b>${Math.round(r.best).toLocaleString()}</b></span><span>挑戦 <b>${r.runs}</b>回</span></div>`;
+  // 右: タブ。受け取れる報酬が残っている側に印を付ける
+  const canClaim = (tiers, reached, got)=> tiers.some((t,i)=> reached >= t.at && !got[i]);
+  const dots = { total: canClaim(RAID_TOTAL_TIERS, total, r.claimedTotal), mine: canClaim(RAID_PERSONAL_TIERS, r.dmg, r.claimedPersonal) };
+  document.querySelectorAll('#raidTabs .raid-tab').forEach(t=>{
+    t.classList.toggle('active', t.dataset.rt===raidTab); t.classList.toggle('has-claim', !!dots[t.dataset.rt]);
+  });
+  box.innerHTML = (preview ? '<div class="raid-preview-note">🚧 準備中: バトルが終わっても記録・報酬は残りません</div>' : '') + raidTabHtml(raidTab, r, total, preview);
   box.querySelectorAll('.raid-claim-btn').forEach(b=>{
     b.addEventListener('click', ()=> raidClaim(b.dataset.kind, Number(b.dataset.idx)));
   });
   attachVisibleScrollbar(box, document.getElementById('raidScrollbar'));
+}
+function raidTabHtml(tab, r, total, preview){
+  if(tab==='total') return `<div class="raid-sec-title">みんなの累計ダメージで、全員がもらえる<b>${Math.round(total).toLocaleString()}</b></div>
+    <div class="raid-tier-list">${raidTierRowsHtml(RAID_TOTAL_TIERS, total, r.claimedTotal, 'total')}</div>${preview ? '' : raidRepeatHtml('みんなの累計', RAID_REPEAT_TOTAL, RAID_TOTAL_TIERS, r.repeatTotal||0)}`;
+  if(tab==='mine') return `<div class="raid-sec-title">自分の累計ダメージでもらえる<b>${Math.round(r.dmg).toLocaleString()}</b></div>
+    <div class="raid-tier-list">${raidTierRowsHtml(RAID_PERSONAL_TIERS, r.dmg, r.claimedPersonal, 'personal')}</div>${preview ? '' : raidRepeatHtml('自分の累計', RAID_REPEAT_PERSONAL, RAID_PERSONAL_TIERS, r.repeatPersonal||0)}`;
+  if(tab==='plan') return `
+    <div class="raid-key"><img src="${raidKeyImg()}" alt="${RAID_BOSS.name}"></div>
+    <div class="raid-lead">${(RAID_ED.boss || RAID_EDITIONS.r1.boss).lead}ひとりでは到底届かない相手だ。<b>与えたダメージは全プレイヤーぶんが累計</b>される。倒しきれなくても、刻んだダメージはすべて残る。</div>
+    <div class="raid-rules">
+      <span><b>${RAID_TIME_LIMIT}秒</b>制限時間</span><span><b>${RAID_CAPACITY}人</b>チーム</span><span><b>全解放</b>技は最初から</span><span><b>なし</b>味方への当たり</span>
+    </div>
+    <div class="raid-sec-title">ボスの技　光る範囲から逃げる</div>
+    <div class="raid-moves">${RAID_BOSS_MOVES.map(m=>`<div class="raid-move" style="--mv:${m.color}"><b>${m.name}</b><span>${RAID_MOVE_SHAPE[m.selfCentered ? 'self' : m.shape] || ''}</span><em>${['','','強','大技'][m.tier]||''}</em></div>`).join('')}</div>
+    <div class="raid-bonus-note">時間が経つほど怒り、技の間隔が短くなって大技が増えます。</div>`;
+  // ピックアップ全体ぶんの特効を並べる(2026-09-04以降は複数体になっている)
+  const skins = (typeof RAID_GACHA_PICKUP_IDS!=='undefined' ? RAID_GACHA_PICKUP_IDS : []).filter(id=> RAID_EFFECT_SKINS[id]);
+  return `${skins.length ? `<div class="raid-sec-title">レイド特効スキン　レイドガチャで手に入る</div>
+    <div class="raid-fxskins">${skins.map(id=>{ const b = RAID_EFFECT_SKINS[id], url = skinnedIconDataUrl(id);
+      return `<div class="raid-fxskin">${url ? `<img src="${url}" alt="">` : ''}<b>${b.name}</b><span>与ダメージ <em>×${b.dmgDealt}</em></span><span>被ダメージ <em>×${b.dmgTaken}</em></span></div>`; }).join('')}</div>` : ''}
+    <div class="raid-sec-title">レイドでしか手に入らないアイテム</div>
+    ${raidBaseItemLinesHtml()}
+    <div class="raid-bonus-note">基礎値は上限が無く、育成の倍率が乗る前に足されます。育てたマスモンほど1個の効きが大きくなります。</div>`;
+}
+const RAID_MOVE_SHAPE = { fan:'前方の扇', circle:'まわりの円', self:'ボスのまわり', meteor:'足元に落ちる' };
+// レイドの絵は版ごとに持てる(RAID_EDITIONS[].keyImg)。無ければ既定の不死の黒角獣の絵
+const raidKeyImg = ()=> RAID_ED.keyImg || 'images/raid_key.jpg';
+document.querySelectorAll('#raidTabs .raid-tab').forEach(t=> t.addEventListener('click', ()=>{ raidTab = t.dataset.rt; renderRaidOverlay(); document.getElementById('raidScroll').scrollTop = 0; }));
+document.getElementById('raidRankOpenBtn').addEventListener('click', ()=> openRaidRanking());
+/* 左に立つボス。モンスターは共用の3Dの舞台、足元の台と光は cine3d.js の stand()。
+   出ている間だけ回す。3Dが出せないときは絵のまま */
+let raidStageRaf = 0;
+function raidStageOpen(){
+  const host = document.getElementById('raidStage'), cv = document.getElementById('raidFx');
+  if(!host.querySelector('img')) host.insertAdjacentHTML('afterbegin', raidBossImgTag());
+  stageLend(host, RAID_BOSS.element, RAID_BOSS.skinId, { act:'roar', spin:true, turn:0.12, yaw:-0.45, tall:true });
+  cancelAnimationFrame(raidStageRaf);
+  let t0 = 0;
+  const step = ()=>{
+    if(!stageHostVisible(host)){ stageReturn(host); return; }
+    raidStageRaf = requestAnimationFrame(step);
+    const page = cv.parentNode, w = page.clientWidth, h = page.clientHeight, C = window.__aramonCine, q = Math.min(window.devicePixelRatio||1, 1.5);
+    if(!w || !stageShowing(host) || !C || document.getElementById('raidRankOverlay').classList.contains('hidden') === false) return;
+    if(!t0) t0 = performance.now();
+    if(cv.width !== Math.round(w*q) || cv.height !== Math.round(h*q)){ cv.width = Math.round(w*q); cv.height = Math.round(h*q); }
+    const g = cv.getContext('2d'), m = stageCanvas(); g.setTransform(q,0,0,q,0,0); g.clearRect(0,0,w,h);
+    let x = m.offsetLeft, y = m.offsetTop; for(let e = m.offsetParent; e && e !== page; e = e.offsetParent){ x += e.offsetLeft; y += e.offsetTop; }
+    C.stand(g, { x, y, w:m.clientWidth, h:m.clientHeight, full:{ w, h } }, q, lobbyStage3D.cam, (performance.now()-t0)/1000 + 0.2, { color:raidGlowColor(), power:0.8 });
+  };
+  step();
 }
 /* 繰り返し報酬の未付与ぶんをまとめて渡す。**レイド画面を開くたびに呼ぶ。**
    受け取りボタンを出さない自動付与にしてあるので、実装前に既に走り込んでいた人にも
@@ -6258,6 +6254,8 @@ function renderRaidRanking(){
   document.querySelectorAll('.raid-rank-tab').forEach(t=>t.classList.toggle('active', t.dataset.rk===raidRankTab));
   const kind = RAID_RANK_KINDS[raidRankTab] || RAID_RANK_KINDS.dmg;
   setRankShareTarget(true, null);   // 自分の行が見つかるまではシェアできない
+  const podium = document.getElementById('raidPodium'), mineEl = document.getElementById('raidRankMine');
+  podium.innerHTML = ''; mineEl.classList.add('hidden');
   if(raidRankRows===null){ box.innerHTML = '<div class="rank-empty">読み込み中…</div>'; return; }
   // 記録が無い人(0)は載せない。同じ人が全タブに並ぶより、その基準で実績がある人だけ出す
   const rows = raidRankRows.filter(r=>(r[kind.field]||0) > 0)
@@ -6272,16 +6270,18 @@ function renderRaidRanking(){
   }
   const me = raidMyAccountName();
   let mine = null;
-  box.innerHTML = `<div class="raid-rank-list">${rows.map((r,i)=>{
-    const v = kind.format(r[kind.field]||0);
-    const medal = i===0?'🥇':(i===1?'🥈':(i===2?'🥉':`${i+1}`));
-    if(r.name===me && !mine) mine = { rank:i+1, val:v };   // シェア用に自分の行を控える
-    return `<div class="raid-rank-row${r.name===me?' is-me':''}">
-      <span class="raid-rank-no">${medal}</span>
-      <span class="raid-rank-name">${rebirthEscape(r.name||'ゲスト')}</span>
-      <span class="raid-rank-val">${v}</span>
-    </div>`;
-  }).join('')}</div>`;
+  rows.forEach((r,i)=>{ if(r.name===me && !mine) mine = { rank:i+1, val:kind.format(r[kind.field]||0), row:r }; });   // シェア用と下の「自分」の行
+  const name = (r)=> rebirthEscape(r.name||'ゲスト');
+  // 上位3人は台の上。並びは 2位・1位・3位
+  podium.innerHTML = [1,0,2].map(i=>{ const r = rows[i];
+    return `<div class="raid-pod raid-pod-${i+1}${r && r.name===me ? ' is-me' : ''}">
+      <div class="raid-pod-name">${r ? name(r) : '―'}</div><div class="raid-pod-val">${r ? kind.format(r[kind.field]||0) : ''}</div>
+      <div class="raid-pod-base"><b>${i+1}</b></div></div>`; }).join('');
+  const line = (r,i)=> `<div class="raid-rank-row${r.name===me?' is-me':''}">
+      <span class="raid-rank-no">${i+1}</span><span class="raid-rank-name">${name(r)}</span><span class="raid-rank-val">${kind.format(r[kind.field]||0)}</span></div>`;
+  box.innerHTML = rows.length > 3 ? `<div class="raid-rank-list">${rows.slice(3).map((r,i)=> line(r, i+3)).join('')}</div>` : '<div class="rank-empty">4位から下はまだいません</div>';
+  mineEl.classList.toggle('hidden', !mine);
+  if(mine) mineEl.innerHTML = line(mine.row, mine.rank-1);
   setRankShareTarget(true, mine && {
     rank: mine.rank,
     title: `レイドの${kind.label}ランキング`,
@@ -6302,6 +6302,8 @@ document.getElementById('raidRankCloseBtn').addEventListener('click', ()=>{
 
 async function openRaidOverlay(){
   document.getElementById('raidOverlay').classList.remove('hidden');
+  raidTab = 'total';
+  raidStageOpen();
   raidGrantRepeatRewards();   // 個人ぶんは端末の記録だけで判定できるので先に渡す
   renderRaidOverlay();
   // 全体の累計はサーバーから取り直す(取れなければ直前の値のまま表示する)
@@ -6352,6 +6354,14 @@ document.getElementById('raidFindRoomBtn').addEventListener('click', ()=>{
 });
 
 /* --- レイドのリザルト --- */
+/* 結果の「戦績」の下に出す、この1戦の中身: ボスをどこまで削ったかと、3人の与ダメージ */
+function raidSquadHtml(defeated){
+  const boss = entities.find(e=> e.isRaidBoss), team = entities.filter(e=> !e.isRaidBoss && (e.raidDamage!=null || e===player)).sort((a,b)=> (b.raidDamage||0)-(a.raidDamage||0)).slice(0, RAID_CAPACITY);
+  const left = defeated || !boss ? 0 : Math.max(1, Math.round(boss.hp/boss.maxHp*100)), top = Math.max(1, ...team.map(e=> e.raidDamage||0));
+  return `<div class="raid-res-boss"><span>${RAID_BOSS.name}</span><b>${left ? `残り ${left}%` : '討伐'}</b></div>
+    <div class="raid-gauge raid-gauge-boss"><div class="raid-gauge-fill" style="width:${left}%"></div></div>
+    ${team.map(e=>`<div class="raid-res-row${e===player?' is-me':''}"><span class="raid-res-name">${rebirthEscape(e.name||'')}</span><span class="raid-res-bar"><i style="width:${((e.raidDamage||0)/top*100).toFixed(1)}%"></i></span><b>${Math.round(e.raidDamage||0).toLocaleString()}</b></div>`).join('')}`;
+}
 function raidShowResult(defeated, dmg, prevBest){
   /* 【必須】前の試合の演出を断つ(showResultNow の頭と同じ理由) */
   rsClearSequence();
@@ -6393,8 +6403,8 @@ function raidShowResult(defeated, dmg, prevBest){
   scr.dataset.tone = isWin ? 'win' : 'lose';   // className は総入れ替えされるのでトーンは属性で持つ
   { const meta = document.getElementById('rsMatchMeta');
     if(meta) meta.textContent = ['レイド', (netState.mode==='multi' ? 'みんなで挑戦' : 'ソロ')].join(' · '); }
-  // 前のチーム戦の小隊欄を持ち越さない(レイドはチーム戦と排他)
-  { const sq = document.getElementById('resultSquadInfo'); if(sq){ sq.classList.add('hidden'); sq.innerHTML=''; } }
+  // 小隊の欄には、ボスの残り体力と3人それぞれの与ダメージを出す
+  { const sq = document.getElementById('resultSquadInfo'); if(sq){ sq.innerHTML = raidSquadHtml(defeated); sq.classList.remove('hidden'); } }
   /* 【見出しに絵文字を足さない】通常の試合(WINNER / 敗北)と同じ決まりをレイドにも通す。
      ここは画面でいちばん大きい文字なので、既製の絵文字を1つ置くだけで
      線の太さも彩度もこの画面(暗い面 + 金1色)と揃わず、そこだけ別の絵に見える。

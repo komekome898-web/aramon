@@ -805,6 +805,8 @@ async function beginMultiplayerMatchInner(){
     boss.raidHomeX = cx; boss.raidHomeY = bossY;
     boss.facingAngle = Math.PI/2;
     entities.push(boss);
+    raidCineReset();
+    raidFaceBoss(boss);   // 始まったときに必ずボスが正面に見えるようにする
     /* 【2026-09-03】挑戦者(人間・bot・マスモン問わず)を1チームにして、チーム戦の
        味方HP表示・ダウン・蘇生をそのまま使う。entities の並びはホスト/ゲストで一致するので
        assignTeams()が作るteamIdも両側で必ず一致する(ボスはisRaidBossなので付かない)。 */
