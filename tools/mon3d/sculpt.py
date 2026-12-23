@@ -142,8 +142,9 @@ class _Mirror:
 class Part:
     """ひとつながりの皮。体・あご・角 のように分けて彫る。
     voxel が細かさ、tris が仕上がりの三角形の数(遠くで使う軽い版は別に作る)"""
-    def __init__(self, name, voxel=0.008, tris=2000, bone=None, only=False):
-        self.only = only  # True=鏡写しにしない(片手の武器・頭の片側の花など)。置いた側だけに出る
+    def __init__(self, name, voxel=0.008, tris=2000, bone=None, only=False, soft=.012):
+        self.soft = soft  # 重なる色の境目のぼけ幅。薄い服を重ねるときは小さく
+        self.only = only  # True=鏡写しにしない(頭の片側の花など)。'R'=+X側に彫って、右側だけに出す(右手の武器)
         self.name, self.voxel, self.tris, self.bone = name, voxel, tris, bone
         self.items = []   # (形, なじませ幅, 色名, 削るか)
         self.xf = None    # (中心, 倍率): 彫り終えた形をまとめて拡大する(頭だけ大きくする等)
@@ -199,9 +200,9 @@ class Part:
         v, t, _, _ = measure.marching_cubes(F, 0.0, spacing=(h, h, h))
         return v + lo, t
 
-    def material_weights(self, P, names, soft=0.012):
+    def material_weights(self, P, names):
         """各頂点がどの色の部品にどれだけ近いか"""
-        W = np.zeros((len(P), len(names)))
+        W = np.zeros((len(P), len(names))); soft = self.soft
         x, y, z = P.T
         for shape, k, mat, cut in self.items:
             if cut and mat == 'skin': continue

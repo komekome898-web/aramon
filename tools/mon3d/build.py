@@ -189,6 +189,7 @@ def skin_weights(sp, part, P, B, order):
     for i, k in enumerate(order):
         base = k[:-1] if k[-1] in 'LR' and k[:-1] + 'L' in B else k
         if base not in allow: continue
+        if part['only'] and base != k and k[-1] == 'R': continue       # 片側だけの物が中央を越えても、反対の手に付かない
         r = sp.BONE_R.get(base, .1)
         W[:, i] = np.exp(-seg_dist(P, B[k][1], B[k][2]) / (r * BONE_SOFT * 2)) if len(allow) > 1 or base != k else 1
     idx = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, idx, 1)
@@ -265,7 +266,7 @@ def build(name, tex=1024, out=None, log=print):
         mid = (lo + hi) / 2
         if pack(mid, False)[1]: lo = mid
         else: hi = mid
-    for d in (lo * 1.05, lo):
+    for d in lo * np.array([1.05, 1, .97, .94, .9, .85, .8, .7]):      # 入りきらないと2枚目へあふれて、絵が重なる
         at, ok = pack(d, True)
         if ok: lo = d; break
     vm, T, uv = at[0]; T = T.astype(int); uv = uv * [at.width / tex, at.height / tex]
@@ -316,7 +317,7 @@ def build(name, tex=1024, out=None, log=print):
     pose_v, pose_t, o = [], [], 0
     for p in parts:
         if p['kind'] == 'sheet': continue
-        for s in (1,) if p['only'] else (1, -1):
+        for s in {True: (1,), 'R': (-1,)}.get(p['only'], (1, -1)):
             pose_v.append(apply_xf(p['hv'], p['xf']) * [s, 1, 1]); pose_t.append(p['ht'] + o); o += len(p['hv'])
     Pw = P.copy()
     for i, p in enumerate(parts):
@@ -358,7 +359,8 @@ def build(name, tex=1024, out=None, log=print):
     n = len(V)
     V2 = np.vstack([Vw, Vw * [-1, 1, 1]]); N2 = np.vstack([N, N * [-1, 1, 1]]); U2 = np.vstack([uv, uv])
     J2, W2 = np.vstack([J, swap[J]]), np.vstack([W, W])
-    both = lambda t: np.vstack([t, t[~np.array([p['only'] for p in parts])[pid[t[:, 0]]]][:, ::-1] + n])
+    keep = lambda t, no: t[np.array([p['only'] != no for p in parts])[pid[t[:, 0]]]]
+    both = lambda t: np.vstack([keep(t, 'R'), keep(t, True)[:, ::-1] + n])
     T2 = both(T)
 
     # 7) 遠く用の軽い網(頂点は共有し、並びだけを減らす)
