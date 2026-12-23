@@ -142,7 +142,8 @@ class _Mirror:
 class Part:
     """ひとつながりの皮。体・あご・角 のように分けて彫る。
     voxel が細かさ、tris が仕上がりの三角形の数(遠くで使う軽い版は別に作る)"""
-    def __init__(self, name, voxel=0.008, tris=2000, bone=None):
+    def __init__(self, name, voxel=0.008, tris=2000, bone=None, only=False):
+        self.only = only  # True=鏡写しにしない(片手の武器・頭の片側の花など)。置いた側だけに出る
         self.name, self.voxel, self.tris, self.bone = name, voxel, tris, bone
         self.items = []   # (形, なじませ幅, 色名, 削るか)
         self.xf = None    # (中心, 倍率): 彫り終えた形をまとめて拡大する(頭だけ大きくする等)
@@ -202,11 +203,11 @@ class Part:
         """各頂点がどの色の部品にどれだけ近いか"""
         W = np.zeros((len(P), len(names)))
         x, y, z = P.T
-        for shape, _, mat, cut in self.items:
+        for shape, k, mat, cut in self.items:
             if cut and mat == 'skin': continue
             d = shape.dist(x, y, z)
             # けずった面は、けずった道具の色にする(元のかたまりの中なので、強く勝たせないと地の色に負ける)
-            W[:, names.index(mat)] += 400 * np.exp(-(d / 0.006) ** 2) if cut else np.exp(-np.clip(d, -0.05, 1) / soft)
+            W[:, names.index(mat)] += 400 * np.exp(-(d / (0.004 + 0.32 * k)) ** 2) if cut else np.exp(-np.clip(d, -0.05, 1) / soft)
         return W / (W.sum(1, keepdims=True) + 1e-30)
 
 

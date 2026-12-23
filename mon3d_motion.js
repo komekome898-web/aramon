@@ -261,6 +261,98 @@ MOTIONS.quad = {
   },
 };
 
+/* ずんぐり+翼 */
+MOTIONS.chubby_wing = { ...MOTIONS.chubby, flap: { ...MOTIONS.biped_wing.flap, bout: 2.4, every: 4, hz: [1, 3.2], wing: { y:10, a:26, a0:2, b:14, b0:0, c:8, c0:0 } } };
+/* 人の体つき: 腰をひねって走り、技は片手を突き出す */
+MOTIONS.biped = {
+  stance: { root: [0, -.02, 0], hips: [2, 6, 0], spine: [2, -3, 0], chest: [0, -3, 0], arm: [-6, 0, 5], fore: [-22, 0, 0], hand: [-4, 0, 0] },
+  run: { root: [0, -.05, 0], hips: [13, -6, 0], spine: [6, 3, 0], chest: [4, 3, 0], neck: [-8, 0, 0], head: [-12, 0, 0], arm: [8, 0, 8], fore: [-56, 0, 0], skirt: [16, 0, 0], cape1: [38, 0, 0], cape2: [16, 0, 0], hair1: [24, 0, 0], hair2: [14, 0, 0], ear1: [-14, 0, 0] },
+  gait: { stride: .54, lift: .26, bob: .045, sway: 6, width: .72, armSwing: 40, freq: [1.45, 2.5] },
+  acts: {
+    ...eased(MOTIONS.biped_wing.acts, { neck:.35, head:.6, chest:.6, spine:.7, jaw:.8 }),
+    shot: { dur: .50, keys: [
+      [.07, { hips: [0, -10, 0], spine: [0, -12, 0], chest: [-3, -14, 0], armR: [16, 0, -14], foreR: [-60, 0, 0], root: [0, -.02, -.05] }, 'out'],
+      [.24, { hips: [0, 12, 0], spine: [6, 14, 0], chest: [6, 18, 0], head: [-6, -26, 0], armR: [-84, 0, 6], foreR: [14, 0, 0], armL: [28, 0, 14], jaw: [16, 0, 0], root: [0, -.05, .15] }, 'out'],
+      [.50, { hips: [0, 8, 0], spine: [4, 10, 0], chest: [4, 14, 0], head: [-4, -20, 0], armR: [-76, 0, 6], foreR: [8, 0, 0], armL: [18, 0, 10], root: [0, -.03, .10] }, 's'],
+    ] },
+    burst: { dur: .64, hold: true, keys: [
+      [.08, { spine: [6, 0, 0], arm: [-80, 0, -8], fore: [10, 0, 0], jaw: [16, 0, 0], root: [0, -.05, .09] }, 'out'],
+      [.30, { chest: [5, 8, 0], arm: [-84, 0, -6] }, 's'], [.52, { chest: [5, -8, 0], arm: [-78, 0, -8], jaw: [10, 0, 0] }, 's'],
+      [.76, { spine: [5, 0, 0], arm: [-80, 0, -8], fore: [8, 0, 0], root: [0, -.04, .08] }, 's'],
+    ] },
+    sp: { dur: 1.12, hold: true, keys: [
+      [.13, { root: [0, -.10, -.09], hips: [-4, -14, 0], spine: [-8, -16, 0], chest: [-10, -14, 0], arm: [-130, 0, 26], fore: [-30, 0, 0], head: [-6, 20, 0] }, 'out'],
+      [.29, { root: [0, -.12, .20], hips: [8, 14, 0], spine: [14, 16, 0], chest: [12, 12, 0], head: [-26, -20, 0], arm: [-82, 0, 10], fore: [16, 0, 0], jaw: [30, 0, 0], cape1: [30, 0, 0], hair1: [20, 0, 0] }, 'out'],
+      [.70, { root: [0, -.10, .16], hips: [6, 10, 0], spine: [10, 10, 0], chest: [10, 8, 0], head: [-20, -14, 0], arm: [-78, 0, 12], fore: [10, 0, 0], jaw: [18, 0, 0], cape1: [18, 0, 0] }, 's'],
+    ] },
+  },
+};
+/* 腰から下が蛇: 尾を左右にくねらせて進む(尾の骨は tail1..) */
+MOTIONS.naga = {
+  ...MOTIONS.biped,
+  stance: { ...MOTIONS.biped.stance, root: [0, 0, 0], hips: [0, 0, 0], spine: [2, 0, 0], chest: [2, 0, 0], arm: [-10, 0, 0], fore: [-20, 0, 0] },
+  run: { hips: [12, 0, 0], tail1: [-8, 0, 0], tail2: [-4, 0, 0], spine: [8, 0, 0], neck: [-10, 0, 0], head: [-10, 0, 0], arm: [30, 0, 0], fore: [-16, 0, 0], ear1: [-10, 0, 0] },
+  gait: { stride: 0, lift: 0, bob: .02, sway: 7, width: 1, armSwing: 8, freq: [.9, 1.7], slither: 24 },
+  downed: { root: [0, -.10, 0], spine: [30, 0, 0], chest: [26, 0, 0], neck: [20, 10, 0], arm: [-40, 0, 0] },
+};
+/* 1本足: 縮んではねる。まぶた(lid)がまばたきする */
+MOTIONS.hopper = {
+  stance: {}, run: { hips: [8, 0, 0], head: [6, 0, 0] },
+  gait: { stride: 0, lift: 0, bob: 0, sway: 2, width: 1, armSwing: 0, freq: [1.5, 2.5], hop: .42 },
+  downed: { root: [0, -.10, 0], hips: [0, 0, 60], lid: [60, 0, 0] },
+  acts: {
+    shot: { dur: .46, keys: [[.08, { root: [0, -.06, -.06], hips: [-12, 0, 0], spine: [-8, 0, 0], head: [-10, 0, 0], lid: [26, 0, 0] }, 'out'], [.24, { root: [0, .05, .14], hips: [12, 0, 0], spine: [10, 0, 0], head: [8, 0, 0], jaw: [10, 0, 0], lid: [-8, 0, 0] }, 'out'], [.5, { root: [0, 0, .07], hips: [7, 0, 0], head: [5, 0, 0] }, 's']] },
+    burst: { dur: .62, hold: true, keys: [[.10, { root: [0, -.04, .08], hips: [12, 0, 0], head: [6, 0, 0], jaw: [10, 0, 0], lid: [-8, 0, 0] }, 'out'], [.32, { head: [6, 12, 0] }, 's'], [.54, { head: [6, -12, 0] }, 's'], [.76, { root: [0, -.03, .06], hips: [10, 0, 0], head: [5, 4, 0] }, 's']] },
+    sp: { dur: 1.10, hold: true, keys: [[.15, { root: [0, -.12, -.10], hips: [-16, 0, 0], spine: [-12, 0, 0], head: [-16, 0, 0], lid: [50, 0, 0] }, 'out'], [.30, { root: [0, .18, .16], hips: [16, 0, 0], spine: [10, 0, 0], head: [6, -16, 0], jaw: [14, 0, 0], lid: [-10, 0, 0] }, 'back'], [.70, { root: [0, .02, .12], hips: [12, 0, 0], head: [6, 16, 0], jaw: [12, 0, 0], lid: [-8, 0, 0] }, 's']] },
+    melee: { dur: .5, keys: [[.12, { hips: [-22, 0, 0], head: [-14, 0, 0] }, 'out'], [.32, { root: [0, .05, .26], hips: [30, 0, 0], head: [16, 0, 0], jaw: [12, 0, 0] }, 'out'], [.56, { hips: [12, 0, 0] }, 's']] },
+    hurt: { dur: .34, keys: [[.16, { root: [0, 0, -.10], hips: [-18, 0, 8], head: [-14, 10, 0], lid: [60, 0, 0] }, 'out'], [.45, { hips: [-7, 0, 3], lid: [30, 0, 0] }, 's']] },
+    dash: { dur: .4, keys: [[.16, { root: [0, .10, .20], hips: [30, 0, 0], head: [10, 0, 0] }, 'out'], [.6, { root: [0, .03, .08], hips: [14, 0, 0] }, 's']] },
+    roar: { dur: 1.9, keys: [[.18, { root: [0, -.10, 0], head: [14, 0, 0], lid: [40, 0, 0] }, 's'], [.36, { root: [0, .10, 0], hips: [-10, 0, 0], head: [-12, 0, 0], jaw: [16, 0, 0], lid: [-10, 0, 0] }, 'back'], [.56, { head: [-12, 10, 0] }, 's'], [.76, { root: [0, .02, 0], hips: [-8, 0, 0], head: [-10, -10, 0], jaw: [14, 0, 0] }, 's']] },
+    joy: { dur: 1.3, keys: [[.12, { root: [0, -.10, 0], lid: [40, 0, 0] }, 'out'], [.30, { root: [0, .28, 0], head: [0, 0, 14] }, 'out'], [.46, { root: [0, -.08, 0] }, 'in'], [.64, { root: [0, .24, 0], head: [0, 0, -14] }, 'out'], [.80, { root: [0, -.06, 0] }, 'in']] },
+    love: { dur: 1.7, keys: [[.2, { hips: [0, 0, -12], head: [0, 0, -8], lid: [24, 0, 0] }, 's'], [.5, { hips: [0, 0, 12], head: [0, 0, 8], lid: [24, 0, 0] }, 's'], [.78, { hips: [0, 0, -9], head: [0, 0, -6], lid: [24, 0, 0] }, 's']] },
+    sad: { dur: 2.2, keys: [[.3, { hips: [16, 0, 0], spine: [12, 0, 0], head: [20, 0, 0], lid: [44, 0, 0] }, 's'], [.78, { hips: [16, 0, 0], spine: [12, 0, 0], head: [20, 8, 0], lid: [48, 0, 0] }, 's']] },
+    angry: { dur: 1.3, keys: [[.14, { root: [0, -.08, .04], hips: [14, 0, 0], lid: [30, 0, 0] }, 'out'], [.34, { hips: [14, 0, 0], head: [4, 14, 0], lid: [30, 0, 0] }, 's'], [.54, { head: [4, -14, 0] }, 's'], [.76, { root: [0, -.05, .04], hips: [12, 0, 0], lid: [28, 0, 0] }, 's']] },
+  },
+};
+/* はう虫: 体の節を波打たせて進む。claw はあごの大きな牙 */
+MOTIONS.crawler = {
+  stance: {}, run: { chest: [-3, 0, 0], tail1: [6, 0, 0] },
+  gait: { stride: 0, lift: 0, bob: .02, sway: 3, width: 1, armSwing: 0, freq: [1.1, 2.1], wave: 9 },
+  downed: { root: [0, -.12, 0], hips: [0, 0, 16], head: [14, 0, 0] },
+  acts: {
+    shot: { dur: .5, keys: [[.08, { root: [0, .02, -.08], spine: [-4, 0, 0], chest: [-8, 0, 0], head: [-8, 0, 0], claw: [0, 24, 0] }, 'out'], [.25, { root: [0, 0, .16], chest: [4, 0, 0], head: [2, 0, 0], jaw: [22, 0, 0], claw: [0, -16, 0], tail2: [-16, 0, 0] }, 'out'], [.5, { root: [0, 0, .09], jaw: [14, 0, 0] }, 's']] },
+    burst: { dur: .62, hold: true, keys: [[.10, { root: [0, 0, .08], chest: [-6, 0, 0], jaw: [22, 0, 0], claw: [0, 20, 0] }, 'out'], [.32, { head: [0, 8, 0], jaw: [14, 0, 0], claw: [0, -8, 0] }, 's'], [.54, { head: [0, -8, 0], jaw: [24, 0, 0], claw: [0, 20, 0] }, 's'], [.76, { root: [0, 0, .06], chest: [-5, 0, 0], jaw: [16, 0, 0] }, 's']] },
+    sp: { dur: 1.15, hold: true, keys: [[.16, { root: [0, .06, -.14], spine: [-12, 0, 0], chest: [-22, 0, 0], head: [-14, 0, 0], jaw: [14, 0, 0], claw: [0, 34, 0] }, 'out'], [.30, { root: [0, -.02, .22], chest: [6, 0, 0], head: [2, 0, 0], jaw: [28, 0, 0], claw: [0, -20, 0], tail1: [-14, 0, 0], tail2: [-24, 0, 0] }, 'in'], [.72, { root: [0, 0, .14], chest: [2, 0, 0], jaw: [22, 0, 0], claw: [0, 12, 0], tail2: [-12, 0, 0] }, 's']] },
+    melee: { dur: .5, keys: [[.12, { chest: [-14, 0, 0], claw: [0, 34, 0] }, 'out'], [.32, { root: [0, 0, .28], chest: [6, 0, 0], claw: [0, -24, 0], jaw: [10, 0, 0] }, 'out'], [.56, { claw: [0, -8, 0] }, 's']] },
+    hurt: { dur: .34, keys: [[.16, { root: [0, -.03, -.12], chest: [-8, 6, 0], head: [-6, 8, 0], jaw: [16, 0, 0] }, 'out'], [.45, { chest: [-3, 3, 0] }, 's']] },
+    dash: { dur: .4, keys: [[.16, { root: [0, -.04, .26], head: [-4, 0, 0], tail1: [12, 0, 0] }, 'out'], [.6, { root: [0, 0, .10] }, 's']] },
+    roar: { dur: 1.9, keys: [[.18, { chest: [6, 0, 0], head: [6, 0, 0] }, 's'], [.36, { root: [0, .05, 0], spine: [-10, 0, 0], chest: [-20, 0, 0], head: [-10, 0, 0], jaw: [28, 0, 0], claw: [0, 32, 0] }, 'back'], [.56, { claw: [0, 18, 0] }, 's'], [.76, { root: [0, .04, 0], spine: [-9, 0, 0], chest: [-18, 0, 0], jaw: [24, 0, 0], claw: [0, 30, 0] }, 's']] },
+    joy: { dur: 1.3, keys: [[.2, { spine: [-8, 0, 0], chest: [-14, 0, 6], jaw: [18, 0, 0], claw: [0, 20, 0] }, 'out'], [.4, { chest: [-4, 0, -6] }, 's'], [.6, { spine: [-8, 0, 0], chest: [-14, 0, 6], jaw: [18, 0, 0], claw: [0, 20, 0] }, 's'], [.8, { chest: [-4, 0, -4] }, 's']] },
+    love: { dur: 1.7, keys: [[.25, { chest: [-6, 12, 0], head: [0, 8, 6], tail1: [0, 16, 0] }, 's'], [.5, { chest: [-6, -12, 0], head: [0, -8, -6], tail1: [0, -16, 0] }, 's'], [.78, { chest: [-5, 8, 0], tail1: [0, 12, 0] }, 's']] },
+    sad: { dur: 2.2, keys: [[.3, { root: [0, -.06, 0], chest: [8, 0, 0], head: [12, 0, 0], tail1: [-8, 0, 0] }, 's'], [.78, { root: [0, -.06, 0], chest: [8, 0, 0], head: [12, 6, 0], tail1: [-8, 0, 0] }, 's']] },
+    angry: { dur: 1.3, keys: [[.16, { root: [0, 0, .06], chest: [-6, 0, 0], claw: [0, 28, 0], jaw: [14, 0, 0] }, 'out'], [.36, { claw: [0, -14, 0] }, 's'], [.56, { claw: [0, 28, 0], jaw: [18, 0, 0] }, 's'], [.78, { root: [0, 0, .05], chest: [-5, 0, 0], claw: [0, -8, 0] }, 's']] },
+  },
+};
+/* 草花: 根で歩き、茎の先の花(crest=中央 / ear=左右)と葉(arm・fore)が遅れて揺れる */
+MOTIONS.plant = {
+  stance: { arm: [0, 0, 4] }, run: { root: [0, -.02, 0], hips: [12, 0, 0], ear1: [-16, 0, 0], ear2: [-14, 0, 0], crest1: [-14, 0, 0], crest2: [-14, 0, 0], arm: [0, 14, 10] },
+  gait: { stride: .22, lift: .12, bob: .045, sway: 8, width: .95, armSwing: 0, freq: [2, 3.4], order: { L:[0, 0], R:[.5, .5], fL:[.5, .5], fR:[0, 0] } },
+  downed: { root: [0, -.10, 0], hips: [0, 0, 40], crest1: [40, 0, 0], ear1: [40, 0, 0] },
+  acts: {
+    shot: { dur: .5, keys: [[.08, { hips: [-12, 0, 0], crest1: [-26, 0, 0], ear1: [-24, 0, 0], arm: [0, 24, 10] }, 'out'], [.25, { root: [0, .03, .12], hips: [14, 0, 0], crest1: [34, 0, 0], crest2: [24, 0, 0], ear1: [26, 0, 0], ear2: [16, 0, 0], jaw: [14, 0, 0], arm: [0, -30, -10] }, 'out'], [.5, { hips: [8, 0, 0], crest1: [20, 0, 0], ear1: [16, 0, 0] }, 's']] },
+    burst: { dur: .62, hold: true, keys: [[.10, { root: [0, 0, .08], hips: [12, 0, 0], crest1: [30, 0, 0], ear1: [24, 0, 0], jaw: [12, 0, 0] }, 'out'], [.32, { crest1: [22, 0, 10], ear1: [30, 0, 0] }, 's'], [.54, { crest1: [32, 0, -10], ear1: [18, 0, 0] }, 's'], [.76, { root: [0, 0, .06], hips: [10, 0, 0], crest1: [26, 0, 0], ear1: [22, 0, 0] }, 's']] },
+    sp: { dur: 1.12, hold: true, keys: [[.15, { root: [0, -.08, -.06], hips: [-14, 0, 0], crest1: [-30, 0, 0], crest2: [-14, 0, 0], ear1: [-28, 0, -14], arm: [0, 34, 34], jaw: [6, 0, 0] }, 'out'], [.30, { root: [0, .10, .14], hips: [16, 0, 0], crest1: [40, 0, 0], crest2: [26, 0, 0], ear1: [34, 0, 16], ear2: [20, 0, 0], arm: [0, -44, -16], jaw: [18, 0, 0] }, 'back'], [.70, { root: [0, 0, .10], hips: [12, 0, 0], crest1: [30, 0, 0], ear1: [28, 0, 10], arm: [0, -20, 8], jaw: [14, 0, 0] }, 's']] },
+    melee: { dur: .5, keys: [[.12, { hips: [0, -24, 0] }, 'out'], [.32, { root: [0, 0, .2], hips: [10, 30, 0], arm: [0, -30, 0] }, 'out'], [.56, { hips: [4, 12, 0] }, 's']] },
+    hurt: { dur: .34, keys: [[.16, { root: [0, -.02, -.10], hips: [-16, 0, 6], crest1: [24, 0, 0], ear1: [22, 0, 0], jaw: [8, 0, 0] }, 'out'], [.45, { hips: [-6, 0, 2], crest1: [-10, 0, 0] }, 's']] },
+    dash: { dur: .4, keys: [[.16, { root: [0, .03, .18], hips: [26, 0, 0], crest1: [-34, 0, 0], ear1: [-34, 0, 0], arm: [0, 40, 0] }, 'out'], [.6, { hips: [12, 0, 0], crest1: [-14, 0, 0], ear1: [-14, 0, 0] }, 's']] },
+    roar: { dur: 1.9, keys: [[.18, { root: [0, -.06, 0], crest1: [26, 0, 0], ear1: [20, 0, -14], arm: [0, 0, -24] }, 's'], [.36, { root: [0, .05, 0], hips: [-8, 0, 0], crest1: [-14, 0, 0], ear1: [-8, 0, 16], arm: [0, 0, 30], jaw: [18, 0, 0] }, 'back'], [.56, { crest1: [-10, 0, 10] }, 's'], [.76, { root: [0, .02, 0], hips: [-6, 0, 0], crest1: [-10, 0, -10], ear1: [-6, 0, 12], arm: [0, 0, 26], jaw: [14, 0, 0] }, 's']] },
+    joy: { dur: 1.3, keys: [[.12, { root: [0, -.06, 0], arm: [0, 0, -16] }, 'out'], [.30, { root: [0, .16, 0], arm: [0, 0, 34], ear1: [0, 0, 14], jaw: [14, 0, 0] }, 'out'], [.46, { root: [0, -.05, 0], arm: [0, 0, -14] }, 'in'], [.64, { root: [0, .14, 0], arm: [0, 0, 34], ear1: [0, 0, 14], jaw: [14, 0, 0] }, 'out'], [.80, { root: [0, -.03, 0] }, 'in']] },
+    love: { dur: 1.7, keys: [[.2, { hips: [0, 0, -10], crest1: [0, 0, -14], ear1L: [0, 0, -12], ear1R: [0, 0, -12] }, 's'], [.5, { hips: [0, 0, 10], crest1: [0, 0, 14], ear1L: [0, 0, 12], ear1R: [0, 0, 12] }, 's'], [.78, { hips: [0, 0, -8], crest1: [0, 0, -10] }, 's']] },
+    sad: { dur: 2.2, keys: [[.3, { hips: [10, 0, 0], crest1: [44, 0, 0], crest2: [40, 0, 0], ear1: [36, 0, -10], ear2: [36, 0, 0], arm: [0, 0, -30] }, 's'], [.78, { hips: [10, 0, 0], crest1: [44, 0, 6], crest2: [40, 0, 0], ear1: [36, 0, -10], ear2: [36, 0, 0], arm: [0, 0, -30] }, 's']] },
+    angry: { dur: 1.3, keys: [[.14, { hips: [8, 0, 0], arm: [0, 0, 26], jaw: [10, 0, 0] }, 'out'], [.34, { hips: [8, 12, 0], crest1: [12, 0, 12] }, 's'], [.54, { hips: [8, -12, 0], crest1: [12, 0, -12] }, 's'], [.76, { hips: [6, 0, 0], arm: [0, 0, 20] }, 's']] },
+  },
+};
+
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e0 = new THREE.Euler();
 const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 
@@ -282,6 +374,8 @@ function sample(tr, u, out){
   const a = tr[i-1], b = tr[i], k = EASE[b[2]](clamp((u - a[0]) / Math.max(1e-4, b[0] - a[0]), 0, 1));
   for(let c = 0; c < 3; c++) out[c] = a[1][c] + (b[1][c] - a[1][c])*k;
 }
+
+const c2w = (p)=> Math.cos(p*2);
 
 export class MonsterRig {
   /* root: 骨の入った Object3D。type: 動きの型 */
@@ -350,6 +444,12 @@ export class MonsterRig {
     if(D0.fly){ this.off[1] += Math.sin(t*1.7)*.03; this.add('thigh', [Math.sin(t*1.7 - .6)*5, 0, 0], 1); this.add('shin', [Math.sin(t*1.7 - 1.2)*6, 0, 0], 1); }
     if(g.gallop){ const s = Math.sin(ph + 1.1)*run; this.add('hips', [s*g.gallop, 0, 0], 1); this.add('spine', [-s*g.gallop*1.5, 0, 0], 1); this.add('chest', [-s*g.gallop*.6, 0, 0], 1); this.add('neck', [s*g.gallop*.8, 0, 0], 1); }
 
+    if(g.hop){ const w = Math.min(1, run*2.2); this.off[1] += (Math.abs(Math.sin(ph*.5))*g.hop*(.4 + .6*run) - .05)*w; const q = Math.max(0, .35 - Math.abs(Math.sin(ph*.5)))*w; this.add('spine', [q*60, 0, 0], 1); this.add('head', [-q*50, 0, 0], 1); }
+    if(g.wave) for(const [i, b] of ['chest', 'spine', 'hips', 'tail1', 'tail2'].entries()) this.add(b, [Math.sin(ph + i*1.25)*g.wave*(b === 'hips' ? .3 : 1)*run, Math.sin(ph*.5 + i*.9)*3*run, 0], 1);
+    this.add('lid', [Math.max(0, 1 - Math.abs(t % 3.7 - .12)/.12)*78, 0, 0], 1);      // まばたき
+    this.add('crest1', [br*3 + c2w(ph)*10*run, 0, sw*5*idle + Math.sin(ph)*7*run], 1); this.add('crest2', [Math.sin(t*2.1 - .8)*3, 0, Math.sin(t*.83 - .7)*5*idle + Math.sin(ph - .8)*7*run], 1);
+    for(const [n, l] of [['skirt', .4], ['cape1', .5], ['cape2', 1.2], ['hair1', .5], ['hair2', 1.2]]) this.add(n, [Math.sin(ph*2 - l)*7*run + Math.sin(t*1.6 - l)*2.5, 0, Math.sin(ph - l)*5*run + Math.sin(t*.9 - l)*2], 1);
+
     // 走り: 1周期に2回沈む。腰と胸は逆へひねる
     const st = Math.sin(ph), c2 = Math.cos(ph*2);
     this.off[1] += c2*g.bob*run;
@@ -382,7 +482,7 @@ export class MonsterRig {
     }
 
     // 尻尾: 付け根の動きが先へ遅れて伝わる(ばね)
-    let drive = clamp(turn, -9, 9)*-5 + st*-7*run + Math.sin(t*1.25)*5*idle;
+    let drive = clamp(turn, -9, 9)*-5 + st*-(g.slither || 7)*run + Math.sin(t*1.25)*5*idle;
     this.tail.forEach((b, i)=>{
       const s = this.lag[i], K = 90 - i*9;
       s.v += ((drive - s.y)*K - s.v*(9 - i*.5))*Math.min(dt, .033); s.y = clamp(s.y + s.v*Math.min(dt, .033), -42, 42);
