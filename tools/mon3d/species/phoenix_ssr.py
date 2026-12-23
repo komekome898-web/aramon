@@ -1,8 +1,8 @@
 """フェニックス(ヒノトリのSSR)。氷のように青白い鳥。水晶のとさか、赤紫のくちばし、桃色で縁取られた3本の尾。"""
 import numpy as np
-import phoenix as B
+import phoenix_v1 as B
 from sculpt import Part, feather, rot, tuft, smoothstep as ss
-from phoenix import MOTION, BONES, displace, detail as _detail
+from phoenix_v1 import MOTION, BONES, displace, detail as _detail
 
 NAME = 'phoenix_ssr'
 EXTRA = {'glow': .16, 'bound': 2.15}

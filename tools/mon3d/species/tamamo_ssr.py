@@ -1,9 +1,9 @@
 """タマモノマエ(キュービのSSR)。髪も瞳も左右で色が違う狐の巫女。白と紺の狐火の霊、青いちょうちん、青白い九尾を連れる。"""
 import numpy as np
 import human as H
-import fox as B
+import fox_v1 as B
 from sculpt import Part, rot, tuft, smoothstep as ss
-from fox import MOTION, sheets, displace, TAILS
+from fox_v1 import MOTION, sheets, displace, TAILS
 
 NAME = 'tamamo_ssr'
 CRISP = True

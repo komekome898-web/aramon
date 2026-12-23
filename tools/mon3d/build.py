@@ -17,7 +17,7 @@ from scipy.spatial import cKDTree
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-sys.path[:0] = [str(HERE), str(HERE / 'species')]
+sys.path[:0] = [str(HERE), str(HERE / 'species'), str(HERE / 'species/v1')]   # v1 = 磨く前の素体の設計図。それを土台にしたSSRスキンが使う
 from sculpt import Part, normals, spline, smoothstep as ss  # noqa: E402
 
 BONE_SOFT = 0.16      # 関節のなじみ幅(骨の太さに対する割合)

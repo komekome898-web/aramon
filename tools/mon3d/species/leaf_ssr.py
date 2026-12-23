@@ -2,7 +2,7 @@
 import numpy as np
 import human as H
 from sculpt import Part, rot, smoothstep as ss
-from leaf import MOTION, BONE_R as LR
+from leaf_v1 import MOTION, BONE_R as LR
 
 NAME = 'leaf_ssr'
 CRISP = True

@@ -1,9 +1,9 @@
 """岩窟番長ゴウラ(ゴーレムのSSR)。石の体に、すその破れた長い学ランと学帽。黒いたてがみを背負い、下駄をはく。"""
 import numpy as np
-import rock as B
+import rock_v1 as B
 import human as H
 from sculpt import Part, rot, tuft, smoothstep as ss
-from rock import MOTION, BONES as RB, sheets, displace
+from rock_v1 import MOTION, BONES as RB, sheets, displace
 
 NAME = 'rock_ssr'
 CRISP = True

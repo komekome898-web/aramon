@@ -22,13 +22,14 @@ import { MonsterRig } from '../../mon3d_motion.js';
 import { MODELS } from '../../mon3d.js';
 const $ = (i)=> document.getElementById(i), Q = new URLSearchParams(location.search), cv = $('c');
 const NAMES = { shot:'単発', burst:'連射', sp:'奥義', melee:'近接', hurt:'被弾', dash:'ダッシュ', roar:'咆哮', joy:'よろこぶ', love:'だいすき', sad:'しょんぼり', angry:'おこる' };
-const r = new THREE.WebGLRenderer({ canvas:cv, antialias:true, preserveDrawingBuffer:true });
+const r = new THREE.WebGLRenderer({ canvas:cv, antialias:true, preserveDrawingBuffer:true, alpha:true });
+const BARE = !!Q.get('bare');   // 元絵と重ねて比べる用: 背景と床の線を出さない(score.py が使う)
 r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
-const s = new THREE.Scene(); s.background = new THREE.Color(0x65717f);
+const s = new THREE.Scene(); if(!BARE) s.background = new THREE.Color(0x65717f);
 s.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a6248, 1.55));
 const k = new THREE.DirectionalLight(0xfff0d8, 3.3); k.position.set(-2, 3, 3); s.add(k);
 const b = new THREE.DirectionalLight(0xffc79a, 1.6); b.position.set(2, 2, -3); s.add(b);
-s.add(new THREE.GridHelper(8, 16, 0x3b4654, 0x4b5867));
+if(!BARE) s.add(new THREE.GridHelper(8, 16, 0x3b4654, 0x4b5867));
 const cam = new THREE.PerspectiveCamera(22, 1, .1, 60);
 const aim = (az, el, h, d)=>{ cam.position.set(Math.sin(az)*Math.cos(el)*d, h + Math.sin(el)*d, Math.cos(az)*Math.cos(el)*d); cam.lookAt(0, h, 0); };
 let node = null, rig = null, meshes = [], low = false, running = false, az = -.6, el = .18, dist = 8;
@@ -55,7 +56,7 @@ if(Q.get('sheet')){
     R[2].forEach((T, i)=>{ while(t < T - 1e-6){ g.update(1/60, inp); t += 1/60; }
       const X = (one ? j : i)*W, Y = (one ? 0 : N - 1 - j)*W;
       r.setViewport(X, Y, W, W); r.setScissor(X, Y, W, W);
-      aim((R[5] ?? -40)*Math.PI/180, .2, +(Q.get('y') || 1.08), one ? +(Q.get('d') || 7) : 9); r.render(s, cam); });
+      aim((R[5] ?? -40)*Math.PI/180, +(Q.get('el') || .2), +(Q.get('y') || 1.08), one ? +(Q.get('d') || 7) : 9); r.render(s, cam); });
   });
   document.title = 'ok';
 } else {

@@ -1,8 +1,8 @@
 """ゼウス(ガリのSSR)。稲妻の走る生成りの外套に、金の縁取りとひげの仮面。形と動きはガリを元にする。"""
 import numpy as np
-import god as B
+import god_v1 as B
 from sculpt import rot, smoothstep as ss
-from god import MOTION, BONES, BONE_R, sheets, CM
+from god_v1 import MOTION, BONES, BONE_R, sheets, CM
 
 NAME = 'zeus_ssr'
 EXTRA = {'glow': .22}

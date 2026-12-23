@@ -1,10 +1,10 @@
 """鋼装竜(ドラゴンのSSR)。橙の体に青い山形の模様。鋼の兜と胸当て、左腕は鋼の三本爪。ぼろぼろの紫の翼の先に黒いシャチを連れる。
 兜のとさかは後ろへ流れる刃、胸は丸い炉、模様は背から下りる山形(このゲームだけの形)。"""
 import numpy as np
-import fire as B
+import fire_v1 as B
 import human as H
 from sculpt import Part, rot, smoothstep as ss
-from fire import MOTION, BONES, BONE_R, BONE_XF, HEAD
+from fire_v1 import MOTION, BONES, BONE_R, BONE_XF, HEAD
 
 NAME = 'metag_ssr'
 EXTRA = {'glow': .30, 'dim': .82, 'bound': 2.0}

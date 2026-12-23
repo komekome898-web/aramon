@@ -1,9 +1,9 @@
 """黒い魔獣(ドラゴンのSSR)。盛り上がった筋肉の黒い体、赤い目、コウモリの翼。頭には前へ巻く象牙色の太い角が左右にそろい、尾の先も角と同じ色。"""
 import numpy as np
-import fire as B
+import fire_v1 as B
 import human as H
 from sculpt import Part, rot, tuft, smoothstep as ss
-from fire import MOTION, BONES, BONE_R, BONE_XF, HEAD
+from fire_v1 import MOTION, BONES, BONE_R, BONE_XF, HEAD
 
 NAME = 'zod_ssr'
 EXTRA = {'glow': .28, 'dim': .90, 'bound': 2.0}

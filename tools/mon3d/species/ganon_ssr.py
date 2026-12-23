@@ -1,9 +1,9 @@
 """怨念の冥王鳥(ヒノトリのSSR)。黒い羽に金のぎざぎざ模様、炎のたてがみと金の面。胸に赤い目、宝玉の付いた4本の尾。"""
 import numpy as np
-import phoenix as B
+import phoenix_v1 as B
 import human as H
 from sculpt import Part, rot, tuft, smoothstep as ss
-from phoenix import MOTION, BONES as PB, displace, detail as _detail
+from phoenix_v1 import MOTION, BONES as PB, displace, detail as _detail
 
 NAME = 'ganon_ssr'
 CRISP = True

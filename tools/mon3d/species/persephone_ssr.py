@@ -2,7 +2,7 @@
 import numpy as np
 import human as H
 from sculpt import Part, rot, tuft, smoothstep as ss
-from illumine import MOTION, BONES as IB, BONE_R
+from illumine_v1 import MOTION, BONES as IB, BONE_R
 
 NAME = 'persephone_ssr'
 CRISP = True

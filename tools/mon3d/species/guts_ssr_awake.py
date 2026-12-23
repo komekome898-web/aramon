@@ -1,9 +1,9 @@
 """黒衣の大剣使い【覚醒】。全身を黒鉄の重ね鎧がおおい、面の奥で目が赤く燃える。兜はV字に重なる板と、まっすぐ立つ4本の角。"""
 import numpy as np
-import guts_ssr as S
+import guts_ssr_v1 as S
 import human as H
 from sculpt import Blade, Part, rot, smoothstep as ss
-from guts_ssr import MOTION, CRISP, SHADE, BONES_AWAKE as BONES, BONE_R, displace, UARM, FARM, THIGH, SHIN, CUIR, P_
+from guts_ssr_v1 import MOTION, CRISP, SHADE, BONES_AWAKE as BONES, BONE_R, displace, UARM, FARM, THIGH, SHIN, CUIR, P_
 
 NAME = 'guts_ssr_awake'
 EXTRA = {'glow': .36, 'dim': .72, 'bound': 1.9}

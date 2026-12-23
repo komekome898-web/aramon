@@ -3,7 +3,7 @@
 import numpy as np
 import human as H
 from sculpt import Part, Blade, rot, tuft, smoothstep as ss
-from ogre import MOTION, BONES as OB, BONE_R
+from ogre_v1 import MOTION, BONES as OB, BONE_R
 
 NAME = 'satsuki_ssr'
 CRISP = True

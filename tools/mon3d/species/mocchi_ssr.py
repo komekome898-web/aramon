@@ -1,8 +1,8 @@
 """ラガモッチー(モッチーのSSR)。ドレッドヘアに緑の眼鏡、黒いタンクトップ。形と動きはモッチーを元にする。"""
 import numpy as np
-import mocchi as B
+import mocchi_v1 as B
 from sculpt import Part, smoothstep as ss
-from mocchi import MOTION, sheets
+from mocchi_v1 import MOTION, sheets
 
 NAME = 'mocchi_ssr'
 PALETTE = B.PALETTE
