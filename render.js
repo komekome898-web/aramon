@@ -1062,9 +1062,69 @@ function prepareMonsters3D(drawables){
 function monsterTile(e){ const m3 = window.__aramonMon3D; return m3 ? m3.tile(e) : null; }
 // drawMonster の座標系(足元からMON_DRAW_LIFTだけ上が原点)で、画面の元の位置へぴったり貼る
 function drawMonsterTile(e, t, p){
+  if(!e._lastP) e._lastP = { x:0, y:0, s:1 };
+  e._lastP.x = p.x; e._lastP.y = p.y; e._lastP.s = p.scale;   // 倒れた瞬間の姿を切り出すのに使う(noteFallen)
   const k = 1/p.scale;
   ctx.drawImage(window.__aramonMon3D.sheet(), t.sx, t.sy, t.w, t.h,
     (t.x - p.x)*k, (t.y - p.y)*k + e.radius*MON_DRAW_LIFT, t.dw*k, t.dh*k);
+}
+/* ---- 倒れて消える瞬間 ----
+   生きていた1体が居なくなったコマで、最後に描いた姿を小さなキャンバスへ切り出し、上から削れて光の粒になって昇らせる。
+   見た目だけの処理で、描画が「生きている→居ない」の変わり目を自分で見つける(マルチのゲストでも同じに出る。通信も当たり判定も増やさない)。
+   探検の大型ボスは explore.js が別の倒れ方を持つので出さない。 */
+const FALLEN_SEC = 1.25;          // 消えきるまでの秒数
+const FALLEN_MAX = 8;             // 同時に出す数(多いときは古い物から消す)
+let fallenFx = [], aliveSeen = new Set();
+function noteFallen(){
+  const now = performance.now()/1000;
+  for(const e of aliveSeen){ if(!e.alive && e.deathAt > 0 && !(game.explore && e.isExploreBoss)) startFallen(e, now); }
+  aliveSeen = new Set(); for(const e of entities) if(e.alive) aliveSeen.add(e);
+  if(player && player.alive) aliveSeen.add(player);
+  if(fallenFx.length) fallenFx = fallenFx.filter(f=> now - f.t0 < FALLEN_SEC).slice(-FALLEN_MAX);
+}
+function startFallen(e, now){
+  const f = { x:e.x, y:e.y, z:e.z||0, r:e.radius, color:(ELEMENTS[e.element]||{}).color || '#ffd98a', t0:now, seed:e.id*13 || 1, img:null };
+  const t = monsterTile(e), L = e._lastP, cut = (sw, sh, draw)=>{ const k = Math.min(1, 220/Math.max(sw, sh)); const mk = ()=>{ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw*k)); c.height = Math.max(1, Math.round(sh*k)); return c; };
+    f.img = mk(); draw(f.img.getContext('2d'), f.img.width, f.img.height);
+    f.lit = mk(); const g = f.lit.getContext('2d'); g.drawImage(f.img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = f.color; g.fillRect(0, 0, f.lit.width, f.lit.height); g.globalAlpha = 0.62; g.fillStyle = '#fff'; g.fillRect(0, 0, f.lit.width, f.lit.height);
+    // 体のある所だけから粒を出す(縮めた絵の不透明な点を拾う)
+    const m = document.createElement('canvas'); m.width = 11; m.height = 14; const mg = m.getContext('2d'); mg.drawImage(f.img, 0, 0, 11, 14); const px = mg.getImageData(0, 0, 11, 14).data;
+    f.dots = []; for(let i=0;i<154;i++) if(px[i*4 + 3] > 90) f.dots.push({ u:(i%11 + 0.5)/11, v:(Math.floor(i/11) + 0.5)/14 }); };
+  if(t && t.dw && L){                    // 立体: 前のコマで描いた絵がまだ残っている
+    cut(t.w, t.h, (g, w, h)=> g.drawImage(window.__aramonMon3D.sheet(), t.sx, t.sy, t.w, t.h, 0, 0, w, h));
+    f.box = { x:(t.x - L.x)/L.s, y:(t.y - L.y)/L.s, w:t.dw/L.s, h:t.dh/L.s };
+  } else { const im = getDisplayImage(e); if(im){ const P = portraitLayoutFor(e, im); cut(_imgW(im), _imgH(im), (g, w, h)=> g.drawImage(im, 0, 0, w, h)); f.box = { x:-P.dw/2, y:-P.dh/2 + P.dy - e.radius*MON_DRAW_LIFT, w:P.dw, h:P.dh }; } }
+  fallenFx.push(f);
+}
+function drawFallen(f, p){
+  const t = performance.now()/1000 - f.t0, s = p.scale, r = f.r*s, end = clamp(1 - (t - 0.75)/(FALLEN_SEC - 0.75), 0, 1);
+  const glow = lootGlow(f.color), up = clamp(t/0.18, 0, 1);
+  ctx.save();
+  // 光の柱と足元の光
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.85*up*end; const pw = r*(2.6 - 1.4*clamp(t/FALLEN_SEC, 0, 1)), ph = r*(5 + 5*t);
+  ctx.drawImage(glow, 0, 64, 64, 128, p.x - pw/2, p.y - ph, pw, ph);
+  const gw = r*(3.2 + 2.2*t); ctx.globalAlpha = 0.9*up*end; ctx.drawImage(glow, 0, 0, 64, 64, p.x - gw/2, p.y - gw*0.17, gw, gw*0.34);
+  const k = clamp(t/0.5, 0, 1); if(k < 1){ ctx.globalAlpha = (1 - k)*0.9; ctx.strokeStyle = f.color; ctx.lineWidth = Math.max(1, r*0.12*(1 - k)); ctx.beginPath(); ctx.ellipse(p.x, p.y, r*(0.7 + 2.6*k), r*(0.7 + 2.6*k)*0.36, 0, 0, Math.PI*2); ctx.stroke(); }
+  if(f.img){
+    const b = f.box, bw = b.w*s, bh = b.h*s, bx = p.x + b.x*s + Math.exp(-t*16)*r*0.12*Math.sin(t*90), by = p.y + b.y*s, iw = f.img.width, ih = f.img.height;
+    const N = clamp(Math.round(bw/3), 8, 30), burn = clamp((t - 0.10)/0.62, 0, 1)*1.18 - 0.09, hn = (n)=>{ const q = Math.sin(n*12.9898 + f.seed)*43758.5453; return q - Math.floor(q); };
+    // 残っている体: 縦の細い短冊ごとに、上から削れていく。削れ目に近いほど明るい
+    if(burn < 1) for(let i=0;i<N;i++){
+      const top = clamp(burn + (hn(i) - 0.5)*0.07 + Math.sin(i*0.9 + t*7)*0.03, 0, 1); if(top >= 1) continue;
+      const sx = i*iw/N, sw = iw/N, x = bx + i*bw/N, w = bw/N + 0.6, part = (im, a, u, v)=>{ v = Math.min(1, v); if(v <= u || a <= 0) return; ctx.globalAlpha = a; ctx.drawImage(im, sx, u*ih, sw, Math.max(0.5, (v - u)*ih), x, by + u*bh, w, (v - u)*bh); };
+      ctx.globalCompositeOperation = 'source-over'; part(f.img, 1, top, 1); part(f.lit, clamp(t/0.10, 0, 1)*0.42, top, 1);
+      part(f.lit, 0.6, top, top + 0.16); part(f.lit, 0.95, top, top + 0.05);
+    }
+    // 削れた所から離れて昇る光の粒
+    ctx.globalCompositeOperation = 'lighter';
+    for(let n=0;n<f.dots.length;n+=(bh < 60 ? 3 : 1)){
+      const d = f.dots[n], h = hn(n + 40), a = (t - 0.10 - 0.62*(d.v + 0.09)/1.18)/(0.35 + 0.35*h); if(a <= 0 || a >= 1) continue;
+      const z = 1 - a, x = bx + d.u*bw + (h - 0.5)*r*2.4*a + Math.sin(a*6 + n)*r*0.12, y = by + d.v*bh - (0.8 + 2.6*hn(n + 90))*r*a*(0.4 + a), q = r*(0.16 + 0.26*h)*(0.3 + z);
+      ctx.globalAlpha = Math.min(1, z*1.5); ctx.drawImage(glow, 0, 0, 64, 64, x - q, y - q, q*2, q*2); ctx.drawImage(glow, 0, 0, 64, 64, x - q*0.5, y - q*0.5, q, q);
+    }
+  }
+  ctx.restore();
 }
 /* 立体の技(fx_vol.js)を、奥行きの順番のところへ貼る。描けていなければ false = 従来の絵で描く */
 function drawFxTile(o){
@@ -8031,6 +8091,8 @@ function render(){
     const p = project(it.x,it.y,it.z||0);
     if(p && p.depth <= LOOT_VIEW) drawables.push({kind:'loot', obj:it, p});
   }
+  safeDraw(noteFallen);   // 倒れた1体の最後の姿を切り出す(下の prepareMonsters3D が絵を描き直す前に)
+  for(const f of fallenFx){ if(occludedByMountain(f.x, f.y, f.z + f.r)) continue; const p = project(f.x, f.y, f.z); if(p) drawables.push({kind:'fallen', obj:f, p}); }
   // 探検モードの補給箱・落ちている品(光の柱)。探検以外では何も積まない(explore_loot.js)
   if(game.explore) exploreLootDrawables(drawables);
   for(const pr of projectiles){ if(occludedByMountain(pr.x, pr.y, pr.z+20)) continue; const p = project(pr.x,pr.y,pr.z+20); if(p) drawables.push({kind:'proj', obj:pr, p}); }
@@ -8075,6 +8137,7 @@ function render(){
     // 1個が落ちても残りは描き切る(ここで抜けると画面が丸ごと空になる)
     try{
       if(d.kind==='loot') drawLootItem(d.obj,d.p);
+      else if(d.kind==='fallen') drawFallen(d.obj,d.p);
       else if(d.kind==='exl') d.draw(d.obj, d.p, d);   // 探検のルート(描き方はエントリが持つ)
       else if(d.kind==='proj') drawProjectile(d.obj,d.p);
       else if(d.kind==='volcano') drawVolcanoComplex(d.obj,d.p);

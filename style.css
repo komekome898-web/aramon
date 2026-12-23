@@ -1918,13 +1918,57 @@
   .bag-target-btn.away{ opacity:0.45; cursor:default; }
   .bt-away{ margin-left:6px; font-size:10px; color:#9fd1ff; }
 
-  /* ログインボーナスのポップアップ */
-  .loginbonus-box{ max-width:300px; align-items:center; text-align:center; }
-  .loginbonus-title{ font-size:18px; font-weight:700; color:var(--amber); }
-  .loginbonus-day{ font-family:'Share Tech Mono',monospace; font-size:13px; color:var(--ink-dim); margin:6px 0 2px; }
-  .loginbonus-reward{ font-size:22px; color:var(--ink); margin:6px 0 14px; }
-  #loginBonusOkBtn{ padding:9px 30px; border-radius:8px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:700;
-    font-size:14px; color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; }
+  /* ログインボーナス。7日ぶんの円盤石を1列に並べ、今日の石が光って返る */
+  .mastermon-confirm-box.loginbonus-box{ max-width:min(740px, calc(92 * var(--vw))); padding:calc(3.6 * var(--vh)) 20px calc(4 * var(--vh)); align-items:center; text-align:center; }
+  .lgb-head{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .loginbonus-title{ font-size:20px; font-weight:800; letter-spacing:.06em; color:var(--ink); }
+  .loginbonus-day{ font-family:'Share Tech Mono',monospace; font-size:14px; color:var(--amber); }
+  .lgb-track{ display:grid; grid-template-columns:repeat(6, minmax(0,1fr)) minmax(0,1.35fr); gap:6px; margin:calc(2.4 * var(--vh)) 0 calc(1.6 * var(--vh)); }
+  .lgb-day{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:4px; height:calc(40 * var(--vh)); max-height:190px; padding:20px 2px 8px;
+    border-radius:4px; background:linear-gradient(180deg, rgba(120,150,200,0.13), rgba(20,28,44,0.55)); border:1px solid var(--surf-line); }
+  .lgb-num{ position:absolute; left:8px; top:3px; font-family:'Russo One',sans-serif; font-size:13px; color:var(--ink-dim); }
+  .lgb-stone{ flex:1 1 0; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; perspective:300px; }
+  .lgb-stone img{ max-width:88%; max-height:100%; object-fit:contain; filter:grayscale(.85) brightness(.62); }
+  .lgb-items{ display:flex; flex-direction:column; justify-content:center; min-height:30px; font-size:13px; font-weight:700; line-height:1.2; color:var(--ink-dim); }
+  .lgb-day.is-got .lgb-stone img{ filter:brightness(.8) sepia(.3); } .lgb-day.is-got .lgb-items{ opacity:.55; }
+  .lgb-day.is-got::after{ content:'✓'; position:absolute; right:7px; top:2px; font-size:13px; font-weight:900; color:#7fe3b0; }
+  .lgb-day.is-last{ background:linear-gradient(180deg, rgba(255,205,90,0.24), rgba(70,46,14,0.55)); border-color:rgba(255,205,90,0.45); }
+  .lgb-day.is-today{ border-color:var(--amber); background:linear-gradient(180deg, rgba(255,205,90,0.36), rgba(60,40,12,0.62)); box-shadow:0 0 22px rgba(255,196,60,0.45); animation:lgbLift .5s .25s cubic-bezier(.2,1.5,.4,1) both; }
+  .lgb-day.is-today .lgb-num, .lgb-day.is-today .lgb-items{ color:#fff; }
+  .lgb-day.is-today .lgb-stone{ position:relative; }
+  .lgb-day.is-today .lgb-stone::before{ content:''; position:absolute; left:50%; bottom:0; width:70%; height:260%; transform:translateX(-50%); pointer-events:none;
+    background:linear-gradient(0deg, rgba(255,222,130,.85), rgba(255,200,80,0)); -webkit-mask-image:linear-gradient(90deg, transparent, #000 50%, transparent); mask-image:linear-gradient(90deg, transparent, #000 50%, transparent); animation:lgbBeam 1.6s .45s ease-out both; }
+  .lgb-day.is-today .lgb-stone img{ position:relative; filter:drop-shadow(0 0 9px rgba(255,205,90,.95)); animation:lgbFlip .8s .35s cubic-bezier(.3,1.2,.4,1) both; }
+  .loginbonus-reward{ display:flex; justify-content:center; gap:18px; font-size:24px; font-weight:800; line-height:1.2; color:#fff; margin:0 0 calc(2 * var(--vh)); animation:lgbLift .45s .85s cubic-bezier(.2,1.5,.4,1) both; }
+  .loginbonus-reward small{ align-self:center; font-size:14px; font-weight:700; color:var(--ink-dim); }
+  #loginBonusOkBtn{ min-height:var(--tap-main); flex-shrink:0; padding:0 52px; border-radius:6px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:800;
+    font-size:16px; color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; }
+  @keyframes lgbLift{ 0%{ opacity:0; transform:scale(.86); } 100%{ opacity:1; transform:scale(1); } }
+  @keyframes lgbFlip{ 0%{ transform:rotateY(540deg) scale(.5); } 100%{ transform:rotateY(0) scale(1); } }
+  @keyframes lgbBeam{ 0%{ opacity:0; } 20%{ opacity:1; } 100%{ opacity:.35; } }
+  /* 段位アップ・レベルアップの帯(showMilestones)。1つ2.3秒 = ui.js の MILESTONE_MS */
+  #milestoneBand{ position:absolute; inset:0; z-index:640; overflow:hidden; pointer-events:none; display:flex; align-items:center; justify-content:center; gap:calc(4 * var(--vh)); }
+  #milestoneBand.hidden{ display:none; }
+  #milestoneBand.is-run{ animation:msbAll 2.3s linear both; }
+  .msb-strip{ position:absolute; left:0; right:0; top:50%; height:calc(46 * var(--vh)); margin-top:calc(-23 * var(--vh)); background:linear-gradient(90deg, rgba(4,6,12,0), rgba(4,6,12,.94) 18% 82%, rgba(4,6,12,0)); animation:msbStrip .3s cubic-bezier(.2,.9,.3,1) both; }
+  .msb-strip::before, .msb-strip::after{ content:''; position:absolute; left:0; right:0; height:2px; background:linear-gradient(90deg, transparent, var(--msb) 30% 70%, transparent); }
+  .msb-strip::before{ top:0; } .msb-strip::after{ bottom:0; }
+  .msb-rays{ position:absolute; left:50%; top:50%; width:calc(150 * var(--vh)); height:calc(150 * var(--vh)); margin:calc(-75 * var(--vh)); opacity:.32;
+    background:repeating-conic-gradient(var(--msb) 0deg 5deg, transparent 5deg 18deg); -webkit-mask-image:radial-gradient(circle, #000, transparent 62%); mask-image:radial-gradient(circle, #000, transparent 62%); animation:msbRays 2.3s linear both; }
+  .msb-emblem{ position:relative; flex:0 0 auto; width:calc(34 * var(--vh)); height:calc(34 * var(--vh)); display:flex; align-items:center; justify-content:center; animation:msbEmblem .6s cubic-bezier(.2,1.4,.4,1) both; filter:drop-shadow(0 0 calc(3 * var(--vh)) var(--msb)); }
+  .msb-emblem img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; filter:brightness(.55); }
+  .msb-emblem b{ position:relative; font-family:'Russo One',sans-serif; font-weight:400; font-size:calc(16 * var(--vh)); line-height:1; color:#fff; text-shadow:0 0 calc(2 * var(--vh)) var(--msb); }
+  .msb-text{ position:relative; text-align:left; animation:msbText .45s .18s cubic-bezier(.2,.9,.3,1) both; }
+  .msb-label{ font-size:calc(5.4 * var(--vh)); font-weight:800; letter-spacing:.08em; line-height:1.2; color:var(--msb); white-space:nowrap; max-width:calc(62 * var(--vw)); overflow:hidden; text-overflow:ellipsis; }
+  .msb-value{ display:flex; align-items:center; gap:calc(2.4 * var(--vh)); font-family:'Russo One',sans-serif; line-height:1.15; white-space:nowrap; }
+  .msb-value span{ font-size:calc(9 * var(--vh)); color:var(--ink-dim); } .msb-value i{ font-style:normal; font-size:calc(5 * var(--vh)); color:var(--msb); }
+  .msb-value strong{ font-weight:400; font-size:calc(15 * var(--vh)); color:#fff; text-shadow:0 0 calc(3 * var(--vh)) var(--msb); animation:msbHit .5s .5s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes msbAll{ 0%,86%{ opacity:1; } 100%{ opacity:0; } }
+  @keyframes msbStrip{ 0%{ transform:scaleY(0); } 100%{ transform:scaleY(1); } }
+  @keyframes msbRays{ 0%{ transform:rotate(0) scale(.6); } 20%{ transform:rotate(8deg) scale(1); } 100%{ transform:rotate(40deg) scale(1); } }
+  @keyframes msbEmblem{ 0%{ opacity:0; transform:rotateY(200deg) scale(2.2); } 100%{ opacity:1; transform:rotateY(0) scale(1); } }
+  @keyframes msbText{ 0%{ opacity:0; transform:translateX(calc(8 * var(--vh))); } 100%{ opacity:1; transform:translateX(0); } }
+  @keyframes msbHit{ 0%{ opacity:0; transform:scale(2.4); } 100%{ opacity:1; transform:scale(1); } }
   .result-badge.season{ color:#1a1306; background:linear-gradient(180deg,#8fd0ff,#4aa8f0); border-color:transparent; }
   /* ===== 段位 ===== */
   /* クラス名は `rank` にしない(リザルトの順位表示 .resultScreen .rank と衝突して巨大になる) */
@@ -5955,6 +5999,32 @@
     0%,58%{ opacity:0; transform:translateY(calc(4 * var(--vh))); }
     72%{ opacity:1; transform:translateY(0); }
     100%{ opacity:1; transform:translateY(0); } }
+
+  /* ===== 秘伝の習得(#hidenAnimOverlay)。合計3.8秒。閃光(hdFlash 50%)は cine.js の EVO_AT.hiden と同じ時刻 ===== */
+  #hidenAnimOverlay{ position:absolute; inset:0; z-index:700; overflow:hidden; display:flex; flex-direction:column; align-items:center;
+    background:radial-gradient(ellipse at 50% 40%, #3a1a10, #080303 70%); }
+  #hidenAnimOverlay.hidden{ display:none; }
+  #hidenAnimStage{ position:relative; flex:0 0 auto; width:100%; height:calc(62 * var(--vh)); }
+  #hidenAnimFlash{ position:absolute; inset:0; background:#ffe9c4; opacity:0; pointer-events:none; z-index:8; animation:hdFlash 3.8s linear both; }
+  #hidenAnimResult{ position:relative; z-index:9; flex:1 1 auto; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:calc(1.2 * var(--vh)); padding-bottom:calc(1.5 * var(--vh)); opacity:0; animation:hdResult 3.8s ease-out both; }
+  .hd-res-label{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:calc(3.6 * var(--vh)); line-height:1; letter-spacing:.3em; text-indent:.3em; color:#ffb978; }
+  #hidenAnimResult .aw-res-name{ color:#fff0d8; line-height:1.15; }
+  #hidenAnimResult .aw-res-boost{ background:linear-gradient(90deg, rgba(190,70,30,0.40), rgba(220,150,40,0.35)); border-color:rgba(255,185,110,0.75); }
+  #hidenAnimCloseBtn, #awakenAnimCloseBtn{ flex-shrink:0; }
+  @keyframes hdFlash{ 0%,47%{ opacity:0; } 50%{ opacity:.75; } 60%,100%{ opacity:0; } }
+  @keyframes hdResult{ 0%,56%{ opacity:0; transform:translateY(calc(4 * var(--vh))); } 70%,100%{ opacity:1; transform:translateY(0); } }
+  /* 立体の演出(cine.js の evoStart)が枠の中へ足す3枚: 奥の光・モンスター・手前の光。出ている間は従来の絵の部品を消す */
+  .evo-layer{ position:absolute; left:0; top:0; width:100%; height:calc(100 * var(--vh)); pointer-events:none; }
+  .evo-host{ position:absolute; left:50%; top:calc(3 * var(--vh)); width:calc(88 * var(--vh)); height:calc(58 * var(--vh)); margin-left:calc(-44 * var(--vh)); display:flex; align-items:center; justify-content:center; }
+  .evo-host img{ max-width:100%; max-height:92%; width:auto; height:auto; object-fit:contain; }
+  .evo-host.is-3d > img{ display:none; }
+  .evo-host > #lobbyMonster3d{ position:absolute; inset:0; width:100%; height:100%; }
+  .is-cine #awakenAnimRays, .is-cine .aw-ring, .is-cine #awakenAnimMotes, .is-cine .aw-figure,
+  .is-cine #rebirthAnimRays, .is-cine #rebirthAnimDome, .is-cine #rebirthAnimMotes, .is-cine #rebirthAnimMonster{ display:none; }
+  #awakenAnimStamp{ z-index:6; }
+  .is-cine #rebirthAnimStamp{ top:13%; }
+  .is-cine #awakenAnimResult, #hidenAnimResult{ background:linear-gradient(transparent, rgba(0,0,0,.70) 16%, rgba(0,0,0,.82)); }
 
   #rebirthAnimOverlay{ position:absolute; inset:0; z-index:700; overflow:hidden;
     display:flex; flex-direction:column; align-items:center; background:#020306; }

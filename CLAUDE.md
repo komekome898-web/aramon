@@ -66,7 +66,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `firebase/database.rules.json` | データベースのルールの正本。コンソールへ貼るのは発注者。変えたら`tools/account_rules_test.mjs`を通す |
 | `real3d.js` | リアルマップのWebGL描画(`window.__aramonReal3D`) |
 | `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
-| `cine.js` / `cine3d.js` | 節目の演出(召喚・決着・ガチャ・SSR獲得)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`・カメラ・文字、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`。`summon`/`gacha`/`stand`=台に立たせる)。撮影は`tools/cine_shot.mjs` |
+| `cine.js` / `cine3d.js` | 節目の演出(召喚・決着・ガチャ・SSR獲得・転生/覚醒/秘伝)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`/`EVO_AT`・カメラ・文字・`evoStart()`(転生/覚醒/秘伝の進行)、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`。`summon`/`gacha`/`stand`=台に立たせる)。撮影は`tools/cine_shot.mjs` |
 | `loot3d.js` | 落ちているアイテムと円盤石の立体(`window.__aramonLoot`)。10種×20方向を1枚の絵に焼いてから貼る(焼き終えたら裏のWebGLは捨てる)。焼けるまでは従来の絵 |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |

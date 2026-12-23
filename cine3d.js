@@ -294,7 +294,7 @@ const gachaDropSec = (n)=> (n - 1)*GACHA_T.stagger + GACHA_T.fall + GACHA_T.sett
    box=モンスターの枠{ x, y, w, h, full:{ w, h } }(px。full=貼る先の全体) / t=出てからの秒数 / o={ color, rain:虹にするか, power:光の強さ, burst:出た瞬間に弾けるか } */
 let W3 = null;
 function stand(ctx, box, q, stageCam, t, o){
-  if(!ensure() || !P.diskMat.map || !stageCam) return false;
+  if(!ensure() || !P.diskMat.map || !stageCam || stageCam.position.z < .5) return false;   // まだ1コマも描いていない舞台のカメラは原点にある
   if(!W3 || W3.map !== P.diskMat.map){
     const s = new THREE.Scene(), glow = new THREE.Group(); s.add(glow, new THREE.HemisphereLight(0xdfe8ff, 0x4a3a30, 1.2)); const k = new THREE.DirectionalLight(0xfff0d8, 2.8); k.position.set(-2.4, 3.2, 3.2); s.add(k);
     const mesh = (src, m)=>{ const x = new THREE.Mesh(src.geometry, m); glow.add(x); return x; };
@@ -324,4 +324,90 @@ function stand(ctx, box, q, stageCam, t, o){
   return true;
 }
 
-window.__aramonCine = { summon, gacha, stand, gachaSpin:GACHA_T.spin, gachaDropSec, ready:()=> ensure(), warm:()=>{ if(ensure()){ size(64, 64, 1); renderer.compile(scene, cam); } }, failed:()=> failed };
+/* ================= 生まれ直し・覚醒・秘伝(モンスターを包む層) =================
+   stand() の台に立つモンスターの奥と手前を、別々の2Dキャンバスへ描く(モンスターのキャンバスはその間に挟まる)。
+   t=始まってからの秒数 / at=姿が変わる瞬間 / o={ kind:'rebirth'|'awaken'|'hiden', color }
+   rebirth=体が光になって円盤石に還り、石が割れて生まれ直す / awaken=結晶が体を包み、弾ける / hiden=巻物が体のまわりを巡り、文字が体へ入る */
+const EVO_Y = 1.12, SHARDS = 15, CRYSTALS = 26, SCROLL_TURN = 2.6;
+let EV = null;
+function scrollTexture(){
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = '#e8d3a2'; g.fillRect(0, 0, 1024, 128);
+  for(let i=0;i<900;i++){ g.fillStyle = `rgba(${h1(i) > .5 ? '120,84,40' : '255,244,214'},${.05 + .08*h1(i + 7)})`; g.fillRect(h1(i + 3)*1024, h1(i + 11)*128, 6 + 40*h1(i + 5), 1.5); }
+  g.fillStyle = '#8c2f22'; g.fillRect(0, 0, 1024, 9); g.fillRect(0, 119, 1024, 9); g.fillStyle = '#d9a63c'; g.fillRect(0, 10, 1024, 3); g.fillRect(0, 115, 1024, 3);
+  g.fillStyle = '#2a1a10'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 76px serif';
+  [...'秘伝荒野奥義一閃極意'].forEach((c, i)=> g.fillText(c, 51 + i*102.4, 66));
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+function buildEvolve(){
+  const s = new THREE.Scene(), solid = new THREE.Group(), glow = new THREE.Group(); s.add(solid, glow, new THREE.HemisphereLight(0xdfe8ff, 0x4a3a30, 1.4));
+  const k = new THREE.DirectionalLight(0xfff0d8, 3); k.position.set(-2.4, 3.2, 3.2); s.add(k);
+  const mesh = (src, m)=>{ const o = new THREE.Mesh(src.geometry, m); glow.add(o); return o; };
+  EV = { map:P.diskMat.map, s, solid, glow, disk:new THREE.Mesh(P.disk.geometry, P.diskMat.clone()), shards:[], cam:new THREE.PerspectiveCamera(),
+    beam:mesh(P.beam, P.beamMat.clone()), rings:[0, 1, 2].map(()=> mesh(P.rune1, P.rune1.material.clone())), halo:mesh(P.pool, P.pool.material.clone()), shock:mesh(P.shock, P.shockMat.clone()),
+    ribMat:P.ribMat.clone(), mp:new Float32Array(MOTES*3), ms:new Float32Array(MOTES) };
+  solid.add(EV.disk); EV.ribs = P.ribs.map((r)=>{ const o = new THREE.Mesh(r.geometry, EV.ribMat); glow.add(o); return o; });
+  // 石のかけら: 円盤を中の5枚と外の10枚の扇に割り、元の絵をそのまま貼る(組み合わせると元の石に見える)
+  for(let i=0;i<SHARDS;i++){
+    const inner = i < 5, n = inner ? 5 : 10, j = inner ? i : i - 5, jit = (q)=> (h1((q%n + n)%n*3.7 + (inner ? 1 : 50)) - .5)*.5/n*6.283, a0 = j/n*6.283 + jit(j), a1 = (j + 1)/n*6.283 + jit(j + 1);
+    const pt = (a, r)=> [Math.cos(a)*r, Math.sin(a)*r], poly = inner ? [[0, 0], pt(a0, .5), pt((a0 + a1)/2, .56), pt(a1, .5)] : [pt(a0, .5), pt(a0, .99), pt(a0 + (a1 - a0)/3, 1), pt(a0 + (a1 - a0)*2/3, 1), pt(a1, .99), pt(a1, .5), pt((a0 + a1)/2, .54)];
+    const cx = poly.reduce((q, v)=> q + v[0], 0)/poly.length, cy = poly.reduce((q, v)=> q + v[1], 0)/poly.length, sh = new THREE.Shape(poly.map((v)=> new THREE.Vector2(v[0] - cx, v[1] - cy)));
+    const g = new THREE.ExtrudeGeometry(sh, { depth:.15, bevelEnabled:false }), pp = g.attributes.position, uv = g.attributes.uv; g.translate(0, 0, -.075);
+    for(let v=0;v<pp.count;v++) uv.setXY(v, DISK_C[0] + (pp.getX(v) + cx)*DISK_R*.985, 1 - DISK_C[1] + (pp.getY(v) + cy)*DISK_R*.985);
+    const m = new THREE.Mesh(g, EV.disk.material); m.userData = { cx, cy }; EV.shards.push(m); solid.add(m);
+  }
+  EV.crys = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color:0x9a7cff, roughness:.18, metalness:.1, flatShading:true, emissive:0x5a2fd0, emissiveIntensity:.8 }), CRYSTALS); EV.crys.frustumCulled = false; solid.add(EV.crys);
+  // 巻物: 体のまわりを巡るらせんの帯。端の軸(棒)が先頭を転がる
+  const N = 150, v = [], u = [], ix = [];
+  for(let i=0;i<=N;i++){ const q = i/N, a = q*SCROLL_TURN*6.283 + 1.2, r = 1.12 + .10*q, y = .22 + q*1.75; for(const e of [-1, 1]){ v.push(Math.cos(a)*r, y + e*.19, Math.sin(a)*r); u.push(-q*SCROLL_TURN*.92, (e + 1)/2); } if(i < N){ const b = i*2; ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); sg.setIndex(ix); sg.computeVertexNormals();
+  const tex = scrollTexture(); EV.scroll = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ map:tex, emissiveMap:tex, emissive:0xffffff, emissiveIntensity:.35, roughness:.9, side:THREE.DoubleSide, transparent:true })); EV.scrollN = N; solid.add(EV.scroll);
+  EV.rod = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .56, 14), new THREE.MeshStandardMaterial({ color:0x7a3020, roughness:.5, metalness:.2 })); solid.add(EV.rod);
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(EV.mp, 3)); mg.setAttribute('aS', new THREE.BufferAttribute(EV.ms, 1)); EV.motes = new THREE.Points(mg, P.moteMat.clone()); EV.motes.frustumCulled = false; glow.add(EV.motes);
+}
+function evolve(ctxB, ctxF, box, q, stageCam, t, at, o){
+  const p = seg(t, 0, at), after = t - at, hit = after > 0 ? Math.exp(-after*3) : 0, reb = o.kind === 'rebirth', aw = o.kind === 'awaken', hid = o.kind === 'hiden';
+  if(!stand(ctxB, box, q, stageCam, after > 0 ? after + 1 : t, { color:o.color, rain:after > 0 && !hid, power:after > 0 ? .95 + .9*hit : .30 + .75*p*p })) return false;
+  if(!EV || EV.map !== P.diskMat.map) buildEvolve();
+  const { w, h } = box.full, E = EV, col = new THREE.Color(o.color), hot = col.clone().lerp(white, .45*p), end = after > 0 ? seg(after, 0, 1.1) : 0;
+  E.motes.material.uniforms.uH.value = box.h*q*2.6;
+  // ---- 石に還る ----
+  const born = reb ? smooth(seg(p, .42, .60)) : 0, shake = reb && after < 0 ? Math.pow(p, 6)*.05 : 0, sx = Math.sin(t*67)*shake, sy = Math.cos(t*59)*shake, R = 1.12*born*(1 + .06*Math.pow(p, 8));
+  E.disk.visible = reb && born > .01 && p < .86; const crack = reb && (p >= .86) && after < 1.6;
+  E.disk.material.emissive.copy(hot); E.disk.material.emissiveIntensity = after > 0 ? 3*hit : .5 + 1.7*p*p*p;
+  const face = smooth(seg(p, .62, .86));                                      // 回りながら正面を向いて止まり、ひびが入る
+  E.disk.position.set(sx, EVO_Y + sy, .1); E.disk.scale.setScalar(R); E.disk.rotation.set(Math.PI/2 - .5*(1 - face), 0, 0); E.disk.rotateZ((1 - face)*9 + (1 - face)*t*5);
+  E.shards.forEach((m, i)=>{ m.visible = crack; if(!crack) return; const { cx, cy } = m.userData, gap = 1 + .05*seg(p, .86, 1), k = Math.max(0, after), f = 1 - Math.exp(-k*2.6), sp = 1.6 + 2.6*h1(i + 3), l = Math.hypot(cx, cy) || 1;
+    m.position.set(sx + cx*R*gap + cx/l*f*sp, EVO_Y + sy + cy*R*gap + cy/l*f*sp - 1.3*k*k, .1 + f*(1.2 + 2.2*h1(i + 9))); m.rotation.set(k*(h1(i) - .5)*14, k*(h1(i + 5) - .5)*14, k*(h1(i + 8) - .5)*6); m.scale.setScalar(R*(1 - seg(k, .9, 1.6))); });
+  // ---- 結晶が包む ----
+  E.crys.visible = aw && after < 1.4; if(E.crys.visible){ E.crys.material.color.copy(col).lerp(white, .15); E.crys.material.emissive.copy(col); E.crys.material.emissiveIntensity = .5 + 1.4*p*p + 4*hit;
+    for(let i=0;i<CRYSTALS;i++){ const y = 1 - (i + .5)/CRYSTALS*2, a = i*2.39996 + t*.35*(1 - p), r = Math.sqrt(1 - y*y), c = smooth(seg(p, .10 + .45*h1(i), .45 + .5*h1(i))), k = Math.max(0, after), out = after > 0 ? .92 + 5*(1 - Math.exp(-k*2.4)) : 3.6 - 2.68*c, sc = .34 + .22*h1(i + 4);
+      const nx = Math.cos(a)*r, nz = Math.sin(a)*r; EU.set(0, 0, 0); Q.setFromUnitVectors(V.set(0, 1, 0), S3.set(nx, y*.8, nz).normalize()); if(k) Q.multiply(new THREE.Quaternion().setFromEuler(EU.set(k*9*h1(i), k*7, k*5*h1(i + 1))));
+      M4.compose(V.set(nx*out*.95, EVO_Y + y*out*1.25 - k*k*.8, nz*out*.95), Q, S3.set(sc*.55, sc*1.5, sc*.55).multiplyScalar(c*(1 - seg(k, .5, 1.4)))); E.crys.setMatrixAt(i, M4); }
+    E.crys.instanceMatrix.needsUpdate = true; }
+  // ---- 巻物が巡る ----
+  const roll = hid ? smooth(seg(p, .04, .80)) : 0, fade = hid ? 1 - seg(after, .1, .7) : 0; E.scroll.visible = hid && fade > .01; E.rod.visible = hid && roll > 0 && p < 1;
+  if(hid){ const n = Math.floor(roll*E.scrollN); E.scroll.geometry.setDrawRange(0, n*6); E.scroll.material.opacity = fade; E.scroll.material.emissiveIntensity = .3 + 1.6*seg(p, .7, 1) + 2*hit; E.scroll.rotation.y = -t*.9; E.scroll.scale.setScalar(1 - .10*seg(p, .8, 1) + .9*seg(after, 0, .7)); E.scroll.scale.y = 1;
+    const qn = n/E.scrollN, a = qn*SCROLL_TURN*6.283 + 1.2 + t*.9, r = 1.15 + .1*qn; E.rod.position.set(Math.cos(a)*r, .22 + qn*1.75, Math.sin(a)*r); }
+  // ---- 光 ----
+  const veil = after > 0 ? hit*1.2 : (hid ? .25 : reb ? .20 : .75)*p*p; E.beam.material.uniforms.uRain.value = after > 0 && !hid ? 1 : 0; setBeam(E.beam, 0, -.1, 0, (aw ? 1.05 : 1.2) + .9*(after > 0 ? 1 - hit : 0), 6.5, col, t*1.3, 0, veil, 5);
+  E.rings.forEach((r, i)=>{ const c = smooth(seg(p, .05 + i*.12, .9)), a = after > 0 ? 0 : (1 - .25*i)*smooth(seg(p, i*.10, .2 + i*.12)); setFlat(r, 0, reb ? EVO_Y : .25 + i*.85 + .12*Math.sin(t*2 + i), reb ? -.2 : 0, (reb ? [2.1, 1.7, 2.6][i] : 2.5 - 1.25*c + i*.05), reb ? -.25*(1 - p) : -Math.PI/2 + .22*Math.sin(t*1.4 + i*2), (i%2 ? -1 : 1)*(t*.6 + t*t*.5), hot, a*(hid ? .45 : .8)); });
+  setFlat(E.halo, 0, EVO_Y, reb ? -.4 : .9, 1.9 + 2.5*(1 - hit)*(after > 0 ? 1 : 0), 0, 0, hot, after > 0 ? 1.3*hit : (reb ? .5 : .9)*Math.pow(p, 5));
+  const k = after > 0 ? seg(after, 0, .8) : 1; E.shock.visible = k > 0 && k < 1; E.shock.position.set(0, EVO_Y, .3); E.shock.rotation.set(0, 0, 0); E.shock.scale.setScalar(4.5); const u = E.shock.material.uniforms; u.uK.value = 1 - Math.pow(1 - k, 2.2); u.uC.value.copy(col); u.uA.value = (1 - k)*(hid ? 1.3 : 2.2);
+  const rk = after > 0 ? seg(after, .05, 1.3) : reb ? seg(p, .10, .50) : 0; E.ribMat.uniforms.uK.value = rk*1.5; E.ribMat.uniforms.uC.value.copy(col); E.ribMat.uniforms.uA.value = 1.2; E.ribs.forEach((m)=>{ m.visible = rk > 0 && rk < 1; m.scale.set(1.25, .95, 1.25); m.rotation.y = -t*2; });
+  E.motes.material.uniforms.uC.value.copy(col).lerp(white, .3);
+  for(let i=0;i<MOTES;i++){ const a = h1(i)*6.283, e = h1(i + 77)*2 - 1, f = h1(i + 191), l = Math.sqrt(1 - e*e); let r, s, an = a;
+    if(after < 0){ const c = (t*(.4 + .5*f) + h1(i + 31))%1; r = (1 - c)*(1.6 + 2*f) + .25; an = a + c*3.5; s = Math.sin(c*Math.PI)*.055*(.3 + p); } else { const c = Math.min(1, after/(.7 + f)); r = .3 + (1 - (1 - c)*(1 - c))*(1.4 + 2.8*f); s = (1 - c)*.10; }
+    E.mp[i*3] = Math.cos(an)*l*r; E.mp[i*3+1] = EVO_Y + e*r*.9; E.mp[i*3+2] = Math.sin(an)*l*r; E.ms[i] = s; }
+  E.motes.geometry.attributes.position.needsUpdate = E.motes.geometry.attributes.aS.needsUpdate = true;
+  // 体の面で奥と手前に切り分け、石→光の順に貼る
+  E.cam.copy(stageCam); E.cam.setViewOffset(box.w, box.h, -box.x, -box.y, w, h); E.cam.updateMatrixWorld(); size(w, h, q);
+  const side = (ctx, front)=>{ plane.normal.set(0, 0, front ? 1 : -1); plane.constant = 0; renderer.clippingPlanes = reb ? [] : [plane];   // 石に還っている間は体が見えないので切らない
+   
+    E.solid.visible = true; E.glow.visible = false; wipe(); renderer.render(E.s, E.cam); blit(ctx, w, h, false); E.solid.visible = false; E.glow.visible = true; wipe(); renderer.render(E.s, E.cam); blit(ctx, w, h, true); };
+  if(end < 1 || after < 1.7){ if(!reb) side(ctxB, false); side(ctxF, true); }
+  renderer.clippingPlanes = [];
+  return true;
+}
+
+window.__aramonCine = { summon, gacha, stand, evolve, gachaSpin:GACHA_T.spin, gachaDropSec, ready:()=> ensure(), warm:()=>{ if(ensure()){ size(64, 64, 1); renderer.compile(scene, cam); } }, failed:()=> failed };

@@ -378,7 +378,7 @@ const SCROLL_LOCK_EXEMPT_IDS = [
   "monsterListScreen", "adminPassScreen", "adminScreen", "lobbyScreen",
   "roomListScreen", "spectateBar", "trainCardBar", "rangeBar",
   "lookSettingsOverlay", "textInputOverlay", "rebirthOverlay", "awakenOverlay",
-  "hidenOverlay", "rebirthAnimOverlay", "awakenAnimOverlay", "raidOverlay",
+  "hidenOverlay", "rebirthAnimOverlay", "awakenAnimOverlay", "hidenAnimOverlay", "raidOverlay",
   "raidRankOverlay", "shareOverlay", "mastermonDeleteConfirm", "tutorialLayer",
   "ghostNewsOverlay",
   "exploreResultOverlay",   // 探検モードの結果(持ち帰った素材の一覧がスクロールする)
