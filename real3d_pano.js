@@ -10,8 +10,9 @@
    ・色は地面と同じ道(リニア → ACESトーンマッピング → sRGB)を通す。ただし three の霧だけは
      その道を通らず theme.haze がそのまま画面に出るので、地平線の色は「通したあとに
      theme.haze になる値」を逆算して使う(hazeForAces)。これで地面の果てと空がつながる。
-   ・【探検フィールドでは使わない】地域ごとに空気が変わるので、従来の空(real3d_sky.js)の
-     まま。切り替えは real3d.js の applyTheme() 1か所。
+   ・【探検フィールド】地域ごとに空気が変わるので、雲だけを「色を付ける前の形」で焼き
+     (bakeExploreClouds)、real3d_sky.js の空が地域の色で塗る。遠景の山は使わない。
+     切り替えは real3d.js の applyTheme() 1か所。
    ・雲と山は同じ太陽(SUN_DIR)で照らす。雲はゆっくり回して流す。
    ===================================================================== */
 import * as THREE from './vendor/three.module.min.js';
@@ -384,15 +385,34 @@ function bake(renderer, mat, rt, tiles){
   quad.geometry.dispose();
 }
 
+const FLAT = { depthTest:false, depthWrite:false, blending:THREE.NoBlending, toneMapped:false };
+function ensureClouds(){
+  if(cloudMat) return;
+  cloudRT = makeRT(CLOUD_W, CLOUD_H);
+  cloudMat = new THREE.ShaderMaterial({ ...FLAT, vertexShader:QUAD_VERT, fragmentShader:CLOUD_FRAG,
+    uniforms:{ ...skyU, uVol:{ value:ensureVolTex() }, uShade:V3(), uCover:{ value:0.5 }, uCirrus:{ value:0.5 }, uAsh:{ value:0 }, uAurora:{ value:0 }, uSeed:{ value:new THREE.Vector3() } } });
+}
+/* 探検フィールド用に雲だけを焼く。地域ごとに空の色が変わるので、色ではなく
+   「R=直射の強さ G=空の明かりの強さ B=空気に溶ける量」を焼き、real3d_sky.js が毎フレーム地域の色で塗る */
+export function bakeExploreClouds(renderer){
+  ensureClouds();
+  [skyU.uZenith, skyU.uLowSky, skyU.uHaze].forEach(u=> u.value.setRGB(0, 0, 1));
+  skyU.uSunCol.value.setRGB(1, 0, 0);
+  skyU.uGlow.value = 0;
+  const cu = cloudMat.uniforms;
+  cu.uShade.value.setRGB(0, 1, 0);
+  cu.uCover.value = 0.41; cu.uCirrus.value = 0.55; cu.uAsh.value = 0; cu.uAurora.value = 0;
+  cu.uSeed.value.set(4200, 0, 9100);
+  bake(renderer, cloudMat, cloudRT, 8);
+}
+export function cloudTexture(){ return cloudRT.texture; }
+
 /* 全天景のメッシュ。中身は applyPanoTheme() が焼く */
 export function buildPano(){
   if(pano) return pano;
-  cloudRT = makeRT(CLOUD_W, CLOUD_H);
+  ensureClouds();
   ridgeRT = makeRT(RIDGE_W, RIDGE_H);
-  const flat = { depthTest:false, depthWrite:false, blending:THREE.NoBlending, toneMapped:false };
-  cloudMat = new THREE.ShaderMaterial({ ...flat, vertexShader:QUAD_VERT, fragmentShader:CLOUD_FRAG,
-    uniforms:{ ...skyU, uVol:{ value:ensureVolTex() }, uShade:V3(), uCover:{ value:0.5 }, uCirrus:{ value:0.5 }, uAsh:{ value:0 }, uAurora:{ value:0 }, uSeed:{ value:new THREE.Vector3() } } });
-  ridgeMat = new THREE.ShaderMaterial({ ...flat, vertexShader:QUAD_VERT, fragmentShader:RIDGE_FRAG,
+  ridgeMat = new THREE.ShaderMaterial({ ...FLAT, vertexShader:QUAD_VERT, fragmentShader:RIDGE_FRAG,
     uniforms:{ ...skyU, uH:{ value:ensureHeightTex() }, uRock:V3(), uFoot:V3(), uSnow:V3(), uAmb:V3(), uSnowLine:{ value:0.6 }, uSeed:{ value:new THREE.Vector2() } } });
   const mat = new THREE.ShaderMaterial({ side:THREE.BackSide, depthWrite:false, fog:false,
     vertexShader:PANO_VERT, fragmentShader:PANO_FRAG,
