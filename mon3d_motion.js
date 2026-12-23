@@ -506,6 +506,73 @@ MOTIONS.brawler = { ...MOTIONS.knight,
 
 const c2w = (p)=> Math.cos(p*2);
 
+/* 都華咲。待機では左右の高さが違う猫の手を保ち、走りと技では肘を下げる。 */
+MOTIONS.paw = { ...MOTIONS.biped,
+  flap: MOTIONS.imp.flap,
+  // 右肘は初めから低い。左右共通の振りに右側の差だけを加算する。
+  run: { ...MOTIONS.biped.run, clav: [0, 8, -12], arm: [82, -1, -13], armR: [-56, -3, -11],
+         fore: [3, -16, 8], foreR: [-10, -2, 6], hand: [6, 0, 0] },
+  gait: { ...MOTIONS.biped.gait, armSwing: 28 },
+  acts: (()=>{
+    // 肘を引いた構えから右肩を送り、手首を伸ばしてから指先を返す。
+    const ready = {
+      clavL: [0, 0, -6], armL: [58, -7, -17], foreL: [-5, -27, 4], handL: [12, 0, 0],
+      clavR: [0, -4, 6], armR: [37, 6, 12], foreR: [15, 24, -4], handR: [9, 0, 0],
+    };
+    const thrust = {
+      clavL: [0, 6, -6], armL: [50, 2, -11], foreL: [14, -16, 4], handL: [10, 0, 0],
+      clavR: [0, 10, 2], armR: [-51, 12, 8], foreR: [92, -26, 0], handR: [24, -5, 0],
+    };
+    const lift = { clav: [0, 0, 5], armL: [-40, 10, 14], armR: [-68, -10, -15],
+                   foreL: [53, 3, 1], foreR: [77, -3, -1], hand: [8, 0, 0] };
+    const sweep = { clav: [0, -6, -6], armL: [27, 0, -12], armR: [1, 0, 9],
+                    foreL: [54, -5, 4], foreR: [80, 5, -4], hand: [25, 0, 0] };
+    const trail = { clav: [0, 3, -4], armL: [40, 2, -6], armR: [30, -2, 5],
+                    foreL: [68, 2, 2], foreR: [84, -2, -2], hand: [3, 0, 0], wingA: [17, -16, 20] };
+    return {
+      // 既に手が上がっているので、喜びなどの頭を越える振り幅だけを抑える。
+      ...eased(MOTIONS.biped.acts, { arm: .18, fore: .12 }),
+      shot: { dur: .50, keys: [
+        [.09, { ...ready, chest: [-2, -10, 0], root: [0, -.03, -.03] }, 'out'],
+        [.24, { ...thrust, root: [0, -.05, .13], hips: [0, 4, 0], spine: [4, 6, 0], chest: [6, 8, 0], head: [-9, -17, 0] }, 'out'],
+        [.47, { ...thrust, handR: [30, -5, 0], root: [0, -.03, .09], chest: [3, 5, 0] }, 's'],
+        [.80, { ...ready, chest: [1, 0, 0] }, 's'],
+      ] },
+      burst: { dur: .72, hold: true, keys: [
+        [.15, { ...ready, spine: [4, -4, 0], chest: [-3, -8, 0], root: [0, -.06, -.06] }, 'out'],
+        [.29, { ...thrust, spine: [4, 6, 0], chest: [6, 11, 0], head: [-9, -16, 0], root: [0, -.05, .12] }, 'out'],
+        [.48, { ...ready, chest: [0, -6, 0], root: [0, -.05, -.02] }, 's'],
+        [.62, { ...thrust, chest: [7, 12, 0], root: [0, -.06, .14] }, 'out'],
+        [.84, { ...ready, chest: [1, 1, 0] }, 's'],
+      ] },
+      sp: { dur: 1.12, hold: true, keys: [
+        [.09, { armL: [57, -4, -12], armR: [35, 4, 9], foreL: [3, -17, 0], foreR: [25, 17, 0], root: [0, -.09, -.05], chest: [7, -4, 0] }, 'out'],
+        [.25, { ...lift, root: [0, .03, -.07], spine: [-4, -4, 0], chest: [-6, -4, 0], head: [8, 7, 0] }, 's'],
+        [.41, { ...sweep, root: [0, -.12, .17], spine: [8, 4, 0], chest: [12, 5, 0], head: [-19, -8, 0] }, 'out'],
+        [.66, { ...sweep, root: [0, -.07, .12], spine: [5, 2, 0], chest: [7, 2, 0], head: [-11, -3, 0] }, 's'],
+        [.85, { armL: [59, 1, -12], armR: [35, -1, 9], foreL: [9, -15, 0], foreR: [33, 15, 0], chest: [2, 0, 0] }, 's'],
+      ] },
+      dash: { dur: .44, keys: [
+        [.22, { ...trail, root: [0, -.13, .16], hips: [13, 0, 0], spine: [8, 0, 0], head: [-18, 0, 0], tail1: [14, 0, 0] }, 'out'],
+        [.61, { ...trail, root: [0, -.08, .09], hips: [8, 0, 0], spine: [5, 0, 0], head: [-11, 0, 0], tail1: [8, 0, 0] }, 's'],
+      ] },
+      melee: { dur: .56, keys: [
+        [.16, { ...ready, chest: [-3, -14, 0], spine: [0, -7, 0] }, 'out'],
+        [.36, { ...thrust, spine: [6, 9, 0], chest: [8, 12, 0], head: [-13, -18, 0], root: [0, -.08, .18] }, 'out'],
+        [.72, { ...ready, chest: [4, 4, 0], root: [0, -.04, .08] }, 's'],
+      ] },
+      hurt: { dur: .34, keys: [
+        [.16, { root: [0, -.03, -.10], spine: [-8, 0, 0], chest: [-9, 5, 0], head: [10, 8, 0], arm: [31, 13, -7], fore: [33, 15, 0], wingA: [0, -22, 18] }, 'out'],
+        [.45, { spine: [-4, 0, 0], chest: [-4, 2, 0], head: [4, 2, 0], arm: [16, 7, -4], fore: [17, 7, 0] }, 's'],
+      ] },
+      roar: { dur: 2.1, keys: [
+        [.16, { ...ready, root: [0, -.10, 0], spine: [9, 0, 0], head: [10, 0, 0], wingA: [0, 20, -8] }, 's'],
+        [.34, { root: [0, .04, -.03], chest: [-9, 0, 0], neck: [-10, 0, 0], armL: [32, 28, 0], armR: [9, -28, 0], foreL: [32, 16, 0], foreR: [55, -16, 0], wingA: [0, -38, 20] }, 'back'],
+        [.74, { root: [0, .02, -.02], chest: [-6, 0, 0], neck: [-7, 0, 0], armL: [29, 22, 0], armR: [6, -22, 0], foreL: [28, 10, 0], foreR: [51, -10, 0], wingA: [0, -31, 15] }, 's'],
+      ] },
+    };
+  })(),
+};
 export class MonsterRig {
   /* root: 骨の入った Object3D。type: 動きの型 */
   constructor(root, type, seed = 0){
