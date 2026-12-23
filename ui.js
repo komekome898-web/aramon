@@ -9913,10 +9913,11 @@ function renderExpeditionPick(){
   const destEl = document.getElementById('expeditionDestList');
   destEl.innerHTML = EXPEDITIONS.map(d=>{
     const st = MASTERMON_STATS.find(s=>s.key===d.stat);
-    return `<button class="exp-dest ${p.destId===d.id?'active':''}" data-dest="${d.id}">
-      <div class="exp-dest-head"><span class="exp-dest-ico">${d.icon}</span><b>${d.name}</b><span class="exp-dest-h">${d.hours}時間</span></div>
+    const sc = expeditionScene(d) || {};
+    return `<button class="exp-dest ${p.destId===d.id?'active':''}" data-dest="${d.id}" style="--exp-sky:${sc.sky};--exp-sky2:${sc.sky2};--exp-ground:${sc.ground}">
+      <div class="exp-dest-head"><span class="exp-dest-ico">${d.icon}</span><b>${d.name}</b></div>
       <div class="exp-dest-desc">${d.desc}</div>
-      <div class="exp-dest-stat">相性: ${st?st.label:d.stat}</div>
+      <div class="exp-dest-stat">相性: ${st?st.label:d.stat}<span class="exp-dest-h">${d.hours}時間</span></div>
     </button>`;
   }).join('');
   destEl.querySelectorAll('.exp-dest').forEach(b=>b.addEventListener('click', ()=>{
@@ -13172,7 +13173,7 @@ function rankNoIdentityHint(me){
 
 // 順位の見出し(同点は同順位・次は人数ぶん飛ぶ)を付けながら行を組む。
 // `rankrp-row` は段位用の詰めた並び(名前と内訳を1行に入れるため間隔を狭くしてある)。
-function rankRowsHtml(items, valueOf, bodyOf, nameOf, me){
+function rankRowsHtml(items, valueOf, bodyOf, nameOf, me, rowClass = 'rankrp-row'){
   let prevScore = null, prevRank = 0;
   return items.map((it,i)=>{
     const score = valueOf(it);
@@ -13182,8 +13183,34 @@ function rankRowsHtml(items, valueOf, bodyOf, nameOf, me){
     const crownHtml = crown ? `<span class="rank-crown" style="color:${crown.color}; text-shadow:0 0 8px ${crown.glow};">👑</span>` : '';
     // 自分の行は色を変えて印を付ける(照合の確かさは rankMyIdentity が決める)
     const isMe = !!(me && nameOf && nameOf(it) === me.name);
-    return { rank, html:`<div class="rank-row rankrp-row${crown?' rank-row-top':''}${isMe?' rank-row-me':''}">${crownHtml}${isMe?rankMeChip(me):''}<span class="rk">#${rank}</span>${bodyOf(it, rank)}</div>` };
+    return { rank, isMe, html:`<div class="rank-row ${rowClass}${crown?' rank-row-top':''}${isMe?' rank-row-me':''}">${crownHtml}${isMe?rankMeChip(me):''}<span class="rk">#${rank}</span>${bodyOf(it, rank)}</div>` };
   });
+}
+/* 描いた行を画面へ出す。**上位3件は左の表彰台、4件目から右の一覧。どのタブもここを通す。**
+   podiumOf(item) → { name, value(HTML可), element, skinId, sub } */
+const RANK_PODIUM_COUNT = 3;
+function paintRanking(listEl, items, built, podiumOf, me, tail){
+  document.getElementById('rankingPodium').innerHTML = built.slice(0, RANK_PODIUM_COUNT).map((b,i)=>{
+    const p = podiumOf(items[i], b.rank);
+    const art = !p.element ? ''
+      : p.skinId ? `<img class="rkp-art" src="${skinPreviewSrc(p.skinId, 'front')}" alt="">`
+      : `<img class="rkp-art" src="${imgSrcFor(`monsters/${p.element}`)}" data-ext-idx="0" alt="" onerror="handleMonsterImgError(this, 'monsters/${p.element}')">`;
+    return `<div class="rkp-col rkp-n${i+1}" style="--rkp-c:${(RANK_CROWN[b.rank]||RANK_CROWN[3]).color}">
+      ${b.isMe ? rankMeChip(me) : ''}${art}
+      <div class="rkp-base"><b class="rkp-num">${b.rank}</b>
+        <div class="rkp-name">${rankEscape(p.name)}</div>
+        <div class="rkp-sub">${p.sub || ''}</div>
+        <div class="rkp-val">${p.value}</div></div></div>`;
+  }).join('');
+  const rest = built.slice(RANK_PODIUM_COUNT);
+  listEl.innerHTML = (rest.length ? rest.map(b=>b.html).join('') : `<div class="rank-empty">${RANK_PODIUM_COUNT+1}位からの記録はまだありません</div>`)
+    + (tail ? tail.html : rankNoIdentityHint(me));
+  listEl.scrollTop = 0;
+}
+// 一覧の代わりに出す一言(読み込み中・記録なし・失敗)。表彰台は空にする
+function paintRankingMessage(listEl, text){
+  document.getElementById('rankingPodium').innerHTML = '';
+  listEl.innerHTML = `<div class="rank-empty">${text}</div>`;
 }
 /* 段位タブの描画。**行の主役はユーザー名。** モンスターのアイコンは
    「モンスター別RP」の内訳チップの中だけに出す(誰の記録かを先に読ませる)。 */
@@ -13198,7 +13225,7 @@ function renderRankRankingList(listEl, mode, rows){
   const scopedRows = currentRankingSeasonScope==='season'
     ? (rows||[]).filter(r=>r.season && r.season===seasonNow)
     : (rows||[]);
-  let mine = null, built, tail = null;
+  let mine = null, built, tail = null, shown, podiumOf;
   if(mode === 'rankPoint'){
     let users = aggregateRankRows(scopedRows).filter(u=>u.rp > 0);
     if(currentRankingMonster !== 'all'){
@@ -13213,11 +13240,16 @@ function renderRankRankingList(listEl, mode, rows){
         element: u.elems[0] ? u.elems[0].element : null,      // シェア画像に出す絵は一番稼いだ子
         monsterLabel: u.elems[0] && ELEMENTS[u.elems[0].element] ? ELEMENTS[u.elems[0].element].label : '' };
       return `<span class="rankrp-mark" style="--rank-color:${p.cur.color}">${p.cur.icon}<i>${p.cur.name}</i></span>` +
-             `<span class="rankrp-user">${rankEscape(u.name)}</span>` +
-             rankElemChipsHtml(u.elems) +
+             `<span class="rank-who"><span class="rankrp-user">${rankEscape(u.name)}</span>${rankElemChipsHtml(u.elems)}</span>` +
              `<span class="rv">${u.rp}<em>RP</em></span>`;
     };
-    built = rankRowsHtml(users.slice(0,SHOWN), valueOf, bodyOf, nameOf, me);
+    podiumOf = (u)=>{
+      const p = rankProgress(u.rp);
+      return { name:u.name, element:u.elems[0] ? u.elems[0].element : null,   // 絵は一番稼いだ子
+        sub:`<span style="color:${p.cur.color}">${p.cur.icon} ${p.cur.name}</span>`, value:`${u.rp}<em>RP</em>` };
+    };
+    shown = users.slice(0,SHOWN);
+    built = rankRowsHtml(shown, valueOf, bodyOf, nameOf, me);
     tail = rankMineTail(users, SHOWN, nameOf, valueOf, bodyOf, me);
   } else {
     // モンスター別RP: 「ユーザー名 × モンスター」の取り分そのままを並べる
@@ -13235,20 +13267,23 @@ function renderRankRankingList(listEl, mode, rows){
         ? `<img class="rank-icon" src="${skinUrl}" alt="">`
         : `<img class="rank-icon" src="${imgSrcFor(`monsters/${r.element}`)}" data-ext-idx="0" alt="" onerror="handleMonsterImgError(this, 'monsters/${r.element}')">`;
       if(me && nm===me.name && !mine) mine = { rank, val:v, element:r.element, skinId:r.skin||null, monsterLabel:label };
-      return `${icon}<span class="rankrp-user">${rankEscape(nm)}</span>` +
-             `<span class="rankrp-elem">${rankEscape(label)}</span>` +
+      return `${icon}<span class="rank-who"><span class="rankrp-user">${rankEscape(nm)}</span><span class="rankrp-elem">${rankEscape(label)}</span></span>` +
              `<span class="rv ${v<0?'dn':'up'}">${v>0?'+':''}${v}<em>RP</em></span>`;
     };
-    built = rankRowsHtml(recs.slice(0,SHOWN), valueOf, bodyOf, nameOf, me);
+    podiumOf = (r)=>({ name:nameOf(r), element:r.element, skinId:r.skin||null,
+      sub:rankEscape(ELEMENTS[r.element] ? ELEMENTS[r.element].label : r.element),
+      value:`${valueOf(r)>0?'+':''}${valueOf(r)}<em>RP</em>` });
+    shown = recs.slice(0,SHOWN);
+    built = rankRowsHtml(shown, valueOf, bodyOf, nameOf, me);
     tail = rankMineTail(recs, SHOWN, nameOf, valueOf, bodyOf, me);
   }
   if(!built.length){
-    listEl.innerHTML = '<div class="rank-empty">まだ記録がありません</div>';
+    paintRankingMessage(listEl, 'まだ記録がありません');
     setRankShareTarget(false, null);
     return;
   }
   // 50位圏外でも自分の順位は必ず見せる(tail が bodyOf を通しているので mine もそこで埋まる)
-  listEl.innerHTML = built.map(b=>b.html).join('') + (tail ? tail.html : rankNoIdentityHint(me));
+  paintRanking(listEl, shown, built, podiumOf, me, tail);
   setRankShareTarget(false, mine && {
     rank: mine.rank,
     title: `${RANKING_MODE_LABEL[mode] || mode}ランキング`,
@@ -13261,10 +13296,10 @@ function renderRankRankingList(listEl, mode, rows){
 }
 async function loadRankingList(mode){
   const listEl = document.getElementById('rankingList');
-  listEl.innerHTML = '<div class="rank-empty">読み込み中…</div>';
+  paintRankingMessage(listEl, '読み込み中…');
   setRankShareTarget(false, null);   // 読み直しの間はシェアできない
   if(!window.__aramonFetchRanking){
-    listEl.innerHTML = '<div class="rank-empty">ランキング機能が利用できません</div>';
+    paintRankingMessage(listEl, 'ランキング機能が利用できません');
     return;
   }
   // kills/damageは通常マップ/リアルマップ/チーム戦で別カウンタ(killsNormal等)に集計しているので、
@@ -13274,7 +13309,7 @@ async function loadRankingList(mode){
   const fetchCount = currentRankingMonster==='all' ? 50 : 300;
   const rows = await window.__aramonFetchRanking(field, fetchCount);
   if(!rows){
-    listEl.innerHTML = '<div class="rank-empty">読み込みに失敗しました</div>';
+    paintRankingMessage(listEl, '読み込みに失敗しました');
     return;
   }
   // 段位タブは行の作り方がまるごと違う(主役がユーザー名・1人1行)ので専用の描画へ回す
@@ -13293,17 +13328,17 @@ async function loadRankingList(mode){
   const SHOWN = 50;                 // 一覧に並べる件数(圏外の自分は末尾に固定で足す)
   const top = filtered.slice(0, SHOWN);
   if(top.length===0){
-    listEl.innerHTML = '<div class="rank-empty">まだ記録がありません</div>';
+    paintRankingMessage(listEl, 'まだ記録がありません');
     return;
   }
-  let prevScore = null, prevRank = 0;
   const me = rankMyIdentity();      // 誤検出しない照合のしかたは rankMyIdentity 参照
   let mine = null;
   const nameOf = (r)=> r.name || RANK_DEFAULT_NAME;
+  const valText = (score)=> mode==='mastermonLevel' ? `Lv.${score}` : mode==='mastermonRebirth' ? `★${score}` : score;
   // 行の中身。**一覧と「あなた #N」の行で同じものを通す**(見た目を二重に持たない)
   const bodyOf = (r, rank)=>{
     const score = scoreOf(r);
-    const val = mode==='mastermonLevel' ? `Lv.${score}` : mode==='mastermonRebirth' ? `★${score}` : score;
+    const val = valText(score);
     const nm = nameOf(r);
     // 記録時に装備していたスキンがあればそのアイコンを表示(なければ通常のモンスター画像)
     let iconHtml = '';
@@ -13317,18 +13352,13 @@ async function loadRankingList(mode){
     // マスモン自身の記録タブは地形の区別が無いので、称号バッジは通常マップ扱いで見る
     const titleHtml = (typeof recordTitleBadgesHtml==='function') ? recordTitleBadgesHtml(r, isMastermonMode ? 'normal' : currentRankingMapType) : '';
     if(me && nm===me.name && !mine) mine = { r, rank, val };   // シェア用に自分の行を控える
-    return `${iconHtml}${mmHtml}<span class="rn">${nm}</span>${titleHtml}<span class="rv">${val}</span>`;
+    return `${iconHtml}<span class="rank-who"><span class="rn">${rankEscape(nm)}</span>${mmHtml}</span>${titleHtml}<span class="rv">${val}</span>`;
   };
   const tail = rankMineTail(filtered, SHOWN, nameOf, scoreOf, bodyOf, me);
-  listEl.innerHTML = top.map((r,i)=>{
-    const score = scoreOf(r);
-    const rank = (prevScore!==null && score===prevScore) ? prevRank : i+1;
-    prevScore = score; prevRank = rank;
-    const crown = RANK_CROWN[rank];
-    const crownHtml = crown ? `<span class="rank-crown" style="color:${crown.color}; text-shadow:0 0 8px ${crown.glow};">👑</span>` : '';
-    const isMe = !!(me && nameOf(r)===me.name);
-    return `<div class="rank-row${crown?' rank-row-top':''}${isMe?' rank-row-me':''}">${crownHtml}${isMe?rankMeChip(me):''}<span class="rk">#${rank}</span>${bodyOf(r, rank)}</div>`;
-  }).join('') + (tail ? tail.html : rankNoIdentityHint(me));
+  const unit = mode==='kills' ? '<em>キル</em>' : '';   // ダメージは桁が多いので数字だけ(何の数かはタブで分かる)
+  const podiumOf = (r)=>({ name:nameOf(r), element:r.element, skinId:r.skin||null,
+    sub:r.mastermonName ? `『${rankEscape(r.mastermonName)}』` : '', value:`${valText(scoreOf(r))}${unit}` });
+  paintRanking(listEl, top, rankRowsHtml(top, scoreOf, bodyOf, nameOf, me, ''), podiumOf, me, tail);
   const scopeLabel = isMastermonMode ? 'マスモン' : (RANKING_SCOPE_LABEL[currentRankingMapType] || RANKING_SCOPE_LABEL.normal);
   setRankShareTarget(false, mine && {
     rank: mine.rank,
