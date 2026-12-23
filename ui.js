@@ -13427,7 +13427,6 @@ function renderMyStats(){
   const allStats = loadLocalStats() || defaultLocalStats();
   const stats = allStats[myStatsModeTab] || defaultModeStats();
   const derived = computeDerivedStats(stats);
-  const overallEl = document.getElementById('myStatsOverall');
   // 段位はモード(ソロ/マルチ/チーム戦)で分かれないアカウントの記録なので、どのタブでも同じものを出す
   const rk = (typeof loadRank==='function') ? loadRank() : null;
   const rkNow = rk ? rankProgress(rk.rp) : null;
@@ -13440,22 +13439,37 @@ function renderMyStats(){
      成り立たず、K/Dが数えられない。代わりに平均キルを出し、勝率はチーム優勝率と明記する */
   const isTeamTab = (myStatsModeTab==='team');
   const avgKills = (stats.totalMatches>0) ? (stats.totalKills||0)/stats.totalMatches : 0;
-  const kdOrAvgKillsBox = isTeamTab
-    ? `<div class="mystat-box"><div class="ml">平均キル</div><div class="mv">${avgKills.toFixed(1)}</div></div>`
-    : `<div class="mystat-box"><div class="ml">K/D</div><div class="mv">${derived.kd.toFixed(2)}</div></div>`;
-  overallEl.innerHTML = `
-    ${rkNow ? `<div class="mystat-box"><div class="ml">段位（今シーズン）</div><div class="mv" style="color:${rkNow.cur.color}">${rkNow.cur.icon} ${rkNow.cur.name}<span class="mystat-rank-rp">${rk.rp} RP${rkNow.next?`／次まで ${rkNow.next.rp - rk.rp}`:''}</span></div></div>` : ''}
-    ${rkBest ? `<div class="mystat-box"><div class="ml">到達した最高段位</div><div class="mv" style="color:${rkBest.color}">${rkBest.icon} ${rkBest.name}</div></div>` : ''}
-    <div class="mystat-box"><div class="ml">通算マッチ数</div><div class="mv">${stats.totalMatches||0}</div></div>
-    <div class="mystat-box"><div class="ml">通算勝利数</div><div class="mv">${stats.totalWins||0}</div></div>
-    <div class="mystat-box"><div class="ml">${isTeamTab?'勝率（チーム優勝率）':'勝率'}</div><div class="mv">${winRate.toFixed(1)}%</div></div>
-    <div class="mystat-box"><div class="ml">通算キル数</div><div class="mv">${stats.totalKills||0}</div></div>
-    <div class="mystat-box"><div class="ml">通算与ダメージ</div><div class="mv">${Number(stats.totalDamage||0).toLocaleString()}</div></div>
-    <div class="mystat-box"><div class="ml">最高キル数</div><div class="mv">${stats.bestKills||0} ${statTitleChip('matchKills', stats.bestKills||0)}</div></div>
-    ${kdOrAvgKillsBox}
-    <div class="mystat-box"><div class="ml">最高ダメージ</div><div class="mv">${stats.bestDamage||0} ${statTitleChip('matchDamage', stats.bestDamage||0)}</div></div>
-    <div class="mystat-box"><div class="ml">平均ダメージ</div><div class="mv">${Math.round(derived.avgDamage)}</div></div>
-  `;
+  /* 左の札。立ち絵は**このタブでいちばん多く使った子**(記録が無ければロビーで選んでいる子)。
+     モンスターごとの数字はここに並べない(あゆみの役目)。 */
+  const used = Object.entries(stats.byElement||{}).filter(([k,v])=>ELEMENTS[k] && v.matches>0).sort((x,y)=>y[1].matches-x[1].matches)[0];
+  const elem = used ? used[0] : (game.selectedElement || 'suezo');
+  const skinId = (typeof getEquippedSkin==='function') ? getEquippedSkin(elem) : null;
+  const art = skinId ? `<img class="myr-art" src="${skinPreviewSrc(skinId, 'front')}" alt="">`
+    : `<img class="myr-art" src="${imgSrcFor(`monsters/${elem}`)}" data-ext-idx="0" alt="" onerror="handleMonsterImgError(this, 'monsters/${elem}')">`;
+  const me = rankMyIdentity();
+  document.getElementById('myStatsCard').style.setProperty('--myr-c', rkNow ? rkNow.cur.color : 'var(--amber)');
+  document.getElementById('myStatsCard').innerHTML = `
+    <div class="myr-name">${rankEscape(me ? me.name : RANK_DEFAULT_NAME)}</div>
+    ${art}
+    <div class="myr-used">${used ? `よく使う ${ELEMENTS[elem].label}・${used[1].matches}試合` : ''}</div>
+    ${rkNow ? `<div class="myr-tier">
+      <div class="myr-tier-row"><span class="myr-tier-ico">${rkNow.cur.icon}</span><b>${rkNow.cur.name}</b><span class="myr-rp">${rk.rp} RP</span></div>
+      <div class="myr-bar"><i style="width:${(rkNow.pct*100).toFixed(1)}%"></i></div>
+      <div class="myr-tier-sub"><span>${rkNow.next ? `${rkNow.next.name}まで ${rkNow.next.rp - rk.rp}` : '最高の段位です'}</span>
+        <span>最高 <em style="color:${rkBest.color}">${rkBest.icon} ${rkBest.name}</em></span></div></div>` : ''}`;
+  const num = (v)=> Number(v||0).toLocaleString();
+  const big = (label, value, chip)=>`<div class="myr-big"><div class="myr-l">${label}${chip||''}</div><div class="myr-v">${value}</div></div>`;
+  const small = (label, value)=>`<div class="myr-cell"><div class="myr-l">${label}</div><div class="myr-v">${value}</div></div>`;
+  document.getElementById('myStatsOverall').innerHTML =
+      big('最高キル', num(stats.bestKills), statTitleChip('matchKills', stats.bestKills||0))
+    + big('最高ダメージ', num(stats.bestDamage), statTitleChip('matchDamage', stats.bestDamage||0))
+    + big(isTeamTab ? 'チーム優勝率' : '勝率', `${winRate.toFixed(1)}<small>%</small>`)
+    + small('試合', num(stats.totalMatches))
+    + small('勝利', num(stats.totalWins))
+    + small('キル', num(stats.totalKills))
+    + (isTeamTab ? small('平均キル', avgKills.toFixed(1)) : small('K/D', derived.kd.toFixed(2)))
+    + small('平均ダメージ', num(Math.round(derived.avgDamage)))
+    + small('与ダメージ合計', num(stats.totalDamage));
 }
 document.getElementById('viewMyStatsBtn').addEventListener('click', ()=>openMyStatsScreen(false));
 // レイドのリザルトから直接レイドランキングへ

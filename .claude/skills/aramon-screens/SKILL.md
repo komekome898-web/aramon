@@ -161,6 +161,10 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 - **タグ色は`color-mix()`を使わずJSの`changelogTagVars()`でCSS変数として渡す**(古いiOS非対応)。
 - 未読バッジ: `changelogSignature()` = `最新日付#全項目数` を`aramon_changelog_seen_v1`と比較。`UPDATE_HISTORY`に足せば自動で出るのでバッジ側の作業は不要。**アカウント同期には入れない**(端末ごとの状態)。
 
+## マイ記録(`#myStatsScreen`)
+- 左=自分の札(`#myStatsCard`。立ち絵はそのタブで一番多く使った子・段位)、右=数字(`#myStatsOverall`。大3+小6)。`renderMyStats()`が描く。**スクロールなしで収める。**
+- `.mystat-box`はマスモン詳細の「あゆみ」が使っている(この画面では使わない)。
+
 ## ランキング(`#rankingScreen`)
 - **左=上位3件の表彰台(`#rankingPodium`)、右=4件目から(`#rankingList`。ここだけ送れる)。** どのタブも`paintRanking()`で描く。
   タブを足すときは行の`bodyOf`に加えて`podiumOf(item)`(名前・値・属性・スキン)を渡す。読み込み中や記録なしは`paintRankingMessage()`。

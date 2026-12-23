@@ -1194,20 +1194,23 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <!-- MY STATS -->
 <!-- 「モンスター別(MY MONSTERS)」の列は撤去。個体の記録はマスモン詳細の「あゆみ」タブへ -->
 <div id="myStatsScreen" class="resultScreen hidden">
-  <div id="myStatsColumns">
-    <div id="myStatsLeftCol">
-      <div class="rank mystat-col-title" id="myStatsTitle">MY RECORD</div>
-      <div id="myStatsModeTabs">
-        <button class="mystat-mode-tab active" data-mode="solo">ソロ</button>
-        <button class="mystat-mode-tab" data-mode="multi">マルチ</button>
-        <button class="mystat-mode-tab" data-mode="team">チーム戦</button>
-      </div>
+  <button id="closeMyStatsBtn" class="overlay-close-btn" aria-label="閉じる">✕</button>
+  <div class="page-head">
+    <div class="page-head-title">📖 マイ記録</div>
+    <div id="myStatsModeTabs">
+      <button class="mystat-mode-tab active" data-mode="solo">ソロ</button>
+      <button class="mystat-mode-tab" data-mode="multi">マルチ</button>
+      <button class="mystat-mode-tab" data-mode="team">チーム戦</button>
+    </div>
+  </div>
+  <!-- 左=自分の札(名前・よく使う子・段位) / 右=記録。どちらも ui.js の renderMyStats() が描く -->
+  <div id="myStatsBody">
+    <div id="myStatsCard"></div>
+    <div id="myStatsSide">
       <div id="myStatsOverall"></div>
-      <!-- スクロールの外に置き、どの端末でも必ず見える(行き先の案内が隠れないように) -->
       <div class="mystat-jump-note">モンスターごとの記録はマスモン詳細の📖あゆみへ</div>
     </div>
   </div>
-  <button id="closeMyStatsBtn">閉じる</button>
 </div>
 
 <!-- RANKING -->
