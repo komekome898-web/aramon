@@ -356,11 +356,21 @@ function exploreHudLayoutBuffs(){
   const line = exploreHudEl('trainBuffsLine'), gear = exploreHudEl('expGearRow');
   if(!line || !gear) return;
   const gearOn = !gear.classList.contains('hidden') && gear.offsetWidth > 0;
-  const top = gear.offsetTop;
-  const left = gearOn ? gear.offsetLeft + gear.offsetWidth + 6 : gear.offsetLeft;
+  // 装備を1つも着けていないと gear は非表示で場所が取れないので、HPパネルのすぐ下を基準にする
+  const base = gearOn ? gear : exploreHudEl('hpPanel');
+  if(!base) return;
+  const top = gearOn ? base.offsetTop : base.offsetTop + base.offsetHeight + 4;
+  const left = gearOn ? base.offsetLeft + base.offsetWidth + 6 : base.offsetLeft;
   const lt = top + 'px', ll = left + 'px';
   if(line.style.top !== lt) line.style.top = lt;
   if(line.style.left !== ll) line.style.left = ll;
+  // 協力では下に仲間の欄が続く。札が2行以上になったぶんだけ下げる(札は縦の並びに数えられていないため)
+  const squad = exploreHudEl('squadPanel');
+  if(squad){
+    const over = Math.max(0, top + line.offsetHeight - (base.offsetTop + base.offsetHeight));
+    const mt = over > 0 ? over + 'px' : '';
+    if(squad.style.marginTop !== mt) squad.style.marginTop = mt;
+  }
 }
 // 撃破ログをパネルの下へ(パネルの高さが決まった後に呼ぶ)
 function exploreKillFeedLayout(){
