@@ -1026,11 +1026,13 @@
   .account-msg.ok{ color:#7fffa0; }
   #accountSubmitBtn{ background:var(--amber); color:#1a1306; border:none; }
   #accountCancelBtn{ background:rgba(255,255,255,0.08); color:var(--ink); border:1px solid var(--panel-line); }
+  .account-subrow{ display:flex; gap:12px; }
   .account-logout-btn{
-    margin-top:12px; width:100%; padding:9px 0; border-radius:6px; cursor:pointer;
+    margin-top:12px; flex:1 1 0; min-height:36px; padding:9px 0; border-radius:6px; cursor:pointer;
     font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11px;
     color:#ff8a8a; background:rgba(224,71,63,0.08); border:1px solid rgba(224,71,63,0.4);
   }
+  .account-pass-btn{ color:var(--ink); background:rgba(255,255,255,0.08); border-color:var(--panel-line); }
   /* .mastermon-confirm-box より後段の同詳細度に負けないよう複合セレクタで指定 */
   /* 【箱を先に決める】高さを先に決めて、中の欄がそれぞれスクロールする。
      以前は箱ごとスクロールしていたため、アイテムが増えると**説明と使用ボタンが画面の下へ
