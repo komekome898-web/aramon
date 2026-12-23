@@ -75,6 +75,10 @@ const SHOTS = [
   ['mmtraining', `openMastermonScreen();openMastermonDetail('suezo');mmOpenTab('training')`],
   ['mmedit',   `openMastermonScreen();openMastermonDetail('suezo');mmOpenTab('edit')`],
   ['mmayumi',  `openMastermonScreen();openMastermonDetail('suezo');mmOpenTab('ayumi')`],
+  ['mmgrow',   `openMastermonScreen();openMastermonDetail('suezo');mmOpenTab('grow')`],
+  ['mmdressfull', `const s=loadSkins();allSsrSkinIds().concat(allColorSkinIds()).filter(i=>skinMeta(i).element==='suezo').forEach(i=>s.owned[i]=true);saveSkins(s);openMastermonScreen();openMastermonDetail('suezo');mmOpenTab('dressup')`, 6000],
+  ['mmtrainsel', `openMastermonScreen();openMastermonDetail('suezo');document.querySelector('.mm-train-btn[data-key=weight]').click()`],
+  ['mmtrainpop', `openMastermonScreen();openMastermonDetail('suezo');document.querySelector('.mm-train-btn[data-key=weight]').click();setTimeout(()=>document.getElementById('mastermonExecuteTrainBtn').click(),2200)`, 2750],
   ['mminfo',   `openMastermonScreen();openMastermonDetail('suezo');mmOpenTab('info')`],
   // 遊び方ガイドの写真(guide/*.jpg)。焼き直し方は guide/README.md
   ['g_lobby', `const d=loadMastermons();d.suezo.name='めだま';d.suezo.tickets=5;saveMastermons(d);game.selectedElement='suezo';game.selectedMastermonKey='suezo';refreshLobby();renderSelectorCards()`, 6000],

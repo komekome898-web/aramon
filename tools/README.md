@@ -398,7 +398,7 @@ iPhone版はコミット時に自動で上げます。
 | `node tools/result_shot.mjs` | リザルト画面の**スクリーンショット**(8場面 × 端末3種)。批評エージェントが目で見て採点するための絵を撮る。`--out <dir>` `--only <場面>` `--delay <ms>`(演出が終わった状態を撮るための待ち)。`#resultInner` の縮小(`fitResultScreen`)が発火した場面も一覧で出す |
 | `pick_art.mjs` | マップ・モードの選択画面の絵を焼く(`images/map_*.jpg`/`mode_*.jpg`)。景色は `real3d_shot.mjs`、モンスターは本物の3Dモデル |
 | `node tools/gear_shot.mjs 出力.jpg warm` | 探検の装備を着せた姿を前後から並べる。**モデルの形や骨を変えたら見て、`gear3d.js`の`FIT`を合わせる** |
-| `node tools/explore_bake.mjs` | 探検の素材・拾い物・装備の立体と背景を `images/explore/` の絵に焼く(形は `explore_items.js`。`--only forge` / `--only camp` で背景だけ) |
+| `node tools/explore_bake.mjs` | 探検の素材・拾い物・装備の立体と背景を `images/explore/` の絵に焼く(形は `explore_items.js`。`--only training`=トレーニングの絵と背景〈形は `training_items.js`〉 / `--only forge` / `--only camp` で背景だけ) |
 | `node tools/explore_shot.mjs` | 探検モードの**スクリーンショット**(ロビー・ベースキャンプ・各地域・野生・結果 × 横持ち1624x750/縦持ち375x812)。批評家が見た目を採点するための絵。`--out <dir>` `--cuts <カット,…>` `--vps land,port` `--list`(カット一覧)。カットはファイル冒頭の `CUTS` へ1行足せば増える |
 | `node tools/tutorial_test.mjs` | 初回チュートリアルを最後まで通せるか |
 | `node tools/measure_layout.mjs` | 画面の寸法・スクロール量・持ち方での文字サイズ差 |
@@ -499,5 +499,6 @@ CLAUDE.mdの「絶対に守るルール」のうち、忘れると事故にな�
 
 - `python3 tools/icon_font.py` … 絵文字を自前の絵に差し替える字形ファイル(`fonts/aramon_icons.woff2`)を作る。`ICONS`に1行足して作り直し、出力された`unicode-range`を`style.css`先頭の5つの`@font-face`へ貼る。
 - `node tools/ui_shot.mjs --out <dir> [--only 名前,…] [--port] [--scale 2]` … 全画面と試合開始直後を撮る。画面を足したら`SHOTS`へ1行足す。
+- `node tools/layout_test.mjs --panel マスモン詳細` … 名前にその字が入る画面だけを測る(直している最中用。公開前は丸ごと)。
 - `node tools/layout_test.mjs --part 1/4` … 端末を4つに手分けして並べて回せる(フックもこの形で回す)。
 - `node tools/hud_check.mjs [--shot 出力先]` … **試合中の画面**の検査。欄がいちばん混む状態を作り、重なり・はみ出し・押す物の小ささを数字で出す(`layout_test.mjs`はメニューだけなので、`#hud`を触ったらこちら)。

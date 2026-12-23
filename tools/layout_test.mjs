@@ -191,6 +191,7 @@ const PANELS = [
   { id:'mastermonScreen', name:'マスモン詳細(詳細情報)', open:[{call:['openMastermonScreen']},{call:['openMastermonDetail','suezo']},{call:['mmOpenTab','info']}], noScroll:['mastermonDetailPanel'] },
   { id:'mastermonScreen', name:'マスモン詳細(トレーニング)', open:[{call:['openMastermonScreen']},{call:['openMastermonDetail','suezo']},{call:['mmOpenTab','training']}], noScroll:['mastermonDetailPanel'] },
   { id:'mastermonScreen', name:'マスモン詳細(編集)', open:[{call:['openMastermonScreen']},{call:['openMastermonDetail','suezo']},{call:['mmOpenTab','edit']}], noScroll:['mastermonDetailPanel'] },
+  { id:'mastermonScreen', name:'マスモン詳細(覚醒・転生)', open:[{call:['openMastermonScreen']},{call:['openMastermonDetail','suezo']},{call:['mmOpenTab','grow']}], noScroll:['mastermonDetailPanel'] },
   { id:'mastermonScreen', name:'マスモン詳細(着せ替え)', open:[{call:['openMastermonScreen']},{call:['openMastermonDetail','suezo']},{call:['mmOpenTab','dressup']}], noScroll:['mastermonDetailPanel'] },
   { id:'mastermonScreen', name:'マスモン詳細(あゆみ)', open:[{call:['openMastermonScreen']},{call:['openMastermonDetail','suezo']},{call:['mmOpenTab','ayumi']}], noScroll:['mastermonDetailPanel'] },
   /* 探検の全体地図(試合中にミニマップをタップで開く)。押す物は✕だけ・スクロールは無い。
@@ -273,6 +274,9 @@ function pushFindings(label, r){
     DEVICES.splice(0, DEVICES.length, ...keep);
   }
 }
+/* 直している画面だけ見る: --panel マスモン詳細 で、名前にその字が入る画面だけを測る(公開前は必ず丸ごと) */
+const PANEL_ONLY = process.argv.includes('--panel') ? process.argv[process.argv.indexOf('--panel')+1] : null;
+if(PANEL_ONLY){ PANELS.splice(0, PANELS.length, ...PANELS.filter(p=> p.name.includes(PANEL_ONLY))); MODES.length = 0; SCREENS.length = 0; }
 for(const dev of DEVICES){
   const page = await browser.newPage({
     viewport:{ width:dev.w, height:dev.h }, screen:{ width:dev.w, height:dev.h },

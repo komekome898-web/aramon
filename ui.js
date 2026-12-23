@@ -375,23 +375,27 @@ function caroAuraMarkHtml(aura){
   const jp = (typeof AURA_JP!=='undefined') ? AURA_JP[aura] : '';
   return `<span class="ml-aura-mark" style="--am:${hex}" title="${jp}オーラ"></span>`;
 }
-// カード下部の数値(HP・速さ)。大きく見せたいので専用クラスで組む
-// r.colorClassを指定すると数値の文字色を差し替えられる(マスモンカードの育成強調用)
-function caroFigsHtml(rows){
-  return `<div class="ml-card-figs">${rows.map(r=>`
-    <div class="ml-card-fig"><span class="ml-card-fig-k">${r.k}</span><span class="ml-card-fig-v${r.colorClass?(' '+r.colorClass):''}">${r.v}</span></div>`).join('')}</div>`;
+/* 育てる画面とモンスター詳細で共通の舞台(中央に立つ1体と名札)。3Dが出るまでは絵を見せる。
+   o: { key, skinId, img, name, level, stars, aura, figs:[{k,v,colorClass}], exp:{pct,label}, badge } */
+function renderDetailStage(slot, o){
+  const id = `${o.key}|${o.skinId||''}`;
+  if(slot.dataset.shown !== id || !slot.querySelector('.tr-model')){
+    slot.dataset.shown = id;
+    slot.innerHTML = `<div class="tr-model">${o.img}</div><div class="tr-plate"></div>`;
+  }
+  slot.style.setProperty('--tr-c', o.accent);
+  slot.querySelector('.tr-plate').innerHTML = `
+    <div class="tr-plate-top">${o.level ? `<span class="tr-lv">Lv.${o.level}</span>` : ''}<b class="tr-name">${roomListEscape(o.name)}</b>${caroAuraMarkHtml(o.aura)}</div>
+    ${o.stars || ''}
+    <div class="tr-figs">${o.figs.map(f=>`<span>${f.k}<b class="${f.colorClass||''}">${f.v}</b></span>`).join('')}</div>
+    ${o.exp ? `<div class="tr-exp"><i style="width:${o.exp.pct}%"></i></div><div class="tr-exp-n">${o.exp.label}</div>` : ''}
+    ${o.badge || ''}`;
+  stageLend(slot.querySelector('.tr-model'), o.key, o.skinId || null, { spin:true });
 }
-function mlCardInnerHtml(key){
-  const el = ELEMENTS[key];
-  const picked = (game.selectedElement===key && !game.selectedMastermonKey) ? '<div class="ml-card-picked">選択中</div>' : '';
-  return `
-    ${picked}
-    <div class="ml-card-art">${defaultMonsterImgTag(key, el.label)}</div>
-    <div class="ml-card-shine"></div>
-    <div class="ml-card-body">
-      <div class="ml-card-name">${el.label}${caroAuraMarkHtml(mlAuraOf(key))}</div>
-      ${caroFigsHtml([{k:'HP', v:el.hp}, {k:'速さ', v:mlSpeedOf(key)}])}
-    </div>`;
+// 隣の1体へ移ったときに、中央を入れ替わったと分かるように動かす
+function detailStageSlide(slot, dir){
+  const m = slot.querySelector('.tr-model');
+  if(m) m.classList.add(dir > 0 ? 'ml-slide-in-right' : 'ml-slide-in-left');
 }
 
 const mlMaxOf = (f)=> Math.max(...ML_KEYS.map(f));
@@ -439,10 +443,8 @@ function mlDetailInfoHtml(key){
   // ヘッダー(名前・チップ)はスクロールさせないので .ml-info-scroll の外に出す
   return `
     <div class="ml-info-head">
-      <span class="ml-info-name">${el.label}${caroAuraMarkHtml(aura)}</span>
+      <span class="tr-head-t">くわしい強さ</span>
       ${auraName ? `<span class="ml-info-chip aura">${auraName}</span>` : ''}
-      <span class="ml-info-chip">HP ${el.hp}</span>
-      <span class="ml-info-chip">速さ ${mlSpeedOf(key)}</span>
       ${mods.map(m=>`<span class="ml-info-chip">${m}</span>`).join('')}
     </div>
     <div class="mm-content-wrap">
@@ -474,43 +476,25 @@ function mlDetailInfoHtml(key){
     </div>`;
 }
 
-// カードの左右に置く「隣のモンスターへ」ボタン。カードのアイコン(絵)の両サイドに重ねる
-function caroDetailNavHtml(){
-  return `
-    <button class="ml-card-nav ml-card-nav-prev" aria-label="前へ">«</button>
-    <button class="ml-card-nav ml-card-nav-next" aria-label="次へ">»</button>`;
-}
 // 詳細ビューの中身(カード+情報)を描く
 function renderMonsterDetail(key){
   mlDetailKey = key;
-  const slot = document.getElementById('mlDetailCardSlot');
-  const right = document.getElementById('mlDetailRight');
-  const clone = document.createElement('div');
-  clone.className = 'ml-card';
-  clone.dataset.key = key;
-  clone.style.setProperty('--ml-accent', mlAccentOf(key));
-  clone.style.setProperty('--ml-art-a', ELEMENTS[key].color);
-  clone.style.setProperty('--ml-art-b', ELEMENTS[key].dark);
-  clone.innerHTML = mlCardInnerHtml(key);
-  clone.classList.add('is-center');
-  slot.innerHTML = '';
-  slot.appendChild(clone);
-  slot.insertAdjacentHTML('beforeend', caroDetailNavHtml());
-  stageLend(clone.querySelector('.ml-card-art'), key, null, { spin:true });
-  slot.querySelector('.ml-card-nav-prev').addEventListener('click', (e)=>{ e.stopPropagation(); mlDetailStep(-1); });
-  slot.querySelector('.ml-card-nav-next').addEventListener('click', (e)=>{ e.stopPropagation(); mlDetailStep(1); });
+  const right = document.getElementById('mlDetailRight'), el = ELEMENTS[key];
+  renderDetailStage(document.getElementById('mlDetailCardSlot'), {
+    key, skinId:null, img:defaultMonsterImgTag(key, el.label), name:el.label, aura:mlAuraOf(key), accent:mlAccentOf(key),
+    figs:[{ k:'HP', v:el.hp }, { k:'速さ', v:mlSpeedOf(key) }],
+  });
   right.innerHTML = mlDetailInfoHtml(key);
   const scrollEl = right.querySelector('.ml-info-scroll');
   if(scrollEl) scrollEl.scrollTop = 0;
   attachVisibleScrollbar(scrollEl, right.querySelector('.mm-scrollbar'));
-  return clone;
 }
 // 詳細を開いたまま隣のモンスターへ移動する(送りの音は createRosterSelect 側が鳴らす)
 function mlDetailStep(dir){
   const key = mlCarousel.jump(dir);
   if(!key) return;
-  const card = renderMonsterDetail(key);
-  card.classList.add(dir > 0 ? 'ml-slide-in-right' : 'ml-slide-in-left');
+  renderMonsterDetail(key);
+  detailStageSlide(document.getElementById('mlDetailCardSlot'), dir);
 }
 function openMonsterDetail(key){
   document.getElementById('mlCarouselView').classList.add('hidden');
@@ -556,6 +540,8 @@ function closeMonsterListScreen(){
   renderLobbyMonster();
 }
 document.getElementById('mlBackBtn').addEventListener('click', closeMonsterDetail);
+document.querySelector('#mlDetailLeft .mp-prev').addEventListener('click', ()=> mlDetailStep(-1));
+document.querySelector('#mlDetailLeft .mp-next').addEventListener('click', ()=> mlDetailStep(1));
 document.getElementById('mlEntryBtn').addEventListener('click', mlConfirmEntry);
 document.getElementById('closeMonsterListBtn').addEventListener('click', closeMonsterListScreen);
 window.addEventListener('keydown', (e)=>{
@@ -1025,7 +1011,7 @@ function playLobbyEmote(key){
 document.addEventListener('click', (e)=>{
   const t = e.target;
   if(!t || !t.closest) return;
-  const art = t.closest('#mmDetailCardSlot .ml-card-art'), img = art && art.querySelector('img');
+  const art = t.closest('#mmDetailCardSlot .tr-model'), img = art && art.querySelector('img');
   if(!img || !mastermonDetailKey) return;
   const skinId = (typeof getEquippedSkin==='function') ? getEquippedSkin(mastermonDetailKey) : null;
   const emo = pickEmoteForTap();
@@ -10426,7 +10412,7 @@ function submitScoreToRanking(isWin, placement){
 ===================================================================== */
 let mastermonDetailKey = null;
 let mastermonSelectedTraining = null;
-let mastermonDetailTab = null; // 'info'(既定) / 'moves' / 'training' / 'dressup' / 'edit'
+let mastermonDetailTab = null; // 開いている章: 'training' / 'dressup' / 'grow' / 'info' / 'ayumi' / 'edit'(閉じている間は null)
 
 let mastermonOpenedFrom = 'title';
 /* =====================================================================
@@ -10463,41 +10449,21 @@ function mmAccentOf(key){
   const aura = mmAuraOf(key);
   return (aura && typeof auraColorHex==='function') ? auraColorHex(aura) : (ELEMENTS[key].accent || ELEMENTS[key].color);
 }
-// 装備スキンのレア度でカードの光沢の色を変える(SR=金 / SSR=虹 / 無し=白)
-function mmShineClass(key){
-  const sid = (typeof getEquippedSkin==='function') ? getEquippedSkin(key) : null;
-  if(!sid) return '';
-  if(typeof SSR_SKINS!=='undefined' && SSR_SKINS[sid]) return 'ml-shine-ssr';
-  if(sid.indexOf(':')>=0) return 'ml-shine-sr';
-  return '';
-}
-function mmCardInnerHtml(key){
-  const mm = loadMastermons()[key];
-  if(!mm) return '';
-  const el = ELEMENTS[key];
-  const eff = mmEffectiveStats(mm);
-  const expNeed = mastermonExpToNext(mm);
-  const maxed = mm.level >= MASTERMON_LEVEL_CAP;
-  const expPct = maxed ? 100 : Math.round(mm.exp/expNeed*100);
+function renderMastermonCard(key, skinId){
+  const mm = loadMastermons()[key], slot = document.getElementById('mmDetailCardSlot');
+  if(!mm || !slot) return;
+  const eff = mmEffectiveStats(mm), maxed = mm.level >= MASTERMON_LEVEL_CAP, need = mastermonExpToNext(mm);
+  const skin = skinId !== undefined ? (skinId || null) : (getEquippedSkin(key) || null);
   // 遠征中は「選択中」より優先して出す(バトル・トレーニング・アイテムのどれにも使えないため)
   const busy = (typeof expeditionIsBusy==='function') && expeditionIsBusy(key);
-  const picked = busy ? '<div class="ml-card-picked ml-card-away">🧭 遠征中</div>'
-                      : ((game.selectedMastermonKey===key) ? '<div class="ml-card-picked">選択中</div>' : '');
-  // 覚醒できるようになったら、カードにも印を出す(詳細を開かないと気づけない状態にしない)
-  const awReady = (typeof awakenReadyFor==='function') && awakenReadyFor(mm)
-    ? '<div class="ml-card-awaken">✵ 覚醒できます</div>' : '';
-  return `
-    ${picked}${awReady}
-    <div class="ml-card-lv">Lv.${mm.level}</div>
-    ${mmRebirthStarsHtml(mm)}
-    <div class="ml-card-art ml-card-art-mm">${equippedIconImgTag(key, el.label)}</div>
-    <div class="ml-card-shine"></div>
-    <div class="ml-card-body ml-card-body-mm">
-      <div class="ml-card-name">${mm.name}${caroAuraMarkHtml(mmAuraOf(key))}</div>
-      ${caroFigsHtml([{k:'HP', v:eff.hp, colorClass:mmStatValueColorClass(eff.hp)}, {k:'速さ', v:eff.speed, colorClass:mmStatValueColorClass(eff.speed)}])}
-      <div class="ml-card-exp"><div class="ml-card-exp-fill" style="width:${expPct}%"></div></div>
-      <div class="ml-card-exp-label"><span class="${maxed?'ml-card-maxlv':''}">${maxed ? 'MAX LEVEL' : `EXP ${mm.exp}/${expNeed}`}</span>　<span class="ml-card-ticket">🎫${mm.tickets}</span></div>
-    </div>`;
+  renderDetailStage(slot, {
+    key, skinId:skin, img:skinPreviewImgTag(key, skin), name:mm.name, level:mm.level, aura:mmAuraOf(key), accent:mmAccentOf(key),
+    stars: mmRebirthStarsHtml(mm),
+    figs:[{ k:'HP', v:eff.hp, colorClass:mmStatValueColorClass(eff.hp) }, { k:'速さ', v:eff.speed, colorClass:mmStatValueColorClass(eff.speed) }],
+    exp:{ pct: maxed ? 100 : Math.round(mm.exp/need*100), label: maxed ? 'MAX LEVEL' : `EXP ${mm.exp}/${need}` },
+    badge: busy ? '<div class="tr-badge is-away">🧭 遠征中</div>' : game.selectedMastermonKey===key ? '<div class="tr-badge">選択中</div>' : '',
+  });
+  document.getElementById('mmDetailView').classList.toggle('is-single', mmCarousel.st.keys.length <= 1);
 }
 
 const mmCarousel = createRosterSelect({
@@ -10545,49 +10511,27 @@ function renderMastermonList(){
   else mmCarousel.refreshCards();
 }
 
-// 詳細ビューのカードだけ描く(右側の内容は既存の renderMastermonDetail が担当)
-function renderMastermonCard(key){
-  const slot = document.getElementById('mmDetailCardSlot');
-  const clone = document.createElement('div');
-  clone.className = 'ml-card ' + mmShineClass(key);
-  clone.dataset.key = key;
-  clone.style.setProperty('--ml-accent', mmAccentOf(key));
-  clone.style.setProperty('--ml-art-a', ELEMENTS[key].color);
-  clone.style.setProperty('--ml-art-b', ELEMENTS[key].dark);
-  clone.innerHTML = mmCardInnerHtml(key);
-  clone.classList.add('is-center');
-  slot.innerHTML = '';
-  slot.appendChild(clone);
-  stageLend(clone.querySelector('.ml-card-art'), key, getEquippedSkin(key) || null, { spin:true });
-  // マスモンが1体だけのときは隣へ移動できないので≪≫は出さない
-  if(mmCarousel.st.keys.length > 1){
-    slot.insertAdjacentHTML('beforeend', caroDetailNavHtml());
-    slot.querySelector('.ml-card-nav-prev').addEventListener('click', (e)=>{ e.stopPropagation(); mmDetailStep(-1); });
-    slot.querySelector('.ml-card-nav-next').addEventListener('click', (e)=>{ e.stopPropagation(); mmDetailStep(1); });
-  }
-  return clone;
-}
 // 詳細を開いたまま隣のマスモンへ移動する(送りの音は createRosterSelect 側が鳴らす)
 function mmDetailStep(dir){
   const key = mmCarousel.jump(dir);
   if(!key) return;
   mastermonDetailKey = key;
   mastermonSelectedTraining = null;
-  mastermonPreviewSkin = null;   // 切替先の装備中スキンをプレビュー初期値にする
-  mastermonDetailTab = null;     // 隣へ移ったらメニューに戻す
-  const card = renderMastermonCard(key);
-  card.classList.add(dir > 0 ? 'ml-slide-in-right' : 'ml-slide-in-left');
+  mastermonPreviewSkin = null;   // 切替先の装備中スキンをプレビュー初期値にする(開いている章はそのまま)
+  renderMastermonCard(key);
+  detailStageSlide(document.getElementById('mmDetailCardSlot'), dir);
   renderMastermonDetail(key);
 }
 function openMastermonDetail(key){
   mastermonDetailKey = key;
   mastermonSelectedTraining = null;
   mastermonPreviewSkin = null;
-  mastermonDetailTab = null;   // 初期はステータスの右に「詳細情報/トレーニング/着せ替え」の3ボタン
+  mastermonDetailTab = MM_FIRST_TAB;
   document.getElementById('mmCarouselView').classList.add('hidden');
   document.getElementById('mmDetailView').classList.remove('hidden');
   renderMastermonCard(key);
   renderMastermonDetail(key);
+  updateMetaBgm();
 }
 function closeMastermonDetail(){
   mastermonDetailTab = null;
@@ -10595,18 +10539,22 @@ function closeMastermonDetail(){
   document.getElementById('mmCarouselView').classList.remove('hidden');
   mmCarousel.refreshCards();
   mmCarousel.render();
+  updateMetaBgm();
 }
-// 左カラムのボタン(編集 / 一覧へ)。他のタブはメニュー画面(ステータスの右)から開く
+const MM_FIRST_TAB = 'training';   // 「育てる」で最初に開く章
 {
   document.getElementById('mmDetailTabGrid').querySelectorAll('.mm-tab-btn[data-tab]').forEach(btn=>{
     btn.addEventListener('click', ()=>{ mmOpenTab(btn.dataset.tab); });
   });
   document.getElementById('mmBackToListBtn').addEventListener('click', closeMastermonDetail);
+  document.querySelector('#mmDetailLeft .mp-prev').addEventListener('click', ()=> mmDetailStep(-1));
+  document.querySelector('#mmDetailLeft .mp-next').addEventListener('click', ()=> mmDetailStep(1));
 }
 function mmOpenTab(tab){
   mastermonDetailTab = tab;
   mastermonSelectedTraining = null;
-  if(tab==='dressup') mastermonPreviewSkin = null;   // 装備中を初期プレビューに
+  mastermonPreviewSkin = null;   // 着せ替えは装備中の姿から始める
+  renderMastermonCard(mastermonDetailKey);
   renderMastermonDetail(mastermonDetailKey);
   updateMetaBgm();
 }
@@ -10628,6 +10576,9 @@ function mmSyncTabButtons(){
   document.querySelectorAll('#mmDetailTabGrid .mm-tab-btn[data-tab]').forEach(b=>{
     b.classList.toggle('active', b.dataset.tab === mastermonDetailTab);
   });
+  // いま覚醒・転生できる子は、章の見出しに印を出す(開かないと気づけない状態にしない)
+  const mm = loadMastermons()[mastermonDetailKey];
+  document.querySelector('#mmDetailTabGrid [data-tab="grow"]').classList.toggle('is-ready', !!mm && (awakenReadyFor(mm) || canRebirthMastermon(mm)));
 }
 // スクロールできることが分かるように、常に見えるスライドバーを右端に付ける。
 // iOSのネイティブスクロールバーはスクロール中しか出ないため、自前で描いて掴んで動かせるようにする。
@@ -10689,23 +10640,14 @@ function attachVisibleScrollbar(el, bar){
   thumb.addEventListener('pointercancel', end);
 }
 
-// メニュー(初期画面): ステータスの右に並べる3ボタン
-const MM_MENU_ITEMS = [
-  { tab:'info',     icon:'📊', label:'詳細情報',     desc:'ステ倍率・特性・状態変化・技の詳しいデータを見る' },
-  { tab:'training', icon:'💪', label:'トレーニング', desc:'チケットを使ってステータスを上げる' },
-  { tab:'dressup',  icon:'👕', label:'着せ替え',     desc:'スキンを変更し見た目とオーラを変える' },
-  // シェアは「あゆみ」タブの中に統合した(記録を見てからそのまま投稿できる)
-  { tab:'ayumi', icon:'📖', label:'あゆみ', desc:'この子と歩んだ記録を見る・SNSでシェア' },
-];
+/* 「覚醒・転生」の章。条件が足りないうちも、何をすれば届くかを必ず見せる */
+function mmGrowLockedHtml(icon, label, desc, pct){
+  return `<div class="mm-menu-btn is-locked"><span class="mm-menu-btn-icon">${icon}</span><span class="mm-menu-btn-text">
+      <span class="mm-menu-btn-label">${label}</span><span class="mm-menu-btn-desc">${desc}</span>
+      ${pct != null ? `<span class="mm-grow-bar"><i style="width:${pct}%"></i></span>` : ''}</span></div>`;
+}
 function buildMastermonMenuHtml(mm){
-  const items = MM_MENU_ITEMS.map(m=>`
-      <button class="mm-menu-btn" ${m.tab ? `data-tab="${m.tab}"` : `data-action="${m.action}"`}>
-        <span class="mm-menu-btn-icon">${m.icon}</span>
-        <span class="mm-menu-btn-text">
-          <span class="mm-menu-btn-label">${m.label}</span>
-          <span class="mm-menu-btn-desc">${m.desc}</span>
-        </span>
-      </button>`);
+  const items = [];
   /* 転生ボタンはレベル100に到達したマスモンにだけ出す。
      上限まで回した個体は**ボタンを消さずに到達を出す**(覚醒ボタンと同じ考え方。
      黙って消えると「押せたはずのものが無くなった」と読めてしまう)。
@@ -10760,8 +10702,12 @@ function buildMastermonMenuHtml(mm){
      覚醒の条件(6ステータスすべて AWAKEN_STAT_MIN 以上)が崩れて遠のく。
      取り返しがつかない順序なので、覚醒を必ず上に置く。 */
   if(readyRebirthHtml) items.unshift(readyRebirthHtml);
+  else if(!rebirthMaxedOut(mm)) items.unshift(mmGrowLockedHtml('✦', `転生（Lv.${REBIRTH_LEVEL_REQ}で解放）`,
+    `いま Lv.${mm.level}。レベル1に戻る代わりに、上限・基礎値・適正が上がります`, Math.min(100, Math.round(mm.level/REBIRTH_LEVEL_REQ*100))));
   const aw = awakenMenuBtnHtml(mm);
   if(aw) (awakenReadyFor(mm) ? items.unshift(aw) : items.push(aw));
+  else items.push(mmGrowLockedHtml('✵', '覚醒', 'SSRスキンを着せると挑戦できます(覚醒の姿があるスキンのみ)。姿が変わり、tier3の技を強化できます'));
+  if(!hidenN) items.push(mmGrowLockedHtml('📖', '秘伝の書', 'いまの姿のtier3技に強化を1つ付ける書。ショップの「モン晶」の棚で手に入ります'));
   return `<div class="mm-menu-list">${items.join('')}</div>`;
 }
 /* 「あゆみ」画面: この子と歩んだ記録(mmRec)。カードはマイ記録の .mystat-box を流用する。
@@ -11481,7 +11427,7 @@ function closeRebirthAnim(){
 // レベルが100→1に変わると並び順(レベル降順)も変わるので、カードは作り直しが必要。
 function afterRebirthRefresh(key){
   mastermonDetailKey = key;
-  mastermonDetailTab = null;
+  if(!mastermonDetailTab) mastermonDetailTab = 'grow';
   mastermonSelectedTraining = null;
   mmCarousel.build();
   mmCarousel.reset(key);
@@ -11671,95 +11617,53 @@ function renderMastermonDetail(key){
   document.getElementById('mastermonUseBtn').onclick = ()=> mmUseMastermon(key);
 
   // 再描画でDOMが作り直されるとスクロール位置が失われるため、事前に保存しておく
-  const prevStatsCol = panel.querySelector('.ml-sec-status');
   const prevContent = panel.querySelector('.mm-subview-content');
-  const savedStatsScroll = prevStatsCol ? prevStatsCol.scrollTop : 0;
   const savedContentScroll = prevContent ? prevContent.scrollTop : 0;
 
   const preview = (mastermonDetailTab==='training' && mastermonSelectedTraining) ? previewMastermonTraining(mm, mastermonSelectedTraining) : null;
-  const isTrainTab = (mastermonDetailTab==='training');
-  // トレーニング画面は効果を各行へ入れて説明2行を省き、空いた下部へ実行ボタンを置く
-  const trainExecBtnHtml = isTrainTab ? `
-      <button id="mastermonExecuteTrainBtn" class="mastermon-execute-btn mm-stat-exec-btn${(!mastermonSelectedTraining||mm.tickets<=0)?' is-blocked-btn':''}">トレ実行🎫${mm.tickets}枚</button>` : '';
-  // 着せ替え画面のみステータス列を表示しない(プレビューを大きく取るため)。
-  // それ以外はモンスター一覧と同じSTATUSセクション(バー+説明2行)にそろえる
-  // 着せ替え(プレビューを大きく取る)・詳細情報(グリッド内にSTATUSを含む)・
-  // あゆみ(記録を広く見せる)は左の列を出さない
-  const statsColHtml = (mastermonDetailTab==='dressup' || mastermonDetailTab==='info' || mastermonDetailTab==='ayumi')
-    ? '' : caroStatusSecHtml(mm, apt, preview, isTrainTab ? '適正 / 効果' : '育成後 / 適正',
-        isTrainTab ? { inlineDesc:true, footHtml:`<div class="ml-stat-foot">${trainExecBtnHtml}</div>` } : null);
+  const tab = mastermonDetailTab;
+  const TAB_TITLES = { info:'詳細情報', training:'トレーニング', edit:'編集', dressup:'着せ替え', ayumi:'あゆみ', grow:'覚醒・転生' };
+  const contentHtml = tab==='training' ? buildMastermonTrainingHtml(mm, apt, preview)
+    : tab==='edit' ? buildMastermonEditHtml(mm)
+    : tab==='dressup' ? buildMastermonSkinHtml(key)
+    : tab==='info' ? buildMastermonInfoHtml(key, mm, el)
+    : tab==='ayumi' ? buildMastermonAyumiHtml(key, mm)
+    : buildMastermonMenuHtml(mm);
+  // 操作(実行・着せ替え・シェア)はスクロールの外の下の行に置く(R2)
+  const footHtml = tab==='training' ? mmTrainingFootHtml(mm)
+    : tab==='dressup' ? mmSkinFootHtml(key)
+    : tab==='ayumi' ? '<button id="mmAyumiShareBtn" class="tr-sub-btn"><span class="share-ico"></span> SNSでシェア</button>' : '';
+  const headRight = tab==='training' ? `<span class="tr-ticket">🎫 <b>${mm.tickets}</b>枚</span>`
+    : tab==='dressup' ? `<span class="tr-ticket">持っている姿 <b>${ownedSkinsForElement(key).length + 1}</b></span>` : '';
 
-  const TAB_TITLES = { info:'詳細情報', training:'トレーニング', edit:'マスモン編集', dressup:'着せ替え', ayumi:'あゆみ' };
-  let contentHtml;
-  if(mastermonDetailTab==='training') contentHtml = buildMastermonTrainingHtml(mm);
-  else if(mastermonDetailTab==='edit') contentHtml = buildMastermonEditHtml(mm);
-  else if(mastermonDetailTab==='dressup') contentHtml = buildMastermonSkinHtml(key);
-  else if(mastermonDetailTab==='info') contentHtml = buildMastermonInfoHtml(key, mm, el);
-  else if(mastermonDetailTab==='ayumi') contentHtml = buildMastermonAyumiHtml(key, mm);
-  else contentHtml = buildMastermonMenuHtml(mm);  // 初期はメニュー(Lv100なら転生も並ぶ)
-
-  /* あゆみのシェアボタンはスクロールの外(R2)。トレーニングの .ml-stat-foot と同じ流儀で、
-     中身の欄の下に position:static の固定行として置く(stickyで中身の上へ貼らない) */
-  const ayumiFootHtml = (mastermonDetailTab==='ayumi') ? `
-          <div class="mm-ayumi-foot">
-            <button id="mmAyumiShareBtn" class="share-label-btn"><span class="share-ico"></span> SNSでシェア</button>
-          </div>` : '';
-
-  // ヘッダーはステータスの上まで全幅で伸ばす(モンスター一覧の画面と同じ形)。
-  // タブを開いているときだけ戻るボタンを出す
-  const headerHtml = `
-    <div class="mm-subview-header">
-      <div class="mm-subview-title">${mm.name}<span class="mm-subview-sub">Lv.${mm.level}${mastermonDetailTab?` ／ ${TAB_TITLES[mastermonDetailTab]}`:''}</span></div>
-      ${mastermonDetailTab ? '<button class="mm-back-btn">← 戻る</button>' : ''}
-    </div>`;
-
+  panel.dataset.tab = tab;
   panel.innerHTML = `
-    ${headerHtml}
-    <div class="mastermon-detail-body">
-      ${statsColHtml}
-      <div class="mastermon-detail-maincol">
-        <div class="mm-content-wrap">
-          <div class="mm-subview-content">${contentHtml}</div>
-          <div class="mm-scrollbar hidden"><div class="mm-scrollbar-thumb"></div></div>
-        </div>${ayumiFootHtml}
-      </div>
-    </div>`;
+    <div class="tr-head"><span class="tr-head-t">${TAB_TITLES[tab]}</span>${headRight}</div>
+    <div class="mm-content-wrap">
+      <div class="mm-subview-content">${contentHtml}</div>
+      <div class="mm-scrollbar hidden"><div class="mm-scrollbar-thumb"></div></div>
+    </div>
+    ${footHtml ? `<div class="tr-foot">${footHtml}</div>` : ''}`;
 
-  const statsColEl = panel.querySelector('.ml-sec-status');
   const contentEl = panel.querySelector('.mm-subview-content');
-  if(statsColEl) statsColEl.scrollTop = savedStatsScroll;
   if(contentEl) contentEl.scrollTop = savedContentScroll;
   attachVisibleScrollbar(contentEl, panel.querySelector('.mm-scrollbar'));
 
   mmSyncTabButtons();
 
-  if(!mastermonDetailTab){
+  if(mastermonDetailTab==='grow'){
     panel.querySelectorAll('.mm-menu-btn').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         if(btn.dataset.action==='rebirth'){ openRebirthOverlay(key); return; }
         if(btn.dataset.action==='rebirth-max'){ pushToast(`転生は${REBIRTH_MAX}回までです。これ以上は転生できません`); return; }
         if(btn.dataset.action==='awaken'){ openAwakenOverlay(key); return; }
-        if(btn.dataset.action==='hiden'){ openHidenOverlay(key); return; }
-        if(btn.dataset.action==='share'){
-          const s = buildMastermonShare(key);
-          if(s) openShareOverlay(s.spec, s.text); else pushToast('このマスモンをシェアできませんでした');
-          return;
-        }
-        mmOpenTab(btn.dataset.tab);
+        if(btn.dataset.action==='hiden') openHidenOverlay(key);
       });
     });
     return;
   }
-  const backBtn = panel.querySelector('.mm-back-btn');
-  if(backBtn) backBtn.addEventListener('click', ()=>{
-    mastermonDetailTab = null;
-    mastermonSelectedTraining = null;
-    mastermonPreviewSkin = null;
-    renderMastermonDetail(key);
-  });
 
   if(mastermonDetailTab==='ayumi'){
-    // シェアは旧メニューの action==='share' と同じ処理(あゆみに統合)
     const shareBtn = document.getElementById('mmAyumiShareBtn');
     if(shareBtn) shareBtn.addEventListener('click', ()=>{
       const s = buildMastermonShare(key);
@@ -11817,27 +11721,22 @@ function renderMastermonDetail(key){
       if(!changes) return;
       data[key] = mm;
       saveMastermons(data);
-      const parts = Object.keys(changes).map(k=>{
-        const label = MASTERMON_STATS.find(s=>s.key===k).label;
-        const v = changes[k];
-        return `${label}${v>0?'+':''}${v}`;
-      });
-      pushToast(`トレーニング結果: ${parts.join(' / ')}`);
       playSe('train');
       // 選んだメニューは残す(同じトレーニングを続けて回すのが普通なので、毎回選び直させない)。
       // 再描画で変動値のプレビューも新しい値で引き直る
       renderMastermonList();
-      renderMastermonCard(key);   // 詳細ビュー左の大きいカードもHP/速さを即反映(cloneなので作り直さないと古い数値のまま)
+      renderMastermonCard(key);
       renderMastermonDetail(key);
+      mmTrainPop(changes);
     });
   }
 
   if(mastermonDetailTab==='dressup'){
-    const pv = panel.querySelector('.mm-skin-previews');
-    stageLend(pv, key, pv.dataset.skin || null, { spin:true, turn:0.45 });
+    fillMonShots();
     panel.querySelectorAll('.mm-skin-thumb').forEach(thumb=>{
       thumb.addEventListener('click', ()=>{
         mastermonPreviewSkin = thumb.dataset.skin; // '' はデフォルト(nullにするとデフォルト選択が未初期化扱いになり戻せない)
+        renderMastermonCard(key, mastermonPreviewSkin);   // 中央の1体がその場で着替える
         renderMastermonDetail(key);
       });
     });
@@ -11852,7 +11751,6 @@ function renderMastermonDetail(key){
       playSe('pickup');
     });
   }
-  if(mastermonDetailTab!=='dressup') stageApply();   // 着せ替えの置き場が消えたら、3Dは左のカードへ戻る
 }
 
 // 「着せ替え」画面: 大きなプレビュー + 所持スキンのサムネイル行(ステータスは非表示)
@@ -11864,40 +11762,23 @@ function skinPreviewImgTag(element, skinId){
   if(url) return `<img src="${url}" alt="">`;
   return `<img src="${imgSrcFor(`monsters/${element}`)}" onerror="handleMonsterImgError(this,'monsters/${element}')" alt="">`;
 }
-// 後ろ姿(試合中の姿)プレビュー
-function skinBackImgTag(element, skinId){
-  if(!skinId){ return `<img src="${imgSrcFor(`monsters/${element}_player`)}" data-ext-idx="0" onerror="handleMonsterImgError(this,'monsters/${element}_player')" alt="">`; }
-  const url = skinnedPlayerDataUrl(skinId);
-  if(url) return `<img src="${url}" alt="">`;
-  return `<img src="${imgSrcFor(`monsters/${element}_player`)}" data-ext-idx="0" onerror="handleMonsterImgError(this,'monsters/${element}_player')" alt="">`;
-}
 function buildMastermonSkinHtml(key){
   const owned = ownedSkinsForElement(key);       // 所持スキンID一覧
   const equipped = getEquippedSkin(key);
   // 画面を開くたびに装備中スキンをプレビュー初期値にする
   if(mastermonPreviewSkin === null) mastermonPreviewSkin = equipped || '';
-  const previewSkin = mastermonPreviewSkin || null;
-  const previewName = previewSkin ? skinMeta(previewSkin).name : `${ELEMENTS[key].label}(デフォルト)`;
-  // デフォルト + 所持スキンのサムネイル(左側の縦一覧)
-  const thumbs = [{ id:'', cls:'' }].concat(owned.map(id=>({ id, cls: skinMeta(id).rarity==='SSR'?'ssr':'' })));
-  const listHtml = thumbs.map(t=>{
-    const sel = ((mastermonPreviewSkin||'')===t.id) ? 'selected' : '';
-    const eq = ((equipped||'')===t.id) ? 'equipped' : '';
-    return `<div class="mm-skin-thumb ${t.cls} ${sel} ${eq}" data-skin="${t.id}">${skinPreviewImgTag(key, t.id||null)}</div>`;
-  }).join('');
-  const isEquippedNow = ((equipped||'')===(mastermonPreviewSkin||''));
-  return `
-    <div class="mm-skin-body2">
-      <div class="mm-skin-list">${listHtml}</div>
-      <div class="mm-skin-main">
-        <div class="mm-skin-previews" data-skin="${previewSkin||''}">
-          <div class="mm-skin-prev"><span class="mm-skin-prev-label">正面</span>${skinPreviewImgTag(key, previewSkin)}</div>
-          <div class="mm-skin-prev"><span class="mm-skin-prev-label">後ろ</span>${skinBackImgTag(key, previewSkin)}</div>
-        </div>
-        <div class="mm-skin-preview-name">${previewName}</div>
-        <button id="mmSkinConfirmBtn" class="mm-skin-confirm" ${isEquippedNow?'disabled':''}>${isEquippedNow?'着用中':'これに着せ替える'}</button>
-      </div>
-    </div>`;
+  // デフォルト + 所持スキン。絵は立体の1枚絵(描けるまでは従来の絵)
+  return `<div class="mm-skin-grid">${[''].concat(owned).map(id=>{
+    const m = id ? skinMeta(id) : null, on = (mastermonPreviewSkin||'')===id, eq = (equipped||'')===id;
+    return `<button type="button" class="mm-skin-thumb${m && m.rarity==='SSR' ? ' ssr' : m ? ' sr' : ''}${on ? ' selected' : ''}" data-skin="${id}">
+      ${monShotImgTag(key, id || null)}${m ? `<span class="mm-skin-rar">${m.rarity}</span>` : ''}${eq ? '<span class="mm-skin-eq">着用中</span>' : ''}
+      <span class="mm-skin-n">${m ? m.name : 'もとの姿'}</span></button>`;
+  }).join('')}</div>${owned.length ? '' : '<div class="mm-train-title">スキンはガチャ・シーズンパス・レイドの報酬で手に入ります</div>'}`;
+}
+function mmSkinFootHtml(key){
+  const id = mastermonPreviewSkin || '', same = (getEquippedSkin(key) || '') === id;
+  return `<div class="tr-foot-t"><b>${id ? skinMeta(id).name : `${ELEMENTS[key].label}(もとの姿)`}</b><span>左の姿はなぞると回せます</span></div>
+    <button id="mmSkinConfirmBtn" class="tr-main-btn" ${same ? 'disabled' : ''}>${same ? '着用中' : 'これに着せ替える'}</button>`;
 }
 
 // ステータス(ライフ・ちから等)バー: メニュー/詳細情報/技一覧/トレーニングの全画面で共通表示
@@ -11934,14 +11815,18 @@ function buildMastermonEditHtml(mm){
   const safeName = String(mm.name).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   return `
     <div class="mm-edit-body">
-      <div style="width:100%;">
-        <div class="mm-edit-label">名前の変更</div>
+      <div class="ml-sec">
+        <div class="ml-sec-title">名前</div>
         <div class="mm-edit-row">
           <input type="text" id="mastermonRenameInput" maxlength="10" value="${safeName}" placeholder="マスモンの名前">
           <button id="mastermonRenameBtn" class="mm-edit-rename-btn">名前を変更</button>
         </div>
       </div>
-      <button id="mastermonEditDeleteBtn" class="mastermon-delete-btn">マスモンを削除</button>
+      <div class="ml-sec">
+        <div class="ml-sec-title">お別れ</div>
+        <div class="mm-edit-row"><span class="mm-menu-btn-desc">育てた強さと記録が消えます。元には戻せません</span>
+          <button id="mastermonEditDeleteBtn" class="mastermon-delete-btn">マスモンを削除</button></div>
+      </div>
     </div>`;
 }
 
@@ -12165,19 +12050,40 @@ function buildMastermonMovesHtml(key, opts){
   return `<div class="mm-moves-list">${movesHtml}</div>`;
 }
 
-// 「トレーニング」画面: 従来のトレーニング一覧と同じ内容(ステータスバーは共通の左カラムに表示)
-function buildMastermonTrainingHtml(mm){
-  const trainingHtml = TRAINING_MENU.map(t=>`
-    <button class="mm-train-btn ${t.key===mastermonSelectedTraining?'active':''}" data-key="${t.key}">
-      <span class="mm-train-name">${t.label}</span>
-    </button>`).join('');
-
-  // ステータス説明はSTATUSセクションの下に常に出ているので、ここには置かない
+/* 「トレーニング」の章。上=いまの強さ(選ぶと変わる量が出る) / 下=絵の札10枚。
+   絵は images/training/<キー>.webp(tools/explore_bake.mjs --only training で焼く)。 */
+const mmStatOf = (k)=> MASTERMON_STATS.find(s=> s.key===k);
+// 選んだメニューの上がり方を「ちから↑↑」の形で並べる。色はステータスの色
+function trainFxHtml(t){
+  const strong = t.up.length > 1;
+  return t.up.map((u,i)=>`<i style="--sc:${mmStatOf(u.stat).color}">${mmStatOf(u.stat).label}${strong && !i ? '↑↑' : '↑'}</i>`).join('')
+    + t.down.map(d=>`<i class="is-down">${mmStatOf(d.stat).label}↓</i>`).join('');
+}
+function buildMastermonTrainingHtml(mm, apt, preview){
   return `
-    <div class="mastermon-detail-traincol">
-      <div class="mm-train-title">トレーニング(選択で変動値をプレビュー)</div>
-      <div class="mm-train-grid">${trainingHtml}</div>
+    <div class="tr-train">
+      <div class="tr-stats">${buildMastermonStatsColHtml(mm, apt, preview)}</div>
+      <div class="mm-train-grid">${TRAINING_MENU.map(t=>`
+        <button class="mm-train-btn${t.key===mastermonSelectedTraining ? ' active' : ''}" data-key="${t.key}" style="--sc:${mmStatOf(t.up[0].stat).color}">
+          <img src="images/training/${t.key}.webp" alt="" draggable="false">
+          <span class="mm-train-name">${t.label}</span>
+          <span class="mm-train-fx">${mmStatOf(t.up[0].stat).label}${t.up.length > 1 ? '↑↑' : '↑'}</span>
+        </button>`).join('')}</div>
     </div>`;
+}
+function mmTrainingFootHtml(mm){
+  const t = TRAINING_MENU.find(x=> x.key===mastermonSelectedTraining);
+  return `<div class="tr-foot-t">${t ? `<b>${t.label}</b><span class="tr-fx">${trainFxHtml(t)}</span>`
+      : '<b>鍛えるメニューを選ぶ</b><span>選ぶと、上がる量が上の数字に出ます</span>'}</div>
+    <button id="mastermonExecuteTrainBtn" class="tr-main-btn${(!t || mm.tickets<=0) ? ' is-blocked-btn' : ''}">トレ実行</button>`;
+}
+// 鍛えた直後: 中央の1体が喜び、上がったぶんの数字が立ちのぼる
+function mmTrainPop(changes){
+  const box = document.getElementById('mmTrainPops');
+  box.innerHTML = Object.keys(changes).filter(k=> changes[k]).map((k,i)=>
+    `<span style="--sc:${mmStatOf(k).color};--d:${i*0.12}s" class="${changes[k]<0 ? 'is-down' : ''}">${mmStatOf(k).label} ${changes[k]>0 ? '+' : ''}${changes[k]}</span>`).join('');
+  box.classList.remove('is-on'); void box.offsetWidth; box.classList.add('is-on');
+  if(stageShowing(document.querySelector('#mmDetailCardSlot .tr-model'))) lobbyStage3D.play('joy');
 }
 
 // マスモンのステータス倍率を任意のエンティティに適用する(プレイヤー本人にも、マルチプレイの

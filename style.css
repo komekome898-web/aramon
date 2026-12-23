@@ -534,11 +534,11 @@
   #lobbyMonster3d.hidden{ display:none !important; }
   /* 3Dモデルを貸し出す先(ui.js の stageLend)。枠いっぱいに置き、出ている間は絵を隠す */
   .stage-spin.is-3d{ touch-action:none; cursor:grab; }
-  .ml-card-art.is-3d > img, .gal-stage-view.is-3d > img, .ssr-reveal-art.is-3d > img, .rs-hero-art.is-3d > img,
-  .skin-preview-views.is-3d > .skin-preview-view, .mm-skin-previews.is-3d > .mm-skin-prev{ visibility:hidden; }
-  .ml-card-art #lobbyMonster3d, .gal-stage-view #lobbyMonster3d, .ssr-reveal-art #lobbyMonster3d, .gacha-live #lobbyMonster3d,
-  .skin-preview-views #lobbyMonster3d, .mm-skin-previews #lobbyMonster3d{ height:100%; }
-  .skin-preview-views.is-3d::after, .mm-skin-previews.is-3d::after{ content:'なぞると回せます'; position:absolute; right:8px; bottom:4px; z-index:2;
+  .gal-stage-view.is-3d > img, .ssr-reveal-art.is-3d > img, .rs-hero-art.is-3d > img,
+  .skin-preview-views.is-3d > .skin-preview-view { visibility:hidden; }
+  .gal-stage-view #lobbyMonster3d, .ssr-reveal-art #lobbyMonster3d, .gacha-live #lobbyMonster3d,
+  .skin-preview-views #lobbyMonster3d { height:100%; }
+  .skin-preview-views.is-3d::after { content:'なぞると回せます'; position:absolute; right:8px; bottom:4px; z-index:2;
     font-size:11px; color:var(--ink-dim); pointer-events:none; }
   .gal-stage.is-locked #lobbyMonster3d{ filter:brightness(0.22); }
   /* 舞台の楕円(下から16%)に足が乗る高さ */
@@ -753,7 +753,6 @@
     background:linear-gradient(180deg,#ffd76a,#f4c430); border-bottom-left-radius:8px;
     padding:1px 7px; white-space:nowrap; z-index:3; }
   #lobbyBannerDots{ display:flex; gap:4px; justify-content:center; margin-top:5px; }
-  #lobbyBannerDots .ml-dot{ width:5px; height:5px; }
 
   /* ---- 設定 / マイページ / 各選択のオーバーレイ ---- */
   .mastermon-confirm-box.lobby-menu-box{ position:relative; max-width:min(430px, calc(92 * var(--vw))); width:min(430px, calc(92 * var(--vw)));
@@ -1172,10 +1171,7 @@
   /* 折りたたみ中の1行サマリ(選ぶまではステータスバーを出さない) */
   .bt-sum{ flex:0 0 auto; font-size:10px; color:var(--ink-dim); font-weight:700; }
   .bt-head img{ width:22px; height:22px; border-radius:50%; object-fit:cover; background:rgba(255,255,255,0.08); }
-  /* マスモン画面と同じステータスバーをバッグ内でも使う(150px固定・スクロール解除・一回り小さく) */
-  .bag-target-btn .mastermon-detail-statscol{
-    flex:none; max-width:none; width:100%; overflow:visible; padding-right:0;
-  }
+
   .bag-target-btn .mm-stats-wrap{ gap:5px; }
   .bag-target-btn .mm-stat-toprow{ font-size:9.5px; }
   .bag-target-btn .mm-stat-apt-badge{ min-width:12px; height:12px; font-size:8px; margin-left:4px; padding:0 2px; }
@@ -1479,26 +1475,6 @@
   }
   .gacha-ten-item span{ font-size:8px; font-weight:400; color:var(--ink-dim); line-height:1.2; }
 
-  /* ===== 着せ替え(マスモン内: 左=縦一覧 / 右=正面・後ろの大プレビュー) ===== */
-  .mm-skin-body2{ display:flex; gap:10px; width:100%; height:100%; min-height:0; }
-  .mm-skin-list{ flex:0 0 72px; display:flex; flex-direction:column; gap:6px; overflow-y:auto; padding:2px; }
-  .mm-skin-main{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:center; }
-  .mm-skin-previews{ position:relative; flex:1 1 auto; min-height:0; width:100%; display:flex; gap:10px; align-items:center; justify-content:center; }
-  .mm-skin-prev{ position:relative; flex:1 1 0; min-width:0; height:100%; display:flex; align-items:center; justify-content:center; }
-  .mm-skin-prev img{ max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; filter:drop-shadow(0 8px 20px rgba(0,0,0,0.6)); }
-  .mm-skin-prev-label{ position:absolute; top:2px; left:4px; font-size:10px; font-weight:700; color:var(--ink-dim); background:rgba(0,0,0,0.35); padding:1px 6px; border-radius:8px; }
-  .mm-skin-preview-name{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px; color:var(--ink); text-align:center; margin-top:2px; flex-shrink:0; }
-  .mm-skin-thumb{ position:relative; flex:0 0 auto; width:64px; height:64px; border-radius:10px; cursor:pointer;
-    background:rgba(255,255,255,0.05); border:2px solid var(--panel-line); display:flex; align-items:center; justify-content:center; overflow:hidden; }
-  .mm-skin-thumb img{ width:88%; height:88%; object-fit:contain; }
-  .mm-skin-thumb.selected{ border-color:var(--amber); box-shadow:0 0 10px rgba(244,196,48,0.55); }
-  .mm-skin-thumb.equipped::after{ content:'着用中'; position:absolute; bottom:0; left:0; right:0; font-size:7px; text-align:center; background:rgba(244,196,48,0.85); color:#1a1306; font-weight:700; }
-  .mm-skin-thumb.ssr{ border-color:transparent; box-shadow:0 0 12px rgba(180,120,255,0.6);
-    background:linear-gradient(135deg, rgba(255,107,107,0.25),rgba(107,255,143,0.25),rgba(192,123,255,0.25)); }
-  .mm-skin-confirm{ flex-shrink:0; margin:2px 0 4px; padding:9px 30px; border-radius:8px; cursor:pointer;
-    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; color:#1a1306; background:linear-gradient(180deg,#ffe08a,#f4c430); border:none; }
-  .mm-skin-confirm:disabled{ opacity:0.4; cursor:not-allowed; }
-  .mm-skin-empty{ font-size:12px; color:var(--ink-dim); text-align:center; padding:20px; }
   /* 基底.mastermon-confirm-box(max-width:340px)に負けないよう複合セレクタで幅指定 */
   .mastermon-confirm-box.shop-box{ position:relative; max-width:min(760px, calc(95 * var(--vw))); width:min(760px, calc(95 * var(--vw))); }
   .shop-buy-btn:disabled{ opacity:0.4; cursor:not-allowed; }
@@ -1919,8 +1895,7 @@
   .exp-prev-row > span:first-child{ color:var(--ink-dim); flex:0 0 auto; min-width:52px; }
   .exp-prev-note{ font-size:10px; color:var(--ink-dim); margin-top:4px; line-height:1.35; }
   .exp-prev-empty{ font-size:11px; color:var(--ink-dim); text-align:center; }
-  /* 遠征中の目印(マスモンカード / バッグの対象一覧) */
-  .ml-card-picked.ml-card-away{ background:linear-gradient(180deg,#9fd1ff,#5f9fe0); color:#06121e; }
+
   .bag-target-btn.away{ opacity:0.45; cursor:default; }
   .bt-away{ margin-left:6px; font-size:10px; color:#9fd1ff; }
 
@@ -3639,7 +3614,6 @@
   .pf-opts #raidModeOptions:not(.hidden), .pf-opts #exploreModeOptions:not(.hidden){ display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:16px; align-items:center; }
   .pf-opts #raidModeOptions .raid-go-btn, .pf-opts #exploreModeOptions .raid-go-btn{ grid-column:2; grid-row:1 / 3; margin:0; width:auto; }
 
-
   /* 視点設定の中のON/OFFの行(上下反転・FIREを滑らせて視点を動かす)。
      **2行で共通のクラスにする** ── 片方だけ #id で整えると、項目を増やしたときに
      余白と文字の大きさが行ごとにバラつく。ラベルは長いほうに合わせて折り返させ、
@@ -3882,173 +3856,20 @@
       repeating-linear-gradient(115deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 7px),
       linear-gradient(180deg,#080b13,#04060a 58%,#070a12);
   }
-  #mlDetailView, #mmDetailView{ width:100%; max-width:min(940px, calc(96 * var(--vw))); }
-  /* 詳細の左に置く大きなカード */
-  .ml-card{
-    position:absolute; inset:0;
-    border-radius:12px; overflow:hidden; cursor:pointer;
-    background:linear-gradient(165deg, rgba(28,38,56,0.96), rgba(8,12,20,0.98));
-    border:1px solid rgba(255,255,255,0.12);
-    clip-path:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);
-    will-change:transform,filter,opacity;
-    /* transform/filterはJSが毎フレーム書くのでtransitionを付けない(ドラッグ追従が鈍るため) */
-  }
-  /* カード上端の装備オーラ色ライン + 縁の発光 */
-  .ml-card::before{
-    content:''; position:absolute; left:0; right:0; top:0; height:3px; z-index:3;
-    background:linear-gradient(90deg, transparent, var(--ml-accent,#f4c430), transparent);
-  }
-  .ml-card::after{
-    content:''; position:absolute; inset:0; z-index:2; pointer-events:none;
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.05), inset 0 -34px 30px -22px rgba(0,0,0,0.9);
-  }
-  .ml-card.is-center{ border-color:var(--ml-accent,#f4c430); }
-  /* 中央カードにだけゆっくり光沢を走らせる(ゲームのカードらしい質感) */
-  .ml-card-shine{
-    position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0;
-    background:linear-gradient(105deg, transparent 36%, rgba(255,255,255,0.22) 50%, transparent 64%);
-  }
-  .ml-card.is-center .ml-card-shine{ opacity:1; animation:mlShine 3.4s ease-in-out infinite; }
-  /* 装備スキンのレア度で光沢の色を変える(SR=金 / SSR=虹 / 無し=白) */
-  .ml-shine-sr .ml-card-shine{
-    background:linear-gradient(105deg, transparent 34%, rgba(255,215,106,0.5) 50%, transparent 66%);
-  }
-  .ml-shine-ssr .ml-card-shine{
-    background:linear-gradient(105deg, transparent 26%,
-      rgba(255,90,90,0.34) 38%, rgba(255,225,90,0.42) 46%, rgba(120,255,170,0.42) 54%,
-      rgba(120,180,255,0.38) 62%, rgba(210,130,255,0.34) 70%, transparent 80%);
-  }
-  @keyframes mlShine{ 0%{ transform:translateX(-115%); } 55%,100%{ transform:translateX(115%); } }
-  .ml-card.is-center::after{ box-shadow:inset 0 0 0 1px var(--ml-accent,#f4c430), inset 0 -34px 30px -22px rgba(0,0,0,0.9); }
-  .ml-card-art{
-    position:absolute; left:0; right:0; top:0; height:62%;
-    display:flex; align-items:center; justify-content:center; overflow:hidden;
-    background:radial-gradient(circle at 50% 42%, var(--ml-art-a,#444) 0%, var(--ml-art-b,#111) 78%);
-  }
-  .ml-card-art img{ width:96%; height:96%; object-fit:contain; display:block; filter:drop-shadow(0 4px 8px rgba(0,0,0,0.6)); }
-  .ml-card-art{ height:58%; }
-  .ml-card-body{ position:absolute; left:0; right:0; bottom:0; top:58%; padding:5px 7px 0; text-align:center; }
+
   /* 名前の横のオーラマーク(オーラ色の丸) */
   .ml-aura-mark{
     display:inline-block; width:0.62em; height:0.62em; margin-left:5px; border-radius:50%;
     vertical-align:middle; background:var(--am,#fff);
     box-shadow:0 0 6px var(--am,#fff), inset 0 0 0 1px rgba(0,0,0,0.35);
   }
-  .ml-card-name{ font-weight:700; font-size:clamp(11px, calc(3.2 * var(--vh)), 14px); letter-spacing:0.5px; line-height:1.2; }
-  /* HP・速さは数値を大きく見せる(ラベルは小さく、数字はRusso Oneでオーラ色に発光) */
-  .ml-card-figs{ margin-top:3px; display:flex; flex-direction:column; gap:1px; }
-  .ml-card-fig{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
-  .ml-card-fig-k{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:9px; letter-spacing:0.6px; color:var(--ink-dim); }
-  .ml-card-fig-v{
-    font-family:'Russo One',sans-serif; line-height:1.05; color:#fff;
-    font-size:clamp(15px, calc(4.7 * var(--vh)), 23px);
-    text-shadow:0 0 10px var(--ml-accent,#f4c430), 0 1px 0 rgba(0,0,0,0.6);
-  }
-  /* マスモンカードのHP/速さ育成強調(200:オレンジ/300:金/400:虹) */
-  .ml-card-fig-v.ml-fig-v-orange{ color:#ff9d3d; text-shadow:0 0 10px rgba(255,157,61,0.85), 0 1px 0 rgba(0,0,0,0.6); }
-  .ml-card-fig-v.ml-fig-v-gold{ color:#ffd700; text-shadow:0 0 12px rgba(255,215,0,0.9), 0 1px 0 rgba(0,0,0,0.6); }
-  .ml-card-fig-v.ml-fig-v-rainbow{
-    background:linear-gradient(90deg,#ff004c,#ff8a00,#ffe600,#00e15a,#00b3ff,#a24bff,#ff004c);
-    background-size:200% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent;
-    text-shadow:none; animation:resultRainbow 3s linear infinite;
-  }
-  /* マスモンカードはEXPバー等で本文が長いので、絵の比率を下げて本文の場所を作る */
-  .ml-card-art-mm{ height:50%; }
-  .ml-card-body-mm{ top:50%; }
-  .ml-card-body-mm .ml-card-fig-v{ font-size:clamp(13px, calc(4.1 * var(--vh)), 20px); }
-  .ml-card-exp{ margin-top:4px; height:4px; border-radius:2px; background:rgba(255,255,255,0.1); overflow:hidden; }
-  .ml-card-exp-fill{ height:100%; background:linear-gradient(90deg,#ffd76a,#f4c430); }
-  .ml-card-exp-label{ margin-top:2px; font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--ink-dim); }
-  /* 100レベル到達時の「MAX LEVEL」表示を虹色に */
-  .ml-card-maxlv{
-    font-weight:700;
-    background:linear-gradient(90deg,#ff004c,#ff8a00,#ffe600,#00e15a,#00b3ff,#a24bff,#ff004c);
-    background-size:200% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent;
-    animation:resultRainbow 3s linear infinite;
-  }
-  /* トレチケのアイコン・枚数はラベルより少し大きく見せる */
-  .ml-card-ticket{ font-size:11px; }
-  .ml-card-lv{
-    position:absolute; top:6px; right:6px; z-index:4; padding:2px 6px; border-radius:5px;
-    font-family:'Russo One',sans-serif; font-size:10px; line-height:1.2; color:#1a1306;
-    background:linear-gradient(180deg,#ffd76a,#f4c430);
-  }
-  .ml-card-picked{
-    position:absolute; top:6px; left:6px; z-index:4; font-size:8px; font-weight:700; letter-spacing:0.5px;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border-radius:4px; padding:2px 5px;
-  }
-  .ml-card-bars{ margin-top:5px; display:flex; flex-direction:column; gap:3px; }
-  .ml-card-bar{ display:flex; align-items:center; gap:4px; }
-  .ml-card-bar-label{ font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--ink-dim); width:22px; text-align:left; }
-  .ml-card-bar-track{ flex:1 1 auto; height:4px; border-radius:2px; background:rgba(255,255,255,0.1); overflow:hidden; }
-  .ml-card-bar-fill{ height:100%; border-radius:2px; }
-  .ml-card-bar-val{ font-family:'Share Tech Mono',monospace; font-size:8px; color:var(--ink); width:22px; text-align:right; }
 
-
-  .ml-dot{ width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,0.22); transition:background .2s, transform .2s; }
-  .ml-dot.active{ background:var(--amber); transform:scale(1.5); }
-
-  /* ---- 詳細ビュー ---- */
-  #mlDetailView{ display:flex; gap:12px; align-items:stretch; text-align:left; height:calc(84 * var(--vh)); }
-  #mlDetailLeft{ flex:0 0 clamp(136px, calc(28 * var(--vw)), 200px); display:flex; flex-direction:column; gap:8px; min-width:0; }
-  #mlDetailCardSlot, #mmDetailCardSlot{ flex:1 1 auto; position:relative; min-height:0; }
-  /* 詳細のカードは一覧のカードをそのまま拡大したもの。left/topの中央寄せを解除して枠いっぱいに使う */
-  /* 一覧のカードをcloneNodeで持ち込むので、一覧側がインラインで書いた
-     transform/filter/opacity/z-index を打ち消す。z-indexを消さないと、カード(z:50)が
-     上に乗って ≪≫ ボタン(z:12)が見えなくなる */
-  #mlDetailCardSlot .ml-card, #mmDetailCardSlot .ml-card{
-    position:absolute; inset:0; left:0; top:0; width:auto; height:auto; margin:0;
-    transform:none !important; filter:none !important; opacity:1 !important; cursor:default;
-    z-index:1 !important;
-  }
-  #mlDetailCardSlot .ml-card, #mmDetailCardSlot .ml-card{ display:flex; flex-direction:column; }
-  #mlDetailCardSlot .ml-card-art, #mmDetailCardSlot .ml-card-art{
-    position:relative; left:auto; right:auto; top:auto; height:auto; flex:1 1 auto; min-height:0;
-  }
-  #mlDetailCardSlot .ml-card-body, #mmDetailCardSlot .ml-card-body{
-    position:relative; left:auto; right:auto; bottom:auto; top:auto; flex:0 0 auto; padding:7px 10px 13px;
-  }
-  #mlDetailCardSlot .ml-card-name, #mmDetailCardSlot .ml-card-name{ font-size:clamp(13px, calc(3.8 * var(--vh)), 17px); }
-  /* カードの絵(アイコン部分)の両サイドに重ねる「隣のモンスターへ」ボタン */
-  /* カードの絵(アイコン部分)の両サイドに重ねる「隣へ」ボタン。
-     背景・枠は持たせず記号だけを置く(絵を隠さないため)。影で視認性を確保する */
-  .ml-card-nav{
-    position:absolute; top:30%; transform:translateY(-50%); z-index:12;
-    width:30px; height:48px; cursor:pointer;
-    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:26px; line-height:1;
-    color:rgba(255,255,255,0.95); background:none; border:none; border-radius:0; box-shadow:none;
-    text-shadow:0 1px 3px rgba(0,0,0,0.95), 0 0 10px rgba(0,0,0,0.8);
-    display:flex; align-items:center; justify-content:center;
-  }
-  .ml-card-nav:active{ color:var(--amber); }
-  .ml-card-nav-prev{ left:0; } .ml-card-nav-next{ right:0; }
   /* ≪ ≫ で切り替えたときに、その方向から差し込むように見せる */
   .ml-slide-in-right{ animation:mlSlideInR .26s ease-out; }
   .ml-slide-in-left{ animation:mlSlideInL .26s ease-out; }
   @keyframes mlSlideInR{ from{ opacity:0; transform:translateX(26%) scale(0.94) !important; } }
   @keyframes mlSlideInL{ from{ opacity:0; transform:translateX(-26%) scale(0.94) !important; } }
-  #mlDetailBtnRow{ flex:0 0 auto; display:flex; flex-direction:column; gap:6px; }
-  #mlEntryBtn{
-    /* 日本語なのでRusso Oneはフォールバックになる。折り返して枠から出ないよう字間を詰める */
-    padding:10px 6px; font-family:'Rajdhani',sans-serif; font-weight:700; line-height:1.3;
-    font-size:clamp(11px, calc(3 * var(--vh)), 13px); letter-spacing:0; color:#1a1306;
-    background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
-    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
-    box-shadow:0 3px 0 #8a6a10, 0 0 18px -4px rgba(244,196,48,0.7);
-  }
-  #mlEntryBtn:active{ transform:translateY(2px); box-shadow:0 1px 0 #8a6a10; }
-  #mlBackBtn{
-    padding:8px; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:12px; letter-spacing:1px;
-    color:var(--ink); background:rgba(255,255,255,0.06); border:1px solid var(--panel-line);
-    border-radius:6px; cursor:pointer;
-  }
-  #mlBackBtn:active{ background:rgba(255,255,255,0.12); }
 
-  /* ヘッダーは固定し、その下(.ml-info-scroll)だけスクロールさせる */
-  #mlDetailRight{
-    flex:1 1 auto; min-width:0; min-height:0; overflow:hidden;
-    display:flex; flex-direction:column; gap:8px;
-  }
   /* 右端に常に見えるスライドバー(.mm-scrollbar)を置くので、その幅ぶん内側に寄せる */
   .ml-info-scroll{
     flex:1 1 auto; min-width:0; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch;
@@ -4057,7 +3878,7 @@
   .ml-info-scroll::-webkit-scrollbar{ width:0; }
   /* 右上の×ボタン(--tap-pick幅)と重ならないよう右側を空けておく(幅は--overlay-close-gapが正) */
   .ml-info-head{ flex:0 0 auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-right:var(--overlay-close-gap); }
-  .ml-info-name{ font-family:'Russo One',sans-serif; font-size:clamp(15px, calc(4.2 * var(--vh)), 21px); letter-spacing:1px; }
+
   .ml-info-chip{
     font-size:10px; font-weight:700; letter-spacing:0.5px; padding:3px 8px; border-radius:11px;
     background:rgba(255,255,255,0.07); border:1px solid var(--panel-line); color:var(--ink);
@@ -4075,8 +3896,7 @@
      判定されてしまい、横画面なのに縦並びになる */
   .ml-info-cols{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:9px; align-items:start; }
   .ml-info-col2{ display:flex; flex-direction:column; gap:9px; min-width:0; }
-  /* buildMastermonStatsColHtml を流用しているので、そちら用の固定幅・独立スクロールを解除する */
-  .ml-sec-status .mastermon-detail-statscol{ flex:none; max-width:none; overflow:visible; padding-right:0; }
+
   .ml-sec-status .mm-stats-wrap{ gap:6px; }
   .ml-sec-status .mm-stat-toprow{ font-size:10px; }
   .ml-sec-status .mm-stat-track{ height:6px; }
@@ -4110,25 +3930,17 @@
      6行が入りきらない画面では最後の行(丈夫さ)がボタンの下に隠れていた
      (2026-08-26 実機報告・縦画面ロック時)。**隠すのではなく場所を分ける。** */
   .ml-sec-status.has-eff{ overflow:hidden; }
-  .ml-sec-status.has-eff .mastermon-detail-statscol{
-    flex:1 1 auto; min-height:0; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch;
-  }
+
   /* トレーニング画面は実行ボタンのぶん縦が狭い。6行が**スクロールなしで収まる**よう、
      行の間だけ詰める(実測で余りが22px→37pxになる。端末のフォント差を吸収する幅) */
   .ml-sec-status.has-eff .mm-stats-wrap{ gap:3px; }
-  /* 空いた下部に置くトレ実行ボタン。スクロールの外にあるので必ず見えて押せる */
-  .ml-stat-foot{
-    position:static; z-index:2; display:flex; flex:0 0 auto;
-    margin:auto 0 0; padding:8px 0 2px; background:#0a1018;
-    border-top:1px solid rgba(255,255,255,0.07);
-  }
+
   .ml-trait-text{ font-size:11px; line-height:1.6; color:var(--ink); }
   .ml-trait-bonus{ margin-top:4px; font-size:10px; line-height:1.5; color:var(--amber); }
   .ml-state-name{ font-size:12px; font-weight:700; color:var(--ink); }
   .ml-state-line{ font-size:10px; line-height:1.6; color:var(--ink-dim); }
   .ml-state-effect{ font-size:10px; line-height:1.6; color:var(--amber); }
-  /* 技一覧はマスモン画面のカードをそのまま流用する(mm-move-*) */
-  #mlDetailRight .mm-moves-list{ display:flex; flex-direction:column; gap:6px; }
+
   .mastermon-entry-swatch{
     display:flex; align-items:center; justify-content:center; font-size:28px; color:#1a1306;
     background:linear-gradient(180deg,#ffd76a,#f4c430) !important;
@@ -5275,51 +5087,11 @@
       repeating-linear-gradient(115deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 7px),
       linear-gradient(180deg,#080b13,#04060a 58%,#070a12);
   }
-  #mmDetailView{ display:flex; gap:12px; align-items:stretch; text-align:left; height:calc(84 * var(--vh)); }
-  #mmDetailLeft{ flex:0 0 clamp(146px, calc(27 * var(--vw)), 192px); display:flex; flex-direction:column; gap:6px; min-width:0; }
-  /* ボタンが「参戦」「編集」「一覧へ」の3つだけになったので、残りは全部カードに使う */
-  #mmDetailCardSlot{ min-height:calc(40 * var(--vh)); }
-  .mm-detail-use-btn{ flex:0 0 auto; padding:8px 4px; white-space:nowrap; line-height:1.2;
-    font-size:clamp(10px, calc(2.8 * var(--vh)), 13px); letter-spacing:0;
-    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
-    box-shadow:0 3px 0 #8a6a10, 0 0 18px -4px rgba(244,196,48,0.7); }
-  .mm-detail-use-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #8a6a10; }
-  /* 編集 / 一覧へ の2ボタンを1行に */
-  #mmDetailTabGrid{ flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:4px; }
-  .mm-tab-btn{
-    padding:5px 2px; border-radius:6px; cursor:pointer; text-align:center; white-space:nowrap; overflow:hidden;
-    background:rgba(255,255,255,0.05); border:1px solid var(--panel-line); color:var(--ink);
-    font-family:'Rajdhani',sans-serif; font-weight:700; letter-spacing:0;
-    font-size:clamp(9px, calc(2.4 * var(--vh)), 11px); line-height:1.3;
-  }
-  .mm-tab-btn:active{ background:rgba(244,196,48,0.14); }
-  .mm-tab-btn.active{ border-color:var(--amber); background:rgba(244,196,48,0.14); color:var(--amber); }
 
-  #mastermonDetailPanel{
-    flex:1 1 auto; min-width:0; min-height:0; overflow:hidden; text-align:left;
-    padding:2px 6px 2px 2px;
-    display:flex; flex-direction:column; gap:8px;
-  }
-  .mm-subview-sub{ margin-left:8px; font-size:10px; font-weight:600; letter-spacing:1px; color:var(--amber); }
   /* 詳細情報タブ: 2列 + 技を全幅。まとめて1つのスクロール(.mm-subview-content)に載せる */
-  /* IDセレクタで幅と独立スクロールを付けているので、同じ強さ以上で打ち消す */
-  #mastermonDetailPanel .mm-info-grid .ml-sec-status{ flex:none; max-width:none; overflow:visible; }
+
   .mm-info-moves{ grid-column:1 / -1; }
-  /* ステータスの上まで全幅で伸ばすヘッダー(モンスター一覧の .ml-info-head と同じ位置) */
-  #mastermonDetailPanel .mm-subview-header{ flex:0 0 auto; padding-right:var(--overlay-close-gap); flex-wrap:nowrap; }
-  #mastermonDetailPanel .mm-subview-title{
-    font-family:'Russo One',sans-serif; font-size:clamp(13px, calc(3.7 * var(--vh)), 19px); letter-spacing:1px;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
-  }
-  /* STATUSセクションはモンスター一覧と同じ見た目。横幅だけここで決める */
-  #mastermonDetailPanel .ml-sec-status{
-    flex:0 0 clamp(172px, calc(33 * var(--vw)), 250px); min-height:0;
-    overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch;
-  }
-  /* 効果を行内に出すトレーニング画面は1行が長くなるぶんだけ列を広げる */
-  #mastermonDetailPanel .ml-sec-status.has-eff{
-    flex-basis:clamp(198px, calc(38 * var(--vw)), 286px);
-  }
+
   /* 初期画面: ステータスの右に縦並びの3ボタン */
   .mm-menu-list{ display:flex; flex-direction:column; gap:8px; justify-content:center; min-height:100%; }
   .mm-menu-btn{
@@ -5361,28 +5133,7 @@
     background:linear-gradient(180deg,#ffd76a,#f4c430);
     box-shadow:0 0 12px -3px rgba(255,206,120,0.8);
   }
-  /* シェアはスクロールの外(R2)。トレーニングの .ml-stat-foot と同じ流儀の下部固定行。
-     stickyにしない(貼ると入りきらない記録カードが黙ってボタンの下に隠れる) */
-  .mm-ayumi-foot{
-    position:static; z-index:2; display:flex; flex:0 0 auto;
-    margin:0; padding:8px 14px 2px 0; background:#0a1018;
-    border-top:1px solid rgba(255,255,255,0.07);
-  }
-  /* ボタンの色・字は共通の .share-label-btn(白)。ここは置き方(幅・最小高さ)だけ持つ */
-  .mm-ayumi-foot .share-label-btn{
-    width:100%; min-height:var(--tap-pick); flex-shrink:0; white-space:nowrap;
-    display:flex; align-items:center; justify-content:center; gap:6px;
-  }
-  .mm-back-btn{
-    flex-shrink:0; padding:6px 12px; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11px; letter-spacing:1px;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
-  }
-  .mm-back-btn:active{ filter:brightness(0.92); }
-  .mm-ticket-count{ color:var(--amber); }
-  .mm-exp-track{ width:100%; height:5px; border-radius:3px; background:rgba(255,255,255,0.08); margin-top:5px; overflow:hidden; }
-  .mm-exp-track.small{ height:4px; margin-top:4px; }
-  .mm-exp-fill{ height:100%; background:linear-gradient(90deg,#ffd76a,#f4c430); }
-  .mm-exp-label{ font-size:9px; color:var(--ink-dim); margin-top:3px; font-family:'Share Tech Mono',monospace; }
+
   .mm-stats-wrap{ display:flex; flex-direction:column; gap:9px; }
   .mm-stat-row{ display:flex; flex-direction:column; gap:2px; }
   .mm-stat-toprow{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; font-size:11px; color:var(--ink); flex-wrap:nowrap; }
@@ -5801,13 +5552,6 @@
        33%〜  「転生完了」の判子が叩き付けられ、生まれ変わった姿が現れる
        40%〜  恩恵が金文字でモンスターから次々飛び出す + 下のダイアログが埋まる     */
 
-  /* 覚醒できるようになったマスモンの印(カード / メニューのボタン / 技一覧の強調) */
-  .ml-card-awaken{ position:absolute; left:6px; bottom:6px; z-index:4;
-    font-family:'Rajdhani',sans-serif; font-weight:800; font-size:9px; letter-spacing:0.3px;
-    padding:1px 6px; border-radius:999px; white-space:nowrap; color:#fff;
-    background:linear-gradient(90deg, rgba(120,70,220,0.95), rgba(60,140,220,0.95));
-    border:1px solid rgba(200,170,255,0.85);
-    box-shadow:0 0 8px rgba(160,110,255,0.75); animation:awReadyPulse 1.8s ease-in-out infinite; }
   .mm-menu-btn-awaken.is-ready{
     border-color:rgba(200,170,255,0.9);
     background:linear-gradient(90deg, rgba(120,70,220,0.34), rgba(12,18,30,0.55));
@@ -6130,25 +5874,6 @@
   }
   @keyframes rbLine{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }
 
-  .mm-train-title{ font-size:11px; letter-spacing:1px; color:var(--ink-dim); margin-top:2px; }
-  .mm-train-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
-  .mm-train-btn{
-    display:flex; align-items:center; justify-content:center; padding:10px 6px; text-align:center;
-    background:rgba(255,255,255,0.05); border:1px solid var(--panel-line); border-radius:8px;
-    color:var(--ink); cursor:pointer;
-  }
-  .mm-train-btn.active{ border-color:var(--amber); background:rgba(244,196,48,0.12); box-shadow:0 0 0 1px var(--amber) inset; }
-  /* 【項目名は必ず1行】折り返すとその行だけ背が伸びて並びが崩れる(667幅で「ドミノ倒し」が2行になった)。
-     いちばん狭い667幅の枠(58px)にも5文字が入るよう、文字の大きさは画面の論理幅から決める。
-     さらに長い名前が来たときは、この文字要素自身が「…」で切る(枠では隠さない)。 */
-  .mm-train-name{
-    font-size:clamp(9px, calc(1.6 * var(--vw)), 12px); font-weight:700; text-align:center;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; max-width:100%;
-  }
-  .mastermon-use-btn{
-    padding:13px 20px; font-family:'Russo One',sans-serif; font-size:13px; letter-spacing:1.5px;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
-  }
   .mastermon-result-info{
     margin-top:10px; font-size:12px; color:var(--amber); background:rgba(244,196,48,0.08);
     border:1px solid rgba(244,196,48,0.35); border-radius:6px; padding:8px 14px;
@@ -6198,52 +5923,7 @@
   }
   #mastermonDeleteNoBtn{ background:rgba(255,255,255,0.08); color:var(--ink); border:1px solid var(--panel-line); }
   #mastermonDeleteYesBtn{ background:#e0473f; color:#fff; border:none; }
-  .mastermon-detail-body{ display:flex; gap:14px; align-items:stretch; flex-wrap:nowrap; flex:1 1 auto; min-height:0; }
-  .mastermon-detail-statscol{
-    flex:0 0 150px; max-width:150px; min-height:0; overflow-y:auto;
-    touch-action:pan-y; -webkit-overflow-scrolling:touch; padding-right:4px;
-  }
-  .mastermon-detail-traincol{
-    display:flex; flex-direction:column; gap:10px;
-  }
-  .mastermon-execute-btn{
-    padding:12px 16px; font-family:'Russo One',sans-serif; font-size:12px; letter-spacing:1px;
-    color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:6px; cursor:pointer;
-  }
-  .mastermon-execute-btn:disabled{ opacity:0.35; cursor:not-allowed; }
-  /* トレーニング画面の実行ボタン。STATUSの下(旧・説明2行の位置)に横いっぱいで置く */
-  .mm-stat-exec-btn{
-    width:100%; min-height:var(--tap-pick); flex-shrink:0; white-space:nowrap;
-    padding:8px 10px; font-size:clamp(11px, calc(3 * var(--vh)), 13px);
-  }
-  .mm-train-grid{ grid-template-columns:repeat(2,1fr); gap:6px; }
-  .mastermon-delete-btn{
-    padding:12px 18px; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px; letter-spacing:1px;
-    color:#ff8a8a; background:rgba(224,71,63,0.08); border:1px solid rgba(224,71,63,0.4); border-radius:6px; cursor:pointer;
-  }
 
-  /* ---------- マスモン: 編集画面(名前変更・削除) ---------- */
-  .mm-edit-body{ display:flex; flex-direction:column; gap:16px; align-items:flex-start; max-width:380px; }
-  .mm-edit-label{ font-size:11px; letter-spacing:1px; color:var(--ink-dim); margin-bottom:4px; }
-  .mm-edit-row{ display:flex; gap:10px; width:100%; }
-  .mm-edit-row input{
-    flex:1 1 auto; min-width:0; padding:9px 12px; background:rgba(0,0,0,0.3); border:1px solid var(--panel-line);
-    border-radius:6px; color:var(--ink); font-family:'Rajdhani',sans-serif; font-size:13px;
-  }
-  .mm-edit-rename-btn{
-    flex-shrink:0; padding:9px 14px; border-radius:6px; cursor:pointer; white-space:nowrap;
-    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px; letter-spacing:1px;
-    background:var(--amber); color:#1a1306; border:none;
-  }
-
-  /* ---------- マスモン: 詳細情報/技一覧/トレーニング 切替UI ---------- */
-  .mastermon-detail-maincol{
-    flex:1 1 auto; min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px;
-  }
-  .mm-subview-header{
-    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;
-  }
-  .mm-subview-title{ font-size:13px; font-weight:700; letter-spacing:1px; color:var(--ink); }
   /* 右端に常に見えるスライドバーを置くので、その幅ぶん内容を内側に寄せる */
   .mm-content-wrap{ position:relative; flex:1 1 auto; min-height:0; display:flex; }
   .mm-subview-content{
@@ -6274,10 +5954,7 @@
   .mm-info-val{ font-family:'Share Tech Mono',monospace; color:var(--ink); font-weight:700; white-space:nowrap; }
   .mm-info-val-up{ color:#7CFC8A; }
   .mm-info-val-down{ color:#ff6b6b; }
-  .mm-info-trait{
-    font-size:11px; line-height:1.6; color:var(--ink-dim);
-    background:rgba(255,255,255,0.04); border:1px solid var(--panel-line); border-radius:8px; padding:8px 10px;
-  }
+
   .mm-info-state-card{
     background:rgba(255,255,255,0.04); border:1px solid var(--panel-line);
     border-radius:8px; padding:8px 10px;
@@ -7776,3 +7453,112 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .myr-big .myr-v{ font-size:38px; } .myr-v small{ font-size:0.6em; margin-left:2px; }
 .myr-big{ position:relative; } .myr-l .rank-title-chip{ position:absolute; right:8px; top:6px; font-size:20px; line-height:1.3; }   /* 数字の横に置くと5桁で隣の箱へ出る */
 #myStatsSide .mystat-jump-note{ font-size:11px; text-align:right; padding:0; }
+
+/* ---------- 育てる画面(マスモン詳細)とモンスター詳細 ----------
+   箱は画面から決める: 左=章(マスモンだけ) / 中央=訓練場に立つ1体 / 右=章の中身。
+   縦が足りないときは 札の絵 → 本文の送り の順に吸う。見出しと下の行(操作)は縮めない。 */
+.tr-view{ position:absolute; inset:0; display:flex; text-align:left; background:#0a0f19;
+  padding:var(--safe-t, 0px) var(--safe-r, 0px) var(--safe-b, 0px) var(--safe-l, 0px); }
+.tr-view.hidden{ display:none; }
+#mmDetailView{ background:linear-gradient(90deg, rgba(8,12,20,0.30), transparent 40%), url(images/training/bg.webp) 34% 60%/cover, #6d5a3c; }
+.tr-nav{ flex:0 0 clamp(104px, calc(14.5 * var(--vw)), 150px); display:flex; flex-direction:column; background:rgba(8,12,20,0.80); border-right:1px solid var(--surf-line); }
+.tr-back{ flex:0 0 auto; min-height:50px; padding:0 14px; border:0; background:none; cursor:pointer; text-align:left; white-space:nowrap;
+  font-family:'Rajdhani',sans-serif; font-weight:800; font-size:16px; color:var(--ink); }
+.tr-back:active{ color:var(--amber); }
+.mm-tab-btn{ position:relative; flex:1 1 0; min-height:38px; max-height:58px; padding:0 6px 0 13px; border:0; background:none; cursor:pointer;
+  display:flex; align-items:center; gap:8px; white-space:nowrap; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; color:var(--ink-dim); }
+.mm-tab-btn i{ flex:0 0 18px; font-style:normal; font-size:15px; text-align:center; }
+.mm-tab-btn.active{ color:var(--ink); background:linear-gradient(90deg, rgba(244,196,48,0.26), rgba(244,196,48,0)); }
+.mm-tab-btn.active::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--amber); }
+.mm-tab-btn.is-ready::after{ content:''; position:absolute; right:7px; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#ff5a4a; }
+/* 中央 */
+.tr-stage{ position:relative; flex:1 1 0; min-width:0; }
+#mlDetailLeft{ flex:0 0 36%; border-right:1px solid var(--surf-line);
+  background:radial-gradient(60% 50% at 50% 50%, rgba(120,160,230,0.22), transparent 100%), repeating-linear-gradient(115deg, rgba(255,255,255,0.013) 0 2px, transparent 2px 9px), linear-gradient(180deg,#0b111d,#141e31 62%,#0a0f19); }
+#mlDetailLeft .tr-back{ position:absolute; left:0; top:0; z-index:3; }
+.tr-slot{ position:absolute; inset:0; --tr-c:var(--amber); }
+.tr-model{ position:absolute; left:3%; right:3%; top:23%; bottom:calc(var(--tap-main) + 12px); }
+.tr-model::before{ content:''; position:absolute; left:16%; right:16%; bottom:-1%; height:9%; border-radius:50%; background:radial-gradient(closest-side, rgba(0,0,0,0.50), transparent); }
+.tr-model > img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 8px 10px rgba(0,0,0,0.5)); }
+.tr-model.is-3d > img{ visibility:hidden; }
+.tr-model #lobbyMonster3d{ height:100%; }
+.tr-plate{ position:absolute; left:10px; top:9px; z-index:2; width:min(178px, calc(100% - 20px)); padding:6px 10px 7px; background:rgba(8,12,20,0.72); border-left:3px solid var(--tr-c); pointer-events:none; }
+#mlDetailLeft .tr-plate{ top:50px; background:none; }
+.tr-plate-top{ display:flex; align-items:center; gap:6px; min-width:0; }
+.tr-lv{ flex:0 0 auto; padding:0 6px; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:13px; line-height:18px; color:#1a1306; background:var(--amber); }
+.tr-name{ flex:0 1 auto; min-width:0; font-size:15px; line-height:1.3; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tr-figs{ display:flex; gap:12px; margin-top:2px; font-size:11px; line-height:1.3; color:var(--ink-dim); white-space:nowrap; }
+.tr-figs b{ margin-left:4px; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:18px; color:var(--ink); }
+.tr-figs b.ml-fig-v-orange{ color:#ffb060; } .tr-figs b.ml-fig-v-gold{ color:#ffd700; } .tr-figs b.ml-fig-v-rainbow{ color:#ff9df2; }
+.tr-exp{ height:4px; margin-top:4px; background:rgba(255,255,255,0.16); } .tr-exp i{ display:block; height:100%; background:var(--amber); }
+.tr-exp-n{ margin-top:2px; font-size:10px; line-height:1.3; color:var(--ink-dim); }
+.tr-badge{ position:absolute; left:-3px; top:100%; padding:2px 8px; font-size:10px; line-height:1.4; font-weight:700; color:#1a1306; background:var(--amber); white-space:nowrap; }
+.tr-badge.is-away{ background:#8fc4ff; }
+.tr-plate .ml-card-rebirth{ position:static; margin:1px 0 0; padding:0; background:none; border:0; text-align:left; }
+.tr-use{ position:absolute; left:10px; right:10px; bottom:8px; z-index:3; min-height:var(--tap-main); border:0; cursor:pointer; white-space:nowrap;
+  font-family:'Rajdhani',sans-serif; font-weight:800; font-size:15px; letter-spacing:1px; color:#1a1306; background:var(--cta); clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%); }
+.tr-pops{ position:absolute; left:0; right:0; top:44%; z-index:4; display:flex; flex-direction:column; align-items:center; gap:3px; pointer-events:none; }
+.tr-pops span{ opacity:0; padding:1px 12px; font-weight:800; font-size:19px; line-height:1.4; color:#fff; white-space:nowrap; border-left:4px solid var(--sc); background:linear-gradient(90deg, rgba(8,12,20,0.86), rgba(8,12,20,0.30)); }
+.tr-pops span.is-down{ font-size:14px; color:#ffb0a8; }
+.tr-pops.is-on span{ animation:trPop 1.5s ease-out var(--d) both; }
+@keyframes trPop{ 0%{ opacity:0; transform:translateY(26px) scale(0.8); } 14%{ opacity:1; transform:translateY(0) scale(1.08); } 24%{ transform:scale(1); } 74%{ opacity:1; transform:translateY(-6px); } 100%{ opacity:0; transform:translateY(-26px); } }
+/* 右 */
+.tr-panel{ flex:0 0 52%; min-width:0; display:flex; flex-direction:column; padding:0 14px 0; background:rgba(8,12,20,0.84); border-left:1px solid var(--surf-line); }
+#mlDetailRight{ flex:1 1 0; background:none; border:0; padding-bottom:10px; }
+.tr-head, #mlDetailRight .ml-info-head{ flex:0 0 auto; min-height:50px; display:flex; align-items:center; gap:14px; padding-right:var(--overlay-close-gap); white-space:nowrap; }
+#mlDetailRight .ml-info-head{ gap:7px; }
+.tr-head-t{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:20px; line-height:1.2; letter-spacing:1px; color:var(--ink); }
+.tr-ticket{ font-size:12px; color:var(--ink-dim); } .tr-ticket b{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:18px; color:var(--ink); }
+.tr-foot{ flex:0 0 auto; display:flex; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--surf-line); }
+.tr-foot-t{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; }
+.tr-foot-t b{ font-size:14px; line-height:1.4; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tr-foot-t span{ font-size:10.5px; line-height:1.35; color:var(--ink-dim); }
+.tr-main-btn{ flex:0 0 42%; min-height:var(--tap-main); flex-shrink:0; border:0; cursor:pointer; white-space:nowrap; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:15px; letter-spacing:1px; color:#1a1306; background:var(--cta);
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%); }
+.tr-main-btn:disabled{ opacity:0.45; filter:grayscale(0.65); cursor:default; }
+.tr-sub-btn{ flex:1 1 auto; min-height:var(--tap-pick); flex-shrink:0; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px; color:var(--ink); background:var(--surf-row); border:1px solid var(--surf-line); }
+.tr-main-btn:active, .tr-use:active, .tr-sub-btn:active{ filter:brightness(0.88); }
+.tr-panel .ml-sec{ background:var(--surf-row); border-color:var(--surf-line); border-radius:3px; }
+.tr-panel .ml-sec-title{ color:var(--ink); } .tr-panel .ml-sec-title::after{ background:var(--surf-line); }
+.tr-panel .mm-subview-content{ padding-bottom:10px; }
+.tr-panel .mystat-box, .tr-panel .mm-menu-btn, .tr-panel .mm-move-card{ background:var(--surf-row); border-color:var(--surf-line); border-radius:3px; }
+/* トレーニング: いまの強さ + 絵の札(5列2段が残りの高さを分け合う) */
+#mastermonDetailPanel[data-tab="training"] .mm-subview-content{ padding-right:0; padding-bottom:8px; }
+.tr-train{ display:flex; flex-direction:column; gap:9px; height:100%; min-height:216px; }
+.tr-stats{ flex:0 0 auto; } .tr-stats .mm-stats-wrap{ display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; }
+.tr-stats .mm-stat-toprow{ font-size:12px; align-items:center; } .tr-stats .mm-stat-val{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:15px; line-height:1.15; }
+.tr-stats .mm-stat-delta{ font-family:inherit; font-size:13px; } .tr-stats .mm-stat-track{ height:4px; border-radius:0; }
+.mm-train-grid{ flex:1 1 0; min-height:0; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); grid-template-rows:repeat(2, minmax(0,1fr)); gap:6px; }
+.mm-train-btn{ position:relative; min-width:0; min-height:0; padding:0 2px 5px; display:flex; flex-direction:column; align-items:center; cursor:pointer; color:var(--ink);
+  border:1px solid var(--surf-line); border-bottom:3px solid var(--sc); border-radius:3px; background:radial-gradient(80% 60% at 50% 40%, rgba(150,180,225,0.24), rgba(150,180,225,0.05)); }
+.mm-train-btn img{ flex:1 1 0; min-height:0; width:100%; object-fit:contain; pointer-events:none; filter:drop-shadow(0 4px 4px rgba(0,0,0,0.45)); }
+.mm-train-btn.active{ border-color:#fff; border-bottom-color:var(--sc); box-shadow:0 0 0 1px #fff; background:radial-gradient(80% 60% at 50% 40%, rgba(255,255,255,0.34), rgba(150,180,225,0.14)); }
+.mm-train-name{ flex:0 0 auto; max-width:100%; font-weight:700; font-size:11px; line-height:1.4; letter-spacing:-0.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mm-train-fx{ flex:0 0 auto; font-size:10px; line-height:14px; font-weight:700; white-space:nowrap; color:color-mix(in srgb, var(--sc) 62%, #fff); }
+.tr-fx{ display:flex; gap:9px; white-space:nowrap; font-weight:700; } .tr-fx i{ font-style:normal; color:color-mix(in srgb, var(--sc) 62%, #fff); } .tr-fx .is-down{ color:#ff9a90; }
+.mm-train-title{ margin-top:10px; font-size:11px; line-height:1.5; color:var(--ink-dim); }
+/* 着せ替え: 立体の絵の札 */
+.mm-skin-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(92px,1fr)); gap:8px; padding:2px; }
+.mm-skin-thumb{ --rar:150,180,225; position:relative; min-width:0; height:118px; padding:0 3px 5px; display:flex; flex-direction:column; align-items:center; cursor:pointer; color:var(--ink); border-radius:3px;
+  border:1px solid rgba(var(--rar),0.40); border-bottom:3px solid rgb(var(--rar)); background:radial-gradient(80% 62% at 50% 42%, rgba(var(--rar),0.38), rgba(var(--rar),0.07)); }
+.mm-skin-thumb.sr{ --rar:255,190,60; } .mm-skin-thumb.ssr{ --rar:196,120,255; }
+.mm-skin-thumb img{ flex:1 1 0; min-height:0; width:100%; object-fit:contain; pointer-events:none; filter:drop-shadow(0 4px 4px rgba(0,0,0,0.45)); }
+.mm-skin-thumb.selected{ border-color:#fff; border-bottom-color:rgb(var(--rar)); box-shadow:0 0 0 1px #fff; }
+.mm-skin-n{ flex:0 0 auto; max-width:100%; font-size:10.5px; line-height:1.4; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mm-skin-rar{ position:absolute; left:0; top:0; padding:0 6px; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:11px; line-height:16px; color:#10131c; background:rgb(var(--rar)); }
+.mm-skin-eq{ position:absolute; right:0; top:0; padding:0 6px; font-weight:700; font-size:10px; line-height:16px; color:#1a1306; background:var(--amber); }
+/* あゆみ */
+.tr-panel .mm-ayumi-grid{ grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px; }
+.tr-panel .mystat-box{ padding:7px 3px 5px; } .tr-panel .mystat-box .ml{ font-size:9.5px; letter-spacing:-0.3px; white-space:nowrap; } .tr-panel .mystat-box .mv{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:18px; line-height:1.3; color:var(--ink); }
+.tr-panel .mm-ayumi-lord{ border-radius:3px; }
+/* 覚醒・転生 */
+.tr-panel .mm-menu-list{ justify-content:flex-start; } .tr-panel .mm-menu-btn{ min-height:64px; padding:10px 14px; }
+.tr-panel .mm-menu-btn-icon{ width:40px; height:40px; font-size:21px; } .tr-panel .mm-menu-btn-text{ flex:1 1 0; } .tr-panel .mm-menu-btn-label{ font-size:14px; } .tr-panel .mm-menu-btn-desc{ font-size:11px; }
+.mm-menu-btn.is-locked{ cursor:default; } .mm-menu-btn.is-locked .mm-menu-btn-icon{ opacity:0.6; }
+.mm-grow-bar{ height:5px; margin-top:4px; background:rgba(255,255,255,0.12); } .mm-grow-bar i{ display:block; height:100%; background:var(--amber); }
+/* 編集 */
+.mm-edit-body{ display:flex; flex-direction:column; gap:12px; }
+.mm-edit-row{ display:flex; align-items:center; gap:10px; } .mm-edit-row .mm-menu-btn-desc{ flex:1 1 0; min-width:0; }
+.mm-edit-row input{ flex:1 1 0; min-width:0; min-height:var(--tap-pick); padding:0 12px; background:rgba(0,0,0,0.35); border:1px solid var(--surf-line); border-radius:3px; color:var(--ink); font-family:'Rajdhani',sans-serif; font-weight:700; font-size:16px; }
+.mm-edit-rename-btn, .mastermon-delete-btn{ flex:0 0 auto; min-height:var(--tap-pick); padding:0 16px; border-radius:3px; cursor:pointer; white-space:nowrap; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; color:var(--ink); background:rgba(150,180,225,0.16); border:1px solid var(--surf-line); }
+.mastermon-delete-btn{ color:#ff9a90; background:rgba(224,71,63,0.12); border-color:rgba(224,71,63,0.5); }

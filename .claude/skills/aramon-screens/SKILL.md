@@ -39,18 +39,18 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 - **画面を出してから`reset(key)`する。** 隠れている間は3Dを借りないので、先に呼ぶと絵が出ない。
 - 送りの音(`cardSwipe`)は`select()`の1か所だけ。札と`‹ ›`はaudio.jsの共通タップ音から除外して二重鳴りを防いでいる。
 - スワイプは`toLogicalDelta()`で強制横向きを直す。
-- 詳細ビューの大きいカードは`.ml-card`(`mlCardInnerHtml`/`mmCardInnerHtml`)。**`z-index:1 !important`を外すと`≪ ≫`ボタンが隠れる。**
-- 詳細のカードは「絵が余りを埋める/本文は必要な高さだけ」のフレックス。`≪ ≫`(`.ml-card-nav`)は背景・枠なしで記号のみ(視認性は`text-shadow`)。
 
 ## モンスター一覧 / マスモン詳細
 
 - **モンスター一覧は「素の姿」を選ぶ画面なので装備スキンを一切見ない**: `defaultMonsterImgTag()` / `mlAuraOf()`(`MONSTER_AURA`直引き) / `buildMastermonMovesHtml(key,{ignoreSkin:true})`。ignoreSkinは擬似エンティティの`skinId`をnullにして関連関数をまとめて既定値にする。
 - **マスモンは「着せ替え済みの姿」なので逆に装備スキンを反映する**(`equippedIconImgTag` / `getMonsterAura`)。混同しない。
-- マスモンカードはLv・実効HP/速さ(`mmEffectiveStats`)・EXPバー・チケット数を出すぶん本文が長いので`.ml-card-art-mm`で絵を50%に下げている。
-- マスモン詳細: 左は「カード → 参戦 → 編集/一覧へ」の3ボタンのみ。右は`renderMastermonDetail(key)`が全幅ヘッダー→STATUS+内容を描く。**`mastermonDetailTab===null`が初期画面**で`詳細情報/トレーニング/着せ替え`の3ボタン(技一覧タブは詳細情報に統合済み)。着せ替えタブだけステータス列を出さない。
+- **詳細はどちらも`.tr-view`**: 中央の舞台(`.tr-stage`)に立体の1体と名札、右(`.tr-panel`)に中身。舞台は`renderDetailStage()`1か所で描く(モンスター側はタブなし・素の姿)。
+- マスモン詳細(育てる画面)は左に章のタブが常に並ぶ(`training`/`dressup`/`grow`/`info`/`ayumi`/`edit`。最初は`MM_FIRST_TAB`)。**途中のメニュー画面と「戻る」は無い。** 中身は`renderMastermonDetail(key)`、操作は`.tr-foot`(スクロールの外)。章を足すときは`#mmDetailTabGrid`へ1つと、`renderMastermonDetail`の`TAB_TITLES`・`contentHtml`、layout_testの`PANELS`。
+- 着せ替えは右の札を押すと中央の1体が着替える(`renderMastermonCard(key, skinId)`)。覚醒・転生・秘伝は`grow`の章(`buildMastermonMenuHtml`)で、条件が足りないうちも必要な物を出す。いまできるときはタブに赤い印。
+- トレーニングの札の絵は`images/training/<キー>.webp`。`TRAINING_MENU`へ足したら`tools/training_items.js`へ形を足して焼く。
 - STATUSは両画面共用の`caroStatusSecHtml()`。バー下の短縮説明は`STAT_SHORT_DESC`(`MASTERMON_STATS.desc`は長すぎる)。
 - ヘッダーはスクロールさせず中身だけスクロール。右端には自前スライドバー`attachVisibleScrollbar()`(iOSのネイティブバーはスクロール中しか出ないため)。両画面共用なので修正はヘルパー側。ResizeObserverは`el._scrollbarRO`に持たせて同時使用でも壊れない。
-- `renderMastermonList()`は「カードを作り直す」処理。**登録数が変わったら`build()`、値だけなら`refreshCards()`。改名後はカード再生成も呼ぶ**(詳細カードはcloneなので古い名前が残る)。
+- `renderMastermonList()`は「カードを作り直す」処理。**登録数が変わったら`build()`、値だけなら`refreshCards()`。改名・着せ替え・育成のあとは`renderMastermonCard()`で名札も描き直す**。
 
 ## 射撃訓練場
 
@@ -220,7 +220,7 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
   (`player`は次の試合で作り直され、報酬はブロック内のローカル変数なので後から読めない)。
   ランキング系は一覧を描くたびに`setRankShareTarget()`を呼び、**自分が載っているときだけボタンを出す**。
   ガチャ結果とSSR獲得画面は**どこを触っても閉じる/進むので`e.stopPropagation()`が必須**。
-- マスモン詳細の入口は`MM_MENU_ITEMS`に1行足すだけ(`tab`ではなく`action:'share'`。転生ボタンと同じ形)。
+- マスモン詳細の入口は「あゆみ」の章の下の行。
 - **投稿文の末尾は`buildShareText()`1か所で組む。** 並びは【空行 → タグ → PWAの案内(`SHARE_PWA_HINT`) → URL】で全カード共通。
   **画面ごとに書き足さない**(位置がずれる)。文言と`SHARE_URL`は`data.js`にだけ置く。
   Xは URL=23 / 日本語=2 / ASCII=1 で数えて上限280。`SHARE_TEXT_MAX_UNITS`(250)を超えたら**本文の末尾から削る**ので、
