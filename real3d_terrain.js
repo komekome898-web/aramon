@@ -767,7 +767,37 @@ function buildExploreMaps(){
   return exMaps;
 }
 
+/* 雪の吹きだまり(r=高さ gb=傾き)。風下へ長く・横へ短い。1周の長さ(ワールド単位)と傾きの強さ */
+export const SNOW_DRIFT_U = 3400, SNOW_DRIFT_V = 1500;
+const SNOW_DRIFT_BUMP = '1.15';
+let driftTex = null;
+export function snowDriftTexture(){
+  if(driftTex) return driftTex;
+  const S = 256, H = new Float32Array(S*S);
+  let lo = 1e9, hi = -1e9;
+  for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+    const u = x/S, v = y/S;
+    const wv = v + (fbmT(u, v, 3, 3, 2, 611) - 0.5)*0.16, wu = u + (fbmT(u, v, 3, 4, 2, 617) - 0.5)*0.12;
+    const ridge = 1 - Math.abs(fbmT(wu, wv, 3, 4, 2, 631)*2 - 1);      // 尾根の立った吹きだまり
+    const h = Math.pow(ridge, 2.2)*0.6 + fbmT(wu, wv, 3, 3, 3, 641)*0.7 + Math.pow(1 - Math.abs(fbmT(wu, wv, 7, 13, 2, 653)*2 - 1), 3)*0.16;
+    H[y*S+x] = h; if(h < lo) lo = h; if(h > hi) hi = h;
+  }
+  for(let i=0;i<S*S;i++) H[i] = (H[i] - lo)/(hi - lo);
+  const t = makeTexture(S, (d)=>{
+    const at = (x, y)=> H[((y+S)%S)*S + (x+S)%S], c8 = (v)=> Math.max(0, Math.min(255, 127.5 + v*127.5));
+    for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+      const i = (y*S+x)*4;
+      d[i] = H[y*S+x]*255;
+      d[i+1] = c8((at(x+1,y) - at(x-1,y))*9*SNOW_DRIFT_V/SNOW_DRIFT_U);
+      d[i+2] = c8((at(x,y+1) - at(x,y-1))*9);
+      d[i+3] = 255;
+    }
+  }, false);
+  t.anisotropy = 1;   // 大きな起伏だけなので要らない(2以上は画素ごとの読み出しが増える)
+  return driftTex = t;
+}
 const EX_PARS = `
+uniform sampler2D uExDrift;
 uniform sampler2D uExTint;
 uniform sampler2D uExNB;
 uniform vec3 uExTA[4];
@@ -783,6 +813,8 @@ uniform vec3 uExSnowCol;
 uniform vec3 uExSteep[4];
 vec4 exL;
 float exRk, exSn, exSlopeG;
+float exSnowK, exSnowS;   // 雪の面の割合 / 吹きだまりの陰(0=くぼみ 1=背)
+vec3 exSnowG;
 vec3 exRockG;
 uniform sampler2D uExRockD;
 vec3 exRockT;
@@ -858,6 +890,26 @@ const EX_MAP_CHUNK = `
     // 雪の境目は広めにぼかし、低周波のノイズで大きく揺らす(三角形の形にも、地域の境の等高線にもならないように)
     exSn = smoothstep(exAlt - 260.0, exAlt + 520.0, vExP.y + exNz * 640.0)
          * (1.0 - smoothstep(0.30, 0.68, exSlope + exNz * 0.20));
+    /* 積もった雪の起伏。形(メッシュ)は変えず、風で延びた吹きだまりと細かい風紋の「傾き」を作って法線へ渡す。
+       高さ場は ①吹きだまり=焼いておいた1枚(snowDriftTexture) ②風紋=式で書いた波。
+       くぼみは暗くせず青へ寄せる(黒ずむと汚れた雪に見える)。急斜面では真上からの投影が伸びるので消す */
+    exSnowK = max(vExW.y * (1.0 - exRk), exSn); exSnowS = 1.0; exSnowG = vec3(0.0);
+    if(exSnowK > 0.02){
+      float flatK = 1.0 - smoothstep(0.10, 0.36, exSlope);
+      float dist = length(vViewPosition);
+      vec2 w = vec2(vExP.x*0.819 + vExP.z*0.574, vExP.z*0.819 - vExP.x*0.574);   // x=風下 y=横
+      vec3 dr = texture2D(uExDrift, w * vec2(1.0/${SNOW_DRIFT_U}.0, 1.0/${SNOW_DRIFT_V}.0)).rgb;
+      float h0 = dr.r;
+      vec2 g = (dr.gb*2.0 - 1.0) * ${SNOW_DRIFT_BUMP} * (1.0 - 0.6*smoothstep(2600.0, 6500.0, dist));
+      // 風紋: 近くだけ。向きと間隔をノイズでうねらせ、出る所と出ない所を作る(一面だと洗濯板になる)
+      float rk = (1.0 - smoothstep(260.0, 1050.0, dist)) * smoothstep(0.30, 0.62, h0 + exNzHi*0.8);
+      float ph = w.x*0.150 + (h0 - 0.5)*22.0 + sin(w.y*0.021)*1.5;
+      float rs = sin(ph);
+      g.x += rs*(0.65 + 0.35*rs) * 0.30 * rk;
+      g *= flatK;
+      exSnowG = vec3(g.x*0.819 - g.y*0.574, 0.0, g.x*0.574 + g.y*0.819) * exSnowK;
+      exSnowS = mix(1.0, smoothstep(0.12, 0.72, h0), flatK) * (1.0 - 0.10*rk*(0.5 - 0.5*cos(ph)));
+    }
   }
   diffuseColor.rgb *= exC;
   vec2 mUv = vec2( vMapUv.x*0.7648 - vMapUv.y*0.6442, vMapUv.x*0.6442 + vMapUv.y*0.7648 ) * uExMacroScale;
@@ -890,6 +942,21 @@ if(exRk > 0.002){
   if(exRl > 0.5) exRg *= 0.5/exRl;
   normal = normalize(normal - (viewMatrix * vec4(exRg, 0.0)).xyz);
 }
+if(exSnowK > 0.02){
+  normal = normalize(normal - (viewMatrix * vec4(exSnowG, 0.0)).xyz);
+  /* 雪のきらめき: 近くの雪粒の一部だけが、見る向きを変えると光ったり消えたりする */
+  float gd = length(vViewPosition);
+  float gk = exSnowK * (1.0 - smoothstep(240.0, 760.0, gd)) * (1.0 - exRk);
+  if(gk > 0.01){
+    vec2 gp = vExP.xz / 3.4, gc = floor(gp), gf = fract(gp) - 0.5;
+    vec3 gh = fract(sin(vec3(dot(gc, vec2(12.99, 78.23)), dot(gc, vec2(39.35, 11.14)), dot(gc, vec2(73.16, 52.24)))) * 43758.55);
+    vec3 gv = normalize(cameraPosition - vExP);
+    float tw = fract(gh.x + dot(gv.xz, vec2(3.1, 2.3)) + gv.y*2.0);
+    float on = step(0.955, gh.y) * smoothstep(0.55, 1.0, 1.0 - abs(tw - 0.5)*2.0);
+    float pt = 1.0 - smoothstep(0.10, 0.34, length(gf - (gh.xz - 0.5)*0.4));
+    totalEmissiveRadiance += vec3(0.95, 1.0, 1.10) * (on * pt * gk * 1.6);
+  }
+}
 `;
 function buildExploreMaterial(){
   const m = buildExploreMaps();
@@ -905,7 +972,7 @@ function buildExploreMaterial(){
   const uni = {
     uExTint:{ value:m.tint }, uExNB:{ value:m.nB },
     uExTA:{ value:m.tA }, uExTB:{ value:m.tB }, uExRough:{ value:m.rough },
-    uExRockD:{ value:surfaceDetailTexture() },
+    uExRockD:{ value:surfaceDetailTexture() }, uExDrift:{ value:snowDriftTexture() },
     uExMacro:{ value:m.macro }, uExMacroScale:{ value:DETAIL_TILE/MACRO_TILE },
     uExSnowAlt:{ value:new THREE.Vector4() }, uExSnowCol:{ value:new THREE.Color() },
     uExSteep:{ value:[new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] },
@@ -936,6 +1003,8 @@ function buildExploreMaterial(){
         `exRockC *= max(1.0, ${EX_ROCK_FLOOR.toFixed(2)} * dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(dot(exRockC, vec3(0.2126, 0.7152, 0.0722)) * ${EX_ROCK_REF.toFixed(2)}, 1e-5));`,
         'diffuseColor.rgb = mix(diffuseColor.rgb, exRockC * exRockT, exRk);',
         'diffuseColor.rgb = mix(diffuseColor.rgb, uExSnowCol * (0.62 + 0.30*dot(exL, vExW)), exSn);',
+        // 吹きだまりのくぼみは青く、背は白く
+        'diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.30, 0.47, 0.72), vec3(0.92, 0.95, 1.0), exSnowS), exSnowK);',
       ].join('\n'))
       // 粗さは地域ごと。明るい粒ほど少しつやが出る
       .replace('#include <roughnessmap_fragment>',

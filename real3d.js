@@ -27,11 +27,11 @@ import { R3, DEFAULT_THEME, SUN_DIR, heightAt } from './real3d_common.js';
 import { buildSky, applySkyTheme, buildDistantRidge, buildEnvironment, animateSky } from './real3d_sky.js';
 import { buildPano, applyPanoTheme, animatePano, bakeExploreClouds } from './real3d_pano.js';
 import { buildTerrain, updateTerrain, applyTerrainTheme, terrainStats, resetPatch } from './real3d_terrain.js';
-import { buildZoneMesh, zoneMaterial, buildSeaMesh, buildRiverMesh, splitRivers,
+import { buildZoneMesh, zoneMaterial, buildSeaMesh, buildRiverMesh, buildExploreRiverMesh, splitRivers,
          animateWater, lavaMats, resetDynamicLists, ZONE_LIFT } from './real3d_water.js';
 import { buildMountainMesh, updateObstacles, obstacleCullDist, obstacleDrawn, resetObstacles, obstacleFadeAt } from './real3d_props.js';
 import { buildZoneLayer, updateZoneLayer, resetZoneLayer } from './real3d_zone.js';
-import { buildExploreWorld, updateExplore, resetExplore } from './real3d_explore.js';
+import { buildExploreWorld, updateExplore, resetExplore, lakeFrozen } from './real3d_explore.js';
 
 // フォグはパッチの半分(3600)より手前で完全に霞ませる。こうしないとパッチの切れ目が見える
 const FOG_NEAR = 700;
@@ -213,12 +213,13 @@ function buildWorldObjects(w){
   (w.volcanoes||[]).forEach(v=>{ if(!v.noMesh) worldGroup.add(buildMountainMesh(v)); });
   // オアシスは濡れた砂の縁を先に敷いてから水面を重ねる(2Dと同じ見せ方)
   (w.oasis||[]).forEach(z=>{
+    if(R3.theme.explore && lakeFrozen(z)) return;
     worldGroup.add(buildZoneMesh(z, zoneMaterial('sand'), z.radius*1.12, ZONE_LIFT*0.6));
     worldGroup.add(buildZoneMesh(z, zoneMaterial('oasis'), z.radius, ZONE_LIFT));
   });
   // 海と川は円を並べず、1枚のつながった水面として張る
   if(w.seaEdge && (w.sea||[]).length) worldGroup.add(buildSeaMesh(w.seaEdge, (w.bounds && w.bounds.h) || 18100));
-  if((w.river||[]).length) splitRivers(w.river).forEach(ch=> worldGroup.add(buildRiverMesh(ch)));
+  if((w.river||[]).length) splitRivers(w.river).forEach(ch=> worldGroup.add(R3.theme.explore ? buildExploreRiverMesh(ch, w.oasis) : buildRiverMesh(ch)));
   if((w.lava||[]).length){
     const lavaMat = zoneMaterial('lava');   // 材質は全部の溶岩で共有(脈動もまとめて効く)
     lavaMats.push(lavaMat);
