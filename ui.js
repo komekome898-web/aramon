@@ -710,6 +710,7 @@ document.addEventListener('click', (e)=>{
     document.getElementById(closeId).addEventListener('click', ()=> lobbyCloseOverlay(ovId));
   });
   document.getElementById('headerSettingsBtn').addEventListener('click', ()=> setSettingsTab(settingsTab));
+  document.getElementById('headerMyPageBtn').addEventListener('click', renderMyPage);
   document.querySelectorAll('.set-nav button').forEach(b=> b.addEventListener('click', ()=> setSettingsTab(b.dataset.set)));
   document.getElementById('headerHelpBtn').addEventListener('click', ()=> openHowToPlayScreen());
   document.getElementById('setTutorialBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('settingsOverlay'); document.getElementById('openHelpFromLobbyBtn').click(); });
@@ -1261,16 +1262,17 @@ function renderLobbyBgmList(){
   const cur = getLobbyBgmMode();
   list.innerHTML = lobbyBgmChoices().map(c=>{
     const on = c.id===cur;
-    return `<button class="lobby-bgm-item${on?' active':''}${c.ssr?' ssr':''}" data-bgm="${c.id}">
-      <span class="lobby-bgm-mark">${on?'▶':'🎵'}</span>
-      <span class="lobby-bgm-text"><span class="lobby-bgm-name">${c.label}</span>
-      <span class="lobby-bgm-sub">${c.note||''}</span></span></button>`;
+    const art = c.skin ? monShotImgTag(skinMeta(c.skin).element, c.skin) : '';
+    return `<button class="lobby-bgm-item${on?' active':''}${c.ssr?' ssr':''}" data-bgm="${c.id}"${c.art ? ` style="background-image:url(${c.art})"` : ''}>
+      ${art}<span class="lobby-bgm-text"><b>${c.label}</b><i>${c.note||''}</i></span>
+      ${on ? '<span class="lobby-bgm-eq"><i></i><i></i><i></i><i></i></span>' : ''}</button>`;
   }).join('');
 }
 function openLobbyBgmOverlay(){
   if(typeof audioInit==='function') audioInit();   // タップ直後なのでここで音を起こしておく
   renderLobbyBgmList();
   document.getElementById('lobbyBgmOverlay').classList.remove('hidden');
+  fillMonShots(0);
 }
 function closeLobbyBgmOverlay(){ document.getElementById('lobbyBgmOverlay').classList.add('hidden'); }
 function pickLobbyBgm(id){
@@ -2012,6 +2014,22 @@ function updateAccountBar(){
   document.getElementById('playerNameInput').classList.toggle('hidden', accountState.loggedIn);
   if(typeof updateHeaderTitle==='function') updateHeaderTitle();
   updateLobbyRankPanel();
+}
+/* マイページ。左=自分の札(いま連れている子と段位) / 右=アカウント・記録・るすばん */
+function renderMyPage(){
+  const card = document.getElementById('myPageCard'), p = rankProgress(loadRank().rp), el = game.selectedElement || 'suezo';
+  const all = Object.values(loadLocalStats() || {}).filter(x=> x && typeof x === 'object'), sum = k=> all.reduce((n, x)=> n + (x[k]||0), 0);
+  const me = rankMyIdentity(), unread = ghostNewsUnreadCount();
+  card.style.setProperty('--myr-c', p.cur.color);
+  card.innerHTML = `<div class="myp-name">${rankEscape(me ? me.name : RANK_DEFAULT_NAME)}</div>
+    <div class="myp-mon">${monShotImgTag(el, getEquippedSkin(el) || null)}</div>
+    <div class="myp-rank"><span>${p.cur.icon}</span><b>${p.cur.name}</b><em>${Math.round(loadRank().rp)} RP</em><i><u style="width:${Math.round(p.pct*100)}%"></u></i></div>`;
+  document.getElementById('myPageAccountNote').textContent = accountState.loggedIn
+    ? `「${accountState.name}」で保存しています。パスコードの変更やログアウトもここから`
+    : 'いまの記録はこの端末の中だけにあります。消えないように保存しましょう';
+  document.getElementById('myPageStatsNote').textContent = sum('totalMatches') ? `${sum('totalMatches')}試合・${sum('totalWins')}勝・${sum('totalKills')}撃破` : 'まだ試合の記録はありません';
+  document.getElementById('myPageGhostNote').textContent = unread ? `新しい報告が${unread}件` : accountState.loggedIn ? '留守のあいだの活躍を見る' : 'ログインすると届きます';
+  fillMonShots(0);
 }
 /* ロビー右上の段位パネル。**RPが動く経路は updateAccountBar しかない**
    (rankOnMatchEnd が必ず呼ぶ)ので、ここへぶら下げれば更新漏れが起きない。 */
@@ -4413,7 +4431,7 @@ function changelogTagMeta(id){
 function renderChangelogTags(){
   const el = document.getElementById('changelogTags');
   if(!el || typeof CHANGELOG_TAGS==='undefined') return;
-  // 件数も出しておくと、そのタグに何件あるか分かる
+  // 1件も無いタグは出さない
   const count = id => UPDATE_HISTORY.reduce((n,e)=>
     n + (e.items||[]).filter(it=>changelogItemTags(it).includes(id)).length, 0);
   el.innerHTML = [
@@ -4421,7 +4439,7 @@ function renderChangelogTags(){
     ...CHANGELOG_TAGS.map(t=>{
       const n = count(t.id);
       if(!n) return '';
-      return `<button class="changelog-tag ${changelogFilterTag===t.id?'active':''}" data-tag="${t.id}" style="${changelogTagVars(t.color)}">${t.label}<span class="changelog-tag-n">${n}</span></button>`;
+      return `<button class="changelog-tag ${changelogFilterTag===t.id?'active':''}" data-tag="${t.id}" style="${changelogTagVars(t.color)}">${t.label}</button>`;
     }),
   ].join('');
   el.querySelectorAll('.changelog-tag').forEach(btn=>{
@@ -4441,22 +4459,26 @@ function renderChangelogList(){
     const m = changelogTagMeta(id);
     return m ? `<span class="changelog-item-tag" style="${changelogTagVars(m.color)}">${m.label}</span>` : '';
   }).join('');
-  let shown = 0;
-  const html = entries.map(e=>{
-    const items = (e.items||[]).filter(it=>
-      !changelogFilterTag || changelogItemTags(it).includes(changelogFilterTag));
-    if(!items.length) return '';       // その日に該当が無ければ日付ごと出さない
-    shown += items.length;
-    return `
-    <div class="changelog-entry">
-      <div class="changelog-date">${e.date}</div>
-      <ul class="changelog-items">${items.map(it=>
-        `<li>${changelogItemText(it)}<span class="changelog-item-tags">${tagChips(it)}</span></li>`).join('')}</ul>
-    </div>`;
-  }).join('');
-  listEl.innerHTML = shown ? html : '<div class="changelog-empty">該当する更新はありません</div>';
+  const days = entries.map(e=> ({ date:e.date, items:(e.items||[]).filter(it=> !changelogFilterTag || changelogItemTags(it).includes(changelogFilterTag)) }))
+    .filter(e=> e.items.length);       // その日に該当が無ければ日付ごと出さない
+  // 本文の頭の絵文字は、左の印として大きく出す
+  const split = t=>{ const m = /^(\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Extended_Pictographic}\p{Emoji_Modifier}]*)\s*/u.exec(t); return m ? [m[1], t.slice(m[0].length)] : ['・', t]; };
+  const day = d=> { const [y, m, dd] = d.split('-').map(Number); return { md:`${m}/${dd}`, y, w:'日月火水木金土'[new Date(y, m-1, dd).getDay()] }; };
+  listEl.innerHTML = days.length ? days.map((e, i)=>{ const D = day(e.date); return `
+    <section class="changelog-entry" data-date="${e.date}">
+      <div class="changelog-date"><b>${D.md}</b>${D.y}年 ${D.w}曜日${i===0 && !changelogFilterTag ? '<i>最新</i>' : ''}</div>
+      ${e.items.map(it=>{ const [ico, body] = split(changelogItemText(it)); return `<div class="clg-item"><span class="clg-ico">${ico}</span><p>${body}<span class="changelog-item-tags">${tagChips(it)}</span></p></div>`; }).join('')}
+    </section>`; }).join('') : '<div class="changelog-empty">該当する更新はありません</div>';
   listEl.scrollTop = 0;
-  attachVisibleScrollbar(listEl, listEl.parentElement.querySelector('.mm-scrollbar'));
+  // 左の日付。押すとその日へ送り、指で送ったときは今の日付に印を付ける
+  const dates = document.getElementById('changelogDates');
+  dates.innerHTML = days.map((e, i)=>{ const D = day(e.date); return `<button data-i="${i}" class="${i===0?'active':''}"><b>${D.md}</b>${e.items.length}件</button>`; }).join('');
+  const secs = [...listEl.querySelectorAll('.changelog-entry')], btns = [...dates.children];
+  let cur = 0;
+  const mark = n=>{ if(n===cur || !btns[n]) return; btns[cur].classList.remove('active'); btns[n].classList.add('active'); cur = n;
+    const b = btns[n]; if(b.offsetTop < dates.scrollTop || b.offsetTop + b.offsetHeight > dates.scrollTop + dates.clientHeight) dates.scrollTop = b.offsetTop - dates.clientHeight/2; };
+  btns.forEach((b, i)=> b.addEventListener('click', ()=>{ listEl.scrollTop = secs[i].offsetTop - secs[0].offsetTop; mark(i); }));
+  listEl.onscroll = ()=>{ const y = listEl.scrollTop + secs[0].offsetTop + 20; let n = 0; while(n + 1 < secs.length && secs[n + 1].offsetTop <= y) n++; mark(n); };
 }
 function renderChangelog(){
   renderChangelogTags();
@@ -12527,13 +12549,13 @@ function ghostNewsItemHtml(r){
   const date = (r.at ? `${d.getMonth()+1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())} ` : '');
   const mm = esc(r.mm||'あなたの子');
   const vs = esc(r.vs||'だれか');
-  const deed = (r.k>0) ? `<b>${mm}</b>が ${Math.round(r.k)}体たおした！` : `<b>${mm}</b>が出撃した`;
-  const fate = r.dead
-    ? (r.by ? `${esc(r.by)}にやられた…` : 'ちからつきてしまった…')
-    : 'さいごまで生きのこった！';
-  return `<div class="ghostnews-item">
-    <div class="ghostnews-line1">${date}${vs}の世界で ${deed}</div>
-    <div class="ghostnews-line2 ${r.dead?'lost':'alive'}">${fate}</div>
+  const fate = r.dead ? (r.by ? `${esc(r.by)}に倒された` : '力尽きた') : '最後まで生き残った';
+  // 報告には名前しか無いので、同じ名前のマスモンの姿を出す(名前を変えた・別れた子は絵なし)
+  const el = Object.entries(loadMastermons()).find(([, m])=> m.name === r.mm);
+  return `<div class="ghostnews-item ${r.dead?'lost':'alive'}">
+    <span class="ghostnews-pic">${el ? monShotImgTag(el[0], getEquippedSkin(el[0]) || null) : '👻'}</span>
+    <span class="ghostnews-txt"><b>${mm}</b><i>${vs}の試合</i><em>${fate}</em></span>
+    <span class="ghostnews-k"><b>${Math.round(r.k||0)}</b>撃破<i>${date}</i></span>
   </div>`;
 }
 function renderGhostNewsList(){
@@ -12543,15 +12565,17 @@ function renderGhostNewsList(){
   const noteEl = document.getElementById('ghostNewsNote');
   if(noteEl) noteEl.classList.toggle('hidden', !(accountState.loggedIn && accountState.key));
   if(!accountState.loggedIn || !accountState.key){
-    listEl.innerHTML = '<div class="ghostnews-empty">アカウントにログインすると、あなたのマスモンが他の人の試合に出かけるようになります</div>';
+    listEl.innerHTML = '<div class="ghostnews-empty"><b>あなたのマスモンを、他の人の試合へ</b>アカウントを作ると、育てたマスモンが留守のあいだに出かけて、結果を報告してくれます<button id="ghostNewsLoginBtn">ログイン / アカウント作成</button></div>';
+    document.getElementById('ghostNewsLoginBtn').addEventListener('click', ()=>{ document.getElementById('ghostNewsOverlay').classList.add('hidden'); openAccountOverlay(false); });
     return;
   }
   const list = ghostNewsCache.list.filter(r=> r && r.at).slice().sort((a,b)=> (b.at||0)-(a.at||0));
   if(!list.length){
-    listEl.innerHTML = '<div class="ghostnews-empty">まだ報告はありません。あなたの子が誰かの試合に出ると届きます</div>';
+    listEl.innerHTML = '<div class="ghostnews-empty"><b>まだ報告はありません</b>あなたのマスモンが誰かの試合に出ると、ここに届きます</div>';
     return;
   }
   listEl.innerHTML = list.map(ghostNewsItemHtml).join('');
+  fillMonShots(0);
 }
 function openGhostNewsOverlay(){
   renderGhostNewsList();
@@ -13553,10 +13577,10 @@ function renderMyStats(){
   const used = Object.entries(stats.byElement||{}).filter(([k,v])=>ELEMENTS[k] && v.matches>0).sort((x,y)=>y[1].matches-x[1].matches)[0];
   const elem = used ? used[0] : (game.selectedElement || 'suezo');
   const skinId = (typeof getEquippedSkin==='function') ? getEquippedSkin(elem) : null;
-  const art = skinId ? `<img class="myr-art" src="${skinPreviewSrc(skinId, 'front')}" alt="">`
-    : `<img class="myr-art" src="${imgSrcFor(`monsters/${elem}`)}" data-ext-idx="0" alt="" onerror="handleMonsterImgError(this, 'monsters/${elem}')">`;
+  const art = `<div class="myr-art">${monShotImgTag(elem, skinId || null)}</div>`;
   const me = rankMyIdentity();
   document.getElementById('myStatsCard').style.setProperty('--myr-c', rkNow ? rkNow.cur.color : 'var(--amber)');
+  setTimeout(()=> fillMonShots(0), 0);
   document.getElementById('myStatsCard').innerHTML = `
     <div class="myr-name">${rankEscape(me ? me.name : RANK_DEFAULT_NAME)}</div>
     ${art}
@@ -14498,6 +14522,7 @@ document.getElementById('closeAdminBtn').addEventListener('click', ()=>{
    ・終わったら中央に「TAP START」を点滅させ、タップでロビーへ
    ・タップはユーザー操作なので、ここでBGM/SEの起動(audioInit)も済ませる
 ===================================================================== */
+const TITLE_TIPS = ['赤は緑に、緑は黄に、黄は青に、青は赤に強い', '上へ2回はじくと、指を離しても走り続ける', '点線の円が、次の安全圏', '修行チケットを拾うと、上の段階の技が使える', '試合に出すほど、マスモンは強くなる', '遠征に出すと、遊んでいない間も育つ'];   // 読み込みの間に出すひとこと
 const TITLE_MIN_MS = 1900;   // ロゴのスライドイン+光沢を見せる最低時間
 function initTitleScreen(){
   const scr = document.getElementById('titleScreen');
@@ -14526,7 +14551,9 @@ function initTitleScreen(){
   ];
   // 進捗はタスクの完了数で出す(止まって見えないよう、待っている間も少しずつ進める)
   let done = 0;
-  const setPct = p => { if(fill) fill.style.width = Math.min(100, Math.round(p)) + '%'; };
+  const pctEl = document.getElementById('titleLoadingPct'), tipEl = document.getElementById('titleTip');
+  if(tipEl) tipEl.textContent = TITLE_TIPS[Math.floor(Math.random()*TITLE_TIPS.length)];
+  const setPct = p => { const v = Math.min(100, Math.round(p)); if(fill) fill.style.width = v + '%'; if(pctEl) pctEl.textContent = v + '%'; };
   const tick = setInterval(()=>{
     const byTime = Math.min(88, (performance.now()-started) / TITLE_MIN_MS * 88);
     setPct(Math.max(byTime, done / tasks.length * 100));
@@ -14552,13 +14579,14 @@ function initTitleScreen(){
     if(typeof audioInit==='function') audioInit();
     if(typeof playSe==='function') playSe('titleStart');
     if(typeof bgmSetTrack==='function') bgmSetTrack('title');
+    if(window.__aramonTitleGo) window.__aramonTitleGo();
     scr.classList.add('fading');
     document.getElementById('startScreen').classList.remove('hidden');
     // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
     if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
     if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
     if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
-    setTimeout(()=>{ scr.classList.add('hidden'); }, 480);
+    setTimeout(()=>{ scr.classList.add('hidden'); }, 660);
   }
   scr.addEventListener('click', enterLobby);
   window.addEventListener('keydown', (e)=>{

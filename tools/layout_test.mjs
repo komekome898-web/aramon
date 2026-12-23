@@ -146,6 +146,10 @@ const PANELS = [
   /* 遠征中・帰還・空きの3枠が並んだ姿と、行き先とマスモンを選んだ姿。開き方は __expeditionTestOpen(下で定義) */
   { id:'expeditionOverlay', name:'遠征(3枠)',      open:[{call:['__expeditionTestOpen']}], noScroll:['expeditionOverlay','expeditionMain'] },
   { id:'expeditionPickOverlay', name:'遠征(行き先)', open:[{call:['__expeditionTestOpen',2]}], noScroll:['expeditionPickOverlay'] },
+  { id:'myPageOverlay',     name:'マイページ',     open:[{btn:'headerMyPageBtn'}], noScroll:['myPageOverlay'] },
+  { id:'accountOverlay',    name:'アカウント',     open:[{call:['openAccountOverlay']}], noScroll:['accountOverlay'] },
+  // 曲数はスキン所持で増えるので、一覧(#lobbyBgmList)だけが送れる
+  { id:'lobbyBgmOverlay',   name:'ロビーの曲',     open:[{call:['openLobbyBgmOverlay']}], noScroll:['lobbyBgmOverlay'] },
   { id:'changelogOverlay',  name:'更新履歴',       open:[{btn:'changelogBtn'}], noScroll:['changelogOverlay'] },
   { id:'settingsOverlay',   name:'設定',           open:[{btn:'headerSettingsBtn'}], noScroll:['settingsOverlay'] },
   { id:'settingsOverlay',   name:'設定(視点)',     open:[{btn:'headerSettingsBtn'},{btn:'lookSettingsBtn'}], noScroll:['settingsOverlay'] },

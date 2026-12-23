@@ -61,6 +61,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `ui.js` | 画面遷移、リザルト、ランキング、マスモンUI、管理者画面、localStorage、アカウント、バッグ/ガチャ/ショップ、ロビー |
 | `network.js` | マルチ同期(ホスト権威型) |
 | `tutorial.js` | 初回チュートリアル(進行役)。**順番・文言・完了条件は`data.js`の`TUTORIAL_STEPS`が正。** 押せるものを絞るのはcapture段のクリック濾過(座標を使わないので強制横向きでも効く) |
+| `title_fx.js` | タイトル画面の奥行きと光(稲光・火の粉・雲・押したときの寄り)。元の絵`images/title_bg.jpg`はそのまま使い、場所の情報だけ`images/title_map.png`(R=手前ほど明るい/G=稲光/B=空)から読む。**背景の絵を替えたら`title_map.png`も描き直す。** WebGLが使えなければ止まった絵のまま |
 | `explore.js` / `explore_loot.js` / `explore_hud.js` / `explore_coop.js` | 探検モード(進行と敵 / 箱・素材・装備 / HUD / 3人協力)。協力の決まりは aramon-multiplayer スキル |
 | `firebase.js` | Firebase初期化・API。`window.__aramon*`で公開(ESモジュールの橋渡し) |
 | `firebase/database.rules.json` | データベースのルールの正本。コンソールへ貼るのは発注者。変えたら`tools/account_rules_test.mjs`を通す |

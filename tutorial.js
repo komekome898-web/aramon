@@ -49,7 +49,13 @@ function tutorialActive(){ return !!tutState && !tutState.review; }
 function tutorialCurrentStep(){ return tutState ? TUTORIAL_STEPS[tutState.i] : null; }
 function tutorialAtStep(id){ const s = tutorialCurrentStep(); return !!s && s.id === id && tutorialActive(); }
 // チュートリアル中はログインボーナス等のポップアップを後回しにする(保留は消えない)
-function tutorialBlocksPopups(){ return !!tutState; }
+// 最初の2択(はじめる/ログインする)を選び終わるまでも待たせる(重なって両方読めなくなる)
+let tutChoosing = false;
+function tutorialBlocksPopups(){ return !!tutState || tutChoosing; }
+function tutorialFlushPopups(){
+  if(typeof maybeFlushPendingPromoPopups === 'function') maybeFlushPendingPromoPopups();
+  if(typeof flushPendingLoginBonusPopup === 'function') flushPendingLoginBonusPopup();
+}
 // ホーム画面から起動しているか(PWA案内を出すかの判断だけに使う)
 function tutorialIsStandalone(){
   return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -67,12 +73,14 @@ function tutorialMaybeStart(){
 
 /* 最初の2択。ここだけは表に載せず、進捗も持たない(まだ始まっていないため) */
 function tutorialShowChoice(){
+  tutChoosing = true;
   tutorialCardShow({
     title: 'ようこそ、荒野モン動へ',
     body: 'はじめての方には、遊び方をひと通り案内します(3分ほど)。\nアカウントをお持ちの方は、ログインすると続きから遊べます。',
     next: 'はじめる',
     sub: 'ログインする',
   }, ()=>{                       // はじめる
+    tutChoosing = false;
     const p = loadTutorialProgress();
     p.state = 'running'; p.step = TUTORIAL_STEPS[0].id; saveTutorialProgress(p);
     tutorialBegin(p.step);
@@ -87,8 +95,9 @@ function tutorialWatchAccountClose(){
   const timer = setInterval(()=>{
     if(!ov || ov.classList.contains('hidden')){
       clearInterval(timer);
-      if(accountState.loggedIn) return;                 // 成功→ tutorialOnAccount が処理済み
-      if(loadTutorialProgress().state !== 'none') return;
+      if(accountState.loggedIn || loadTutorialProgress().state !== 'none'){   // 成功→ tutorialOnAccount が処理済み
+        tutChoosing = false; tutorialFlushPopups(); return;
+      }
       tutorialShowChoice();                             // やめたらもう一度2択へ
     }
   }, 300);
@@ -260,8 +269,7 @@ function tutorialFinish(){
   tutorialStop();
   tutorialBackToLobby();
   // 後回しにしていたポップアップをここで出す
-  if(typeof maybeFlushPendingPromoPopups === 'function') maybeFlushPendingPromoPopups();
-  if(typeof flushPendingLoginBonusPopup === 'function') flushPendingLoginBonusPopup();
+  tutorialFlushPopups();
 }
 
 /* ===== カード(節目の全画面説明) ===== */

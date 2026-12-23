@@ -1024,12 +1024,12 @@ const LOBBY_BGM_KEY = 'aramon_lobby_bgm_v1';
    曲名と並ばず省略されてしまうので、この画面でだけ短く言い換える。意味はSKIN_BGM_SLOTSが正。 */
 const LOBBY_BGM_SLOT_SHORT = { battle:'序盤', final5:'決戦', lastBattle:'ラスト' };
 const LOBBY_BGM_BASE = [
-  { id:'ichika',     label:'いちか',         note:'ロビー既定',     loop:()=>bgmLobby },
-  { id:'original',   label:'オリジナル',     note:'合成BGM',        loop:()=>null },
-  { id:'final5',     label:'決戦',           note:'残り5人以下',    loop:()=>bgmFinal5 },
-  { id:'lastBattle', label:'ラストバトル',   note:'残り2人',        loop:()=>bgmLastBattle },
-  { id:'shop',       label:'ショップ',       note:'',               loop:()=>bgmShop },
-  { id:'training',   label:'トレーニング',   note:'',               loop:()=>bgmTraining },
+  { id:'ichika',     art:'images/top_bg.jpg', label:'いちか',         note:'ロビー既定',     loop:()=>bgmLobby },
+  { id:'original',   art:'images/map_random.jpg', label:'オリジナル',     note:'合成BGM',        loop:()=>null },
+  { id:'final5',     art:'images/map_kaurea.jpg', label:'決戦',           note:'残り5人以下',    loop:()=>bgmFinal5 },
+  { id:'lastBattle', art:'images/mode_raid.jpg', label:'ラストバトル',   note:'残り2人',        loop:()=>bgmLastBattle },
+  { id:'shop',       art:'images/explore/forge_bg.webp', label:'ショップ',       note:'',               loop:()=>bgmShop },
+  { id:'training',   art:'images/training/bg.webp', label:'トレーニング',   note:'',               loop:()=>bgmTraining },
 ];
 // 選べる曲の一覧。SSRスキン専用曲は「そのスキンを所持しているとき」だけ並ぶ
 function lobbyBgmChoices(){
@@ -1041,7 +1041,7 @@ function lobbyBgmChoices(){
     const name = (typeof skinMeta==='function' && typeof SSR_SKINS!=='undefined' && SSR_SKINS[skinId])
       ? skinMeta(skinId).name : skinId;
     Object.keys(skinBgmLoops[skinId]).forEach(slot=>{
-      out.push({ id:skinBgmTrack(skinId, slot), label:name, note:(LOBBY_BGM_SLOT_SHORT[slot]||slot), ssr:true,
+      out.push({ id:skinBgmTrack(skinId, slot), label:name, note:(LOBBY_BGM_SLOT_SHORT[slot]||slot), ssr:true, skin:skinId,
                  loop:()=>skinBgmLoops[skinId][slot] });
     });
   });
