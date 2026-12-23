@@ -30,6 +30,7 @@ const FIT = {
   warm_ssr: { top:true, brow:.74 },
   satsuki_ssr: { hat:[-.10, 0, .80] },
   satsuki_ssr_awake: { hat:[-.10, 0, .80] },
+  dullahan: { arms:/^(fore|hand)R$/ },   // 左腕は盾。殻をかけると盾まで包んでしまう
   centaur: { body:/^(waist|bust|clav[LR])$/, bodyBone:'bust', gemZ:.035, gemY:.66 },
   oki_ssr: { body:/^(waist|bust|clav[LR])$/, bodyBone:'bust' },
 };
