@@ -353,7 +353,6 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <div class="set-pane" data-set="other">
         <button id="howToPlayBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">📖</span><span class="lobby-menu-text"><b>遊び方ガイド</b><i>操作・相性・アイテム・状態変化</i></span></button>
         <button id="setTutorialBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">🔰</span><span class="lobby-menu-text"><b>はじめての説明をもう一度</b><i>最初に出た説明を見返します</i></span></button>
-        <button id="setHelpBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">🏠</span><span class="lobby-menu-text"><b>ヘルプ</b><i>ホーム画面への追加・アカウントの作り方・各機能の説明</i></span></button>
         <button id="adminEntryBtn">管理者用</button>
       </div>
     </div>
@@ -384,36 +383,6 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <div class="lobby-menu-title">👻 るすばん報告</div>
     <div id="ghostNewsNote" class="ghostnews-note">あなたのマスモンは、ログインしているあいだ他の人の試合に出かけています</div>
     <div id="ghostNewsList" class="ghostnews-list"></div>
-  </div>
-</div>
-
-<!-- ヘルプ(操作マニュアル一覧) -->
-<div id="helpOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box lobby-menu-box">
-    <button id="closeHelpBtn" class="overlay-close-btn">✕</button>
-    <div class="lobby-menu-title">❓ ヘルプ / 操作マニュアル</div>
-    <div class="lobby-menu-list">
-      <!-- 【最上段は「遊び方ガイド」】オーラ相性・アイテム・状態変化が載っているのはこの画面だけなのに、
-           以前は ⚙️設定 → 遊び方説明 の奥にしか入口が無く、❓ヘルプからも 🔰はじめて からも辿れなかった。
-           開く先は設定の「遊び方説明」と**同じ #howToPlayScreen**(画面を増やさない)。 -->
-      <button class="lobby-menu-btn" id="helpHowToPlayBtn"><span class="lobby-menu-icon">📖</span><span class="lobby-menu-text"><b>遊び方ガイド</b><i>操作・オーラ相性・アイテム・状態変化のすべて</i></span></button>
-      <button class="lobby-menu-btn" id="helpReplayTutorialBtn"><span class="lobby-menu-icon">🔰</span><span class="lobby-menu-text"><b>はじめての説明をもう一度</b><i>チュートリアルの説明だけを見返します</i></span></button>
-      <button class="lobby-menu-btn help-manual-btn" data-manual="guide/manual_addhome.png" data-title="ホーム画面追加方法"><span class="lobby-menu-icon">🏠</span><span class="lobby-menu-text"><b>ホーム画面追加方法</b><i>アイコンからアプリのようにすぐ起動</i></span></button>
-      <button class="lobby-menu-btn help-manual-btn" data-manual="guide/manual_account.png" data-title="アカウントの作り方"><span class="lobby-menu-icon">🔑</span><span class="lobby-menu-text"><b>アカウントの作り方</b><i>記録とマスモンを失わないように保存する(機種変更にも使えます)</i></span></button>
-      <button class="lobby-menu-btn help-manual-btn" data-manual="guide/manual_battle.png" data-title="バトルの始め方"><span class="lobby-menu-icon">⚔️</span><span class="lobby-menu-text"><b>バトルの始め方</b><i>モンスター選択からバトル開始まで</i></span></button>
-      <button class="lobby-menu-btn help-manual-btn" data-manual="guide/manual_register.png" data-title="マスモン登録の仕方"><span class="lobby-menu-icon">📋</span><span class="lobby-menu-text"><b>マスモン登録の仕方</b><i>バトルを1回終えるだけで登録できます</i></span></button>
-      <button class="lobby-menu-btn help-manual-btn" data-manual="guide/manual_training.png" data-title="マスモンの育て方"><span class="lobby-menu-icon">💪</span><span class="lobby-menu-text"><b>マスモンの育て方</b><i>トレーニングでステータスを強化</i></span></button>
-      <button class="lobby-menu-btn help-manual-btn" data-manual="guide/manual_skin.png" data-title="スキンの着せ替え方法"><span class="lobby-menu-icon">👕</span><span class="lobby-menu-text"><b>スキンの着せ替え方法</b><i>見た目とオーラを変更する</i></span></button>
-    </div>
-  </div>
-</div>
-
-<!-- ヘルプ: マニュアル画像ビューア -->
-<div id="helpImageOverlay" class="mastermon-confirm-overlay hidden">
-  <div class="mastermon-confirm-box help-image-box">
-    <button id="closeHelpImageBtn" class="overlay-close-btn">✕</button>
-    <div class="lobby-menu-title" id="helpImageTitle"></div>
-    <div id="helpImageScroll"><img id="helpImageTag" src="" alt="操作マニュアル"></div>
   </div>
 </div>
 
@@ -620,116 +589,13 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
-<!-- HOW TO PLAY GUIDE -->
+<!-- 遊び方ガイド(❓・設定・チュートリアルから開く1画面)。章と中身は ui.js の GUIDE_CHAPTERS が作る -->
 <div id="howToPlayScreen" class="resultScreen hidden">
-  <div class="rank" style="font-size:32px;">遊び方ガイド</div>
-  <div id="guideContent">
-
-    <div class="howto-section guide-section">
-      <div class="howto-title">① バトル画面の基本操作</div>
-      <div class="guide-section-body">
-        <div class="guide-shot-wrap">
-          <img src="guide/hud-guide.png" alt="バトル画面の操作説明のスクリーンショット">
-          <div class="guide-badge" style="left:13%; top:15%;">1</div>
-          <div class="guide-badge" style="left:50%; top:8%;">2</div>
-          <div class="guide-badge" style="left:79%; top:12%;">3</div>
-          <div class="guide-badge" style="left:93%; top:19%;">4</div>
-          <div class="guide-badge" style="left:91%; top:51%;">5</div>
-          <div class="guide-badge" style="left:10%; top:82%;">6</div>
-          <div class="guide-badge" style="left:50%; top:86%;">7</div>
-          <div class="guide-badge" style="left:88%; top:85%;">8</div>
-        </div>
-        <div class="guide-legend">
-          <div class="guide-legend-item"><span class="guide-legend-num">1</span><span><b>プレイヤー情報</b>：自分のHP・ガッツ・状態変化、トレーニングアイテムのバフを表示(左上)</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">2</span><span><b>撃破数／与ダメージ</b>：この試合での成績</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">3</span><span><b>生存数・安全圏カウントダウン・経過時間</b></span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">4</span><span><b>ミニマップ</b>：自分と周囲のモンスター、安全圏(点線=次の縮小先)を表示(右上)</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">5</span><span><b>視点回転ボタン ◀▶</b>：視点を左右に90度スナップ回転(右手で両方向を操作できる配置)</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">6</span><span><b>移動スティック</b>：ドラッグで移動(WASDキーでも可)</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">7</span><span><b>技パネル</b>：タップで使用する技の段階(tier)を切替</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">8</span><span><b>DASH／FIRE</b>：DASHで回避(Space)、FIREで攻撃(長押しで連射・Fキーでも可)</span></div>
-        </div>
-      </div>
-      <div class="guide-extra-note">画面をドラッグすると視点が回転します。敵をタップすると視点をその相手に合わせます。安全圏(安置)の外にいると徐々にダメージを受けます。</div>
-    </div>
-
-    <div class="howto-section guide-section">
-      <div class="howto-title">② 試合結果画面</div>
-      <div class="guide-section-body">
-        <div class="guide-shot-wrap">
-          <img src="guide/result-guide.png" alt="試合結果画面のスクリーンショット">
-          <div class="guide-badge" style="left:50%; top:26%;">1</div>
-          <div class="guide-badge" style="left:52%; top:45%;">2</div>
-          <div class="guide-badge" style="left:58%; top:59%;">3</div>
-          <div class="guide-badge" style="left:23%; top:75%;">4</div>
-          <div class="guide-badge" style="left:41%; top:75%;">5</div>
-          <div class="guide-badge" style="left:59%; top:75%;">6</div>
-          <div class="guide-badge" style="left:77%; top:75%;">7</div>
-        </div>
-        <div class="guide-legend">
-          <div class="guide-legend-item"><span class="guide-legend-num">1</span><span><b>順位／勝敗</b>：生き残るほど良い順位。1位ならWINNER表示</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">2</span><span><b>撃破数・与ダメージ・生存時間</b>：この試合の成績。ランキングに自動送信されます</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">3</span><span><b>報酬</b>：ゴールドとダイヤを獲得(マスモン使用時は経験値も)。ゴールドはショップ、ダイヤはガチャに使えます</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">4</span><span><b>ランキング</b>：世界中のプレイヤーとの順位を確認</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">5</span><span><b>マイ記録</b>：自分の通算成績・モンスター別記録を確認</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">6</span><span><b>マスモン</b>：育成したマスモンの確認・トレーニング</span></div>
-          <div class="guide-legend-item"><span class="guide-legend-num">7</span><span><b>トップ画面へ</b>：タイトルに戻って再挑戦</span></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="howto-section guide-section">
-      <div class="howto-title">③ ホーム画面に追加する(アプリのように起動)</div>
-      <div class="guide-extra-note" style="margin-bottom:10px;">
-        1. Safariでこのページを開いた状態で、画面下(または上部)の「共有」アイコン<span class="guide-inline-icon">⬆️</span>をタップ<br>
-        2. 表示されたメニューから下にスクロールし、②のように「ホーム画面に追加」をタップ<br>
-        3. 右上の「追加」をタップすれば完了です
-      </div>
-      <div class="guide-section-body">
-        <div class="guide-shot-wrap">
-          <img src="guide/addhome-guide.png" alt="ホーム画面に追加のメニュー">
-          <div class="guide-highlight" style="left:8%; top:80%; width:87%; height:11%;"></div>
-          <div class="guide-badge" style="left:90%; top:85%;">2</div>
-        </div>
-        <div class="guide-legend">
-          <div class="guide-legend-item"><span class="guide-legend-num">2</span><span>このメニューの<b>「ホーム画面に追加」</b>をタップすると、次回からホーム画面のアイコンからすぐに起動できます</span></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="howto-wrap guide-howto-wrap">
-    <div class="howto-section">
-      <div class="howto-title">操作説明</div>
-      <div class="howto-controls">
-        左下スティック / WASDで移動 ・ 画面ドラッグで視点回転 ・ 右下FIREで攻撃(長押しで連射、Fキーでも可) ・ DASHまたはSpaceで回避 ・ 技のフィールドをタップで使う段階を切替 ・ 左下スティックを上に2回弾くとオートラン(視点方向へ進み続ける・スティックに触れると解除) ・ 安全圏の外にいるとダメージ
-      </div>
-    </div>
-    <div class="howto-section">
-      <div class="howto-title">オーラ相性</div>
-      <div class="howto-aura">
-        <div class="howto-aura-ring">🔴→🟢→🟡→🔵→🔴（矢印の元が有利）　⚪⇔⚫（相互に有利）</div>
-        <div>モンスターと技はそれぞれ<b>オーラ</b>を持ちます。<b>有利な技</b>を<b>不利なオーラ</b>のモンスターに当てるとダメージ<b>1.5倍</b>、逆に<b>不利な技</b>は<b>0.75倍</b>。技のオーラが自分のオーラと同じなら<b>1.2倍</b>（オーラ一致）。</div>
-        <div>被弾したダメージ数字は、オーラ相性でダメージが<span style="color:#ff5555;font-weight:700">増えているなら赤</span>・<span style="color:#5aa6ff;font-weight:700">減っているなら青</span>で大きく表示されます。</div>
-        <div>オーラは<b>スキン</b>で変わります（<span class="rar-SR">色スキン</span>＝その色 ／ <span class="rar-SSR">SSRスキン</span>＝固定色）。どちらも装備中は<b>tier3技のオーラとエフェクトが装備オーラに変化</b>（一致技になるので1.2倍が乗ります）。<span class="rar-SSR">SSRスキン</span>はさらに<span class="rar-SSR">tier3の技名と威力も変化</span>します。</div>
-      </div>
-    </div>
-    <div class="howto-section">
-      <div class="howto-title">アイテム</div>
-      <div class="howto-items" id="howtoItems"></div>
-    </div>
-    <div class="howto-section">
-      <div class="howto-title">状態変化</div>
-      <div class="howto-states" id="howtoStates"></div>
-    </div>
-    <!-- 用語集。中身は data.js の GLOSSARY から作る(1行足せば載る) -->
-    <div class="howto-section">
-      <div class="howto-title">用語集</div>
-      <div id="howtoGlossary"></div>
-    </div>
-    </div>
-
+  <button id="closeHowToPlayBtn" class="overlay-close-btn" aria-label="閉じる">✕</button>
+  <div class="tr-view">
+    <nav id="guideNav" class="tr-nav"></nav>
+    <div id="guideBody"></div>
   </div>
-  <button id="closeHowToPlayBtn">閉じる</button>
 </div>
 
 <!-- LOBBY (matchmaking wait) -->

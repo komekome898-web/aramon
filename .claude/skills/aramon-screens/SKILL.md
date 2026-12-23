@@ -243,3 +243,8 @@ description: 荒野モン動の各画面の作り(タイトル・ロビー・モ
 - レアリティの色は `--rar`(`is-sr`/`is-ssr`)1つから地の光を作る。タブは下線で選び、黄色い塗りは主役の操作だけ。
 - ギャラリーのスキンは未所持も影で並ぶ。一覧は `allSsrSkinIds()`/`allColorSkinIds()`、入手先は `skinSourceText()` が作るので、スキンを足しても直す所は無い。絵は見えた物から作る(色違い約100体を一度に作ると固まる)。
 - ガチャの待機画面は `drawGachaKeyArt()`。横長の告知画像は縁を溶かして右へ寄せ、切り抜きの絵は光の筋と床の輪の中に立たせる。
+
+## 遊び方ガイド(`#howToPlayScreen`)
+
+説明はここ1か所(ヘルプの小窓は廃止)。左の章は育てる画面と同じ `.tr-nav`、中身は `ui.js` の `GUIDE_CHAPTERS`。章を足すなら表へ1行+`layout_test` の `PANELS` の章の並びへ id を足す。
+開くのは `openHowToPlayScreen(章id)`(❓・設定の「遊び方」・「はじめて」)。数字は必ず定数から組み立て、写真は `guide/`(撮り直しは `guide/README.md`)。

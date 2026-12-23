@@ -2,6 +2,7 @@
    焼くのは tools/explore_bake.mjs --only training。出力は images/training/(<TRAINING_MENU のキー>.webp と bg.webp)。
    トレーニングを1つ足すときは、data.js の TRAINING_MENU と、下の TRAINING へ1つずつ足して焼き直す。 */
 import * as THREE from '../vendor/three.module.min.js';
+import { MODELS as LOOT } from '../loot3d.js';
 
 let ENV = null, seed = 5;
 const rnd = ()=> (seed = (seed*16807)%2147483647)/2147483647, jit = (a)=> (rnd() - .5)*2*a, PI = Math.PI;
@@ -66,6 +67,7 @@ function arrow(){
 }
 
 export const TRAINING = {
+  ticket: ()=> at(G(LOOT.ticket()), 0, 0, 0, 0, -.35, .12),   // 修行チケット(遊び方ガイドで使う)
   // ドミノ倒し: 大きな石のドミノが次々に倒れる
   domino: ()=>{
     const g = G(), body = std(0xf3ecdc, { roughness:.35 }), pip = std(0x2a2f3a, { roughness:.4 }), red = std(0xd9412f, { roughness:.4 });

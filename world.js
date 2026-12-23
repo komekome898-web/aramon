@@ -367,7 +367,7 @@ resize();
 ===================================================================== */
 const SCROLL_LOCK_EXEMPT_IDS = [
   "titleScreen", "startScreen", "settingsOverlay", "myPageOverlay",
-  "helpOverlay", "helpImageOverlay", "monsterPickOverlay", "mapPickOverlay",
+  "monsterPickOverlay", "mapPickOverlay",
   "modePickOverlay", "lobbyBgmOverlay", "accountOverlay",
   "bagOverlay", "galleryOverlay", "missionOverlay", "expeditionOverlay",
   "expeditionPickOverlay", "loginBonusPopup", "season1PreviewOverlay", "gachaOverlay",

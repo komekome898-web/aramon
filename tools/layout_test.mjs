@@ -147,12 +147,12 @@ const PANELS = [
   { id:'expeditionOverlay', name:'遠征(3枠)',      open:[{call:['__expeditionTestOpen']}], noScroll:['expeditionOverlay','expeditionMain'] },
   { id:'expeditionPickOverlay', name:'遠征(行き先)', open:[{call:['__expeditionTestOpen',2]}], noScroll:['expeditionPickOverlay'] },
   { id:'changelogOverlay',  name:'更新履歴',       open:[{btn:'changelogBtn'}], noScroll:['changelogOverlay'] },
-  { id:'helpOverlay',       name:'ヘルプ',         open:[{btn:'headerHelpBtn'}], noScroll:['helpOverlay'] },
   { id:'settingsOverlay',   name:'設定',           open:[{btn:'headerSettingsBtn'}], noScroll:['settingsOverlay'] },
   { id:'settingsOverlay',   name:'設定(視点)',     open:[{btn:'headerSettingsBtn'},{btn:'lookSettingsBtn'}], noScroll:['settingsOverlay'] },
   { id:'settingsOverlay',   name:'設定(操作)',     open:[{btn:'headerSettingsBtn'},{btn:'controlSettingsBtn'}], noScroll:['settingsOverlay'] },
   { id:'settingsOverlay',   name:'設定(その他)',   open:[{btn:'headerSettingsBtn'},{btn:'otherSettingsBtn'}], noScroll:['settingsOverlay'] },
-  { id:'howToPlayScreen',   name:'遊び方ガイド',   open:[{btn:'headerSettingsBtn'},{btn:'otherSettingsBtn'},{btn:'howToPlayBtn'}], noScroll:[] },
+  /* 遊び方ガイドは章ごとに中身が違うので全部見る。送ってよいのは中身(.gd-scroll)と章の並びだけ */
+  ...['battle','start','aura','items','states','modes','grow','save','words'].map(c=> ({ id:'howToPlayScreen', name:'遊び方ガイド('+c+')', open:[{call:['openHowToPlayScreen',c]}], noScroll:['howToPlayScreen','guideBody'] })),
   /* ランキングは通信できないので、長い名前・大きい数字の記録を __rankingTestOpen(下で定義)が渡す */
   { id:'rankingScreen',     name:'ランキング',     open:[{call:['__rankingTestOpen','normal','damage']}], noScroll:['rankingScreen','rankingBody'] },
   { id:'rankingScreen',     name:'ランキング(段位)', open:[{call:['__rankingTestOpen','rank','rankPoint']}], noScroll:['rankingScreen','rankingBody'] },
