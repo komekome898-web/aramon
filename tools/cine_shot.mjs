@@ -29,7 +29,8 @@ for(const sc of opt('scene', 'summon').split(',')){
   for(const t of (opt('t') ? opt('t').split(',').map(Number) : T[sc])){
     await p.evaluate(({ sc, t })=>{
       if(sc === 'summon'){ introState.timer = introState.duration - t; for(let i=0;i<3;i++) render(); }
-      else if(sc === 'gacha') gachaShotAt(t);
+      else if(sc === 'gacha') { const N = Number(new URLSearchParams(location.hash.slice(1)).get('n')) || 10; gachaAnim.count = N; gachaAnim.results = ['N','R','N','SR','N','R','N','SSR','N','SR'].slice(-N).map(r=>({ rarity:r })); gachaAnim.onReveal = null;
+        const { w, h } = gachaCanvasSize(), now = performance.now(), D = window.__aramonCine.gachaSpin; if(t < D){ gachaAnim.phase = 'spin'; gachaAnim.t0 = now - t*1000; } else { buildGachaOrbs(w, h, w/2, h*0.46, Math.min(w, h)*0.20); gachaAnim.phase = 'rain'; gachaAnim.t0 = now - (t - D)*1000; } gachaAnimFrame(now); }
       else { const now = window.__t0 || (window.__t0 = performance.now()); if(sc === 'win') performance.now = ()=> now; matchFinishFreezeUntil = now + MATCH_FINISH_ANIM_MS - t*1000; for(const a of document.getAnimations()){ try{ a.pause(); a.currentTime = t*1000; }catch{} } if(sc === 'win') for(let i=0;i<3;i++) render(); }
     }, { sc, t });
     await p.waitForTimeout(sc === 'lose' ? 1400 : 60);

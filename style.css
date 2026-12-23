@@ -536,7 +536,7 @@
   .stage-spin.is-3d{ touch-action:none; cursor:grab; }
   .ml-card-art.is-3d > img, .gal-stage-view.is-3d > img, .ssr-reveal-art.is-3d > img, .rs-hero-art.is-3d > img,
   .skin-preview-views.is-3d > .skin-preview-view, .mm-skin-previews.is-3d > .mm-skin-prev{ visibility:hidden; }
-  .ml-card-art #lobbyMonster3d, .gal-stage-view #lobbyMonster3d, .ssr-reveal-art #lobbyMonster3d,
+  .ml-card-art #lobbyMonster3d, .gal-stage-view #lobbyMonster3d, .ssr-reveal-art #lobbyMonster3d, .gacha-live #lobbyMonster3d,
   .skin-preview-views #lobbyMonster3d, .mm-skin-previews #lobbyMonster3d{ height:100%; }
   .skin-preview-views.is-3d::after, .mm-skin-previews.is-3d::after{ content:'なぞると回せます'; position:absolute; right:8px; bottom:4px; z-index:2;
     font-size:11px; color:var(--ink-dim); pointer-events:none; }
@@ -1374,6 +1374,21 @@
   .ssr-reveal{ position:absolute; inset:0; z-index:700; display:flex; align-items:center; justify-content:center; overflow:hidden;
     background:radial-gradient(circle at 50% 45%, rgba(30,16,54,0.82), rgba(6,4,14,0.96)); }
   .ssr-reveal.play{ animation:ssrFadeIn 0.28s ease-out both; }
+  /* 立体で描けるとき(.is-cine): 画面いっぱいを舞台にして、台と虹の柱の前に立たせる。文字は下へ、操作は隅へ */
+  .ssr-reveal-fx{ position:absolute; inset:0; width:100%; height:100%; display:none; }
+  .ssr-reveal.is-cine{ background:radial-gradient(circle at 50% 45%, #1b1430, #05040c 75%); }
+  .ssr-reveal.is-cine .ssr-reveal-fx{ display:block; }
+  .ssr-reveal.is-cine .ssr-reveal-burst, .ssr-reveal.is-cine .ssr-reveal-rays{ display:none; }
+  .ssr-reveal.is-cine .ssr-reveal-inner{ position:absolute; inset:0; justify-content:flex-end; padding:16px 16px 62px; }
+  .ssr-reveal.is-cine .ssr-reveal-art{ position:absolute; inset:0 0 calc(62px + 11 * var(--vh)); width:auto; height:auto; }
+  .ssr-reveal.is-cine .ssr-reveal-inner::before{ content:''; position:absolute; inset:auto 0 0; height:calc(62px + 22 * var(--vh)); z-index:1; pointer-events:none;
+    background:linear-gradient(180deg, rgba(5,4,12,0), rgba(5,4,12,0.80) 45%, rgba(5,4,12,0.92)); }
+  .ssr-reveal.is-cine .ssr-reveal-text{ position:relative; z-index:2; }
+  .ssr-reveal.is-cine .ssr-reveal-share{ position:absolute; left:calc(18px + var(--safe-l, 0px)); bottom:18px; z-index:2; }
+  .ssr-reveal.is-cine .ssr-reveal-badge{ position:absolute; left:calc(18px + var(--safe-l, 0px)); top:18px; z-index:2; }
+  .ssr-reveal.is-cine::after{ content:''; position:absolute; inset:0; z-index:4; background:#fff; opacity:0; pointer-events:none; }
+  .ssr-reveal.is-cine.play::after{ animation:ssrFlash .7s ease-out both; }
+  @keyframes ssrFlash{ from{ opacity:1; } to{ opacity:0; } }
   .ssr-reveal-burst, .ssr-reveal-rays{ position:absolute; top:50%; left:50%;
     width:calc(230 * var(--vw)); height:calc(230 * var(--vw)); border-radius:50%; pointer-events:none;
     transform:translate(-50%,-50%); }
@@ -7484,6 +7499,9 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .gacha-screen{ padding:calc(7px + var(--safe-t, 0px)) calc(14px + var(--safe-r, 0px)) 12px calc(14px + var(--safe-l, 0px)); }
 .gacha-top{ position:relative; z-index:3; }
 .gacha-field{ position:absolute; inset:0; }
+/* 立体のピックアップ。左の文字と下の引くボタンを避けた枠 */
+.gacha-live{ position:absolute; left:24%; right:6%; top:2%; bottom:84px; pointer-events:none; }
+.gacha-live.hidden{ display:none; }
 .gacha-tab{ border-radius:0; border:0; background:none; font-size:16px; padding:0 14px; position:relative; text-shadow:0 1px 4px rgba(0,0,0,0.8); }
 .gacha-tab.active{ color:var(--ink); background:linear-gradient(0deg, rgba(244,196,48,0.24), rgba(244,196,48,0)); box-shadow:none; }
 .gacha-tab.active::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--amber); }

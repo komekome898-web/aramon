@@ -1684,6 +1684,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 
     <div id="gachaField" class="gacha-field">
       <canvas id="gachaCanvas" class="gacha-canvas"></canvas>
+      <!-- 今日のピックアップを立体で見せる枠(ui.js の gachaLive*) -->
+      <div id="gachaLive" class="gacha-live"></div>
       <!-- ピックアップ告知。**ヘッダーではなく演出の場の上に置く。**
            ヘッダーはタブと所持数で埋まっていて、間に入れると名前が「…」で切れてしまう
            (番長・轟が「轟金…」になった)。ここなら横幅をたっぷり使える。 -->
@@ -1714,6 +1716,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 
   <!-- SSR獲得演出(虹色の全画面リビール) -->
   <div id="ssrRevealOverlay" class="ssr-reveal hidden">
+    <canvas id="ssrRevealFx" class="ssr-reveal-fx"></canvas>
     <div class="ssr-reveal-burst"></div>
     <div class="ssr-reveal-rays"></div>
     <div class="ssr-reveal-inner">
