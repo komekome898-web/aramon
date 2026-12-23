@@ -62,6 +62,9 @@ const ALL_POSES = {
   lava:    { feature:'lava',  offset:[-700, -600], pitch:0.10 },
   // 障害物(岩・木など)に寄る
   props:   { feature:'rock',  offset:[-330, -260], pitch:0.18 },
+  // そのマップの木に寄る(ヤシ・広葉樹・針葉樹・枯れ木)
+  tree:    { feature:'flavor:palm|tree|pine|deadtree', offset:[-190, -150], pitch:-0.05 },
+  crystal: { feature:'crystal', offset:[-190, -150], pitch:0.06 },
 };
 
 /* 探検フィールド(MAPS.explore)。ALL_MAPS には入れず、--maps explore で明示したときだけ撮る。

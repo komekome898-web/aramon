@@ -18,6 +18,7 @@ import { R3, DEFAULT_THEME, ENV_INTENSITY, SUN_DIR, heightAt, hash2, tileNoise, 
          isExplore, exploreWeights, exploreRegionColors, exploreMixColor, exploreMixNum, exploreTrail, EXPLORE_KEYS, EXPLORE_ATMO } from './real3d_common.js';
 import { getGroundMaps, getTerrain } from './real3d_terrain.js';
 import { lavaMats } from './real3d_water.js';
+import { foliageTexture, solidUv, weldNormals, limbGeo, crownGeo, pineTierGeo, palmCrownGeo } from './real3d_plants.js';
 
 /* ---------------------------------------------------------------------
    このファイルの中だけで使う小道具
@@ -869,8 +870,8 @@ export function buildMountainMesh(v){
   /* 分割数。稜線のギザギザと谷筋を出すには周方向にも縦方向にも分割が要る。
      山は1マップに数十個だが三角形は数千どまりなので、上げても負荷はほとんど増えない。 */
   // v.segs/v.rows は探検フィールドの山だけ(種類ごとに1メッシュへまとめるので、細かくしても描画命令は増えない)
-  const seg = v.segs || (v.isMain ? 64 : 36);
-  const rows = v.rows || (v.isMain ? 15 : 9);
+  const seg = v.segs || (v.isMain ? 120 : 72);
+  const rows = v.rows || (v.isMain ? 32 : 20);
   const rad = isPyramid ? v.radius*PYRAMID_FIT : v.radius;
   // 山ごとに違う形にするための種。volcanoObstaclesにseedは無いので位置から作る
   const seed = hash2(v.x*0.013, v.y*0.017) * 10;
@@ -896,12 +897,13 @@ export function buildMountainMesh(v){
      ・谷筋   → さらに暗く沈める(空が見えない場所なので実際に暗い)          */
   geo = geo.toNonIndexed();
   /* 法線は「深く彫った山」から借りる(形は帯の中の浅いほうのまま)。
-     面ごとに1つの法線を3頂点に入れるので、flatShading を切っても面は平らに見える。
+     法線は頂点ごとに滑らかにつなぐ(分割を増やしたので、面ごとの折れ目が無くても尾根と谷が読める)。
      ※ flatShading:true にすると three は画素の微分から法線を作り直し、
        ここで入れた法線を丸ごと無視する。切ってあるのはそのため。            */
   if(shadeGeo){
+    shadeGeo.computeVertexNormals();
+    weldNormals(shadeGeo);             // 1周の継ぎ目に線が出ないように
     const sn = shadeGeo.toNonIndexed();
-    sn.computeVertexNormals();         // 非indexなので面法線がそのまま入る
     geo.setAttribute('normal', sn.attributes.normal);
     shadeGeo.dispose();                // sn は法線を geo へ渡したので dispose しない
   }else{
@@ -923,7 +925,7 @@ export function buildMountainMesh(v){
      原因を替えて何度も作り直したが、**面ごとに色を決めている限り必ずブロックになる**
      というのが結論(2026-08-14)。頂点ごとに置けば隣の面と角の値を共有するので、
      ラスタライザが面をまたいで滑らかにつないでくれる。
-     陰影(明暗)は今までどおり面ごと(法線が面ごと)なので、低ポリの表情は残る。
+     陰影(明暗)も頂点ごとの法線でつないである。
      **ここに面の大きさより細かいノイズを混ぜないこと**(まだらノイズも同じ罠だった)。 */
   for(let i=0; i<pos.count; i++){
     const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
@@ -946,7 +948,7 @@ export function buildMountainMesh(v){
   /* 【落とし穴】地面用の roughnessMap をそのまま貼ると、山肌の一部が
      つやのある面になって空の色を映し込み、暗い岩の山まで白っぽく飛ぶ
      (カウレアの黒い火山が砂色に見えていた原因)。山は一様に粗い面として扱う。 */
-  /* flatShading は「面ごとに1つの法線」を入れてある山では切る(上の説明のとおり、
+  /* flatShading は、彫った双子の法線を入れてある山では切る(上の説明のとおり、
      入れておくと three が画素の微分から法線を作り直して深い彫りの陰影を捨ててしまう)。
      ピラミッドは段そのものが形なので、これまでどおり flatShading で塗る。       */
   const mat = new THREE.MeshStandardMaterial({
@@ -1311,31 +1313,6 @@ function ribbed(geo, count, amp){
   return geo;
 }
 
-/* 葉のかたまり。小さな塊をたくさん散らして作る。大きな球を2〜3個置くより
-   輪郭がでこぼこになり、「低ポリのボール」に見えなくなる。
-   置ける範囲(rx, ry)は OBST_SHAPES の輪郭からはみ出さない値を渡すこと。 */
-function canopyGeo(seed, cy, rx, ry, blobs, colLow, colHigh){
-  const parts = [];
-  for(let i=0;i<blobs;i++){
-    const a = seed*1.7 + i*2.399963;                       // 黄金角で偏りなく散らす
-    const rr = Math.sqrt((i + 0.6)/blobs);
-    const px = Math.cos(a)*rx*rr*0.62;
-    const pz = Math.sin(a)*rx*rr*0.62;
-    const py = cy + (hash2(seed+i*1.3, i*2.7) - 0.45)*ry*0.86;
-    const sz = (rx*0.40) * (0.62 + hash2(seed*2.1+i, i*3.3)*0.62);
-    const g = boulderGeo(seed + i*1.9, 0.82, { detail:1, amp:1.25 });
-    g.scale(sz, sz*0.92, sz);
-    g.translate(px, py, pz);
-    // 上ほど明るい(空の光)。塊ごとに少し色を変えて単調さを消す
-    const k = 0.82 + hash2(seed*3.7+i, i*1.1)*0.36;
-    paintGeo(g, mixColor(colLow, colHigh, 0.1).multiplyScalar(k),
-                colHigh.clone().multiplyScalar(k), py - sz, py + sz, 0.34);
-    cavityShade(g, 0.34, 0.18);
-    parts.push(g);
-  }
-  return mergeGeos(parts);
-}
-
 /* 種類ごとの3Dモデル。すべて「当たり判定の半径=1、地面=y0」のローカル空間で作る。
    全高は data.js の OBST_SHAPES.h と揃えること(2Dのくり抜きがこの値を見る)。   */
 function obstacleGeo(flavor, variant){
@@ -1429,107 +1406,74 @@ function obstacleGeo(flavor, variant){
     case 'deadtree': {
       /* 枯れ木。OBST_SHAPES の輪郭は幹だけなので、枝は自由に伸ばしてよい
          (枝は2Dのくり抜き対象外 = 枝の隙間から奥が見えるのが正しい)。
-         幹を曲げ、枝は元から先へ細くし、さらに小枝を出して「棒に枝3本」を脱する。 */
-      const parts = [ barkTrunkGeo(0.21, 0.055, sh.h*0.99, 0,
-        { seg:9, rows:7, lean:0.05*(variant%2?1:-1), bend:0.035, seed:s, flare:0.75, grooves:9, groove:0.12 }) ];
-      const nb = 5 + (variant % 3);
+         枝は曲がった管で作り、枝から小枝、小枝の先からさらに細い枝を出す。 */
+      const lean = 0.05*(variant%2?1:-1), bend = 0.05;
+      const parts = [ barkTrunkGeo(0.17, 0.050, sh.h*0.99, 0,
+        { seg:18, rows:14, lean, bend, seed:s, flare:0.45, grooves:11, groove:0.24 }) ];
+      const trunkAt = (y)=>{ const t = y/(sh.h*0.99), o = lean*t + bend*Math.sin(t*2.2 + s); return [o, y, o*0.35]; };
+      const nb = 6 + (variant % 3);
       for(let i=0;i<nb;i++){
-        const y0 = sh.h*(0.40 + i*0.105) + frac(i*0.53+s)*0.06;
-        const len = sh.h*(0.52 - i*0.055) * (0.8 + frac(i*0.31+s)*0.4);
-        const tilt = 0.55 + frac(i*0.77+s)*0.55;
-        const yaw = s*1.7 + i*2.399963;
-        const r0 = 0.075 * (1 - i*0.09);
-        const b = new THREE.CylinderGeometry(r0*0.30, r0, len, 5, 2);
-        // 枝を少し反らせる
-        const bp = b.attributes.position;
-        for(let k=0;k<bp.count;k++){
-          const t = (bp.getY(k) + len/2)/len;
-          bp.setX(k, bp.getX(k) + t*t*len*0.10);
-        }
-        b.computeVertexNormals();
-        b.translate(0, len/2, 0);
-        b.rotateZ(tilt);
-        b.rotateY(yaw);
-        b.translate(0, y0, 0);
-        parts.push(b);
-        // 小枝(2本目の分岐)。細い線が増えると一気に枯れ木らしくなる
-        if(i < 4){
-          const ln2 = len*0.5;
-          const b2 = new THREE.CylinderGeometry(r0*0.14, r0*0.34, ln2, 4);
-          b2.translate(0, ln2/2, 0);
-          b2.rotateZ(tilt + 0.5*(i%2?1:-1));
-          b2.rotateY(yaw + 0.5);
-          b2.translate(Math.sin(tilt)*Math.cos(yaw)*len*0.62, y0 + Math.cos(tilt)*len*0.6, Math.sin(tilt)*Math.sin(yaw)*len*0.62);
-          parts.push(b2);
+        const y0 = sh.h*(0.36 + i*0.52/nb) + frac(i*0.53+s)*0.06;
+        const len = sh.h*(0.46 - i*0.24/nb) * (0.8 + frac(i*0.31+s)*0.4);
+        const yaw = s*1.7 + i*2.399963, up = 0.45 + frac(i*0.77+s)*0.45;
+        const dx = Math.cos(yaw), dz = Math.sin(yaw), o = trunkAt(y0);
+        // 枝先へ向かって立ち上がり、途中で一度折れる(まっすぐな棒にしない)
+        const kink = (frac(i*0.41+s) - 0.5)*0.30;
+        const P = (t, k)=> [ o[0] + dx*len*t*0.86 - dz*len*kink*k, y0 + len*(up*t + 0.40*t*t), o[2] + dz*len*t*0.86 + dx*len*kink*k ];
+        const r0 = 0.072*(1 - i*0.45/nb);
+        const pts = [P(0,0), P(0.34,0.5), P(0.68,1), P(1,0.4)];
+        parts.push(limbGeo(pts, r0, r0*0.16, 7));
+        for(let j=0;j<3;j++){
+          const b = pts[1 + (j%2)], sg = j%2 ? 1 : -1, l2 = len*(0.42 - j*0.08);
+          const a2 = yaw + sg*(0.7 + frac(i*0.9+j*0.3)*0.5), c2 = Math.cos(a2), s2 = Math.sin(a2);
+          const mid = [b[0] + c2*l2*0.5, b[1] + l2*0.30, b[2] + s2*l2*0.5];
+          const end = [b[0] + c2*l2*0.85, b[1] + l2*(0.75 + frac(i*0.7+j)*0.3), b[2] + s2*l2*0.85];
+          parts.push(limbGeo([b, mid, end], r0*0.42, r0*0.07, 4));
+          parts.push(limbGeo([mid, [mid[0]+c2*l2*0.42, mid[1]+l2*0.10, mid[2]+s2*l2*0.42 + sg*0.05]], r0*0.20, r0*0.05, 3));
         }
       }
-      const geo = mergeGeos(parts);
+      const geo = weldNormals(mergeGeos(parts));
       const bark = barkColor(0.30);
       paintGeo(geo, bark.clone().multiplyScalar(0.58), bark.clone().multiplyScalar(1.30), 0, sh.h, 0.34);
-      cavityShade(geo, 0.34, 0.22);
+      cavityShade(geo, 0.20, 0.22);
       return geo;
     }
     case 'pine': {
-      /* 雪をかぶった針葉樹。円錐を3段重ねるのは輪郭が OBST_SHAPES と一致するため
-         (段の位置・半径は変えられない)。その代わり縁をギザギザに欠けさせ(内向きのみ)、
-         枝先を垂らして「三角形3つ」に見えないようにする。                       */
+      /* 雪をかぶった針葉樹。3段の円錐に収めるのは輪郭が OBST_SHAPES と一致するため
+         (段の位置・半径は変えられない)。円錐の面ではなく、垂れた枝(葉の絵の板)を並べて作る。 */
       const needleBase = liftColor(mixColor(NEEDLE_CORE, mixColor(themeColor('scrub'), themeColor('steep'), 0.45), 0.34), 0.030);
-      const needleLow  = needleBase.clone().multiplyScalar(0.68);
-      const needleHigh = needleBase.clone().multiplyScalar(1.30);
-      const snow = themeColor('high').multiplyScalar(1.06);
-      const parts = [ paintGeo(barkTrunkGeo(0.14, 0.09, 0.80, 0, { seg:7, rows:3, seed:s, flare:0.5, grooves:7 }),
-                               needleLow.clone().multiplyScalar(0.75), needleLow.clone().multiplyScalar(1.15), 0, 0.80, 0.2) ];
-      const bases = [0.52, 1.12, 1.72], rs = [0.98, 0.78, 0.54], hs = [1.18, 1.10, 0.98];
-      for(let i=0;i<3;i++){
-        const c = new THREE.ConeGeometry(rs[i], hs[i], 14, 3, true);
-        const cp = c.attributes.position;
-        for(let k=0;k<cp.count;k++){
-          const x = cp.getX(k), y = cp.getY(k), z = cp.getZ(k);
-          const r = Math.hypot(x, z);
-          if(r < 1e-4) continue;
-          const ang = Math.atan2(z, x);
-          const t = (y + hs[i]/2) / hs[i];                    // 0=段の下端 1=段の上端
-          // 内向きにだけ欠けさせる(外へ出すと輪郭とずれて奥が透ける)
-          const jag = 1 - angNoise(ang + s + i*1.7, t*2.0, 14)*0.30;
-          // 下の縁だけ垂らす = 枝が下がった針葉樹の形
-          const droop = (t < 0.14) ? -hs[i]*0.16*(0.14 - t)/0.14 : 0;
-          cp.setXYZ(k, x*jag, y + droop, z*jag);
-        }
-        c.computeVertexNormals();
-        c.translate(0, bases[i] + hs[i]/2, 0);
-        c.rotateY(s*0.9 + i*1.1);
-        paintGeo(c, needleLow, needleHigh, bases[i], bases[i]+hs[i], 0.30);
-        cavityShade(c, 0.30, 0.22);
-        tintTop(c, snow, bases[i]+hs[i]*0.52, bases[i]+hs[i]*1.00, 0.85);
-        parts.push(c);
-      }
+      const needleLow  = needleBase.clone().multiplyScalar(0.95);
+      const needleHigh = needleBase.clone().multiplyScalar(1.80);
+      const snow = themeColor('high').multiplyScalar(1.20);
+      const trunk = barkTrunkGeo(0.13, 0.03, 2.40, 0, { seg:10, rows:6, seed:s, flare:0.6, grooves:7, groove:0.16 });
+      const bark = barkColor(0.30);
+      const parts = [ solidUv(paintGeo(weldNormals(trunk), bark.clone().multiplyScalar(0.55), bark.clone().multiplyScalar(0.95), 0, 0.80, 0.25)) ];
+      const bases = [0.46, 1.08, 1.70], rs = [0.98, 0.78, 0.54], hs = [1.24, 1.14, 1.00];
+      for(let i=0;i<3;i++) parts.push(pineTierGeo(s + i*1.9, bases[i], rs[i], hs[i], needleLow, needleHigh, snow, 0.62 + i*0.10));
       return mergeGeos(parts);
     }
     case 'tree': {
       /* ジャングルの広葉樹。輪郭(OBST_SHAPES)は「幹の箱 + 樹冠の楕円(中心1.80/横0.90/縦0.82)」。
-         樹冠はその楕円の中に小さな葉の塊を10個ほど散らして作る = 輪郭がでこぼこになる。 */
+         樹冠はその楕円の中に葉の房の塊を並べて作る(crownGeo)。 */
       const leafBase = liftColor(mixColor(themeColor('scrub'), themeColor('low'), 0.32), 0.075);
-      const leafLow  = leafBase.clone().multiplyScalar(0.70);
-      const leafHigh = leafBase.clone().multiplyScalar(1.28);
+      const leafLow  = leafBase.clone().multiplyScalar(1.05);
+      const leafHigh = leafBase.clone().multiplyScalar(2.30);
       const bark = barkColor(0.34);
       const trunkH = 1.62;
       const trunk = barkTrunkGeo(0.22, 0.12, trunkH, 0,
-        { seg:9, rows:6, lean:0.045*(variant%2?1:-1), bend:0.03, seed:s, flare:0.65, grooves:10, groove:0.11 });
+        { seg:16, rows:10, lean:0.045*(variant%2?1:-1), bend:0.03, seed:s, flare:0.45, grooves:9, groove:0.22 });
       paintGeo(trunk, bark.clone().multiplyScalar(0.60), bark.clone().multiplyScalar(1.20), 0, trunkH, 0.30);
       cavityShade(trunk, 0.40, 0.15);
-      const parts = [trunk];
+      weldNormals(trunk);
+      const parts = [solidUv(trunk)];
       // 樹冠へ伸びる枝(幹と葉のつなぎ目が消えて自然になる)
-      for(let i=0;i<3;i++){
-        const yaw = s + i*2.1, len = 0.62;
-        const b = new THREE.CylinderGeometry(0.035, 0.085, len, 5);
-        b.translate(0, len/2, 0);
-        b.rotateZ(0.75);
-        b.rotateY(yaw);
-        b.translate(0, trunkH - 0.12, 0);
-        paintGeo(b, bark.clone().multiplyScalar(0.60), bark.clone().multiplyScalar(1.05), trunkH-0.2, trunkH+0.5, 0.2);
-        parts.push(b);
+      for(let i=0;i<4;i++){
+        const yaw = s + i*1.65, c = Math.cos(yaw), d = Math.sin(yaw), y0 = trunkH - 0.42 + i*0.06;
+        const b = limbGeo([[0.03, y0, 0.01], [c*0.20, y0 + 0.22, d*0.20], [c*0.52, y0 + 0.50, d*0.52]], 0.085, 0.028, 7);
+        paintGeo(b, bark.clone().multiplyScalar(0.60), bark.clone().multiplyScalar(1.05), trunkH-0.4, trunkH+0.4, 0.2);
+        parts.push(solidUv(b));
       }
-      parts.push(canopyGeo(s, 1.80, 0.86, 0.78, 10 + (variant % 3), leafLow, leafHigh));
+      parts.push(crownGeo(s, 1.80, 0.90, 0.80, 7 + (variant % 3), leafLow, leafHigh));
       return mergeGeos(parts);
     }
     case 'log': {
@@ -1566,16 +1510,16 @@ function obstacleGeo(flavor, variant){
     }
     case 'palm': {
       /* ヤシ。輪郭は「細い幹の箱 + 上の平たい楕円」。
-         葉を平たい円錐ではなく、垂れ下がる帯(leafGeo)にして小葉の切れ込みを付ける。
+         葉は弧を描いて垂れる帯に、小葉の並んだ絵を貼る(palmCrownGeo)。
          傾けすぎると2Dのくり抜き(縦の箱)が幹より太くなってしまうので控えめにする。 */
       const trunkH = 2.80;
-      const trunk = barkTrunkGeo(0.17, 0.095, trunkH, 0,
-        { seg:9, rows:6, lean:0.10, bend:0.05, seed:s, flare:0.60, grooves:14, groove:0.055 });
+      const trunk = barkTrunkGeo(0.15, 0.085, trunkH, 0,
+        { seg:14, rows:44, lean:0.10, bend:0.05, seed:s, flare:0.75, grooves:14, groove:0.07 });
       // ヤシは葉の落ちた跡が横縞になる
       const tp = trunk.attributes.position;
       for(let i=0;i<tp.count;i++){
         const y = tp.getY(i);
-        const k = 1 - Math.pow(Math.abs(Math.sin(y*7.5 + s)), 6)*0.10;
+        const k = 1.05 - Math.pow(Math.abs(Math.sin(y*17 + s)), 3)*0.13;
         tp.setXYZ(i, tp.getX(i)*k, y, tp.getZ(i)*k);
       }
       trunk.computeVertexNormals();
@@ -1583,41 +1527,22 @@ function obstacleGeo(flavor, variant){
       const barkHi = mixColor(barkColor(0.20), themeColor('high'), 0.30).multiplyScalar(1.15);
       paintGeo(trunk, barkLo, barkHi, 0, trunkH, 0.30);
       cavityShade(trunk, 0.38, 0.16);
-      const parts = [trunk];
-      const tx = Math.sin(0.05)*trunkH + 0.10, ty = Math.cos(0.05)*trunkH;
+      weldNormals(trunk);
+      const parts = [solidUv(trunk)];
+      // 幹の先(barkTrunkGeo と同じ式で曲がった先端)
+      const tx = 0.10 + 0.05*Math.sin(2.2 + s), tz = tx*0.35, ty = trunkH - 0.04;
       const palmBase = liftColor(mixColor(themeColor('scrub'), themeColor('low'), 0.28), 0.085);
-      const leafLow  = palmBase.clone().multiplyScalar(0.70);
-      const leafHigh = palmBase.clone().multiplyScalar(1.26);
-      const nf = 9 + (variant % 3);
-      for(let i=0;i<nf;i++){
-        const yaw = s + i*(Math.PI*2/nf) + hash2(i*1.7, s)*0.25;
-        const len = 1.32 * (0.84 + hash2(i*2.3, s*1.9)*0.30);
-        const leaf = leafGeo(len, 0.150, 0.46, 6);
-        // 小葉の切れ込み: 帯を左右に細かく振って羽状に見せる
-        const lp = leaf.attributes.position;
-        for(let k=0;k<lp.count;k++){
-          const t = Math.max(0, Math.min(1, lp.getY(k)/len));
-          lp.setZ(k, lp.getZ(k) + Math.sin(t*22 + i)*0.020*(k%2 ? 1 : -1));
-        }
-        leaf.computeVertexNormals();
-        // 中央で折って樋(とい)の形にすると、平らな板に見えない
-        for(let k=0;k<lp.count;k++) lp.setZ(k, lp.getZ(k) - Math.abs(lp.getX(k))*0.55);
-        leaf.computeVertexNormals();
-        // 葉は薄いので裏からも見える形にしておく(裏返ると消えてしまう)
-        const both = doubleSided(leaf, 0.45);
-        both.rotateZ(Math.PI*0.40 + (i%3)*0.05);
-        both.rotateY(yaw);
-        both.translate(tx, ty - 0.05, 0);
-        paintGeo(both, leafLow, leafHigh, ty-0.5, ty+0.3, 0.28);
-        parts.push(both);
-      }
-      // 実(小さな球)。首もとに数個
-      for(let i=0;i<4;i++){
-        const a = s*1.3 + i*1.6;
-        const nut = new THREE.IcosahedronGeometry(0.075, 0);
-        nut.translate(tx + Math.cos(a)*0.13, ty - 0.16, Math.sin(a)*0.13);
-        paintGeo(nut, barkLo.clone().multiplyScalar(0.9), barkHi, ty-0.25, ty-0.05, 0.15);
-        parts.push(nut);
+      const crown = palmCrownGeo(s, tx, ty, 15 + (variant % 3), 1.05, sh.h, palmBase.clone().multiplyScalar(0.62),
+        palmBase.clone().multiplyScalar(1.30), barkHi.clone().multiplyScalar(0.8));
+      crown.translate(0, 0, tz);
+      parts.push(crown);
+      // 実。首もとに数個
+      for(let i=0;i<5;i++){
+        const a = s*1.3 + i*1.3;
+        const nut = new THREE.IcosahedronGeometry(0.075, 1);
+        nut.translate(tx + Math.cos(a)*0.12, ty - 0.12 - (i%2)*0.05, tz + Math.sin(a)*0.12);
+        paintGeo(nut, barkLo.clone().multiplyScalar(0.8), barkHi, ty-0.25, ty-0.05, 0.15);
+        parts.push(solidUv(nut));
       }
       return mergeGeos(parts);
     }
@@ -1692,18 +1617,29 @@ function obstacleGeo(flavor, variant){
       /* 尖った水晶。1本の大きな結晶のまわりに小さい結晶を生やす。
          面を斜めに切って先端を作り、根元に砕けた欠片を置く。 */
       const parts = [];
-      const n = 4 + (variant % 2);
+      const n = 7 + (variant % 3);
       for(let i=0;i<n;i++){
-        const a = s + i*2.399963, d = i===0 ? 0 : (0.26 + frac(i*0.4+s)*0.16);
-        const hh = i===0 ? 1.82 : (0.60 + frac(i*0.5 + s)*0.72);
-        const rr = i===0 ? 0.38 : (0.13 + frac(i*0.9+s)*0.13);
-        const c = new THREE.CylinderGeometry(rr*0.22, rr, hh*0.72, 6, 1);
-        const tipG = new THREE.ConeGeometry(rr*0.22, hh*0.28, 6);
+        const a = s + i*2.399963, d = i===0 ? 0 : (0.20 + frac(i*0.4+s)*0.26);
+        const hh = i===0 ? 1.82 : (0.45 + frac(i*0.5 + s)*0.80);
+        const rr = i===0 ? 0.30 : (0.10 + frac(i*0.9+s)*0.10);
+        /* 六角柱に、中心からずれた先端を付ける(本物の水晶の形)。1周の太さを不揃いにして
+           面の幅を変えると、正六角形の鉛筆に見えない。平らな面は flatShading が作る。 */
+        const c = new THREE.CylinderGeometry(rr*0.70, rr, hh*0.74, 6, 1, true);
+        const tipG = new THREE.ConeGeometry(rr*0.70, hh*0.26, 6, 1, true);
         tipG.translate(0, hh*0.50, 0);
-        const cc = mergeGeos([c, tipG]);
+        const cc = mergeGeos([c, tipG]), cp = cc.attributes.position;
+        const ox = (frac(i*0.7+s)-0.5)*rr*0.7, oz = (frac(i*1.3+s)-0.5)*rr*0.7;
+        for(let k=0;k<cp.count;k++){
+          const x = cp.getX(k), z = cp.getZ(k), y = cp.getY(k);
+          const m = Math.hypot(x, z) < 1e-4 ? 0 : 1;
+          const w = 0.80 + hash2(Math.round(Math.atan2(z, x)*3) + i*7, s)*0.34;
+          // 肩(柱と先端の境目)の高さも角ごとに変える
+          const sh2 = (m && y > hh*0.3) ? (hash2(Math.round(Math.atan2(z, x)*3) + i*3, s+4)-0.5)*rr*0.9 : 0;
+          cp.setXYZ(k, m ? x*w : ox, y + sh2, m ? z*w : oz);
+        }
         cc.translate(0, hh*0.36 - 0.10, 0);
-        cc.rotateZ((i===0 ? 0.04 : 0.30) * (i%2 ? 1 : -1));
-        cc.rotateY(a);
+        cc.rotateZ(i===0 ? 0.05 : -(0.22 + frac(i*0.6+s)*0.42));   // 外の結晶は外側へ倒れる
+        cc.rotateY(-a);
         cc.translate(Math.cos(a)*d, 0, Math.sin(a)*d);
         parts.push(cc);
       }
@@ -1714,7 +1650,9 @@ function obstacleGeo(flavor, variant){
       const ice = crystalColor();
       const lo = mixColor(ice, themeColor('steep'), 0.22).multiplyScalar(0.80);
       const hi = mixColor(ice, themeColor('high'), 0.20).multiplyScalar(1.35);
-      paintGeo(geo, lo, hi, 0, sh.h, 0.10);
+      geo.computeVertexNormals();
+      // 根元は深い青、先は白く抜ける(氷の厚みの違い)
+      paintGeo(geo, lo.multiplyScalar(0.62), hi, 0, sh.h*0.95, 0.22);
       cavityShade(geo, 0.26, 0.30);
       return geo;
     }
@@ -2024,14 +1962,14 @@ const OBST_MATS = {
   snowrock: { rough:0.80, env:0.70, flat:false, sd:{ scale:18, bump:0.7, macro:210, crack:0.18, stain:0.34, rough:0.42 } },
   // 玄武岩は暗い岩。env を上げると空の映り込みだけが残って無彩色のグレーに見える
   basalt:   { rough:0.96, env:0.22, flat:true,  sd:{ scale:13, bump:0.62, macro:160, crack:0.30, stain:0.36, rough:0.34 } },
-  deadtree: { rough:0.96, env:0.45, flat:true,  sd:{ scale:9,  bump:0.45, macro:120, crack:0.20, stain:0.30, rough:0.26 } },
-  pine:     { rough:0.94, env:0.55, flat:true,  sd:{ scale:16, bump:0.35, macro:200, crack:0.08, stain:0.32, rough:0.20 } },
-  tree:     { rough:0.95, env:0.55, flat:true,  sd:{ scale:16, bump:0.4, macro:200, crack:0.10, stain:0.36, rough:0.20 } },
+  deadtree: { rough:0.96, env:0.45, flat:false, sd:{ scale:9,  bump:0.45, macro:120, crack:0.20, stain:0.30, rough:0.26 } },
+  pine:     { rough:0.94, env:0.55, flat:false, leaf:'pine', sd:{ scale:16, bump:0.35, macro:200, crack:0.08, stain:0.32, rough:0.20 } },
+  tree:     { rough:0.95, env:0.55, flat:false, leaf:'tree', sd:{ scale:16, bump:0.4, macro:200, crack:0.10, stain:0.36, rough:0.20 } },
   log:      { rough:0.97, env:0.45, flat:false, sd:{ scale:11, bump:0.55, macro:140, crack:0.20, stain:0.36, rough:0.26 } },
-  palm:     { rough:0.93, env:0.60, flat:true,  sd:{ scale:14, bump:0.35, macro:180, crack:0.10, stain:0.32, rough:0.20 } },
+  palm:     { rough:0.93, env:0.60, flat:false, leaf:'palm', sd:{ scale:14, bump:0.35, macro:180, crack:0.10, stain:0.32, rough:0.20 } },
   shell:    { rough:0.34, env:1.10, flat:false, sd:{ scale:8,  bump:0.25, macro:110, crack:0.06, stain:0.24, rough:0.30 } },
   cactus:   { rough:0.82, env:0.55, flat:false, sd:{ scale:9,  bump:0.25, macro:120, crack:0.06, stain:0.26, rough:0.24 } },
-  crystal:  { rough:0.26, env:0.95, flat:true,  sd:{ scale:12, bump:0.25, macro:150, crack:0.05, stain:0.20, rough:0.30 } },
+  crystal:  { rough:0.16, env:0.95, flat:true,  sd:{ scale:12, bump:0.25, macro:150, crack:0.05, stain:0.20, rough:0.30 } },
   /* 人工物(遮蔽物)。石壁と柱は目地と欠けが要るので割れ目を強く、
      コンテナは錆と凹みなので粒を細かく・粗さのムラを大きくする。 */
   ruinwall:  { rough:0.95, env:0.40, flat:false, sd:{ scale:11, bump:0.68, macro:150, crack:0.34, stain:0.45, rough:0.34 } },
@@ -2059,6 +1997,21 @@ const SUN_FLAT = (()=>{ const L = Math.hypot(SUN_DIR.x, SUN_DIR.z) || 1;
                         return { x:-SUN_DIR.x/L, z:-SUN_DIR.z/L }; })();
 const SHADOW_SLIP = 0.14;   // ずらす量(物の高さに対する比)
 
+/* 水晶の中を光が通っているように見せる。面を斜めから見るほど縁が明るく、
+   面の中には白い筋(表面ディテールの割れ目)が光って見える。自発光の色に掛けるだけ。 */
+function applyCrystalGlow(mat){
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, renderer)=>{
+    prev(sh, renderer);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', [
+      '#include <emissivemap_fragment>',
+      'float cgF = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));',
+      'totalEmissiveRadiance *= 0.55 + cgF*cgF*2.6 + sdCrk*1.6 + (sdMot - 0.5)*0.9;',
+    ].join('\n'));
+  };
+  mat.customProgramCacheKey = ()=> prevKey + '|crystal';
+}
+
 function obstacleMaterial(flavor){
   const conf = OBST_MATS[flavor] || OBST_MATS.rock;
   const mat = new THREE.MeshStandardMaterial({
@@ -2066,6 +2019,8 @@ function obstacleMaterial(flavor){
     flatShading: conf.flat !== false,
     envMapIntensity: (conf.env == null ? 1 : conf.env) * ENV_INTENSITY,
   });
+  // 葉の絵。幹や芯も同じ材質で描く(UVが絵の「抜けの無い角」を指す。real3d_plants.js)
+  if(conf.leaf){ mat.map = foliageTexture(conf.leaf); mat.alphaTest = 0.40; }
   /* 表面ディテール。地面用の法線マップを貼るのをやめてこちらへ替えた。
      地面のUVをそのまま流用すると、球・円柱・箱でUVの縮尺がバラバラで
      粒の大きさが物ごとに変わってしまう(貼っても効いていなかった)。 */
@@ -2076,8 +2031,9 @@ function obstacleMaterial(flavor){
   /* 水晶だけはわずかに自ら光る。日陰へ入っても水色が残り、
      「氷の結晶」だと分かる(色はテーマ由来なのでマップごとに変わる)。 */
   if(flavor === 'crystal'){
+    applyCrystalGlow(mat);
     mat.emissive = crystalColor().multiplyScalar(0.55);
-    mat.emissiveIntensity = isExplore() ? 0.75 : 0.22;   // 探検は内側から光る氷(群生させてある)
+    mat.emissiveIntensity = isExplore() ? 0.75 : 0.26;   // 探検は内側から光る氷(群生させてある)
   }
   return mat;
 }
@@ -2313,33 +2269,35 @@ function alphaCutTexture(cv){
 let grassTexCache = null;
 function grassTexture(){
   if(grassTexCache) return grassTexCache;
-  const S = 128;
+  const S = 256;
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const g = cv.getContext('2d');
   g.clearRect(0, 0, S, S);
-  const blades = 20;
+  /* 奥の葉を先に暗く、手前の葉を後から明るく描く。全部が同じ明るさだと
+     1枚の切り絵に見えるので、葉どうしの重なりが読めるようにする。 */
+  const blades = 34;
   for(let i=0;i<blades;i++){
-    const t = (i + 0.5)/blades;
-    const x0 = S*(0.5 + (t-0.5)*0.70) + (hash2(i*3.1, 1.7)-0.5)*S*0.05;
-    const lean = (t-0.5)*2.1 + (hash2(i*1.9, 5.3)-0.5)*0.7;
-    const hgt = S*(0.42 + hash2(i*2.7, 2.3)*0.56);
-    const w = S*(0.020 + hash2(i*4.1, 3.9)*0.024);
+    const t = hash2(i*3.7, 8.1), front = i/blades;
+    const x0 = S*(0.5 + (t-0.5)*0.74);
+    const lean = (t-0.5)*1.9 + (hash2(i*1.9, 5.3)-0.5)*1.0;
+    const hgt = S*((0.36 + hash2(i*2.7, 2.3)*0.62)*(1 - front*0.22));
+    const w = S*(0.013 + hash2(i*4.1, 3.9)*0.013);
     // 先を大きく曲げる。まっすぐな三角形が並ぶと「低ポリの切り絵」に見える
-    const xT = x0 + lean*S*0.34;
-    const yT = S - hgt;
+    const bow = hash2(i*6.3, 4.4)*0.10;
+    const xT = x0 + lean*S*0.36, yT = S - hgt*(1 - Math.abs(lean)*bow);
+    const xm = x0 + lean*S*0.07, ym = S - hgt*0.66;
+    const v = 176 + front*52 + hash2(i*7.7, 6.1)*27;
     const grd = g.createLinearGradient(0, S, 0, yT);
-    grd.addColorStop(0.0, 'rgba(232,232,232,1)');
-    grd.addColorStop(0.45, 'rgba(236,236,236,1)');
-    grd.addColorStop(1.0, 'rgba(255,255,255,1)');
+    const c = (k)=>{ const n = Math.round(Math.min(255, v*k)); return 'rgb('+n+','+n+','+n+')'; };
+    grd.addColorStop(0.0, c(0.62)); grd.addColorStop(0.40, c(0.90)); grd.addColorStop(1.0, c(1.10));
     g.fillStyle = grd;
     // 根元も細くする。全部の葉を下端で同じ太さにすると、株元が1枚の板に塗りつぶれる
-    const wb = w*0.42;
-    const yB = S + S*0.02 - hash2(i*5.9, 1.1)*S*0.05;
+    const wb = w*0.50, yB = S + S*0.02 - hash2(i*5.9, 1.1)*S*0.05;
     g.beginPath();
     g.moveTo(x0 - wb, yB);
-    g.quadraticCurveTo(x0 - w*0.4 + lean*S*0.05, S - hgt*0.62, xT, yT);
-    g.quadraticCurveTo(x0 + w*0.4 + lean*S*0.05, S - hgt*0.62, x0 + wb, yB);
+    g.quadraticCurveTo(xm - w, ym, xT, yT);
+    g.quadraticCurveTo(xm + w, ym, x0 + wb, yB);
     g.closePath();
     g.fill();
   }
@@ -2543,6 +2501,9 @@ const VEG_STYLES = {
 };
 
 const VEG_VARIANTS = 4;
+/* 草・低木の足元の影の濃さ(中心, 中ほど。1=影なし)。細い葉の束なので薄くする。
+   濃いと、明るい砂と雪の上で「黒い染みの上に草が生えている」ように見える */
+const VEG_SHADOW = [0.74, 0.86];
 const VEG_STEP = 110;        // プレイヤーがこの距離だけ動いたら生やし直す
 const VEG_FILL = 0.55;       // 格子のうち実際に生やす割合(粗密の平均)
 const EX_VEG_CLUMP = 0.34;   // 探検フィールド: この濃さより薄い所には草を生やさない(群生にする)
@@ -2618,7 +2579,7 @@ function buildVegetation(scene){
     // -0.45 起点にして「根元だけ暗い」形にする(0起点だと株の半分が沈んで黒く見える)
     paintGeo(g, col.grassBase.clone().multiplyScalar(0.66), col.grassBase.clone().multiplyScalar(1.24), -0.55, 1, 0.26);
     return g;
-  }, grassMat, false, true, 0.62, 0.55, 0.72);
+  }, grassMat, false, true, 0.62, VEG_SHADOW[0], VEG_SHADOW[1]);
 
   // 低木・シダ: 立体の葉。風は草より弱く、遠くまで出す
   const shrubMat = applyWind(new THREE.MeshLambertMaterial({
@@ -2629,7 +2590,7 @@ function buildVegetation(scene){
   const shrubBase = col.shrubBase;
   add('shrub', vegConf.shrub, (v)=> shrubGeo(vegConf.shrub.kind, v,
       shrubBase.clone().multiplyScalar(0.74), shrubBase.clone().multiplyScalar(1.26)),
-      shrubMat, true, true, 0.85, 0.48, 0.66);
+      shrubMat, true, true, 0.85, VEG_SHADOW[0], VEG_SHADOW[1]);
 
   scene.add(vegGroup);
   vegCX = vegCY = null;
