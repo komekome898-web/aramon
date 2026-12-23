@@ -84,6 +84,7 @@ description: 荒野モン動の戦闘ロジック(combat.js)・技のギミッ�
 # 通貨・アイテム
 
 - 通貨は`loadWallet/saveWallet/addWallet`、試合報酬は`showResult`(定数`GOLD_*`/`DIA_*`)。
+- **価格と報酬は`econ(旧,新)`で2026-12-26に切り替わる**(`data.js`先頭の`ECONOMY_V2`)。試合以外のダイヤは`econSideDia()`が表ごと2倍にするので、表に書く数字は旧の値。変えたら`node tools/economy_sim.mjs`で「1日に10連が何回引けるか」を前後で比べる(ねらい=1日5〜9試合で約1回)。
 - アイテムは`PLAYER_ITEMS`、バッグは`loadBag/saveBag/addBagItem`、ガチャは`GACHA_N_ITEMS`/`GACHA_R_ITEMS`と`gachaRollOne(guaranteedSRplus)`(10連の10個目はSR以上確定)、ショップ`SHOP_ITEMS`。
 - バッグUIは左=アイコングリッド+説明、右=対象マスモン一覧。「選択→使用」の2段階で、**アイテムを切り替えてもマスモンの選択は保持する**。マスモン一覧は`innerHTML`で作り直すので、**`renderBagTargetList()`は前後で`scrollTop`を持ち越す**(入れないと選ぶたびに先頭へ飛ぶ)。フリートレーニングチケットを使ったときだけ`#bagGoTrainBtn`(そのマスモンのトレーニング画面へ直行)を出す。`showBagJumpBtn()`は`renderBag()`の**あと**に呼ぶこと(先に呼ぶと再描画で消える)。ステータス上昇アイテムは上限(`mastermonStatCap`。通常999・転生済みは999+100×転生回数)を考慮して変動値を出し、超える個数は選べない。
 - **種族の基礎値(HP・移動速度)への加算は `mastermonBaseBonus(mm)` 1か所にまとまっている。** 内訳は転生回数ぶん(`REBIRTH_BASE_*_BONUS`)と基礎値アイテムぶん(`mm.baseHp` / `mm.baseSpd`)。**直接 `mm.baseHp` を足し込まない。**
