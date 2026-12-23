@@ -720,7 +720,7 @@ const SIGNATURE_MOVES = {
     { name:'ファイアブレス',   tier:2, color:'#ff6b35', range:1400, dmg:13, cooldown:1.1, gutsCost:16, projSpeed:480, hitR:7,  burst:3, burstGap:0.12, icon:'🔥' },
     { name:'インフェルノ',   tier:3, color:'#ff3b1a', dmg:55, cooldown:2.1, gutsCost:24,
       aoeShape:'fan', range:800, fanAngleDeg:45, aoeStyle:'inferno',
-      // 扇の先端に、半分ずつ重ねた3つの爆風ドームを横並びで出す(不死のゾッドのtier3も継承)。
+      // 扇の先端に、半分ずつ重ねた3つの爆風ドームを横並びで出す(不死の黒角獣のtier3も継承)。
       // 遮蔽物で扇が途中で途切れた場合はその位置で爆発する(combat.jsのspawnAoeEndBlast)
       endBlast:{ count:3, radius:140, dmg:16, expandTime:0.35, color:'#ff6a2e' } },
   ],
@@ -1134,14 +1134,14 @@ const SSR_SKIN_TIER3 = {
   }},
   guts_ssr:       { name:'ドラゴンころし', dmgMult:1.15 }, /*@guts_ssr*/
   zod_ssr:        { name:'言葉は無粋', dmgMult:1.15 }, /*@zod_ssr*/
-  // ガルルモン(ライガー): 素体の「超雷撃」(zigzag/電撃)を、青い炎を吐く扇状のブレスに置き換える。
+  // シママライガー(ライガー): 素体の「超雷撃」(zigzag/電撃)を、青い炎を吐く扇状のブレスに置き換える。
   // 色は決め打ちしない。tier3は装備スキンのオーラ色(このスキンはblue)へ自動で乗る(getMoveEffectColor)。
   // projSpeedは範囲拡大速度(fillSpeed)そのもの。他の範囲技は指定が無く既定900のままなので、
   // 明確に速くするため1500にする。zigzagWidthは扇では読まれないが、値が残ると紛らしいので0にする。
   garurumon_ssr:  { name:'フォックスファイアー', dmgMult:1.15, move:{ /*@garurumon_ssr*/
     aoeShape:'fan', fanAngleDeg:30, aoeStyle:'inferno', projSpeed:1500, zigzagWidth:0,
   }},
-  // メタルグレイモン(ドラゴン): 素体の「インフェルノ」(fan/inferno)の炎ブレスはそのまま活かし、
+  // メタルドラゴン(ドラゴン): 素体の「インフェルノ」(fan/inferno)の炎ブレスはそのまま活かし、
   // 先端の3連ドーム(endBlast)だけ削って、横並びの黒い核弾頭2発+着弾の大きいドーム爆風に差し替える。
   // warheads は fireMove の aoeShape 分岐でだけ読む専用フィールド(この技専用)。
   metag_ssr:      { name:'ギガデストロイヤー', dmgMult:1.15, move:{ /*@metag_ssr*/
@@ -1384,8 +1384,8 @@ function ssrTier3DmgMult(move, attacker){
 const LOBBY_BANNERS = [
   // 先頭が起動直後に表示される(lobbyBannerIdx=0 から始まる)。新しい順。
   { rar:'SSR', name:'10連💎50は12/25まで', tag:'お知らせ', img:'images/promo_aramon100.jpg', size:'cover', pos:'50% 30%', open:'gacha', from:'2026-12-23', to:'2026-12-25' },
-  // レイド第3回「あるるかん討伐」の告知(2026-09-04)。5件超のため末尾のスエゾー・忍を落とした
-  { rar:'SSR', name:'あるるかん討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid', from:'2026-09-04', to:'2026-09-17' },
+  // レイド第3回「自動道化人形討伐」の告知(2026-09-04)。5件超のため末尾のスエゾー・忍を落とした
+  { rar:'SSR', name:'自動道化人形討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid', from:'2026-09-04', to:'2026-09-17' },
   { rar:'SSR', name:'氷獄竜グラキエス討伐', tag:'レイド', img:'images/raid_glacies.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2026-12-26', to:'2027-01-08' },
   { rar:'SSR', name:'金継ぎの巨神', tag:'シーズン3', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2026-12-26', to:'2027-01-31' }, /*@kintsugi_ssr*/
   { rar:'SSR', name:'怨霊の冥王鳥', tag:'ガチャに登場', img:'monsters/ganon_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2026-12-26', to:'2027-01-31' }, /*@ganon_ssr*/
@@ -1425,8 +1425,8 @@ const CHANGELOG_TAGS = [
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
   { date:'2026-12-23', items:[
-    { t:'🐲 21体すべてのモンスターが立体になりました。走る・撃つ・技を受ける・喜ぶ動きに合わせて体ごと動きます。翼のあるモンスターは羽ばたき、スエゾーは一本足ではね、デュラハンは剣、ジョーカーは大鎌、ケンタウロスは槍を振るいます。ドラゴンの火の技も立体の炎になります。SSRスキンは、フェニックス・タマモノマエ・イブリース・ラガモッチー・ゼウス・ちょこ・ペルセポネ・グラキエス・金継ぎの巨神、「番長・轟」、天翔ける怪鳥・機械樹竜・神帝、「スエゾー・忍」、疾風・超特急ワームライナー・怨霊の冥王鳥・人喰い女・「咲津鬼・北」(【覚醒】も)・「都華咲・西」の21種が立体になりました。ほかのSSRスキンはこれまでの絵で表示します', g:['feature','monster'] },
-    { t:'📛 SSRスキン11種の名前が変わりました。轟金剛→番長・轟、大喰いの利世→人喰い女、北大路さつキジン(【覚醒】も)→咲津鬼・北、西野ピかさ→都華咲・西、秦の怪鳥→天翔ける怪鳥、メカビオギドラ→機械樹竜、ゴッドエンペラー→神帝、バジリスエゾー→スエゾー・忍、電王ライナー→超特急ワームライナー、怨霊ガノン鳥→怨霊の冥王鳥。持っているスキンや技、強さはそのままです', g:['monster','general'] },
+    { t:'🐲 21体すべてのモンスターが立体になりました。走る・撃つ・技を受ける・喜ぶ動きに合わせて体ごと動きます。翼のあるモンスターは羽ばたき、スエゾーは一本足ではね、デュラハンは剣、ジョーカーは大鎌、ケンタウロスは槍を振るいます。ドラゴンの火の技も立体の炎になります。SSRスキンは、フェニックス・タマモノマエ・イブリース・ラガモッチー・ゼウス・ちょこ・ペルセポネ・グラキエス・金継ぎの巨神、「番長・轟」、天翔ける怪鳥・機械樹竜・神帝、「スエゾー・忍」、疾風・超特急ワームライナー・怨霊の冥王鳥・人喰い女・「咲津鬼・北」(【覚醒】も)・「都華咲・西」・不死の黒角獣・シママライガー・メタルドラゴン・自動道化人形の25種が立体になりました。ほかのSSRスキンはこれまでの絵で表示します', g:['feature','monster'] },
+    { t:'📛 SSRスキン16種の名前が変わりました。轟金剛→番長・轟、大喰いの利世→人喰い女、北大路さつキジン(【覚醒】も)→咲津鬼・北、西野ピかさ→都華咲・西、秦の怪鳥→天翔ける怪鳥、メカビオギドラ→機械樹竜、ゴッドエンペラー→神帝、バジリスエゾー→スエゾー・忍、電王ライナー→超特急ワームライナー、怨霊ガノン鳥→怨霊の冥王鳥、狂戦士ガッツ(【覚醒】も)→鉄塊の剣士、不死のゾッド→不死の黒角獣、ガルルモン→シママライガー、メタルグレイモン→メタルドラゴン、あるるかん→自動道化人形。持っているスキンや技、強さはそのままです', g:['monster','general'] },
     { t:'💎 12/26からガチャの価格とダイヤのもらい方が変わります。1回💎5→25、10連💎50→250。試合の参加で💎8→5、勝利で+15→8、レイド1回の与ダメージ分は最大60→30。今のダイヤは減らないので、12/25までは今の価格で引けます', g:['general','balance'] },
     { t:'📋 12/26からデイリーミッションが試合数の節目ごとにもらえる形になります。1回・3回で💎20ずつ、5回で💎30、10回で💎50、勝利で💎20(今は10)、5キルで🪙500(今は200)。ログインボーナス・累計ミッション・遠征の当たりのダイヤは2倍になります', g:['general','balance'] },
     { t:'🪙 12/26からショップの価格が変わります。トレーニングチケットと技強化チケットは🪙1000→1500、ステータスの実は🪙300→400。レベル上限のマスモンの経験値から変わるゴールドは5分の1になります', g:['general','balance'] },
@@ -1447,7 +1447,7 @@ const UPDATE_HISTORY = [
     { t:'✨ シーズン3パスの最終報酬はSSRスキン「金継ぎの巨神」です。黒曜石の体に金が流れるゴーレムで、25段目まで進めると受け取れます', g:['feature','monster'] },
     { t:'✨ シーズン2の最終報酬だったSSRスキン「怨霊の冥王鳥」は、12/26からガチャとSSRカタログでも手に入るようになります', g:['feature','monster'] },
     { t:'🐉 レイド第4回「氷獄竜グラキエス討伐」を12/26〜1/8に開催します。舞台は極光の氷獄、技は6つすべて新しくなります。全員の与ダメージ累計が300万に届くと、SSR「氷獄竜グラキエス」がもらえます', g:['feature','multi'] },
-    { t:'🎰 レイド第4回のレイドガチャは「翼の覇者」ピックアップです。怨霊の冥王鳥(与ダメージ1.5倍)、メタルグレイモンとフェニックス(1.3倍)が特効になります', g:['feature','monster'] },
+    { t:'🎰 レイド第4回のレイドガチャは「翼の覇者」ピックアップです。怨霊の冥王鳥(与ダメージ1.5倍)、メタルドラゴンとフェニックス(1.3倍)が特効になります', g:['feature','monster'] },
     { t:'✨ 前回のレイド限定だったSSRスキン「超特急ワームライナー」が、通常のガチャとSSRカタログで手に入るようになりました', g:['feature','monster'] },
   ]},
   { date:'2026-09-25', items:[
@@ -3834,14 +3834,14 @@ const RAID_EDITIONS = {
     exclusiveSkins: ['guts_ssr'],
     moveDmg: {},               // ボスの技の威力は既定値のまま
     // ボスの見た目・名前・入口画面の文言(版ごと)。RAID_BOSS が下でここを読む
-    boss: { element:'fire', skinId:'zod_ssr', name:'不死のゾッド', lead:'不死身の巨竜<b>ゾッド</b>が火口に降り立った。' },
+    boss: { element:'fire', skinId:'zod_ssr', name:'不死の黒角獣', lead:'不死身の魔獣<b>黒角獣</b>が火口に降り立った。' },
   },
   /* 第2回(r2)は 2026-08-21 開始で用意していたが、一度も有効にしないまま終了日を迎えた
      ため削除し、第3回(r3)に置き換えた(2026-09-04)。moveDmg の暫定値(nova/ring/meteor)は
      育成なしの体を即死させない調整として r3 でそのまま引き継いでいる。 */
-  /* 第3回「あるるかん討伐」(2026-09-04〜、2週間)。
+  /* 第3回「自動道化人形討伐」(2026-09-04〜、2週間)。
      ・baseHp を24,000→40,000へ引き上げ(1回の与ダメと報酬もそのぶん上がる)。
-     ・全体最終段=10,000,000(討伐達成で全員に限定SSR「あるるかん」)。
+     ・全体最終段=10,000,000(討伐達成で全員に限定SSR「自動道化人形」)。
      ・答え合わせ: 個人最終段600,000 ÷ 1回の上限(3人で baseHp×人数ぶん=約84,000)≒8回。
        全体10,000,000は「1日あたり715,000 = 1回8万なら9回/日」。 */
   r3: {
@@ -3875,7 +3875,7 @@ const RAID_EDITIONS = {
     //   meteor86→95(+10%、拘束が付くぶん控えめ) / nova130→160(+23%)
     bossMoves: [
       { key:'gear',    tier:1, name:'虎乱(コラン)',              shape:'circle', range:1150, dmg:72,  telegraph:1.10, color:'#f5ec00', selfCentered:true, style:'jokerGear',
-        warn:'⚠ 虎乱 — 歯車が回る！あるるかんから離れろ！' },
+        warn:'⚠ 虎乱 — 歯車が回る！自動道化人形から離れろ！' },
       { key:'arrow',   tier:1, name:'炎の矢(フレッシュ・アンフラメ)', shape:'fan',    range:2200, fanAngleDeg:30, dmg:80, telegraph:1.20, color:'#ff5a2e', style:'jokerPiston',
         warn:'⚠ 炎の矢 — 正面の細い帯から外れろ！' },
       { key:'feather', tier:2, name:'羽の舞踏(ラ・ダンス・ダン・ヴオラン)', shape:'meteor', range:520, dmg:95, telegraph:1.50, color:'#c98cff', count:4, style:'jokerFeather', bind:{ freezeSec:1.6 },
@@ -3889,7 +3889,7 @@ const RAID_EDITIONS = {
       label:'ジョーカーの雪山', real3dTerrain:'drift', real3dTheme:'papas',
       mountainStyle:'snow', groundColor:'#dbe8f2',
       previewIcon:'🃏', previewColors:['#dce8f2','#8fa9be'],
-      desc:'雪山を背にあるるかんが待ち構える円形の闘技場。逃げ場は狭い。',
+      desc:'雪山を背に自動道化人形が待ち構える円形の闘技場。逃げ場は狭い。',
     },
     // ボスの見た目・名前・入口画面の文言(版ごと)。
     // element はあえて 'joker' にせず 'fire' のまま据え置く: ELEMENTS.joker は dmgDealtMod:1.2
@@ -3898,8 +3898,8 @@ const RAID_EDITIONS = {
     // element だけ変えると上のbossMovesで調整済みの威力にさらに20%乗ってしまう。
     // 一方スキンの表示(getDisplayImage→skinnedImageForEntity)は entity.element と
     // SSR_SKINS[skinId].element の一致を見ておらず skinId だけで絵を出すので、
-    // 見た目はSSRスキン「あるるかん」のまま素体は据え置き(=fire)で問題ない。
-    boss: { element:'fire', skinId:'joker_ssr', name:'あるるかん', lead:'ジョーカー<b>あるるかん</b>が雪山に現れた。' },
+    // 見た目はSSRスキン「自動道化人形」のまま素体は据え置き(=fire)で問題ない。
+    boss: { element:'fire', skinId:'joker_ssr', name:'自動道化人形', lead:'ジョーカー<b>自動道化人形</b>が雪山に現れた。' },
   },
   /* 第4回「氷獄竜グラキエス討伐」(2026-12-26〜2027-01-08、年末年始の2週間)。
      ・全体最終段は300万。第3回の実績は1601万だが、76%が1人ぶんで、残り4人の合計は384万だった。
@@ -4108,12 +4108,12 @@ function raidBossMaxHp(playerCount){
    ここに載せたスキンを装備していると、レイドのボス戦でだけ倍率が掛かる。
    ツールでスキンを追加したあと1行足すだけで効く(判定は raidSkinBonus 1か所)。 */
 const RAID_EFFECT_SKINS = {
-  guts_ssr:       { dmgDealt:1.5, dmgTaken:0.75, name:'狂戦士ガッツ' }, /*@guts_ssr*/
+  guts_ssr:       { dmgDealt:1.5, dmgTaken:0.75, name:'鉄塊の剣士' }, /*@guts_ssr*/
   warm_ssr:       { dmgDealt:1.5, dmgTaken:0.75, name:'超特急ワームライナー' }, /*@warm_ssr*/
   // レイド第3回ピックアップの残り2体。超特急ワームライナー(1.5/0.75)より弱い特効にしてある
-  metag_ssr:      { dmgDealt:1.3, dmgTaken:0.85, name:'メタルグレイモン' },
+  metag_ssr:      { dmgDealt:1.3, dmgTaken:0.85, name:'メタルドラゴン' },
   leaf_ssr:       { dmgDealt:1.3, dmgTaken:0.85, name:'機械樹竜' },
-  // レイド第4回ピックアップ。メタルグレイモンは上の行をそのまま使う
+  // レイド第4回ピックアップ。メタルドラゴンは上の行をそのまま使う
   ganon_ssr:      { dmgDealt:1.5, dmgTaken:0.75, name:'怨霊の冥王鳥' }, /*@ganon_ssr*/
   phoenix_ssr:    { dmgDealt:1.3, dmgTaken:0.85, name:'フェニックス' },
   // <<AUTO:RAID_EFFECT_SKINS>> ここから上へ tools/studio_web.html がレイド特効スキンの行を追記する
@@ -5446,14 +5446,14 @@ const SSR_SKINS = {
   // 人喰い女: シーズン1の最終報酬だったオリジナルSSR。シーズン2切り替え(2026-09-04)の
   // 運用に沿ってseasonExclusiveを外し、ガチャ・SSRカタログへ解放済み(上のSEASON_EDITIONS参照)
   aqua_ssr:       { element:'aqua', name:'人喰い女', iconImg:'aqua_ssr', playerImg:'aqua_player_ssr' }, /*@aqua_ssr*/
-  // 狂戦士ガッツ: 第1回レイド限定だったが、第3回(r3)への切り替えでRAID_EDITIONS.r1.exclusiveSkins
+  // 鉄塊の剣士: 第1回レイド限定だったが、第3回(r3)への切り替えでRAID_EDITIONS.r1.exclusiveSkins
   // から外れ、通常のガチャ・SSRカタログへ自動で解放された(2026-09-03)
-  guts_ssr:       { element:'dullahan', name:'狂戦士ガッツ', iconImg:'guts_ssr', playerImg:'guts_player_ssr' }, /*@guts_ssr*/
-  // 不死のゾッド: レイド討伐達成の報酬限定。どのガチャ・どのカタログにも出さない
-  zod_ssr:        { element:'fire', name:'不死のゾッド', iconImg:'zod_ssr', playerImg:'zod_player_ssr', raidClearOnly:true }, /*@zod_ssr*/
-  garurumon_ssr:  { element:'spark', name:'ガルルモン', iconImg:'garurumon_ssr', playerImg:'garurumon_player_ssr' }, /*@garurumon_ssr*/
-  metag_ssr:      { element:'fire', name:'メタルグレイモン', iconImg:'metag_ssr', playerImg:'metag_player_ssr' }, /*@metag_ssr*/
-  guts_ssr_awake: { element:'dullahan', name:'狂戦士ガッツ【覚醒】', iconImg:'guts_ssr_awake', playerImg:'guts_player_ssr_awake', awakenOf:'guts_ssr' }, /*@guts_ssr_awake*/
+  guts_ssr:       { element:'dullahan', name:'鉄塊の剣士', iconImg:'guts_ssr', playerImg:'guts_player_ssr' }, /*@guts_ssr*/
+  // 不死の黒角獣: レイド討伐達成の報酬限定。どのガチャ・どのカタログにも出さない
+  zod_ssr:        { element:'fire', name:'不死の黒角獣', iconImg:'zod_ssr', playerImg:'zod_player_ssr', raidClearOnly:true }, /*@zod_ssr*/
+  garurumon_ssr:  { element:'spark', name:'シママライガー', iconImg:'garurumon_ssr', playerImg:'garurumon_player_ssr' }, /*@garurumon_ssr*/
+  metag_ssr:      { element:'fire', name:'メタルドラゴン', iconImg:'metag_ssr', playerImg:'metag_player_ssr' }, /*@metag_ssr*/
+  guts_ssr_awake: { element:'dullahan', name:'鉄塊の剣士【覚醒】', iconImg:'guts_ssr_awake', playerImg:'guts_player_ssr_awake', awakenOf:'guts_ssr' }, /*@guts_ssr_awake*/
   satsuki_ssr:    { element:'ogre', name:'咲津鬼・北', iconImg:'satsuki_ssr', playerImg:'satsuki_player_ssr' }, /*@satsuki_ssr*/
   satsuki_ssr_awake:{ element:'ogre', name:'咲津鬼・北【覚醒】', iconImg:'satsuki_ssr_awake', playerImg:'satsuki_player_ssr_awake', awakenOf:'satsuki_ssr' }, /*@satsuki_ssr_awake*/
   tsukasa_ssr:    { element:'pixie', name:'都華咲・西', iconImg:'tsukasa_ssr', playerImg:'tsukasa_player_ssr' }, /*@tsukasa_ssr*/
@@ -5462,7 +5462,7 @@ const SSR_SKINS = {
   narga_ssr:      { element:'narga', name:'神帝', iconImg:'narga_ssr', playerImg:'narga_player_ssr' }, /*@narga_ssr*/
   suezo_ssr:      { element:'suezo', name:'スエゾー・忍', iconImg:'suezo_ssr', playerImg:'suezo_player_ssr' }, /*@suezo_ssr*/
   zan_ssr:        { element:'zan', name:'疾風', iconImg:'zan_ssr', playerImg:'zan_player_ssr' }, /*@zan_ssr*/
-  joker_ssr:      { element:'joker', name:'あるるかん', iconImg:'joker_ssr', playerImg:'joker_player_ssr', raidClearOnly:true }, /*@joker_ssr*/
+  joker_ssr:      { element:'joker', name:'自動道化人形', iconImg:'joker_ssr', playerImg:'joker_player_ssr', raidClearOnly:true }, /*@joker_ssr*/
   warm_ssr:       { element:'warm', name:'超特急ワームライナー', iconImg:'warm_ssr', playerImg:'warm_player_ssr' }, /*@warm_ssr*/ // レイドガチャ・SSRレイドカタログ限定かどうかは RAID_EDITIONS[版].exclusiveSkins で決まる(r3=最新の版に指定済み)
   ganon_ssr:      { element:'phoenix', name:'怨霊の冥王鳥', iconImg:'ganon_ssr', playerImg:'ganon_player_ssr', seasonExclusive:true }, /*@ganon_ssr*/
   // 氷獄竜グラキエス: レイド第4回のボス=討伐報酬。どのガチャ・どのカタログにも出さない
@@ -5505,7 +5505,7 @@ const SKIN_MEDIA = {
     se: { tier3:'audio/se_guts_ssr_tier3.m4a', hit:'audio/se_guts_ssr_hit.m4a', kill:'audio/se_guts_ssr_kill.m4a', win:'audio/se_guts_ssr_win.m4a' },
     promoImg: 'images/promo_guts_ssr.png',
   },
-  // 専用BGMは狂戦士ガッツと同じ曲をそのまま指定(音源を複製せず、同じファイルを指す)
+  // 専用BGMは鉄塊の剣士と同じ曲をそのまま指定(音源を複製せず、同じファイルを指す)
   zod_ssr: { /*@zod_ssr*/
     bgm: { battle:'audio/bgm_guts_ssr_battle.m4a', final5:'audio/bgm_guts_ssr_final5.m4a', lastBattle:'audio/bgm_guts_ssr_lastbattle.m4a' },
     se: { tier3:'audio/se_zod_ssr_tier3.mp3' },
@@ -5515,7 +5515,7 @@ const SKIN_MEDIA = {
     bgm: { battle:'audio/bgm_garurumon_ssr_battle.m4a', final5:'audio/bgm_garurumon_ssr_final5.m4a', lastBattle:'audio/bgm_garurumon_ssr_lastbattle.m4a' },
     se: { tier3:'audio/se_garurumon_ssr_tier3.m4a' },
   },
-  // 専用BGMは残り6人以上・残り5人以下をガルルモンと同じ曲にする(音源を複製せず、同じファイルパスを直接指す)。
+  // 専用BGMは残り6人以上・残り5人以下をシママライガーと同じ曲にする(音源を複製せず、同じファイルパスを直接指す)。
   // 残り2人だけ専用曲(audio/bgm_metag_ssr_lastbattle.mp3)
   metag_ssr: { /*@metag_ssr*/
     promote: { video:'video/metag_ssr_promote', audio:'audio/metag_ssr_promote_audio.m4a', safetyMs:34648 },
@@ -5525,7 +5525,7 @@ const SKIN_MEDIA = {
   },
   /* 【重要・ファイル名と枠が1つずれている】発注者依頼(2026-08-17)で、咲津鬼・北の
      専用BGMを1段ずつ後ろへずらした。**音源は複製せず既にあるパスをそのまま指す**
-     (ゾッド・メタルグレイモンと同じやり方)ので、ファイル名は元の役割のまま残っている。
+     (不死の黒角獣・メタルドラゴンと同じやり方)ので、ファイル名は元の役割のまま残っている。
        残り6人以上(battle)   … bgm_satsuki_ssr_final5.m4a     ← 元の「残り5人以下」
        残り5人以下(final5)   … bgm_satsuki_ssr_lastbattle.m4a ← 元の「残り2人」
        残り2人  (lastBattle) … bgm_satsuki_ssr_last2.mp3      ← 新規
@@ -6042,7 +6042,7 @@ function raidGachaRateTable(){
    種類は3つ。中身は catalogSkinIds() 1か所で決める。
      sr      : SRスキン(色違い)
      ssr     : SSRスキン + SRスキン
-     raidSsr : レイドガチャ100連の報酬。レイドガチャに出るSSR(狂戦士ガッツを含む)+ 全SRスキン */
+     raidSsr : レイドガチャ100連の報酬。レイドガチャに出るSSR(鉄塊の剣士を含む)+ 全SRスキン */
 const CATALOG_STORAGE_KEY = 'aramon_catalogs_v1';
 const CATALOG_KINDS = ['sr', 'ssr', 'raidSsr'];
 // 画面に出す名前。ボタン・節目の説明・獲得メッセージで同じ言葉を使う

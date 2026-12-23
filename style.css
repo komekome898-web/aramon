@@ -1191,7 +1191,7 @@
   .skin-promo-gacha{ padding:11px 40px; border-radius:12px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:15px;
     color:#1a1306; background:linear-gradient(180deg,#ffe08a,#f4c430); border:none; box-shadow:0 6px 18px -6px rgba(244,196,48,0.6); }
   .skin-promo-gacha:active{ filter:brightness(1.08); }
-  /* キャプション付き(メタルグレイモン・ガルルモン記念)は画像を少し低くして3行ぶんの余白を作る */
+  /* キャプション付き(メタルドラゴン・シママライガー記念)は画像を少し低くして3行ぶんの余白を作る */
   .skin-promo-img-caption{ max-height:calc(58 * var(--vh)); }
   .skin-promo-caption{ display:flex; flex-direction:column; align-items:center; gap:3px; text-align:center; }
   .skin-promo-caption div{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; letter-spacing:0.5px; color:var(--amber); }
@@ -5393,7 +5393,7 @@
   #raidOverlay{ padding:0; }
   .raid-title{ font-family:'Russo One',sans-serif; font-size:16px; letter-spacing:2px; color:#ffb08a;
     text-shadow:0 0 10px rgba(255,90,50,0.6); flex-shrink:0; }
-  /* 「レイドバトル〜不死のゾッド〜」。荒々しく光る紫文字。
+  /* 「レイドバトル〜不死の黒角獣〜」。荒々しく光る紫文字。
      Russo One は角ばって重いので、傾け+多重グローで禍々しさを出す。 */
   /* タイトルは閉じるボタン(右上 --tap-pick)に重ならないよう右側を空けておく */
   .raid-box .raid-title-main{ padding-right:var(--overlay-close-gap); }

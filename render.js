@@ -6200,7 +6200,7 @@ function fx3dHeartBurstFx(ae, curReach, fade){
   }
 }
 /* ===================================================================
-   レイド第3回「ジョーカーあるるかん」新技4つの見た目(tools/season_specs/raid3_boss_spec.md B節)。
+   レイド第3回「自動道化人形」新技4つの見た目(tools/season_specs/raid3_boss_spec.md B節)。
    ae.style('jokerGear'/'jokerPiston'/'jokerFeather'/'jokerSword')で分岐する。
    既存の円/扇の描画(点線予告+fx3dDomeBurst/fx3dFlameFan)は残したまま、
    heartBlast(咲津鬼・北)と同じやり方でその上に重ねるだけにする。
@@ -7010,7 +7010,7 @@ function drawRaidTelegraph(){
   }
   ctx.restore();
   ctx.setLineDash([]);
-  /* レイド第3回ジョーカーあるるかんの新技4つの予告演出(B節)。
+  /* レイド第3回自動道化人形の新技4つの予告演出(B節)。
      ae がまだ無いこの段階(raidState.pending)でしか「予告中」を表せないので、
      ここで p.move.style を見て重ねる(fx3dJokerXxxFxは発動後にaeから呼ばれる別物)。
      fade=1固定(この関数自体が既にblink込みの見た目を描いているので、上に足す飾りは
