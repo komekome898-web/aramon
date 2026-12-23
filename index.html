@@ -378,9 +378,9 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <div class="lobby-menu-title">🗺️ マップ選択</div>
       <!-- 通常 / リアル の切替。マップの中身は同じで、地形が立体になるかどうかが変わる -->
       <div id="mapModeToggle">
-        <button class="map-mode-btn active" data-mode="normal">通常マップ</button>
-        <button class="map-mode-btn" data-mode="real">⛰️ リアルマップ</button>
-        <span id="mapModeNote">従来のマップ。地面は平らです</span>
+        <button class="map-mode-btn active" data-mode="real">⛰️ リアルマップ</button>
+        <button class="map-mode-btn" data-mode="normal">通常マップ</button>
+        <span id="mapModeNote"></span>
       </div>
       <div id="mapTabs">
         <button class="map-tab active" data-map="random">🎲 ランダム</button>
