@@ -18,6 +18,7 @@ import { clone as cloneSkinned } from './vendor/SkeletonUtils.js';
 import { MonsterRig } from './mon3d_motion.js';
 import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
+import { BOSS3D, dressBoss, poseBoss } from './mon3d_boss.js';
 
 /* モデルのあるモンスター(属性)と、専用モデルのあるSSRスキン(スキンid)。models/<名前>.glb を作ったらここへ足す。
    scale は見た目の大きさの微調整。ここに無いSSRスキンは従来の絵で出る */
@@ -72,7 +73,8 @@ export const MODELS = {
   metag_ssr: { scale: 1.08 },
   joker_ssr: { scale: 1.08 },
 };
-const ATLAS_W = 1024, ATLAS_H = 1024;   // 1コマぶんのモンスターを並べる裏キャンバス
+const ATLAS_W = 1024;                   // 1コマぶんのモンスターを並べる裏キャンバス
+let ATLAS_H = 1024;                     // 探検の大型ボスが居る間だけ縦に広げる(growAtlas)
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
 const MIN_PX = 12;                      // これより小さく映るときは立体にする意味がないので従来の絵
 const BOUND = { r: 1.75, y: 1.12 };     // 翼と尻尾まで入る球(モデル単位)。もっと大きいものは設計図の EXTRA の bound で決める
@@ -87,7 +89,7 @@ const tiles = new Map();                // このコマで描けたモンスタ�
 let vol = null;                         // 技の立体エフェクト(fx_vol.js)
 const EMPTY = { dw:0 };                 // 立体で描く技だが、このコマには何も出ない(撃つ前の待ち・出始め)。従来の絵にも戻さない
 const FX_RES = 0.6;                     // 炎は輪郭がやわらかいので、粗く描いて軽くする
-const seenShots = new WeakSet();
+const seenShots = new WeakSet(), headV = new THREE.Vector3();
 let lastMs = 0, lastT = 0, lastSweep = 0;
 
 function ensure(){
@@ -107,6 +109,11 @@ function ensure(){
     sheetCtx = sheet.getContext('2d');
   }catch(e){ failed = true; console.warn('[aramon] 3Dモンスターを使えません(従来の絵で続けます)', e); }
   return !failed;
+}
+const BOSS_ATLAS_H = 1536;
+function growAtlas(h){
+  if(ATLAS_H === h) return;
+  ATLAS_H = h; renderer.setSize(ATLAS_W, ATLAS_H, false); sheet.height = ATLAS_H;
 }
 function makeScene(){
   const s = new THREE.Scene();
@@ -220,18 +227,22 @@ function frame(list, view){
   const shots = readShots(view.projectiles, view.areaEffects);
   // 描く相手と大きさを決める(近い順。裏キャンバスに入るだけ)
   const jobs = [];
-  for(const { e, scale } of list){
+  let anyBoss = false;
+  for(const { e, scale, boss } of list){
     const skin = skinOf(e), mk = modelKey(e.element, skin), m = mk && modelFor(mk); if(!m) continue;
     const look = lookOf(e.element, skin, m); if(!look) continue;
-    const unit = 2*e.radius*view.bodyRatio*view.drawScale(e)*(MODELS[mk].scale || 1)/2;   // モデルの1が画面のどれだけか(体高は約2)
+    // 探検のボスは、頭の高さが当たりの背とちょうど合う大きさにする(ねらう所と見た目をずらさない)
+    const unit = boss && BOSS3D[mk] ? boss.height/BOSS3D[mk].top : 2*e.radius*view.bodyRatio*view.drawScale(e)*(MODELS[mk].scale || 1)/2;   // モデルの1が画面のどれだけか(体高は約2)
     const px = unit*2*scale*view.dpr;
     if(px < MIN_PX) continue;
-    jobs.push({ e, mk, m, look, unit, px, scale });
+    if(boss) anyBoss = true;
+    jobs.push({ e, mk, m, look, unit, px, scale, boss: BOSS3D[mk] ? boss : null });
   }
   const fxList = [];
   for(const o of view.projectiles) if(!o.sniper){ const k = volKindFor(o); if(k) fxList.push({ o, k }); }
   for(const o of view.areaEffects){ const w = view.entity(o.ownerId), k = volKindFor(o, w && !w.isRaidBoss ? w.element : null); if(k) fxList.push({ o, k }); }
   if((!jobs.length && !fxList.length) || !ensure()) return;
+  growAtlas(anyBoss ? BOSS_ATLAS_H : 1024);
   jobs.sort((a, b)=> b.scale - a.scale);
   cam.fov = view.fovDeg; cam.aspect = view.w/view.h;
   cam.position.set(view.cam.x, view.cam.z, view.cam.y);
@@ -243,10 +254,14 @@ function frame(list, view){
 
   let sx = 0, sy = 0, rowH = 0, used = 0;
   /* 画面の四角 x0..y1 を写す場所を裏キャンバスに取り、カメラをそこだけに絞る。入らなければ false */
-  const place = (key, x0, y0, x1, y1, q)=>{
+  const place = (key, x0, y0, x1, y1, q, must)=>{
     x0 = Math.floor(Math.max(-8, x0)); y0 = Math.floor(Math.max(-8, y0)); x1 = Math.ceil(Math.min(view.w + 8, x1)); y1 = Math.ceil(Math.min(view.h + 8, y1));
     const dw = x1 - x0, dh = y1 - y0; if(dw < 2 || dh < 2) return false;
     q = Math.min(q, ATLAS_W/dw, ATLAS_H/dh);
+    if(must){      // ボスだけは絵へ戻さない(大きさの違う絵と入れ替わってちらつく)。残りの場所に入る細かさまで落とす
+      const right = (ATLAS_H - sy - 2)/dh, below = (ATLAS_H - sy - rowH - 3)/dh, here = Math.min(right, (ATLAS_W - sx - 1)/dw);
+      q = Math.min(q, Math.max(here, below))*.998;
+    }
     const w = Math.ceil(dw*q), h = Math.ceil(dh*q);
     if(sx + w > ATLAS_W){ sx = 0; sy += rowH + 1; rowH = 0; }
     if(sy + h > ATLAS_H) return false;                   // 入りきらない遠くの物は従来の絵
@@ -261,19 +276,25 @@ function frame(list, view){
     const { e } = J;
     let it = live.get(e);
     if(it && it.mk !== J.mk){ dispose(it); live.delete(e); it = null; }
-    if(!it){ it = makeInstance(J.m, e.id || 0); it.mk = J.mk; scene.add(it.root); live.set(e, it); }
-    it.seen = now;
+    if(!it){ it = makeInstance(J.m, e.id || 0); it.mk = J.mk; if(J.boss) dressBoss(it, J.mk); scene.add(it.root); live.set(e, it); }
+    it.seen = now; it.boss = it.bossU ? J.boss : null;
+    if(it.boss) poseBoss(it, it.boss, view.time);
     step(it, e, dt, J.unit, shots.get(e.id), view.time);
     // 翼と尻尾まで入る球を写した範囲。カメラに近すぎてはみ出すときは画面の中だけ
     const r = (J.m.info.bound || BOUND.r)*J.unit*J.scale*1.04, c = view.project(e.x, e.y, (e.z || 0) + BOUND.y*J.unit);
-    if(!c || !place(e, c.x - r, c.y - r, c.x + r, c.y + r, view.dpr*(view.heavy ? .8 : 1))) continue;
+    if(!c || !place(e, c.x - r, c.y - r, c.x + r, c.y + r, view.dpr*(view.heavy ? .8 : 1), !!it.boss)) continue;
     const useLow = J.px < (view.heavy ? LOD_PX*1.8 : LOD_PX) && it.lod[1];
     if(it.lod[1]) it.lod[1].visible = !!useLow; it.lod[0].visible = !useLow;
     wear(it, J.look.map);
-    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*.75 : 0; it.mat.emissive.setScalar(it.glow + (it.glow ? fl*2.5 : fl));
+    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*(it.boss ? it.boss.flash : .75) : 0; it.mat.emissive.setScalar(it.glow + (it.glow ? fl*2.5 : fl));
     it.root.position.set(e.x, e.z || 0, e.y); it.root.rotation.y = Math.PI/2 - it.yaw; it.root.scale.setScalar(J.unit);
     it.root.visible = true;
     renderer.render(scene, cam);
+    if(it.boss){      // 頭の場所(ワールド)。狙撃の「弱点」の印と、当たりの高さの検査が読む
+      const h = it.rig.bones.head, tip = J.m.info.tips.head, T = tiles.get(e), a = h.getWorldPosition(new THREE.Vector3());
+      h.localToWorld(headV.fromArray(tip).sub(it.headRest || (it.headRest = it.rig.absRest('head')))); a.add(headV).multiplyScalar(.5);
+      T.head = { x:a.x, y:a.z, z:a.y };
+    }
     it.root.visible = false;
   }
   if(fxList.length){

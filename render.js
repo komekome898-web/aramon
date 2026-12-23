@@ -1041,16 +1041,17 @@ function drawMonsterPortrait(e, img, flash, precomputedLayout){
 /* ---- 3Dモンスター(mon3d.js)----
    画面に出るモンスターのうちモデルのあるものを、毎コマ先に裏キャンバスへまとめて描いておき、
    drawMonster が絵の代わりにここで貼る。モデルが無ければ tile() が null で、従来の絵のまま。
-   探検のボスは弱点の光・怒りの色を絵の形に合わせて重ねているので、専用モデルができるまで絵を使う。 */
+   探検のボスの姿勢・弱点の光・怒り・欠けは、何をしているか(explore.js の exploreBoss3d)だけ渡してモデル側で見せる。 */
 function prepareMonsters3D(drawables){
   const m3 = window.__aramonMon3D;
   if(!m3) return;
   const list = [];
   for(const d of drawables){
-    if(d.kind !== 'mon' || !m3.has(d.obj.element) || (game.explore && d.obj.isExploreBoss)) continue;
-    const m = 60 + d.obj.radius*3*d.p.scale;
+    if(d.kind !== 'mon' || !m3.has(d.obj.element)) continue;
+    const boss = game.explore && d.obj.isExploreBoss ? exploreBoss3d(d.obj) : null;
+    const m = 60 + d.obj.radius*(boss ? 4 : 3)*d.p.scale;
     if(d.p.x<-m || d.p.x>viewW+m || d.p.y<-m || d.p.y>viewH+m) continue;
-    list.push({ e:d.obj, scale:d.p.scale });
+    list.push({ e:d.obj, scale:d.p.scale, boss });
   }
   m3.frame(list, {
     cam:camPos, yaw:camState.yaw, pitch:camState.pitch, fovDeg:effectiveFovDeg(), w:viewW, h:viewH, dpr,
@@ -1407,7 +1408,17 @@ function drawMonster(e,p,clipY){
       if(pose) shrink = 1 - 0.3*clamp(Math.abs(pose.bob||0)/(e.radius*0.24), 0, 1);
     }
     // 探検の帰還の光の中では影を描かない(光の輪の上に暗い楕円が残った。explore_loot.js)
-    if(!(game.explore && typeof exploreReturnGlow === 'function' && exploreReturnGlow(e))){
+    if(game.explore && e.isExploreBoss && tile3d){
+      // 立体のボス: ふちの消えたやわらかい影(巨体では、縁のくっきりした楕円が立った板に見える)。倒れた姿の影は explore.js
+      if(e.exState !== 'dying'){
+        const sr = e.radius*1.15;
+        ctx.save(); ctx.translate(0, e.radius*MON_DRAW_LIFT); ctx.scale(1, 0.26);
+        const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, sr);
+        sg.addColorStop(0, 'rgba(0,0,0,0.5)'); sg.addColorStop(0.55, 'rgba(0,0,0,0.3)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
+      }
+    } else if(!(game.explore && typeof exploreReturnGlow === 'function' && exploreReturnGlow(e))){
       ctx.beginPath(); ctx.ellipse(0, e.radius*0.7, e.radius*(pinLook ? 0.72 : 0.9)*uiMult*shrink, e.radius*(pinLook ? 0.3 : 0.4)*uiMult*shrink, 0,0,Math.PI*2);
       ctx.fillStyle = pinLook ? `rgba(0,0,0,${0.22*shrink})` : 'rgba(0,0,0,0.35)'; ctx.fill();
     }
@@ -1436,7 +1447,8 @@ function drawMonster(e,p,clipY){
   // 探検: 狙撃の命中で絵が数px揺れて一瞬だけ弱く光る(sniper.js)。姿勢(exploreBeginPose)の外側で足し合わせる
   const snJolt = game.explore && typeof sniperHitJolt === 'function' ? sniperHitJolt(e) : null;
   if(snJolt){ ctx.save(); ctx.translate(snJolt.x / p.scale, snJolt.y / p.scale); }
-  const explorePose = game.explore && exploreBeginPose(e);
+  const explorePose = game.explore && !(tile3d && e.isExploreBoss) && exploreBeginPose(e);   // 立体のボスは骨で動く
+  if(tile3d && game.explore && e.isExploreBoss){ ctx.globalAlpha *= exploreBossFade(e); }   // 討伐で薄れて消える
   if(tile3d){
     drawMonsterTile(e, tile3d, p);   // 被弾の白い光はモデル側で掛けてある
     if(game.explore && e.isPlayer && displayImg && typeof sniperDrawSlungRifle === 'function') sniperDrawSlungRifle(e, portraitLayout);

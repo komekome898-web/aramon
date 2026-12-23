@@ -1,0 +1,128 @@
+/* =====================================================================
+   探検モードのボスを立体で見せるときの、ボスだけの見せ方(mon3d.js から使う)
+
+   ・姿勢: 溜め・ひるみ・咆哮・眠り・足を引きずる・討伐で横倒し。
+     何をしているか(b)は explore.js の exploreBoss3d() が1か所で決める。ここは「どう見せるか」だけ。
+   ・体の色: 弱点に当たった光・怒りの目と縁の光・溜めの脈打つ光・討伐で色が抜ける・部位破壊の欠け。
+     絵のときは画面の上に重ねていたが、立体では体そのもの(シェーダー)で光らせるので、動いてもずれない。
+   ・座標はすべてモデルの元の形(骨を動かす前)での位置。y=上、z=正面、+x=本人の左。
+   ===================================================================== */
+import * as THREE from './vendor/three.module.min.js';
+
+/* ボスごとの表。1体足すときはここへ1行。
+   top = 頭(角・耳)の先の高さ。体の背(当たりの背)をこの高さに合わせる
+   eye = 片目の中心(左右対称) / eyeR = 光らせる半径
+   lid = 眠ったときに閉じるまぶたの色
+   doze = うずくまって眠る姿勢(骨へ足す角度)。**頭が当たりの背の0.62〜1倍に入るように決める**(弱点の高さ。data.js の EXPLORE_BOSS_WEAK_POINT)
+   cut = 部位破壊で欠ける所。中心c・半径rの球の中で、点oより向きnの側を消す */
+const DOZE_BIPED = { root:[0, -.48, 0], hips:[8, 0, 0], spine:[6, 0, 0], neck:[8, 8, 0], head:[14, 0, 8], arm:[-30, 0, 8], wingA:[0, 10, -26] };
+export const BOSS3D = {
+  metag_ssr:     { top:2.12, eye:[.106, 1.843, .370], eyeR:.055, lid:[.52, .22, .03], doze:DOZE_BIPED, cut:{ c:[0, 2.10, .06],   r:.36, o:[0, 2.015, 0],     n:[0, 1, 0] } },
+  garurumon_ssr: { top:2.10, eye:[.091, 1.572, .700], eyeR:.055, lid:[.42, .50, .68], doze:{ root:[0, -.48, 0], hips:[0, 0, 8], neck:[12, 8, 0], head:[14, 0, 6], tail1:[-20, 0, 0] }, cut:{ c:[.24, 1.98, .40], r:.30, o:[.20, 1.83, .40],  n:[.35, .94, 0] } },
+  ganon_ssr:     { top:2.00, eye:[.083, 1.357, .223], eyeR:.045, lid:[.10, .06, .05], doze:{ root:[0, -.42, 0], hips:[4, 0, 0], neck:[12, 8, 0], head:[14, 0, 8], wingA:[0, 10, -34], wingB:[0, 10, -20] }, cut:{ c:[0, 1.62, -.02],  r:.34, o:[0, 1.50, 0],      n:[0, 1, .1] } },
+  zod_ssr:       { top:2.12, eye:[.106, 1.843, .370], eyeR:.055, lid:[.030, .028, .034], doze:DOZE_BIPED, cut:{ c:[.36, 1.98, .20], r:.36, o:[.215, 2.0, .06],  n:[1, 0, 0] } },
+};
+const v = (a)=> new THREE.Vector3(...a);
+
+/* 材質へボスの光り方を足す(個体ごとの材質。ほかのモンスターには影響しない) */
+export function dressBoss(it, key){
+  const D = BOSS3D[key]; if(!D) return;
+  const u = it.bossU = {
+    uEye:{ value:v(D.eye) }, uEyeR:{ value:D.eyeR }, uRage:{ value:0 }, uWeak:{ value:0 }, uGrey:{ value:0 },
+    uPulse:{ value:new THREE.Color(0) }, uTime:{ value:0 }, uFloor:{ value:-1e6 }, uCut:{ value:0 }, uShut:{ value:0 }, uLid:{ value:v(D.lid) },
+    uCutC:{ value:v(D.cut.c) }, uCutR:{ value:D.cut.r }, uCutO:{ value:v(D.cut.o) }, uCutN:{ value:v(D.cut.n).normalize() },
+  };
+  it.bossDoze = D.doze;
+  const m = it.mat;
+  m.side = THREE.DoubleSide;                        // 欠けた断面から中が抜けて見えないように、裏の面も描く
+  m.customProgramCacheKey = ()=> 'aramon-boss';
+  m.onBeforeCompile = (s)=>{
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBind; varying float vWorldY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvBind = position; vWorldY = (modelMatrix*vec4(transformed, 1.)).y;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vBind; varying float vWorldY;
+uniform vec3 uEye, uCutC, uCutO, uCutN, uPulse;
+uniform float uEyeR, uRage, uWeak, uGrey, uTime, uFloor, uCut, uCutR, uShut; uniform vec3 uLid;`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if(vWorldY < uFloor) discard;                       // 倒れたとき、地面の下になった翼を描かない
+float bCut = 9.;
+if(uCut > .5 && distance(vBind, uCutC) < uCutR){
+  bCut = -dot(vBind - uCutO, uCutN) + .016*sin(vBind.x*95. + vBind.z*61.) + .011*sin(vBind.z*170. - vBind.x*47.);   // 割れ口はぎざぎざ
+  if(bCut < 0.) discard;
+}`)
+      .replace('#include <opaque_fragment>', `
+vec3 bV = normalize(vViewPosition);
+float bRim = pow(1. - abs(dot(normal, bV)), 2.4);
+outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(.3, .59, .11)))*.72, uGrey);
+outgoingLight += uPulse*(.10 + 1.1*bRim);
+outgoingLight += uRage*bRim*vec3(1.15, .10, .03);
+vec3 bE = vec3(abs(vBind.x), vBind.yz) - uEye;
+float bEye = 1. - smoothstep(uEyeR*.45, uEyeR, length(bE));
+if(uShut > .5) outgoingLight = mix(outgoingLight, uLid*(abs(bE.y + .010 + bE.x*.3) < .006 ? .12 : 1.), smoothstep(0., .35, bEye));   // 眠ると、まぶたを閉じる
+outgoingLight += uRage*bEye*vec3(3.4, .35, .10);
+float bHead = 1. - smoothstep(.10, .46, length(vec3(vBind.x, vBind.yz - uEye.yz)));
+outgoingLight += uWeak*bHead*(.05 + .75*bRim)*vec3(1.25, .72, .20);
+if(uCut > .5){
+  if(!gl_FrontFacing && bCut < 1.) outgoingLight = vec3(.16, .035, .012) + vec3(.9, .28, .05)*smoothstep(.09, 0., bCut);   // 断面の内側
+  float bHot = 1. - smoothstep(0., .030, bCut);
+  outgoingLight = mix(outgoingLight, vec3(1.7, .62, .14)*(.8 + .2*sin(uTime*6.)), bHot);
+}
+#include <opaque_fragment>`);
+  };
+  m.needsUpdate = true;
+}
+
+const clamp01 = (x)=> x < 0 ? 0 : x > 1 ? 1 : x;
+const smooth = (x)=>{ x = clamp01(x); return x*x*(3 - 2*x); };
+
+/* 骨へ足す角度(度)。MonsterRig.extra に渡す */
+function bonesFor(it, b, t){
+  if(b.state === 'roar'){
+    const w = smooth(b.t/.35)*smooth(b.left/.4), sh = Math.sin(t*52)*1.6;
+    return { hips:[-4*w, 0, 0], spine:[-4*w, 0, 0], chest:[-8*w, 0, 0], neck:[-4*w, sh*w, 0], head:[-6*w, sh*w, 0], jaw:[34*w + sh*w, 0, 0],
+             arm:[14*w, 0, 26*w], wingA:[0, -14*w, 22*w], wing1:[0, 0, 10*w], tail1:[10*w, 0, 0] };
+  }
+  if(b.state === 'windup'){
+    const c = b.k < .75 ? b.k/.75 : 1 - (b.k - .75)/.25, f = b.k < .75 ? 0 : (b.k - .75)/.25;
+    return { chest:[-4*c + 12*f, 0, 0], neck:[8*c + 4*f, 0, 0], head:[8*c, 0, 0], jaw:[10*c + 22*f, 0, 0], arm:[22*c - 34*f, 0, 12*c], wingA:[0, -10*c, 16*c] };
+  }
+  if(b.state === 'stagger'){
+    const s = Math.sin(b.t*13);
+    return { spine:[-8*b.w, 0, s*4*b.w], chest:[-8*b.w, s*7*b.w, 0], neck:[4*b.w, s*10*b.w, 0], head:[4*b.w, 0, s*10*b.w], jaw:[26*b.w, 0, 0], arm:[-16*b.w, 0, (30 + s*10)*b.w], wingA:[0, 0, (14 + s*16)*b.w] };
+  }
+  if(b.state === 'dying'){
+    const w = smooth(b.t/.8);
+    return { neck:[14*w, 10*w, 0], head:[6*w, 0, 12*w], jaw:[20*w, 0, 0], arm:[-18*w, 0, 10*w], fore:[-20*w, 0, 0], wingA:[0, 0, -18*w], wingB:[0, 0, -10*w], tail1:[8*w, 0, 0] };
+  }
+  if(b.state === 'sleep') return it.bossDoze;
+  if(b.state === 'flee'){ return { neck:[14, 0, 0], head:[8, 0, 0], jaw:[14 + 6*Math.sin(t*5), 0, 0], wingA:[0, 0, -12] }; }
+  return null;
+}
+/* 1コマぶんの姿勢と色。b=explore.js の exploreBoss3d()、unit=モデルの1がワールドのいくつか */
+export function poseBoss(it, b, t){
+  const g = it.root.children[0], u = it.bossU;
+  it.rig.extra = bonesFor(it, b, t);
+  let pitch = 0, roll = 0, up = 0, sx = 1, sy = 1, side = 0;
+  if(b.state === 'windup'){
+    // 沈んで後ろへ反り、放つ直前に伸び上がって前へ
+    const k = b.k;
+    if(k < .75){ const q = smooth(k/.75); sy = 1 - .10*q; sx = 1 + .05*q; pitch = -.16*q; }
+    else { const q = smooth((k - .75)/.25); sy = .90 + .16*q; sx = 1.05 - .07*q; pitch = -.16 + .34*q; }
+    side = Math.sin(t*40)*.012*k;
+  } else if(b.state === 'stagger'){
+    pitch = -(.26 + .06*Math.sin(b.t*7))*b.w; roll = b.side*.12*b.w; up = .06*Math.abs(Math.sin(b.t*7))*b.w; side = Math.sin(b.t*31)*.03*b.w;
+  } else if(b.state === 'dying'){
+    // 膝が落ちてから横へ倒れ、地面で小さく跳ねる
+    const q = clamp01((b.t - .12)/.72), f = q*q, bounce = b.t > .84 ? Math.sin(Math.min(1, (b.t - .84)/.35)*Math.PI)*.07 : 0;
+    roll = b.side*(1.36*f - bounce); up = .30*f;
+  } else if(b.state === 'sleep'){ sy = 1 + .02*Math.sin(t*1.6); sx = 1 - .01*Math.sin(t*1.6); }
+  else if(b.state === 'flee'){ const p = t*3.4; roll = .07 + .08*Math.sin(p); pitch = .08; up = .03*Math.abs(Math.sin(p)); }
+  g.rotation.set(pitch, 0, roll, 'YXZ'); g.position.set(side, up, 0); g.scale.set(sx, sy, sx);
+  u.uTime.value = t; u.uRage.value = b.rage*(.75 + .25*Math.sin(t*7)); u.uWeak.value = b.weak; u.uGrey.value = b.grey; u.uCut.value = b.broken ? 1 : 0;
+  u.uPulse.value.set(b.color || '#ffffff').multiplyScalar(b.pulse);
+  u.uShut.value = b.state === 'sleep' || (b.state === 'dying' && b.t > .8) ? 1 : 0;
+  u.uFloor.value = b.state === 'dying' ? b.floor : -1e6;
+}

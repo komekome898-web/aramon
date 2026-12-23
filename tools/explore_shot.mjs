@@ -160,6 +160,15 @@ const CUTS = [
       after: `exploreBossEngaged(B); B.exState='fight'; B.hp=B.maxHp*0.63; B.exHpLag=0.7; exploreBossBreakPart(B, exploreBossDef(B)); for(let i=0;i<10;i++) update(1/30);` },
     { name:'boss_hunt', boss:'gidravers', dist:1500, keepCam:true, desc:'頂点ボスの討伐の瞬間(スローモーション・討伐完了・大量の素材)',
       after: `exploreBossEngaged(B); B.exState='fight'; B.hp=1; applyDamage(B, 50, player, {}); exploreState.slowmo = null; for(let i=0;i<44;i++) update(1/30);` },
+    // 4体の立ち姿と、眠り(立体の見え方を1体ずつ見る)
+    ...['gandrock','galvark','volgreim','gidravers'].flatMap(id=>[
+      { name:`boss_look_${id}`, boss:id, dist:850, desc:`${id} の立ち姿(部位破壊あり)`,
+        after: `exploreBossEngaged(B); B.exState='fight'; B.exBroken=true; B.exNextAttackAt=matchTime+99; for(let i=0;i<10;i++) update(1/30);` },
+      { name:`boss_down_${id}`, boss:id, dist:1000, desc:`${id} が倒れた姿`,
+        after: `exploreBossEngaged(B); B.exState='fight'; B.exBroken=false; B.hp=1; applyDamage(B, 50, player, {}); exploreState.slowmo = null; for(let i=0;i<40;i++) update(1/30);` },
+    ]),
+    { name:'boss_sleep', boss:'galvark', dist:800, desc:'巣で眠るボス',
+      after: `B.exState='sleep'; B.exStateUntil=matchTime+9; B.exploreLying=true; B.exploreAsleep=false; for(let i=0;i<10;i++) update(1/30);` },
   ].map(c=>({
     name:c.name, kind:'field', desc:c.desc,
     at: new Function(`
@@ -905,6 +914,9 @@ for(const vpName of vpNames){
     const st = await page.evaluate(([s, el])=> window.__shotStartExplore(s, el), [SEED, ELEMENT]);
     if(!st.ok){ report.errors.push(`${vpName}: 探検が始まらなかった`); }
     report.start = st;
+    // 立体のモンスターの読み込みを待つ(待たないと、ボスが絵のまま写る)
+    await page.waitForFunction(()=> !window.__aramonMon3D || (window.__aramonMon3D.ready(player.element) && EXPLORE_BOSSES.every(d=> window.__aramonMon3D.ready(d.skinId))), null, { timeout:30000 })
+      .catch(()=> report.errors.push(`${vpName}: 立体のモンスターが読み込まれなかった`));
     for(const c of fieldCuts){
       const info = await page.evaluate((src)=> window.__shotField(src), c.at.toString());
       if(!info || !info.ok){ report.errors.push(`${c.name}_${vpName}: ${info && info.reason || '失敗'}`); continue; }

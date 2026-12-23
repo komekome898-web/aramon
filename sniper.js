@@ -1016,7 +1016,15 @@ function sniperWeakWorldPos(e){
   const H = sniperBodyH(e);
   const from = e.weakPoint.from != null ? e.weakPoint.from : SNIPER_WEAK_FROM;
   const to = Math.min(1.05, e.weakPoint.to != null ? e.weakPoint.to : 1.05);
-  return { x:e.x, y:e.y, z:(e.z||0) + H*((from+to)/2) };
+  const base = e.z || 0;
+  /* 立体のボスは首を振り、体の中心より前に頭がある。見えている頭の上に置く(高さは弱点になる帯の内側に収める)。
+     当たりの筒の外へは出さない */
+  const tile = e.isExploreBoss && typeof monsterTile === 'function' ? monsterTile(e) : null, h = tile && tile.head;
+  if(h){
+    const dx = h.x - e.x, dy = h.y - e.y, k = Math.min(1, e.radius*0.8/Math.max(1, Math.hypot(dx, dy)));
+    return { x:e.x + dx*k, y:e.y + dy*k, z:clamp(h.z, base + H*(from + 0.03), base + H*(to - 0.05)) };
+  }
+  return { x:e.x, y:e.y, z:base + H*((from+to)/2) };
 }
 // 十字線の腕・目盛りが集まる中心の帯を、文字を避けさせる矩形として積む(drawWeakMark が読む)
 function snPushCenterBand(cx, cy, halfW, halfH){
