@@ -1,0 +1,58 @@
+/* 3Dモンスターの検査(開発用)。
+
+   node tools/mon3d/check.mjs fire          動きのコマを並べた画像 shots/mon3d_fire.jpg を作る
+   node tools/mon3d/check.mjs --match 12    全員を3Dのモンスターにした試合を、本物のループのまま12秒回して
+                                            エラー・立体で描けた数・1コマの計算時間を出す
+   --map wild_real / --shot <画像> / --skin fire:blue も使える                                    */
+import fs from 'fs'; import http from 'http'; import path from 'path';
+import { createRequire } from 'module'; import { fileURLToPath } from 'url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+let pw = null; for(const base of [import.meta.url, '/opt/node22/lib/node_modules/', '/usr/lib/node_modules/', '/usr/local/lib/node_modules/']){ try { pw = createRequire(base)('playwright'); break; } catch {} }
+if(!pw){ console.error('playwrightが見つかりません(npm i -g playwright)。'); process.exit(1); }
+const A = process.argv.slice(2), opt = (n, d)=>{ const i = A.indexOf('--'+n); return i < 0 ? d : A[i+1]; };
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.glb':'model/gltf-binary' };
+const srv = http.createServer((q, a)=>{
+  const f = path.resolve(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
+  if(!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ a.writeHead(404); return a.end(); }
+  a.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(a);
+});
+await new Promise(r=> srv.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${srv.address().port}`;
+const EXEC = process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium';
+const br = await pw.chromium.launch({ executablePath: fs.existsSync(EXEC) ? EXEC : undefined, args:['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
+const ctx = await br.newContext({ viewport:{ width:844, height:390 }, serviceWorkers:'block' }), pg = await ctx.newPage(), errs = [];
+pg.on('pageerror', e=> errs.push('PAGEERR ' + e.message)); pg.on('console', m=>{ if(m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+for(const h of ['fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com']) await pg.route(`**://${h}/**`, r=> r.abort());
+let bad = false;
+if(opt('match')){
+  await pg.goto(`${url}/index.html?harness=1`, { waitUntil:'domcontentloaded' });
+  await pg.waitForFunction(()=> window.__aramonMon3D && typeof startGame === 'function', null, { timeout:30000 });
+  const els = JSON.parse(await pg.evaluate(async ()=> JSON.stringify(Object.keys((await import('./mon3d.js')).MODELS))));
+  await pg.evaluate((els)=> els.forEach(e=> __aramonMon3D.preload(e)), els);
+  await pg.waitForFunction((els)=> els.every(e=> __aramonMon3D.ready(e)), els, { timeout:30000 });
+  await pg.evaluate(({ els, map, skin })=>{
+    game.selectedElement = els[0]; if(skin) setEquippedSkin(skin.split(':')[0], skin);
+    game.selectedMap = map.replace(/_real$/, ''); game.realMapMode = /_real$/.test(map);
+    startGame({}); if(typeof endSummonIntro === 'function') endSummonIntro(); introState.active = false;
+    for(const id of ['titleScreen', 'startScreen']){ const e = document.getElementById(id); if(e) e.style.display = 'none'; }
+    // 全員を3Dのモンスターにして、画面に入る近さへ集める(実際より厳しい条件)
+    entities.forEach((e, i)=>{ if(e.isPlayer) return; e.element = els[i % els.length]; e.skinId = null; const a = player.facingAngle + (i % 9 - 4)*.13, d = 160 + (i*37 % 560); e.x = player.x + Math.cos(a)*d; e.y = player.y + Math.sin(a)*d; });
+    player.hp = player.maxHp = 1e6;
+    const f = __aramonMon3D.frame; window.__m = { ms:[], tiles:[], tris:[] };
+    __aramonMon3D.frame = (l, v)=>{ const t = performance.now(); f(l, v); __m.ms.push(performance.now() - t); const q = __aramonMon3D.stats(); __m.tiles.push(q.tiles); };
+  }, { els, map: opt('map', 'wild_real'), skin: opt('skin', '') });
+  await pg.waitForTimeout(1500); if(opt('shot')) await pg.screenshot({ path: opt('shot'), type:'jpeg', quality:88 });
+  await pg.waitForTimeout(+opt('match')*1000 - 1500);
+  const m = await pg.evaluate(()=>{ const a = __m.ms.slice(5).sort((x, y)=> x - y); return { コマ:a.length, 中央値ms:+a[a.length >> 1].toFixed(1), 最大同時:Math.max(...__m.tiles), 最後:__aramonMon3D.stats() }; });
+  console.log(JSON.stringify(m)); bad = !m.最大同時 || m.最後.failed;
+} else {
+  const n = A[0] || 'fire', rows = [[null, 0, [0, .1, .2, .3, .4], 7, 0, -80], [null, 0, [0, .7, 1.4, 2.1, 2.8], 0, 0, -30], ['shot', 0, [.04, .1, .18, .3, .45], 0, 0, -60],
+    ['sp', 1.2, [.1, .3, .6, .9, 1.1], 0, 0, -30], ['hurt', 0, [.03, .06, .12, .2, .3], 0, 0, -60], ['roar', 0, [.3, .7, 1, 1.4, 1.9], 0, 0, -30]];
+  await pg.goto(`${url}/tools/mon3d/viewer.html?m=${n}&lod=${opt('lod', 0)}&sheet=${encodeURIComponent(JSON.stringify(rows))}`);
+  await pg.waitForFunction(()=> document.title === 'ok', null, { timeout:40000 });
+  const out = path.resolve(opt('shot', path.join(ROOT, `shots/mon3d_${n}.jpg`))); fs.mkdirSync(path.dirname(out), { recursive:true });
+  fs.writeFileSync(out, Buffer.from((await pg.evaluate(()=> document.getElementById('c').toDataURL('image/jpeg', .9))).split(',')[1], 'base64')); console.log(out);
+}
+await br.close(); srv.close();
+if(errs.length) console.log('エラー:\n  ' + [...new Set(errs)].join('\n  '));
+process.exit(errs.length || bad ? 1 : 0);

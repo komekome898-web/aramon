@@ -1,0 +1,267 @@
+/* =====================================================================
+   3Dモンスターの動き。
+
+   アニメのファイルは持たない。骨の名前をそろえてあるので、ここに書いた動きが
+   同じ「型」(MOTIONS のキー)のモンスターすべてに効く。モンスターを足しても
+   動きを作り直さなくてよい。
+
+   1コマの姿勢 = 立ち姿 + 移動(足は地面に置く計算=IK) + 技などの動作 + 尻尾や翼の遅れ
+
+   【角度の向き】度で書く。モデルは +Z を向き、+X が左。
+     rx+ = 前へ倒す / 口を開く / 尻尾を上げる(腕・脚は後ろへ)
+     ry+ = 左へひねる(翼は後ろへたたむ)
+     rz+ = 左の手足を外へ広げる・翼を上げる
+   'arm' のように左右を付けない名前は両側へ効き、右側は自動で鏡写しになる。
+   ===================================================================== */
+import * as THREE from './vendor/three.module.min.js';
+
+const D = Math.PI / 180;
+const clamp = (v, a, b)=> v < a ? a : v > b ? b : v;
+const EASE = {
+  l: t=> t,
+  s: t=> t*t*(3 - 2*t),
+  out: t=> 1 - (1 - t)*(1 - t)*(1 - t),
+  in: t=> t*t*t,
+  back: t=>{ const c = 1.9, u = t - 1; return 1 + (c + 1)*u*u*u + c*u*u; },
+};
+
+/* 動作の表。keys = [時刻(0-1), {骨:[rx,ry,rz], root:[x,y,z]}, 補間]。
+   書いていない骨は触らない。最初と最後は自動で「何もしない」へつながる。
+   ・技は弾が先に出るので、溜めはごく短く(押した瞬間に反応する)、撃った後の余韻で重さを出す
+   ・hold:true は、その動作の長さを技の続く時間に合わせて伸ばす */
+export const MOTIONS = {
+  biped_wing: {
+    stance: {   // 立ち姿(モデルの素の姿勢からの差)
+      root: [0, -.035, 0], hips: [6, 0, 0], spine: [5, 0, 0], chest: [3, 0, 0], neck: [-6, 0, 0], head: [-3, 0, 0],
+      arm: [-14, 0, 5], fore: [-26, 0, 0], hand: [-6, 0, 0],
+      wingA: [0, 30, 6], wingB: [0, 16, 10], wing1: [0, 0, -30], wing2: [0, 0, -14], wing3: [0, 0, 2],
+      tail1: [4, 0, 0], tail3: [4, 0, 0],
+    },
+    run: {      // 全速のときに足す姿勢
+      root: [0, -.05, 0], hips: [15, 0, 0], spine: [9, 0, 0], chest: [4, 0, 0], neck: [-16, 0, 0], head: [-11, 0, 0],
+      arm: [26, 0, 9], fore: [-44, 0, 0], wingA: [0, 20, -4], wingB: [0, 14, 0], wing1: [0, 0, -16], wing2: [0, 0, -8],
+      tail1: [15, 0, 0], tail2: [6, 0, 0], tail3: [4, 0, 0],
+    },
+    gait: { stride: .62, lift: .30, bob: .055, sway: 5, width: .82, armSwing: 26, freq: [1.5, 2.55] },
+    acts: {
+      shot: { dur: .50, keys: [          // 単発: のけ反ってから首を突き出して撃つ
+        [.07, { chest: [-9, 0, 0], neck: [-16, 0, 0], head: [-12, 0, 0], jaw: [6, 0, 0], wingA: [0, -14, 10], root: [0, .02, -.05] }, 'out'],
+        [.22, { chest: [12, 0, 0], neck: [14, 0, 0], head: [-16, 0, 0], jaw: [38, 0, 0], arm: [26, 0, 16], wingA: [0, 16, -12], root: [0, -.03, .13] }, 'out'],
+        [.45, { chest: [9, 0, 0], neck: [10, 0, 0], head: [-12, 0, 0], jaw: [26, 0, 0], arm: [16, 0, 10], root: [0, -.02, .08] }, 's'],
+      ] },
+      burst: { dur: .62, hold: true, keys: [   // 連射: 前のめりで吐き続ける。首を小さく左右へ
+        [.10, { chest: [10, 0, 0], neck: [10, 0, 0], head: [-14, 0, 0], jaw: [40, 0, 0], arm: [30, 0, 18], wingA: [0, 10, 14], root: [0, -.05, .10] }, 'out'],
+        [.30, { chest: [12, 6, 0], neck: [10, 7, 0], head: [-15, 0, 0], jaw: [32, 0, 0] }, 's'],
+        [.50, { chest: [12, -6, 0], neck: [10, -7, 0], head: [-15, 0, 0], jaw: [42, 0, 0] }, 's'],
+        [.72, { chest: [12, 3, 0], neck: [10, 3, 0], head: [-14, 0, 0], jaw: [34, 0, 0], arm: [26, 0, 16], wingA: [0, 8, 10], root: [0, -.05, .10] }, 's'],
+      ] },
+      sp: { dur: 1.15, hold: true, keys: [      // 奥義: 翼を広げて反り返り、薙ぎ払う
+        [.10, { root: [0, .06, -.10], hips: [-10, 0, 0], spine: [-12, 0, 0], chest: [-16, 0, 0], neck: [-20, 0, 0], head: [-14, 0, 0], jaw: [14, 0, 0],
+                arm: [18, 0, 46], fore: [-20, 0, 0], wingA: [0, -46, 20], wingB: [0, -22, 6], wing1: [0, 0, 34], wing2: [0, 0, 18] }, 'out'],
+        [.26, { root: [0, -.12, .18], hips: [8, 0, 0], spine: [10, 20, 0], chest: [10, 18, 0], neck: [-4, 14, 0], head: [-26, 8, 0], jaw: [46, 0, 0],
+                arm: [42, 0, 40], fore: [-10, 0, 0], wingA: [0, -20, -20], wingB: [0, -14, -10], wing1: [0, 0, 32], wing2: [0, 0, 16], tail1: [10, -18, 0] }, 'out'],
+        [.66, { root: [0, -.12, .18], hips: [8, 0, 0], spine: [10, -20, 0], chest: [10, -18, 0], neck: [-4, -14, 0], head: [-26, -8, 0], jaw: [44, 0, 0],
+                arm: [38, 0, 38], wingA: [0, -28, 16], wingB: [0, -14, 6], wing1: [0, 0, 32], wing2: [0, 0, 16], tail1: [10, 18, 0] }, 's'],
+        [.80, { root: [0, -.06, .08], chest: [8, -6, 0], neck: [0, -4, 0], head: [-10, 0, 0], jaw: [16, 0, 0], arm: [20, 0, 18], wingA: [0, -8, 4] }, 's'],
+      ] },
+      melee: { dur: .55, keys: [
+        [.12, { spine: [0, -24, 0], chest: [-6, -22, 0], armR: [-60, 0, -58], foreR: [-50, 0, 0], jaw: [16, 0, 0] }, 'out'],
+        [.32, { spine: [12, 26, 0], chest: [14, 26, 0], armR: [-78, 0, 24], foreR: [-8, 0, 0], jaw: [34, 0, 0], root: [0, -.08, .22] }, 'out'],
+        [.58, { spine: [8, 18, 0], chest: [8, 18, 0], armR: [-40, 0, 16], root: [0, -.04, .12] }, 's'],
+      ] },
+      hurt: { dur: .34, keys: [
+        [.16, { root: [0, -.03, -.10], spine: [-12, 0, 0], chest: [-15, 7, 0], neck: [-10, 10, 0], head: [18, 9, 0], jaw: [24, 0, 0], arm: [-30, 0, 24], wingA: [0, -22, 18] }, 'out'],
+        [.45, { spine: [-5, 0, 0], chest: [-6, 3, 0], head: [6, 3, 0], jaw: [10, 0, 0], arm: [-12, 0, 10] }, 's'],
+      ] },
+      dash: { dur: .40, keys: [
+        [.16, { root: [0, -.18, .16], hips: [24, 0, 0], spine: [12, 0, 0], neck: [-24, 0, 0], head: [-12, 0, 0], arm: [46, 0, 8], wingA: [0, 34, -8], wing1: [0, 0, -24], tail1: [22, 0, 0], jaw: [12, 0, 0] }, 'out'],
+        [.60, { root: [0, -.10, .08], hips: [14, 0, 0], neck: [-14, 0, 0], arm: [28, 0, 6], wingA: [0, 18, -4], tail1: [10, 0, 0] }, 's'],
+      ] },
+      roar: { dur: 2.1, keys: [
+        [.16, { root: [0, -.13, 0], spine: [16, 0, 0], chest: [16, 0, 0], neck: [24, 0, 0], head: [12, 0, 0], arm: [-30, 0, 4], wingA: [0, 26, -10] }, 's'],
+        [.34, { root: [0, .05, -.03], spine: [-13, 0, 0], chest: [-16, 0, 0], neck: [-24, 0, 0], head: [-16, 0, 0], jaw: [50, 0, 0], arm: [22, 0, 52], fore: [-26, 0, 0],
+                wingA: [0, -48, 22], wingB: [0, -24, 8], wing1: [0, 0, 36], wing2: [0, 0, 18], tail1: [-6, 0, 0] }, 'back'],
+        [.42, { head: [-16, 5, 0] }, 's'], [.50, { head: [-16, -5, 0], jaw: [44, 0, 0] }, 's'], [.58, { head: [-16, 5, 0], jaw: [52, 0, 0] }, 's'], [.66, { head: [-16, -4, 0] }, 's'],
+        [.76, { root: [0, .03, -.03], spine: [-11, 0, 0], chest: [-14, 0, 0], neck: [-20, 0, 0], head: [-12, 0, 0], jaw: [40, 0, 0], arm: [20, 0, 46], fore: [-22, 0, 0],
+                wingA: [0, -42, 18], wingB: [0, -20, 6], wing1: [0, 0, 32], wing2: [0, 0, 16] }, 's'],
+      ] },
+      joy: { dur: 1.3, keys: [
+        [.12, { root: [0, -.14, 0], arm: [-20, 0, 0], wingA: [0, 10, -16] }, 'out'],
+        [.30, { root: [0, .30, 0], arm: [-120, 0, 40], neck: [-14, 0, 0], jaw: [26, 0, 0], wingA: [0, -30, 30], wing1: [0, 0, 26] }, 'out'],
+        [.46, { root: [0, -.10, 0], arm: [-60, 0, 26], wingA: [0, -10, -10] }, 'in'],
+        [.64, { root: [0, .24, 0], arm: [-120, 0, 40], neck: [-14, 0, 0], jaw: [26, 0, 0], wingA: [0, -30, 30], wing1: [0, 0, 26] }, 'out'],
+        [.80, { root: [0, -.07, 0], arm: [-30, 0, 12] }, 'in'],
+      ] },
+      love: { dur: 1.7, keys: [
+        [.20, { root: [.05, 0, 0], hips: [0, 0, -6], chest: [0, 0, -5], neck: [4, 0, -9], head: [2, 0, -10], arm: [-56, 0, -14], fore: [-52, 0, 0] }, 's'],
+        [.50, { root: [-.05, 0, 0], hips: [0, 0, 6], chest: [0, 0, 5], neck: [4, 0, 9], head: [2, 0, 10], arm: [-56, 0, -14], fore: [-52, 0, 0] }, 's'],
+        [.78, { root: [.04, 0, 0], hips: [0, 0, -5], chest: [0, 0, -4], neck: [4, 0, -8], head: [2, 0, -8], arm: [-50, 0, -12], fore: [-46, 0, 0] }, 's'],
+      ] },
+      sad: { dur: 2.2, keys: [
+        [.30, { root: [0, -.10, 0], spine: [15, 0, 0], chest: [13, 0, 0], neck: [26, 0, 0], head: [20, 0, 0], arm: [10, 0, -4], fore: [18, 0, 0], wingA: [0, 14, -26], tail1: [-10, 0, 0] }, 's'],
+        [.55, { head: [20, 7, 0] }, 's'],
+        [.78, { root: [0, -.10, 0], spine: [15, 0, 0], chest: [13, 0, 0], neck: [26, 0, 0], head: [20, -7, 0], arm: [10, 0, -4], wingA: [0, 14, -26], tail1: [-10, 0, 0] }, 's'],
+      ] },
+      angry: { dur: 1.3, keys: [
+        [.14, { root: [0, -.10, 0], spine: [12, 0, 0], neck: [8, 0, 0], jaw: [10, 0, 0], arm: [-24, 0, 24], wingA: [0, -20, 14] }, 'out'],
+        [.34, { root: [0, -.04, .06], neck: [2, 14, 0], head: [0, 10, 0], jaw: [34, 0, 0] }, 's'],
+        [.54, { root: [0, -.08, .06], neck: [2, -14, 0], head: [0, -10, 0], jaw: [30, 0, 0] }, 's'],
+        [.76, { root: [0, -.05, 0], spine: [8, 0, 0], neck: [4, 0, 0], jaw: [18, 0, 0], arm: [-20, 0, 20], wingA: [0, -14, 10] }, 's'],
+      ] },
+    },
+  },
+};
+
+const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), e0 = new THREE.Euler();
+const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
+
+// 動作の表を、骨ごとの「時刻と値の列」へ並べ替えておく(毎コマの検索をなくす)
+const tracks = new WeakMap();
+function tracksOf(act){
+  let t = tracks.get(act);
+  if(t) return t;
+  t = {};
+  for(const [at, pose, ease] of act.keys)
+    for(const b in pose) (t[b] || (t[b] = [[0, [0, 0, 0], 'l']])).push([at, pose[b], ease || 's']);
+  for(const b in t) t[b].push([1, [0, 0, 0], 's']);
+  tracks.set(act, t);
+  return t;
+}
+function sample(tr, u, out){
+  let i = 1;
+  while(i < tr.length - 1 && u > tr[i][0]) i++;
+  const a = tr[i-1], b = tr[i], k = EASE[b[2]](clamp((u - a[0]) / Math.max(1e-4, b[0] - a[0]), 0, 1));
+  for(let c = 0; c < 3; c++) out[c] = a[1][c] + (b[1][c] - a[1][c])*k;
+}
+
+export class MonsterRig {
+  /* root: 骨の入った Object3D。type: 動きの型 */
+  constructor(root, type, seed = 0){
+    this.def = MOTIONS[type] || MOTIONS.biped_wing;
+    this.root = root; this.bones = {}; this.rest = {}; this.pose = {};
+    root.traverse(o=>{ if(o.isBone){ this.bones[o.name] = o; this.rest[o.name] = o.position.clone(); this.pose[o.name] = [0, 0, 0]; } });
+    this.off = [0, 0, 0];
+    this.t = seed*7.31 % 10; this.phase = seed*.37 % 1;
+    this.run = 0; this.vx = 0; this.vz = 1; this.act = null; this.hurt = null;
+    this.tail = Object.keys(this.bones).filter(b=> /^tail\d+$/.test(b)).sort();
+    this.lag = this.tail.map(()=> ({ y:0, v:0 })); this.wing = { a:0, v:0 };
+    this.legs = ['L', 'R'].filter(s=> this.bones['thigh'+s] && this.bones['shin'+s] && this.bones['foot'+s]).map(s=>{
+      const h = this.absRest('thigh'+s), k = this.absRest('shin'+s), a = this.absRest('foot'+s);
+      return { s, h, k, a, l1: h.distanceTo(k), l2: k.distanceTo(a), d1: k.clone().sub(h).normalize(), d2: a.clone().sub(k).normalize() };
+    });
+  }
+  absRest(n){ const v = new THREE.Vector3(); let b = this.bones[n]; while(b && b.isBone){ v.add(this.rest[b.name]); b = b.parent; } return v; }
+
+  /* 動作を始める。hold=続く秒数(技が出ている時間) */
+  play(name, hold){
+    const a = this.def.acts[name]; if(!a) return;
+    const it = { a, t:0, dur: a.hold && hold ? clamp(hold, a.dur, a.dur*2.4) : a.dur };
+    if(name === 'hurt') this.hurt = it; else this.act = it;
+  }
+  add(name, r, w){
+    const p = this.pose;
+    if(name === 'root'){ this.off[0] += r[0]*w; this.off[1] += r[1]*w; this.off[2] += r[2]*w; return; }
+    if(p[name]){ p[name][0] += r[0]*w; p[name][1] += r[1]*w; p[name][2] += r[2]*w; return; }
+    const L = p[name+'L'], R = p[name+'R'];
+    if(L){ L[0] += r[0]*w; L[1] += r[1]*w; L[2] += r[2]*w; }
+    if(R){ R[0] += r[0]*w; R[1] -= r[1]*w; R[2] -= r[2]*w; }
+  }
+  layer(it, w){
+    const tr = tracksOf(it.a), u = it.t/it.dur, o = [0, 0, 0];
+    for(const b in tr){ sample(tr[b], u, o); this.add(b, o, w); }
+  }
+
+  /* 1コマ進める。
+     speed: 速さ(モデルの長さ/秒) / dir: 進む向き(体の正面が0、左が+。ラジアン) / turn: 体の回る速さ(ラジアン/秒) */
+  update(dt, { speed = 0, dir = 0, turn = 0, downed = false } = {}){
+    dt = Math.min(dt, .1);
+    const D0 = this.def, g = D0.gait;
+    this.t += dt;
+    const k = 1 - Math.exp(-dt*11);
+    this.run += (clamp(speed/6, 0, 1) - this.run)*k;
+    this.vx += (Math.sin(dir) - this.vx)*k; this.vz += (Math.cos(dir) - this.vz)*k;
+    const run = this.run, t = this.t;
+    this.phase = (this.phase + dt*(run > .02 ? g.freq[0] + (g.freq[1] - g.freq[0])*run : 0)) % 1;
+    const ph = this.phase*Math.PI*2;
+
+    for(const b in this.pose){ const p = this.pose[b]; p[0] = p[1] = p[2] = 0; }
+    this.off[0] = this.off[1] = this.off[2] = 0;
+    for(const b in D0.stance) this.add(b, D0.stance[b], 1);
+    const fwd = Math.max(0, this.vz);
+    for(const b in D0.run) this.add(b, D0.run[b], run*(.35 + .65*fwd));
+
+    // 息づかい・重心の移り変わり・見回し(止まっているほど大きい)
+    const idle = 1 - run, br = Math.sin(t*2.1), sw = Math.sin(t*.83), lk = Math.sin(t*.47) + .5*Math.sin(t*1.13);
+    this.off[0] += sw*.022*idle; this.off[1] += (br*.008 - .008)*idle;
+    this.add('spine', [br*1.3, sw*1.5, 0], idle); this.add('chest', [-br*2.3, 0, -sw*1.2], .3 + .7*idle);
+    this.add('neck', [br*1.4, lk*5, 0], idle); this.add('head', [-br*1.0, lk*5, sw*2], idle); this.add('jaw', [2 + 1.6*br, 0, 0], 1);
+    this.add('arm', [br*1.6, 0, 1.2 + br*1.2], idle);
+    this.add('wingA', [0, br*2.5, br*3.2], idle); this.add('wing1', [0, 0, -br*2.4], idle);
+
+    // 走り: 1周期に2回沈む。腰と胸は逆へひねる
+    const st = Math.sin(ph), c2 = Math.cos(ph*2);
+    this.off[1] += c2*g.bob*run;
+    this.add('hips', [c2*2, st*g.sway*1.5, -st*g.sway*.8], run); this.add('spine', [0, -st*g.sway*1.3, st*g.sway*.4], run);
+    this.add('chest', [-c2*2.4, -st*g.sway*1.5, st*g.sway*.4], run); this.add('neck', [c2*1.8, st*g.sway*.8, 0], run); this.add('head', [-c2*1.4, st*g.sway*.6, 0], run);
+    this.add('armL', [-st*g.armSwing, 0, 0], run); this.add('armR', [st*g.armSwing, 0, 0], run);
+    this.add('foreL', [-Math.max(0, st)*16, 0, 0], run); this.add('foreR', [-Math.max(0, -st)*16, 0, 0], run);
+    this.add('wingA', [0, 0, c2*5], run); this.add('wingB', [0, 0, c2*4], run);
+    this.add('hips', [0, 0, clamp(-turn*3.2, -9, 9)], run);   // 曲がる側へ体を倒す
+
+    for(const n of ['act', 'hurt']){
+      const it = this[n]; if(!it) continue;
+      it.t += dt;
+      if(it.t >= it.dur) this[n] = null; else this.layer(it, n === 'hurt' && this.act ? .55 : 1);
+    }
+
+    // 尻尾: 付け根の動きが先へ遅れて伝わる(ばね)
+    let drive = clamp(turn, -9, 9)*-5 + st*-7*run + Math.sin(t*1.25)*5*idle;
+    this.tail.forEach((b, i)=>{
+      const s = this.lag[i], K = 90 - i*9;
+      s.v += ((drive - s.y)*K - s.v*(9 - i*.5))*Math.min(dt, .033); s.y = clamp(s.y + s.v*Math.min(dt, .033), -42, 42);
+      this.pose[b][1] += s.y; this.pose[b][0] += Math.sin(t*1.25 - i*.7)*2.2*idle + Math.sin(ph*2 - i*.8)*2.6*run;
+      drive = s.y;
+    });
+
+    if(downed){ this.off[1] -= .46; this.add('hips', [44, 0, 0], 1); this.add('spine', [18, 0, 0], 1); this.add('neck', [22, 12, 0], 1); this.add('wingA', [0, 20, -34], 1); this.add('arm', [-50, 0, 10], 1); }
+
+    // 骨へ反映
+    for(const n in this.bones){
+      const p = this.pose[n], b = this.bones[n];
+      b.quaternion.setFromEuler(e0.set(p[0]*D, p[1]*D, p[2]*D, 'YXZ'));
+    }
+    const hips = this.bones.hips, hr = this.rest.hips;
+    hips.position.set(hr.x + this.off[0], hr.y + this.off[1], hr.z + this.off[2]);
+    this.solveLegs(run, downed);
+  }
+
+  /* 足を地面に置く。接地している間は体の動きと同じ速さで後ろへ流れ、離れたら前へ振り出す */
+  solveLegs(run, downed){
+    const g = this.def.gait, hips = this.bones.hips;
+    for(const L of this.legs){
+      const u = (this.phase + (L.s === 'L' ? 0 : .5)) % 1, duty = .62 - .24*run;
+      let along, lift = 0, pitch = 0;
+      if(u < duty){ const w = u/duty; along = .5 - w; pitch = w > .72 ? (w - .72)/.28*30 : 0; }
+      else { const w = (u - duty)/(1 - duty), s = EASE.s(w); along = -.5 + s; lift = Math.sin(Math.PI*w)*(1 - .25*w); pitch = 30*(1 - w)*(1 - w) + 24*Math.sin(Math.PI*w) - 14*w*w*Math.sin(Math.PI*w); }
+      const amp = g.stride*2*run*(.55 + .45*Math.max(0, this.vz));
+      v0.set(L.a.x*(1 - (1 - g.width)*run) + this.vx*along*amp, L.a.y + lift*g.lift*Math.min(1, run*1.3), L.a.z + this.vz*along*amp + .02);
+      if(downed) v0.z -= .25;
+      // 腰から見た足首の行き先へ、膝を前に向けて曲げる
+      v1.copy(L.h).sub(this.rest.hips).applyQuaternion(hips.quaternion).add(hips.position);
+      v2.subVectors(v0, v1);
+      const reach = (L.l1 + L.l2)*.995, d = clamp(v2.length(), Math.abs(L.l1 - L.l2)*1.05, reach); v2.normalize();
+      const ca = clamp((L.l1*L.l1 + d*d - L.l2*L.l2)/(2*L.l1*d), -1, 1), sa = Math.sqrt(1 - ca*ca);
+      v3.set(L.s === 'L' ? .22 : -.22, 0, 1).addScaledVector(v2, -v3.dot(v2)).normalize();
+      v4.copy(v2).multiplyScalar(ca).addScaledVector(v3, sa);                 // 太ももの向き
+      const thigh = this.bones['thigh'+L.s], shin = this.bones['shin'+L.s], foot = this.bones['foot'+L.s], toe = this.bones['toe'+L.s];
+      q0.setFromUnitVectors(L.d1, v4);                                        // 太ももの向き(全体から見た)
+      thigh.quaternion.copy(hips.quaternion).invert().multiply(q0);
+      v3.copy(v1).addScaledVector(v2, d).sub(v1.addScaledVector(v4, L.l1)).normalize();
+      q1.setFromUnitVectors(L.d2, v3);
+      shin.quaternion.copy(q0).invert().multiply(q1);
+      const fp = pitch*run*D;
+      foot.quaternion.copy(q1).invert().multiply(q0.setFromEuler(e0.set(fp, 0, 0)));
+      if(toe) toe.quaternion.setFromEuler(e0.set(-fp*.8, 0, 0));
+    }
+  }
+}

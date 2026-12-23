@@ -14,7 +14,7 @@ const CORE_ASSETS = [
   './manifest.json',
 ];
 // 中身が変わらない素材。ここに当たるものはキャッシュを即返し、裏で最新に入れ替える
-const MEDIA_RE = /\.(png|jpg|jpeg|webp|gif|mp4|webm|mp3|m4a|aac|ogg|wav|woff2?)$/i;
+const MEDIA_RE = /\.(png|jpg|jpeg|webp|gif|mp4|webm|mp3|m4a|aac|ogg|wav|woff2?|glb)$/i;
 // コード扱いにする拡張子(これ以外=素材はMEDIA_CACHEへ行く)
 const CODE_RE = /\.(html|js|mjs|css|json)$/i;
 

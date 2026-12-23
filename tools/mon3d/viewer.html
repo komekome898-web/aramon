@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>荒モン 3Dモンスター確認</title>
+<!-- 開発用。models/ の3Dモデルを回して見る・動きを1つずつ試す。ゲームには読み込まない。
+     動きを直すときは mon3d_motion.js の数字を変えて再読み込みするだけでよい。
+     ?sheet=[…] を付けると動きのコマを並べた1枚を描く(tools/mon3d/check.mjs が使う) -->
+<style>
+html,body{margin:0;height:100%;background:#1b222b;color:#e9e6dc;font:14px/1.4 sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}
+#c{flex:1 1 auto;min-height:0;width:100%;touch-action:none;display:block}
+#ui{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#121820;align-items:center}
+button,select{font:inherit;color:inherit;background:#2a3542;border:1px solid #45566a;border-radius:8px;min-height:40px;padding:0 12px}
+button.on{background:#f4c430;color:#121820}
+#info{color:#8d97a8;margin-left:auto}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="ui"><select id="mon"></select><span id="acts"></span><button id="run">走る</button><button id="lod">遠くの形</button><button id="spin" class="on">回す</button><span id="info"></span></div>
+<script type="module">
+import * as THREE from '../../vendor/three.module.min.js';
+import { GLTFLoader } from '../../vendor/GLTFLoader.js';
+import { MonsterRig } from '../../mon3d_motion.js';
+import { MODELS } from '../../mon3d.js';
+const $ = (i)=> document.getElementById(i), Q = new URLSearchParams(location.search), cv = $('c');
+const NAMES = { shot:'単発', burst:'連射', sp:'奥義', melee:'近接', hurt:'被弾', dash:'ダッシュ', roar:'咆哮', joy:'よろこぶ', love:'だいすき', sad:'しょんぼり', angry:'おこる' };
+const r = new THREE.WebGLRenderer({ canvas:cv, antialias:true, preserveDrawingBuffer:true });
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+const s = new THREE.Scene(); s.background = new THREE.Color(0x65717f);
+s.add(new THREE.HemisphereLight(0xd6e6ff, 0x7a6248, 1.55));
+const k = new THREE.DirectionalLight(0xfff0d8, 3.3); k.position.set(-2, 3, 3); s.add(k);
+const b = new THREE.DirectionalLight(0xffc79a, 1.6); b.position.set(2, 2, -3); s.add(b);
+s.add(new THREE.GridHelper(8, 16, 0x3b4654, 0x4b5867));
+const cam = new THREE.PerspectiveCamera(22, 1, .1, 60);
+const aim = (az, el, h, d)=>{ cam.position.set(Math.sin(az)*Math.cos(el)*d, h + Math.sin(el)*d, Math.cos(az)*Math.cos(el)*d); cam.lookAt(0, h, 0); };
+let node = null, rig = null, meshes = [], low = false, running = false, az = -.6, el = .18, dist = 8;
+async function load(m){
+  const g = await new GLTFLoader().loadAsync(`../../models/${m}.glb`);
+  if(node) node.removeFromParent();
+  node = g.scene.getObjectByName('monster'); s.add(node); meshes = [];
+  node.traverse(o=>{ if(o.isSkinnedMesh){ o.frustumCulled = false; meshes[+o.name.slice(3)] = o; } });
+  rig = new MonsterRig(node, node.userData.motion, 1); lod();
+  $('acts').replaceChildren(...Object.keys(rig.def.acts).map(a=>{ const e = document.createElement('button'); e.textContent = NAMES[a] || a; e.style.marginRight = '6px'; e.onclick = ()=> rig.play(a, a === 'sp' ? 1.3 : .6); return e; }));
+}
+const lod = ()=>{ meshes.forEach((m, i)=> m.visible = i === (low ? 1 : 0)); $('info').textContent = `${meshes[low ? 1 : 0].geometry.index.count/3}面 / 骨${meshes[0].skeleton.bones.length}`; };
+const first = Q.get('m') || Object.keys(MODELS)[0];
+if(Q.get('sheet')){
+  // 1行 = [動作, 続く秒数, [見る時刻…], 速さ, 進む向き(度), 見る角度(度)]
+  const rows = JSON.parse(Q.get('sheet')), W = 300, C = Math.max(...rows.map(x=> x[2].length));
+  $('ui').remove(); r.setSize(W*C, W*rows.length, false); r.setScissorTest(true); cam.fov = 20; cam.updateProjectionMatrix();
+  await load(first).catch(()=>{}); low = Q.get('lod') === '1'; meshes.forEach((m, i)=> m.visible = i === (low ? 1 : 0));
+  rows.forEach((R, j)=>{
+    const g = new MonsterRig(node, node.userData.motion, 1), inp = { speed:R[3] || 0, dir:(R[4] || 0)*Math.PI/180 };
+    for(let i = 0; i < 40; i++) g.update(1/60, inp);
+    if(R[0]) g.play(R[0], R[1]);
+    let t = 0;
+    R[2].forEach((T, i)=>{ while(t < T - 1e-6){ g.update(1/60, inp); t += 1/60; }
+      r.setViewport(i*W, (rows.length - 1 - j)*W, W, W); r.setScissor(i*W, (rows.length - 1 - j)*W, W, W);
+      aim((R[5] ?? -40)*Math.PI/180, .2, 1.08, 9); r.render(s, cam); });
+  });
+  document.title = 'ok';
+} else {
+  $('mon').replaceChildren(...Object.keys(MODELS).map(m=> new Option(m, m, false, m === first))); $('mon').onchange = ()=> load($('mon').value);
+  const tog = (id, f)=> $(id).onclick = ()=> $(id).classList.toggle('on', f());
+  tog('run', ()=> running = !running); tog('lod', ()=>{ low = !low; lod(); return low; }); let spin = true; tog('spin', ()=> spin = !spin);
+  let drag = null; cv.onpointerdown = (e)=>{ drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); }; cv.onpointerup = ()=> drag = null;
+  cv.onpointermove = (e)=>{ if(!drag) return; az -= (e.clientX - drag[0])*.01; el = Math.max(-.2, Math.min(1.3, el + (e.clientY - drag[1])*.006)); drag = [e.clientX, e.clientY]; };
+  cv.onwheel = (e)=>{ e.preventDefault(); dist = Math.max(2.5, Math.min(16, dist*(1 + e.deltaY*.001))); };
+  await load(first);
+  let last = performance.now();
+  (function tick(now){
+    requestAnimationFrame(tick);
+    const w = cv.clientWidth, h = cv.clientHeight, p = Math.min(devicePixelRatio, 2), dt = Math.max(0, Math.min(.05, (now - last)/1000)) || 0; last = now;
+    if(cv.width !== Math.round(w*p) || cv.height !== Math.round(h*p)){ r.setPixelRatio(p); r.setSize(w, h, false); }
+    cam.aspect = w/h; cam.updateProjectionMatrix(); if(spin && !drag) az += dt*.35;
+    rig.update(dt, { speed: running ? 7 : 0 }); aim(az, el, 1.05, dist); r.render(s, cam);
+  })(last);
+}
+</script></body></html>
