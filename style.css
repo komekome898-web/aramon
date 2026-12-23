@@ -3907,6 +3907,16 @@
     pointer-events:none;
     white-space:normal; overflow-wrap:anywhere;
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  /* 倒した・倒された・ダウンの行 = 顔 名前 ⚔ 名前 顔。1行に固定し、長い名前はその名前だけ「…」で切る */
+  .kf-item.kf-duel{ display:flex; align-items:center; gap:5px; padding:2px 6px 2px 12px; font-weight:700; }
+  .kf-side{ display:flex; align-items:center; gap:3px; min-width:0; flex:0 1 auto; }
+  .kf-side b{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+  .kf-side img{ flex:0 0 auto; width:20px; height:20px; object-fit:contain; filter:drop-shadow(0 1px 1px rgba(0,0,0,0.8)); }
+  .kf-side.kf-v{ flex-direction:row-reverse; color:#c9d3e2; } .kf-side.kf-v img{ filter:grayscale(0.75) brightness(0.8); }
+  .kf-how{ flex:0 0 auto; display:inline-flex; font-style:normal; font-size:12px; color:#ff8a6a; } .kf-how .rs-ico{ margin:0; width:15px; height:15px; fill:currentColor; }
+  .kf-item.kf-down .kf-how{ font-size:10px; padding:0 4px; border-radius:2px; color:#1a1306; background:#ffb35c; text-shadow:none; }
+  .kf-item.kf-duel.kf-mine{ background:linear-gradient(270deg, rgba(96,66,8,0.88) 0%, rgba(60,42,8,0.66) 70%, rgba(40,28,6,0) 100%); }
+  .kf-item.kf-duel.kf-me{ background:linear-gradient(270deg, rgba(104,20,18,0.88) 0%, rgba(66,14,14,0.66) 70%, rgba(40,8,8,0) 100%); }
   .kf-item.kf-mine{ border-right-color:var(--amber); color:#ffe08a; font-weight:700; }
   .kf-item.kf-me{ border-right-color:#ff5d5d; color:#ffb0a8; }
   @keyframes kfIn{ to{opacity:1; transform:translateY(0);} }   /* 横スライドは右端で見切れて斜め欠けに見えた */
@@ -4220,8 +4230,8 @@
        余りは左右の auto マージンが等分するので、帯の中で中央に来る。 */
     margin:0 auto; width:max-content; max-width:calc(100% - var(--tc-left) - var(--tc-right));
     transform:none;
-    z-index:26; pointer-events:auto; display:flex; flex-direction:column; align-items:stretch; gap:3px;
-    padding:4px 6px; border-radius:11px;
+    z-index:26; pointer-events:auto; display:flex; flex-direction:column; align-items:stretch; gap:2px;
+    padding:3px; border-radius:6px;
     background:linear-gradient(180deg, rgba(14,20,32,0.9), rgba(8,12,20,0.9));
     border:1px solid rgba(159,209,255,0.55); box-shadow:0 6px 20px -6px rgba(0,0,0,0.8);
     animation:tcIn 0.18s ease-out;
@@ -4234,25 +4244,24 @@
      (=論理の高さ)なので、縦持ち端末では帯が不必要に細くなり行が増えていた。
      【カードは必ず1行に並べる】折り返した瞬間に帯の高さが倍になり(実測 49px→94px)、
      667x375の画面では照準(y175〜201)を丸ごと覆ってしまう。
-     3枚で帯の幅を等分し(flex:1 1 0)、入りきらないぶんは**名前だけ**が「…」で縮む。
+     幅は中身から取り、余りを3枚で分ける(flex:1 0 auto)。いちばん長い組み合わせで667幅に入ることを実測済み。
      増減の数字は選ぶ判断そのものなので縮ませない(flex:0 0 auto)。 */
-  .tc-cards{ display:flex; flex-wrap:nowrap; justify-content:center; gap:4px; max-width:100%; }
-  /* 1枚を「名前 → 増減」の横並びにして背を低くする(視界を塞がない横長の帯にするため)。 */
+  .tc-cards{ display:flex; flex-wrap:nowrap; justify-content:center; gap:3px; max-width:100%; }
+  /* 1枚 = 絵と名前の行 + 増減(2列)。高さは照準(画面の上から半分)にかからないところまで */
   .tc-card{
-    display:flex; align-items:center; justify-content:center; gap:4px;
-    flex:1 1 0; min-width:0;
-    padding:4px 5px; border-radius:9px; cursor:pointer; white-space:nowrap;
-    background:linear-gradient(180deg, rgba(159,209,255,0.16), rgba(255,255,255,0.05));
-    border:1px solid rgba(159,209,255,0.5); color:var(--ink); text-align:left;
+    flex:1 0 auto; display:flex; flex-direction:column; justify-content:center; gap:0;
+    padding:1px 4px 3px; min-height:var(--tap-pick); border-radius:3px; cursor:pointer; text-align:left; color:var(--ink);
+    background:linear-gradient(180deg, rgba(70,96,136,0.55), rgba(26,36,56,0.75)); border:1px solid rgba(159,209,255,0.42); border-top:2px solid var(--amber);
   }
-  .tc-card:active{ filter:brightness(1.25); }
-  .tc-card-name{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:11px; line-height:1.15;
-    min-width:0; overflow:hidden; text-overflow:ellipsis; }
-  .tc-card-deltas{ display:flex; flex-direction:column; flex:0 0 auto; }
-  /* 増減は1ステータス1行。上げは青・下げは赤で、選ぶ判断がひと目で付くようにする */
-  .tc-card-delta{ font-family:'Share Tech Mono',monospace; font-size:8px; line-height:1.12; }
-  .tc-card-delta.up{ color:#9fd1ff; }
-  .tc-card-delta.down{ color:#ff9a8a; }
+  .tc-card:active{ filter:brightness(1.35); }
+  .tc-card-name{ display:flex; align-items:center; gap:4px; min-width:0; font-weight:800; font-size:12px; line-height:1.3; white-space:nowrap; }
+  .tc-card-name img{ flex:0 0 auto; width:24px; height:22px; object-fit:contain; filter:drop-shadow(0 2px 2px rgba(0,0,0,0.6)); }
+  .tc-card-deltas{ display:grid; grid-template-columns:auto auto; justify-content:start; gap:0 4px; }
+  /* 上げは青・下げは赤で、選ぶ判断がひと目で付くようにする */
+  .tc-card-delta{ font-weight:700; font-size:10px; line-height:1.3; letter-spacing:-0.3px; white-space:nowrap; } .tc-card-delta small{ font-size:0.75em; } .tc-card-delta.up{ color:#a9d8ff; } .tc-card-delta.down{ color:#ff9a8a; }
+  .tc-pop{ position:absolute; left:50%; bottom:118px; z-index:27; pointer-events:none; display:flex; flex-direction:column; align-items:center; transform:translateX(-50%); animation:tcPop 1s ease-out forwards; }
+  .tc-pop img{ width:74px; height:74px; object-fit:contain; filter:drop-shadow(0 0 12px rgba(255,214,110,0.9)); } .tc-pop b{ font-size:15px; line-height:1.3; color:#ffe6a0; text-shadow:0 1px 4px #000, 0 0 8px rgba(0,0,0,0.8); }
+  @keyframes tcPop{ 0%{ opacity:0; transform:translate(-50%,24px) scale(0.6); } 22%{ opacity:1; transform:translate(-50%,0) scale(1.12); } 60%{ opacity:1; transform:translate(-50%,-6px) scale(1); } 100%{ opacity:0; transform:translate(-50%,-34px) scale(0.96); } }
 
   #rangeBar{ position:absolute; right:10px; top:8px; z-index:22; pointer-events:auto;
     display:flex; flex-direction:column; gap:6px; align-items:stretch; }
@@ -4298,16 +4307,18 @@
   :root{         --spectate-bottom: 118px; }   /* #fireBtn(bottom22 + 88)+ すき間8 */
   html.narrow-screen{ --spectate-bottom: 102px; }   /* narrowは #fireBtn(bottom16 + 78)+ 8 */
   #spectateBar{ position:absolute; left:var(--tc-left); right:14px; bottom:var(--spectate-bottom); top:auto; margin:0 auto; z-index:40; pointer-events:auto;
-    display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; padding:6px 10px; border-radius:12px;
-    width:max-content; max-width:calc(100% - 28px);
-    background:linear-gradient(180deg, rgba(20,16,8,0.92), rgba(8,6,3,0.92));
-    border:1px solid rgba(244,196,48,0.55); box-shadow:0 4px 16px -4px rgba(0,0,0,0.7);
+    display:flex; align-items:center; justify-content:center; gap:6px; padding:4px 8px; border-radius:8px;
+    width:max-content; max-width:calc(100% - var(--tc-left) - 14px);
+    background:linear-gradient(180deg, rgba(22,32,50,0.93), rgba(8,13,22,0.93));
+    border:1px solid rgba(159,209,255,0.38); box-shadow:0 4px 16px -4px rgba(0,0,0,0.7);
     font-family:'Rajdhani',sans-serif; }
-  #spectateBar .spectate-eye{ font-weight:800; font-size:12px; letter-spacing:0.5px; color:#ffd76a; white-space:nowrap; }
-  /* 名前は伸ばさない(ボタン2つを押せる大きさで残すほうが大事)。長い名前は「…」で切る。
-     12vw まで: 帯の全幅が667x375で1段に収まる(2段になると回転ボタンまで届く。実測) */
-  #spectateBar #spectateName{ font-weight:800; font-size:13px; color:#fff; white-space:nowrap;
-    max-width:calc(12 * var(--vw)); overflow:hidden; text-overflow:ellipsis; }
+  /* 顔 / 名前 / 「観戦中 2/12・3撃破」。名前は伸ばさない(ボタンを押せる大きさで残すほうが大事)。長い名前は「…」で切る */
+  #spectateFace{ flex:0 0 auto; width:38px; height:38px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7)); }
+  .spectate-who{ display:flex; flex-direction:column; min-width:0; flex:0 1 120px; line-height:1.25; }
+  #spectateName{ font-weight:800; font-size:15px; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #spectateMeta{ font-weight:700; font-size:11px; color:#a9bcd6; white-space:nowrap; }
+  #spectateBar.sp-switch{ animation:spSwitch .35s ease-out; }
+  @keyframes spSwitch{ from{ filter:brightness(1.9); transform:translateY(5px); } to{ filter:none; transform:none; } }
   /* 観戦中の唯一の操作なので、押せる大きさ(--tap-pick)を必ず確保する。
      flex-shrink:0 が無いと、名前が長いときにflexがボタンを潰す */
   #spectateBar button{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:12px; letter-spacing:0.5px;
@@ -4316,6 +4327,7 @@
     color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border:none; border-radius:9px;
     padding:0 12px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.4); }
   #spectateBar button:active{ transform:translateY(1px); }
+  #spectateBar #spectatePrevBtn{ color:#dce9fb; background:rgba(120,160,210,0.22); border:1px solid rgba(159,209,255,0.38); box-shadow:none; }
   /* 「抜ける」は主役ではないので沈めた色にする(押し間違いを減らす) */
   #spectateBar #spectateExitBtn{ color:#ffd0c6; background:linear-gradient(180deg, rgba(30,18,16,0.95), rgba(16,10,9,0.95));
     border:1px solid rgba(255,140,120,0.5); }

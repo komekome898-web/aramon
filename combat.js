@@ -787,7 +787,7 @@ function killEntity(victim, killer){
     spawnDmgText(killer.x, killer.y, killer.z, '+50', '#7fffa0');
     spawnDmgText(killer.x, killer.y, killer.z+30, '+50GT', '#ffd9e3');
     const kfText = `${displayNameFor(killer)} が ${displayNameFor(victim)} を倒した`;
-    pushKillFeed(kfText);
+    pushKillFeed(kfText, { killerId:killer.id, victimId:victim.id, how:'kill' });
     // マスモン(bot補完・他プレイヤー)を倒したら、相手レベルに応じたEXPボーナスを積み立てる。
     // マルチではゲストの分もホストが計算するので、ここでは撃破者がプレイヤーかどうかを問わず積む
     // (使われるのは「自分がマスモンで参戦している側」だけなので、他者に積んでも害はない)
@@ -820,7 +820,7 @@ function killEntity(victim, killer){
     }
   } else {
     const kfText = `${displayNameFor(victim)} は安全圏外で力尽きた`;
-    pushKillFeed(kfText);
+    pushKillFeed(kfText, { victimId:victim.id, how:'kill' });
     // 安全圏外での力尽きもホストが全員分を配信する(ゲストのキルフィードに流すため)
     if(netState.mode==='multi' && netState.isHost){
       window.__aramonPushEvent(netState.roomId, {kind:'kill', text:kfText, victimId:victim.id, ts:Date.now()});
@@ -1444,7 +1444,7 @@ function tryEnterDowned(victim, killer){
   const text = (killer && killer.id!==victim.id)
     ? `${displayNameFor(killer)} が ${displayNameFor(victim)} をダウンさせた`
     : `${displayNameFor(victim)} はダウンした`;
-  pushKillFeed(text);   // キルフィードは「ダウンさせた」と「とどめ(倒した)」を区別する
+  pushKillFeed(text, { killerId:victim.downedByKillerId, victimId:victim.id, how:'down' });   // キルフィードは「ダウンさせた」と「とどめ(倒した)」を区別する
   if(killer && killer===player && killer.id!==victim.id) showKillBanner(displayNameFor(victim), '', 'ダウン');
   // 自分のダウンは画面下の帯(drawSelfDownedOverlay)が唯一の表示。
   // トーストも出すと帯と物理的に重なって両方読めない(批評指摘で削除)。
@@ -1936,11 +1936,12 @@ function spectateSnapToTarget(target){
   camSnap.t = 0;
   camSnap.duration = 0.28;
 }
-function spectateNext(){
+// dir=1で次の人 / -1で前の人
+function spectateNext(dir=1){
   const cands = spectateCandidates();
   if(!cands.length){ spectateTargetId=null; if(typeof updateSpectateBar==='function') updateSpectateBar(); return; }
   let idx = cands.findIndex(e=>e.id===spectateTargetId);
-  idx = (idx+1) % cands.length;
+  idx = idx<0 ? 0 : (idx + dir + cands.length) % cands.length;
   spectateTargetId = cands[idx].id;
   if(typeof updateSpectateBar==='function') updateSpectateBar();
   spectateSnapToTarget(cands[idx]);

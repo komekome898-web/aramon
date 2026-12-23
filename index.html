@@ -802,9 +802,10 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
   <div id="autoRunLabel" class="hidden">🏃 オートラン中</div>
   <div id="spectateBar" class="hidden">
-    <span class="spectate-eye">👁 観戦中</span>
-    <span id="spectateName">-</span>
-    <button id="spectateNextBtn">▶ 次のプレイヤー</button>
+    <button id="spectatePrevBtn" aria-label="前の人">◀</button>
+    <img id="spectateFace" alt="">
+    <span class="spectate-who"><b id="spectateName">-</b><small id="spectateMeta">観戦中</small></span>
+    <button id="spectateNextBtn">次の人 ▶</button>
     <!-- チーム戦で倒され、残っている味方がbotだけのときにだけ出す(ui.jsのspectateExitAllowed)。
          人が残っているあいだは、その人たちの試合を終わらせないので出さない -->
     <button id="spectateExitBtn" class="hidden">🚪 試合を抜ける</button>

@@ -7540,7 +7540,7 @@ let killFeedLog = [];           // 直近に流れたキルフィードの文面
   new MutationObserver(muts=>{
     for(const m of muts) for(const n of m.addedNodes){
       if(n.nodeType!==1) continue;
-      killFeedLog.push(n.textContent || '');
+      killFeedLog.push(n.dataset.text || n.textContent || '');
       if(killFeedLog.length > 20) killFeedLog.shift();   // 直近だけあればよい
     }
   }).observe(feed, { childList:true });
@@ -7580,6 +7580,11 @@ function deathCauseInfo(){
   }
   return null;
 }
+// 試合中のモンスターの顔の絵(着せ替え込み)。キルフィード・観戦の帯・死因の行で共用する
+function entityFaceUrl(ent){
+  const skinId = entitySkinId(ent);
+  return skinId ? skinnedIconDataUrl(skinId) : (ent.element ? imgSrcFor('monsters/'+ent.element) : null);
+}
 /* リザルトの死因1行を書く。勝ったとき・レイド・分からないときは空にして必ず消す
    (前の試合の文言が残るのがいちばん困る)。名前は textContent で入れる。
 
@@ -7597,9 +7602,7 @@ function setResultDeathCause(isWin){
   const info = isWin ? null : deathCauseInfo();
   if(!info){ el.classList.add('hidden'); return; }
   if(info.ent){
-    const skinId = (typeof entitySkinId==='function') ? entitySkinId(info.ent) : null;
-    const url = (skinId && typeof skinnedIconDataUrl==='function') ? skinnedIconDataUrl(skinId)
-              : (info.ent.element && typeof imgSrcFor==='function' ? imgSrcFor('monsters/'+info.ent.element) : null);
+    const url = entityFaceUrl(info.ent);
     if(url){
       const img = document.createElement('img');
       img.className = 'result-death-icon'; img.alt = ''; img.src = url;
@@ -12281,11 +12284,27 @@ const trainCardQueue = [];
 /* 効き目は**ステータスの数字ではなく、それによって変わる各数値**で出す
    (ライフ+108 では強さが分からない。最大HP+24% と出す)。
    1項目1行。良い変化は青、悪い変化は赤。 */
+const TRAIN_CARD_SHORT = { '最大HP':'HP', '技ダメ':'威力' };   // 667幅のカードに2列で入る長さにする
 function trainCardDeltaRows(mm, key){
   const eff = mm ? trainCardEffects(mm, key) : [];
   if(!eff.length) return '';
   return eff.map(e=>
-    `<span class="tc-card-delta ${e.good?'up':'down'}">${e.label} ${e.pct>0?'+':''}${e.pct}%</span>`).join('');
+    `<span class="tc-card-delta ${e.good?'up':'down'}">${TRAIN_CARD_SHORT[e.label]||e.label}${e.pct>0?'+':''}${e.pct}<small>%</small></span>`).join('');
+}
+// カード1枚。絵は育てる画面のトレーニングと同じもの。説明文(ちから↑↑…)は増減と同じことなので数字だけを出す
+function trainCardHtml(mm, k){
+  return `<button class="tc-card" data-key="${k}">
+    <span class="tc-card-name"><img src="images/training/${k}.webp" alt="" draggable="false">${trainCardMenu(k).label}</span>
+    <span class="tc-card-deltas">${trainCardDeltaRows(mm, k) || '<span class="tc-card-delta up">ステータス上昇</span>'}</span>
+  </button>`;
+}
+// 選んだトレーニングの絵が浮かび上がって消える(見た目だけ)
+function popTrainCard(key){
+  const hud = document.getElementById('hud'), d = document.createElement('div');
+  if(!hud) return;
+  d.className = 'tc-pop'; d.innerHTML = `<img src="images/training/${key}.webp" alt=""><b>${trainCardMenu(key).label}</b>`;
+  d.addEventListener('animationend', (e)=>{ if(e.target === d) d.remove(); });
+  hud.appendChild(d);
 }
 function showTrainCards(keys){
   const bar = document.getElementById('trainCardBar');
@@ -12300,13 +12319,7 @@ function showTrainCards(keys){
   document.getElementById('hud')?.classList.add('tc-open');
   bar.innerHTML =
     `<div class="tc-timer-track"><div class="tc-timer-fill" id="trainCardTimer"></div></div>
-     <div class="tc-cards">${keys.map(k=>{
-       const t = trainCardMenu(k);
-       // 説明文(ちから↑↑…)と実際の増減は同じことなので、**数字だけ**を出して場所を詰める
-       return `<button class="tc-card" data-key="${k}">
-         <span class="tc-card-name">${t.label}</span>
-         <span class="tc-card-deltas">${trainCardDeltaRows(mm, k)}</span>
-       </button>`; }).join('')}</div>`;
+     <div class="tc-cards">${keys.map(k=> trainCardHtml(mm, k)).join('')}</div>`;
   bar.classList.remove('hidden');
   /* **click ではなく pointerdown で拾う。** ジョイスティックを握ったままだと
      2本目の指の click が来ないことがある(iOS)。試合中の他のボタン
@@ -12354,7 +12367,7 @@ function resolveTrainCardForSelf(key, auto){
     if(typeof spawnDmgText==='function') spawnDmgText(player.x, player.y, player.z, t.label, '#9fd1ff');
     if(typeof netState!=='undefined' && netState.mode==='multi' && netState.isHost) hostForceFullNext = true;
   }
-  playSe('train');
+  playSe('train'); popTrainCard(key);
   pushToast(`${auto?'⌛ ':''}${t.label}：${t.desc}`);
 }
 // 試合の入口で必ず呼ぶ(前の試合のカードや待ち行列を持ち越さない)
@@ -12377,12 +12390,7 @@ function showTrainCardSample(on){
   const keys = TRAINING_MENU.slice(0, TRAIN_CARD_COUNT).map(t=>t.key);
   bar.innerHTML =
     `<div class="tc-timer-track"><div class="tc-timer-fill" style="width:70%"></div></div>
-     <div class="tc-cards">${keys.map(k=>{
-       const t = trainCardMenu(k);
-       return `<button class="tc-card" data-key="${k}">
-         <span class="tc-card-name">${t.label}</span>
-         <span class="tc-card-deltas">${trainCardDeltaRows(mm, k) || '<span class="tc-card-delta up">ステータス上昇</span>'}</span>
-       </button>`; }).join('')}</div>`;
+     <div class="tc-cards">${keys.map(k=> trainCardHtml(mm, k)).join('')}</div>`;
   bar.classList.remove('hidden');
 }
 
@@ -12910,6 +12918,14 @@ function startSpectating(toastText){
   }
   updateSpectateBar();
 }
+// 観戦中の小さい行「2/12人目・3撃破」。試合が進むと変わるのでHUDの更新から毎回呼ぶ(変わったときだけ書く)
+function updateSpectateMeta(){
+  const el = document.getElementById('spectateMeta'), t = getEntity(spectateTargetId);
+  if(!el || !t) return;
+  const list = spectateCandidates(), i = list.indexOf(t);
+  const s = `観戦中 ${i>=0 ? `${i+1}/${list.length}` : ''}・${t.kills||0}撃破`;
+  if(el.textContent !== s) el.textContent = s;
+}
 // 観戦バーの表示更新(観戦中のみ表示。対象名を反映)
 function updateSpectateBar(){
   const bar = document.getElementById('spectateBar');
@@ -12920,9 +12936,13 @@ function updateSpectateBar(){
   if(spectating){
     const t = getEntity(spectateTargetId);
     if(t){
-      const nameEl = document.getElementById('spectateName');
-      if(nameEl) nameEl.textContent = displayNameFor(t);
+      const face = document.getElementById('spectateFace'), url = entityFaceUrl(t);
+      document.getElementById('spectateName').textContent = displayNameFor(t);
+      if(url && face.getAttribute('src')!==url) face.src = url;
+      face.style.visibility = url ? '' : 'hidden';
+      if(bar.dataset.ent !== String(t.id)){ bar.dataset.ent = t.id; replayAnim(bar, 'sp-switch'); }   // 見る相手が替わった合図
       bar.classList.remove('hidden');
+      updateSpectateMeta();
       shown = true;
     }
   }
@@ -12942,10 +12962,12 @@ function spectateExitAllowed(){
     && (m.isPlayer || (typeof isNetworkedHuman==='function' && isNetworkedHuman(m))));
   return !humanLeft;
 }
-document.getElementById('spectateNextBtn').addEventListener('click', (e)=>{
-  e.preventDefault(); e.stopPropagation();
-  if(typeof spectateNext==='function') spectateNext();
-});
+for(const [id, dir] of [['spectatePrevBtn', -1], ['spectateNextBtn', 1]]){
+  document.getElementById(id).addEventListener('click', (e)=>{
+    e.preventDefault(); e.stopPropagation();
+    spectateNext(dir);
+  });
+}
 /* 観戦をやめてリザルトへ。ホストは他の人の試合も終わるので☰と同じ確認を出す
    (判断も文言も requestMatchExit 1か所)。 */
 document.getElementById('spectateExitBtn').addEventListener('click', (e)=>{

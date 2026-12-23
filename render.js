@@ -4167,7 +4167,7 @@ function drawCompassStrip(ve){
     for(const pg of teamPings.values()){
       const t = pg.kind==='enemy' ? getEntity(pg.targetId) : pg;
       if(!t || (pg.kind==='enemy' && !t.alive)) continue;
-      marks.push({ deg:compassDeg(angTo(ve, t)), col: pg.kind==='enemy' ? '#ff5d5d' : '#5fe0e6', kind:'dia' });
+      marks.push({ deg:compassDeg(angTo(ve, t)), col: PING_COLOR[pg.kind] || PING_COLOR.move, kind:'dia' });
     }
   }
   if(ve.teamId!=null && typeof isTeamMatch==='function' && isTeamMatch()){
@@ -8697,9 +8697,11 @@ function drawSummonIntroFront(){
 }
 /* ===== チーム戦: ピンの旗マーカー(3D世界) =====
    毎フレームproject()で1点ずつ投影する(画面上の位置・角度を決め打ちしない)。
-   敵ピン(赤)は対象の頭上に追従し、移動ピン(黄)は指した地面に立つ。
-   上下にふわふわ+自分からの距離mを添える。スケールは頭上ラベルと同じ上限
+   敵ピン(赤)は対象の頭上に追従し、移動ピン(水色)は指した地面に光の柱で立つ。
+   打った人の名前と自分からの距離mを添える。スケールは頭上ラベルと同じ上限
    (TEAM_LABEL_MAX_SCALE)でカメラ至近でも巨大化しない。掃除はprunePings(combat.js)。 */
+// ピンの色(3Dの札・方位の帯・ミニマップで共用)
+const PING_COLOR = { enemy:'#ff5d5d', move:'#5fe0e6' };
 function drawPingMarkers(){
   if(typeof teamPings==='undefined' || !teamPings.size || !player) return;
   for(const pg of teamPings.values()){
@@ -8713,34 +8715,56 @@ function drawPingMarkers(){
     }
     const p = project(wx, wy, wz);
     if(!p) continue;
-    const col = pg.kind==='enemy' ? '#ff5a5a' : '#ffd23c';
+    const col = PING_COLOR[pg.kind] || PING_COLOR.move;
     // 出現0.15秒でなじませ、最後の0.5秒でふっと消える
     const fade = clamp((pg.expireAt - matchTime)/0.5, 0, 1) * clamp((matchTime - pg.bornAt)/0.15 + 0.35, 0, 1);
     if(fade <= 0.02) continue;
-    const k = Math.min(Math.max(p.scale, 0.55), TEAM_LABEL_MAX_SCALE);   // 遠くでも読め、至近で巨大化しない
-    const bob = Math.sin(matchTime*3 + pg.senderId)*4*k;                 // 上下にふわふわ(目に留まる)
+    const k = Math.min(Math.max(p.scale, 0.8), TEAM_LABEL_MAX_SCALE);   // 遠くでも読め、至近で巨大化しない
+    const age = matchTime - pg.bornAt, pop = 1 + 0.9*Math.pow(1 - clamp(age/0.25, 0, 1), 2);   // 立った瞬間だけ大きく
     ctx.save();
-    ctx.translate(p.x, p.y + bob);
-    ctx.scale(k, k);
+    if(pg.kind!=='enemy') drawPingBeam(wx, wy, wz, col, fade, age);
+    const top = pg.kind==='enemy' ? p : (project(wx, wy, wz + PING_BEAM_H*0.55) || p);
+    ctx.translate(top.x, top.y - (pg.kind==='enemy' ? 14*k : 0) + Math.sin(matchTime*3 + pg.senderId)*3*k);
+    ctx.scale(k*pop, k*pop);
     ctx.globalAlpha = fade;
-    // 旗: ポール+旗布+根本の点(地点/対象の真上)
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -26); ctx.stroke();
+    // ひし形の札: 暗い地に色のふち。中は 敵=! / 移動=下向きの矢
+    ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(13,0); ctx.lineTo(0,13); ctx.lineTo(-13,0); ctx.closePath();
+    ctx.fillStyle = 'rgba(8,14,24,0.82)'; ctx.fill();
+    ctx.lineWidth = 2.4; ctx.strokeStyle = col; ctx.stroke();
     ctx.fillStyle = col;
-    if(!renderHeavyLoad){ ctx.shadowBlur = 8; ctx.shadowColor = col; }
-    ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(16, -21); ctx.lineTo(0, -16); ctx.closePath(); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.beginPath(); ctx.arc(0, 0, 2.4, 0, Math.PI*2); ctx.fill();
-    // 自分からの距離m(近づくほど減る=そのまま誘導になる)
-    const txt = Math.max(1, Math.round(dist(player, {x:wx, y:wy})/PING_UNITS_PER_M)) + 'm';
-    ctx.font = "bold 10px 'Rajdhani', sans-serif";
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.strokeText(txt, 0, -32);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(txt, 0, -32);
+    if(pg.kind==='enemy'){ ctx.fillRect(-1.6,-7,3.2,8.5); ctx.fillRect(-1.6,3.4,3.2,3.2); }
+    else { ctx.beginPath(); ctx.moveTo(-5.5,-3); ctx.lineTo(5.5,-3); ctx.lineTo(0,5.5); ctx.closePath(); ctx.fill(); }
+    // 誰のピンか + 自分からの距離m(近づくほど減る=そのまま誘導になる)
+    const m = Math.max(1, Math.round(dist(player, {x:wx, y:wy})/PING_UNITS_PER_M)) + 'm';
+    const who = getEntity(pg.senderId), name = who && who!==player ? displayNameFor(who).slice(0, 8) : '';
+    ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.font = "bold 12px 'Rajdhani', sans-serif";
+    ctx.strokeText(m, 0, -18); ctx.fillStyle = '#ffffff'; ctx.fillText(m, 0, -18);
+    if(name){ ctx.font = "bold 10px 'Rajdhani', sans-serif"; ctx.strokeText(name, 0, -31); ctx.fillStyle = col; ctx.fillText(name, 0, -31); }
     ctx.restore();
   }
+}
+// 移動ピンの光の柱と、地面に広がる輪(輪は project() で1点ずつ置くので地面に貼り付いて見える)
+const PING_BEAM_H = 260, PING_RING_R = 46;
+function drawPingBeam(wx, wy, wz, col, fade, age){
+  const a = project(wx, wy, wz), b = project(wx, wy, wz + PING_BEAM_H);
+  if(!a || !b) return;
+  const w = Math.max(1.5, 7*a.scale), g = ctx.createLinearGradient(0, a.y, 0, b.y);
+  g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = g;
+  for(const [ww, al] of [[w*2.2, 0.22], [w*0.7, 0.8]]){
+    ctx.globalAlpha = fade*al;
+    ctx.beginPath(); ctx.moveTo(a.x-ww, a.y); ctx.lineTo(a.x+ww, a.y); ctx.lineTo(b.x+ww*0.5, b.y); ctx.lineTo(b.x-ww*0.5, b.y); ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 3*a.scale);
+  const wave = (age*0.9) % 1;
+  for(const [r, al] of [[PING_RING_R*0.6, 0.8], [PING_RING_R*(0.6+wave), 1-wave]]){
+    ctx.globalAlpha = fade*al; ctx.beginPath();
+    for(let i=0;i<=20;i++){ const t = i/20*Math.PI*2, q = project(wx+Math.cos(t)*r, wy+Math.sin(t)*r, wz+1); if(!q) return ctx.beginPath(); if(i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
 }
 /* =====================================================================
    通信の遅延表示(F-10)
@@ -8959,7 +8983,7 @@ function renderMinimap(){
       miniCtx.fill();
     }
   }
-  // チーム戦: 小隊のピン(敵=赤/移動=黄)を点滅させて出す。3D世界の旗と同じ色言語
+  // チーム戦: 小隊のピン(敵=赤/移動=水色)を点滅させて出す。3D世界の旗と同じ色言語
   if(typeof teamPings!=='undefined' && teamPings.size){
     const blink = 0.45 + 0.55*Math.abs(Math.sin(matchTime*5));
     for(const pg of teamPings.values()){
@@ -8973,7 +8997,7 @@ function renderMinimap(){
       miniCtx.globalAlpha = blink;
       miniCtx.beginPath();
       miniCtx.arc(MX(px2), MY(py2), 3.6, 0, Math.PI*2);
-      miniCtx.fillStyle = pg.kind==='enemy' ? '#ff5a5a' : '#ffd23c';
+      miniCtx.fillStyle = PING_COLOR[pg.kind] || PING_COLOR.move;
       miniCtx.fill();
       miniCtx.strokeStyle='rgba(255,255,255,0.95)'; miniCtx.lineWidth=1.2; miniCtx.stroke();
       miniCtx.restore();
@@ -9271,6 +9295,7 @@ function updateHUD(){
     }
   }
 
+  if(ve!==player) updateSpectateMeta();
   const statusEl = document.getElementById('statusIcons');
   let statusHtml = '';
   /* 4種とも残り秒を同じ書式(「名前 Ns」)で出す。以前は「こおり」だけ秒があり、
