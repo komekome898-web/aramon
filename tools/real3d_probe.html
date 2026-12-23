@@ -102,6 +102,11 @@
     if(kind === 'oasis')   return first(oasisZones);
     if(kind === 'rock')    return first(rocks);
     if(kind === 'crystal') return first(crystalObstacles);
+    // 'flavor:palm|tree' = その種類の障害物のうち最初の1つ
+    if(kind.startsWith('flavor:')){
+      const fs = kind.slice(7).split('|');
+      return rocks.concat(crystalObstacles).find(o=>fs.includes(o.flavor)) || null;
+    }
     return null;
   }
   /* 立ち位置が山の中に入っていたら外へ押し出す。
