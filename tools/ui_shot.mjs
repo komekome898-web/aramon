@@ -1,0 +1,98 @@
+/* 全画面の撮影(開発用。ゲームには読み込まない)。
+   layout_test.mjs が寸法を数字で見るのに対し、こちらは**目で見て採点するための絵**を出す。
+     node tools/ui_shot.mjs --out <dir> [--only 名前の一部,…] [--port] [--scale 2]
+   --port は縦持ち(強制横向き)。絵は実機を手に持った向きへ戻して保存する。
+   画面を1つ足したら SHOTS へ1行足す。battle は本物の試合を始めて数秒後を撮る。 */
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const opt = (n, d)=>{ const i = argv.indexOf('--'+n); return i>=0 ? argv[i+1] : d; };
+const OUT = path.resolve(opt('out', '/tmp/ui_shot'));
+const ONLY = opt('only', null);
+const PORT = argv.includes('--port');
+const SCALE = +opt('scale', 1);
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const click = id => `document.getElementById('${id}').click()`;
+const SHOTS = [
+  ['title',    null],
+  ['lobby',    `0`],
+  ['mode',     click('openModePickBtn')],
+  ['map',      click('openMapPickBtn')],
+  ['monpick',  click('lobbyMonsterStage')],
+  ['gacha',    click('openGachaBtn')],
+  ['shop',     click('openShopBtn')],
+  ['bag',      click('openBagBtn')],
+  ['gallery',  click('openGalleryBtn')],
+  ['mission',  click('openMissionBtn')],
+  ['expedition', click('openExpeditionBtn')],
+  ['settings', click('headerSettingsBtn')],
+  ['changelog', click('changelogBtn')],
+  ['ranking',  `openRankingScreen()`],
+  ['mystats',  `openMyStatsScreen()`],
+  ['monlist',  `openMonsterListScreen()`],
+  ['mmlist',   `openMastermonScreen()`],
+  ['mmdetail', `openMastermonScreen();openMastermonDetail('suezo')`],
+  ['forge',    `openExploreForge()`],
+  ['lobbymon', `game.selectedElement='suezo';refreshLobby()`],
+  ['battle',   `game.selectedElement='suezo';startGame()`, 9000],
+  ['battlereal', `setRealMapMode(true);game.selectedElement='suezo';startGame()`, 14000],
+].filter(s => !ONLY || ONLY.split(',').some(k => s[0].includes(k)));
+
+const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',
+  '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp', '.mp3':'audio/mpeg', '.mp4':'video/mp4', '.webm':'video/webm', '.woff2':'font/woff2' };
+const server = http.createServer((req, res)=>{
+  const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
+  const f = path.resolve(ROOT, rel);
+  if(rel==='sw.js' || !f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({ args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl'] });
+fs.mkdirSync(OUT, { recursive:true });
+const [w, h] = PORT ? [390, 844] : [844, 390];
+
+for(const [name, js, wait] of SHOTS){
+  const page = await browser.newPage({ viewport:{width:w,height:h}, screen:{width:w,height:h}, deviceScaleFactor:SCALE, isMobile:true, hasTouch:true });
+  page.on('pageerror', e => console.log(`[${name}] JSエラー`, String(e).slice(0, 300)));
+  await page.addInitScript(()=>{
+    // 撮る直前にゲームのループを止める(ソフトウェア描画では次のコマが重く、撮影が終わらない)
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = f => window.__hold ? 0 : raf(f);
+    localStorage.setItem('aramon_tutorial_v1', JSON.stringify({ state:'done' }));
+    localStorage.setItem('aramon_mastermons_v1', JSON.stringify({ suezo:{ element:'suezo', name:'テスト', level:23, exp:0, tickets:3,
+      stats:{ life:90, power:110, wisdom:150, accuracy:130, evasion:90, vitality:90 } } }));
+  });
+  await page.goto(origin + '/index.html', { waitUntil:'load' });
+  await page.waitForFunction(()=>{ const t = document.getElementById('titleTapStart'); return t && !t.classList.contains('hidden'); }, null, { timeout:60000 });
+  if(js !== null){
+    await page.evaluate(()=> document.getElementById('titleScreen').click());
+    await page.waitForTimeout(900);
+    await page.evaluate(()=> document.querySelectorAll('.mastermon-confirm-overlay:not(.hidden)').forEach(o => o.classList.add('hidden')));
+    if(js !== '0') await page.evaluate(js).catch(e => console.log(`[${name}]`, String(e).slice(0, 200)));
+  }
+  await page.waitForTimeout(wait || 1300);
+  if(wait) await page.evaluate(()=>{ window.__hold = true; });
+  const file = path.join(OUT, `${name}${PORT ? '_port' : ''}.png`);
+  let buf = await page.screenshot({ timeout:120000 });
+  if(PORT){   // 90度戻して、手に持ったときの向きで保存する
+    const b64 = await page.evaluate(async src => {
+      const im = new Image(); im.src = src; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.height; c.height = im.width;
+      const g = c.getContext('2d'); g.translate(0, c.height); g.rotate(-Math.PI/2); g.drawImage(im, 0, 0);
+      return c.toDataURL('image/png').split(',')[1];
+    }, 'data:image/png;base64,' + buf.toString('base64'));
+    buf = Buffer.from(b64, 'base64');
+  }
+  fs.writeFileSync(file, buf);
+  console.log(file);
+  await page.close();
+}
+await browser.close(); server.close();

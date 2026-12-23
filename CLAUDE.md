@@ -69,7 +69,8 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `models/` | 3Dモデル。**手で直さない。** `tools/mon3d/species/`の設計図から`build.py`で作る(手順は`tools/mon3d/README.md`) |
 | `sw.js` / `manifest.json` | SW(コード=ネットワーク優先 / 素材=stale-while-revalidate) / PWAマニフェスト |
 | `audio/` | `bgm_*.mp3`(final5 / lastbattle / shop / lobby / training / gokongo・aquaの専用3曲ずつ)、`se_*.mp3`、`best_update.mp3`、昇格演出・転生演出の音声。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
-| `images/` | タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
+| `fonts/` | `aramon_icons.woff2`(画面の絵文字を荒モンの絵で描く色つきフォント。`tools/icon_font.py`で作る。**絵文字の文字は書き換えない**) |
+| `images/` | `map_<キー>.jpg`/`mode_<モード>.jpg`(選択画面の絵。マップを足したら同じ名前で置く)、 タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
 | `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |
 | `vendor/` | Three.js r160(MIT) |
@@ -111,6 +112,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 - **表に足せば自動で回るようにしてある。** モンスター・SSRスキン・リアルマップ・更新履歴・SE/BGMテストは、それぞれの定義表へ1行足せばUI・カタログ・ガチャまで生成される。**手書きの対応表を新しく作らない**(追記漏れで表示が化ける事故が実際に起きた)。
 - **画面上の見た目を決め打ちしない。** 地面に貼る円・立体物・エフェクトは`project()`で1点ずつ投影する。楕円の比や角度を固定するとカメラと合わず浮いて見える。
 - **ゲスト(マルチ)には「ホストのループの中でしか起きないこと」が何も起きない。** 足りないのはほぼ常に演出の側なので、ホストの処理を足したらゲスト側の見せ方もセットで考える。
+- **メニューの面と枠は`--surf`/`--surf-row`/`--surf-line`/`--cta`から作る。** 黄色(`--amber`)は「選んでいる物」と「主役の操作」だけ。枠・見出し・閉じるボタンに使わない。
 - **色は決め打ちしない。** スキンの色替え(`auraTint`)とマップテーマから作る。決め打ちするとどこかで浮く。
 - **重い処理はまず実測する**(管理者画面の「📊 パフォーマンス表示」)。**技のエフェクトは負荷が高くても簡略化しない**(発注者方針)。「同じ見た目のまま安くする」方向で詰める。
 - **落とし方は控えめに、戻し方は素早く。** 一瞬の重さは許容し、収まったらすぐ元の画質へ戻す。
