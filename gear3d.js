@@ -86,8 +86,18 @@ function survey(it, mk){
   const armR = (name)=>{ const v = new THREE.Vector3(), c = it.rig.bones[name]; if(!c) return null; const j = it.rig.absRest(name), d = [];
     for(let i=0;i<P.count;i++){ let w = 0; for(let k=0;k<4;k++) if(bones[get(I, i, k)] === name) w += get(W, i, k); if(w > .6){ v.set(P.getX(i), P.getY(i), P.getZ(i)); d.push(v.distanceTo(j)); } }
     return { j, r:pct(d, .35) }; };
+  /* 籠手の飾りの置き場所。腕の向き(ひじ→手)に沿わせ、腕の太さの表面に根元を埋める。
+     元絵に合わせて腕を曲げて構える体があるので、「腕は真下に下がっている」と決めつけない */
+  const cuffR = (name, side)=>{ const a = armR(name); if(!a || !a.r) return a;
+    const v = new THREE.Vector3(), c = new THREE.Vector3(), Q = []; let n = 0;
+    for(let i=0;i<P.count;i++){ let w = 0; for(let k=0;k<4;k++) if(bones[get(I, i, k)] === name) w += get(W, i, k); if(w > .6){ v.set(P.getX(i), P.getY(i), P.getZ(i)).sub(a.j); Q.push(v.clone()); c.add(v); n++; } }
+    const len = c.divideScalar(n).length(), ax = c.clone().normalize(), out = new THREE.Vector3(side, .3, 0); out.addScaledVector(ax, -out.dot(ax)).normalize();
+    a.t = pct(Q.map(q=> q.dot(out)), .9);                                        // 外側の表面までの距離
+    const x = out.clone().multiplyScalar(side), y = ax.clone().negate(), z = new THREE.Vector3().crossVectors(x, y);
+    a.q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    a.at = a.j.clone().addScaledVector(ax, len*.6).addScaledVector(out, a.t*.9 - a.r*.8); return a; };
   S = { shells:it.lod.map(l=> l && shellOf(l)), H, B, re, fit,
-        shoulder:['armL', 'armR'].map(armR), wrist:['foreL', 'foreR'].map(armR) };
+        shoulder:['armL', 'armR'].map(armR), wrist:[cuffR('foreL', 1), cuffR('foreR', -1)] };
   surveys.set(mk, S); return S;
 }
 
@@ -284,7 +294,7 @@ export function dressGear(it, mk, o, R){
     if(!fit.noShoulder) S.shoulder.forEach((a, i)=>{ if(!a) return; const p = shoulderParts(o.body, kitOf(o.body)); hang(p, i ? 'armR' : 'armL', a.j, 1); p.scale.set((i ? -1 : 1)*a.r*.80, a.r*.80, a.r*.80); });
     if(B.n) hang(chestParts(o.body, kitOf(o.body)), bodyBone, V((B.x0 + B.x1)/2, B.y0 + (B.y1 - B.y0)*(fit.gemY || .60), B.z1 + .035 + (fit.gemZ || 0)), (B.x1 - B.x0)*.62, [fit.gemTilt || 0, 0, 0]);
   }
-  if(o.arms) S.wrist.forEach((a, i)=>{ if(!a) return; const p = cuffParts(o.arms, kitOf(o.arms)); hang(p, i ? 'foreR' : 'foreL', a.j, 1); p.scale.set((i ? -1 : 1)*a.r, a.r, a.r); });
+  if(o.arms) S.wrist.forEach((a, i)=>{ if(!a) return; const p = cuffParts(o.arms, kitOf(o.arms)); hang(p, i ? 'foreR' : 'foreL', a.at || a.j, 1); p.scale.set((i ? -1 : 1)*a.r, a.r, a.r); if(a.q) p.quaternion.copy(a.q); });
   if(o.weapon){
     const w = weaponParts(o.weapon, kitOf(o.weaponSet || 'scout')), len = fit.gun || 1.25;
     const Q = fit.gunBone ? H : B, mid = (Q.x0 + Q.x1)/2;      // 背中の無い体は、頭の後ろか背の上に背負う
