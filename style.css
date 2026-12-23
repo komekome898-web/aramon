@@ -4089,7 +4089,8 @@
     clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
     box-shadow:0 6px 0 #8a6a10, 0 0 34px -4px rgba(244,196,48,0.85), inset 0 1px 0 rgba(255,255,255,0.85);
   }
-  #joinBtn .join-label{ position:relative; z-index:2; }
+  /* 長い文字で折り返して背が伸びると、下に「部屋を作る/探す」が並ぶ探検で右列に入りきらない。1行に収める */
+  #joinBtn .join-label{ position:relative; z-index:2; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 斜めの光がボタンを横切る。無効(モンスター未選択)のときは止める */
   #joinBtn::after{
     content:''; position:absolute; top:-10%; bottom:-10%; left:-45%; width:34%;
