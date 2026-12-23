@@ -27,7 +27,7 @@ const FIT = {
   suezo: { gunBone:'head', backY:.45 },
   suezo_ssr: { gunBone:'head', backY:.45, hat:[-.06, 0, .74] },
   warm: { top:true, brow:.74, hat:[-.17, -.03, 1], topY:-.02, topZ:-.74 },
-  warm_ssr: { top:true, brow:.74 },
+  warm_ssr: { top:true, brow:.74, hat:[-.13, -.02, .84] },
   satsuki_ssr: { hat:[-.10, 0, .80] },
   satsuki_ssr_awake: { hat:[-.10, 0, .80] },
   dullahan: { arms:/^(fore|hand)R$/ },   // 左腕は盾。殻をかけると盾まで包んでしまう
