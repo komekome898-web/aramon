@@ -33,6 +33,7 @@ import { buildMountainMesh, updateObstacles, obstacleCullDist, obstacleDrawn, re
 import { buildZoneLayer, updateZoneLayer, resetZoneLayer } from './real3d_zone.js';
 import { buildRaidArena, animateRaidArena } from './real3d_raid.js';
 import { buildExploreWorld, updateExplore, resetExplore, lakeFrozen } from './real3d_explore.js';
+import { villageFolk } from './real3d_village.js';
 
 // フォグはパッチの半分(3600)より手前で完全に霞ませる。こうしないとパッチの切れ目が見える
 const FOG_NEAR = 700;
@@ -314,6 +315,7 @@ const api = {
   resize(){ if(active) applySize(); },
   // 障害物を実際に出している距離。2D側はこれより遠い障害物をくり抜かない
   obstacleCullDist,
+  villageFolk,
   // 探検: 切る距離の手前で縮めている障害物の縮み(1=そのまま)。2D側のくり抜きの大きさを合わせる
   obstacleFadeAt,
   // 計測用: 直近の地形パッチ再計算(計算した頂点数と所要ms)と、その回数

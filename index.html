@@ -499,11 +499,11 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-list" id="exploreResultList"></div>
         <div class="exr-goldrows" id="exploreResultGoldRows"></div>
         <div class="exr-craftable" id="exploreResultCraftable"></div>
+        <div class="exr-actions">
+          <button id="exploreResultForgeBtn" class="exr-forge-btn">⚒️ 工房へ</button>
+          <button id="exploreResultBackBtn" class="exr-back-btn">ロビーへ戻る</button>
+        </div>
       </div>
-    </div>
-    <div class="exr-actions">
-      <button id="exploreResultForgeBtn" class="exr-forge-btn">⚒️ 工房へ</button>
-      <button id="exploreResultBackBtn" class="exr-back-btn">ロビーへ戻る</button>
     </div>
   </div>
 </div>
@@ -520,6 +520,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <div class="exf-total" id="exploreForgeTotal"></div>
     </div>
     <div class="exf-body">
+      <!-- 着けた姿(立体を借りる置き場。ui.js の renderExploreForgeDetail が描く) -->
+      <div class="exf-hero" id="exploreForgeStage"><span class="exf-hero-ring"></span><canvas class="exf-fig-cv" id="exploreForgeFig"></canvas><div class="exf-hero-cap" id="exploreForgeCap"></div></div>
       <div class="exf-list" id="exploreForgeList"></div>
       <div class="exf-detail" id="exploreForgeDetail">
         <div class="exf-d-stage" id="exploreForgeDStage"></div>

@@ -137,7 +137,7 @@ const ROSTER_SWIPE_PX = 34;         // 中央をこれだけ払ったら隣の1�
    ・stageLend(host, 属性, スキン, opts) で借り、消える画面なら stageReturn(host) で返す。
      返すと、下に見えている置き場(無ければロビー)へ自動で戻る
    ・出ている間だけ host に is-3d が付く。モデルが無い・読み込み中は付かないので、絵を出しておけばよい
-   ・opts: act=出た直後の動き / spin=指でなぞって回せる / turn=ゆっくり回し続ける速さ(ラジアン毎秒) / yaw=初めの向き / tall=頭上に余白を取る置き場(キャンバスが枠の125%の高さ) */
+   ・opts: gear=探検の装備を着せる(exploreGearLook) / act=出た直後の動き / spin=指でなぞって回せる / turn=ゆっくり回し続ける速さ(ラジアン毎秒) / yaw=初めの向き / tall=頭上に余白を取る置き場(キャンバスが枠の125%の高さ) */
 const STAGE_YAW = -0.42;
 // 中身の描き直しで置き場ごと文書から外れることがあるので、キャンバスは最初に見つけた物を持っておく
 let stageCanvasEl = null;
@@ -151,7 +151,7 @@ function stageLend(host, key, skinId, opts){
   const old = stageLoans.filter(l=> (l.host === host || !l.host.isConnected) && l.key === key && l.skinId === skinId).pop();
   stageLoans = stageLoans.filter(l=> l.host !== host && l.host.isConnected);
   // 同じ1体の描き直しでは、指で回した向きをそのままにする
-  stageLoans.push({ host, key, skinId, opts: opts || {}, tries:0, shown: !!(old && old.shown), yaw: old ? old.yaw : null });
+  stageLoans.push({ host, key, skinId, opts: opts || {}, tries:0, shown: !!(old && old.shown), yaw: old && old.opts.yaw === (opts || {}).yaw ? old.yaw : null });
   if(opts && opts.spin) stageSpinBind(host);
   stageApply();
 }
@@ -193,6 +193,7 @@ function stageApply(){
   }
   if(r === true){
     lobbyStage3D.yaw = top.yaw != null ? top.yaw : (top.opts.yaw != null ? top.opts.yaw : STAGE_YAW);
+    lobbyStage3D.gear(top.opts.gear || null);
     lobbyStage3D.spin = top.opts.turn || 0; lobbyStage3D.fit = !top.opts.tall;
     if(!top.shown && top.opts.act) lobbyStage3D.play(top.opts.act);
     top.shown = true;
@@ -1084,6 +1085,7 @@ function showLobbyMonster3D(key, skinId){
   if(!lobbyStage3D) return false;
   const r = lobbyStage3D.show(key, skinId);
   cv.classList.toggle('hidden', r !== true);
+  lobbyStage3D.gear(null);
   if(r === true) lobbyStage3D.yaw = (lobbyMonsterFacing === 'back') ? Math.PI - 0.42 : -0.42;
   else lobbyStage3D.stop();
   if(r === 'loading') lobbyStage3DWait = setTimeout(renderLobbyMonster, 250);
@@ -6517,11 +6519,14 @@ function exploreBossIconTag(def){
   const url = (def.skinId && typeof skinnedIconDataUrl==='function') ? skinnedIconDataUrl(def.skinId) : null;
   return url ? `<img src="${url}" alt="${def.name}">` : defaultMonsterImgTag(def.element, def.name);
 }
+// 横に持ったスマホの高さ(480px未満)か。工房と結果画面が、入りきらない物を小さな形に替えるのに使う
+function exploreLowScreen(){ return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) * 100 < 480; }
 function exploreShowResult(res){
   const ov = document.getElementById('exploreResultOverlay');
   if(!ov || !res) return;
   const t = EXPLORE_RESULT_TEXT[res.reason] || EXPLORE_RESULT_TEXT.abandon;
   ov.dataset.tone = t.tone;
+  ov.classList.toggle('is-low', exploreLowScreen());
   const hud = document.getElementById('hud');
   if(hud) hud.classList.add('exp-cine');   // 後ろに戦闘のHUDを透かさない(exploreExit → exploreResetState で戻る)
   document.getElementById('exploreResultTitle').textContent = t.title;
@@ -6571,7 +6576,7 @@ function exploreShowResult(res){
         ? `<span class="exr-n"><s class="exr-n-got">×${it.got}</s>×${it.kept}<em class="exr-n-lost">−${it.lost}</em></span>`
         : `<span class="exr-n">×${it.kept}</span>`;
       return `<div class="exr-item${it.lost>0?' has-lost':''}" data-rar="${m.rarity}" style="--rc:${rar.color};--i:${Math.min(i, 12)}">`
-        + `<span class="exr-ico">${m.icon}</span>`
+        + `<span class="exr-ico">${exploreItemPic(it.key)}</span>`
         + `<span class="exr-main"><span class="exr-name">${m.name}</span>`
         + `<span class="exr-dest"><span class="exr-rar">${rar.label}</span><span class="exr-dest-to">${dest}</span></span></span>`
         + num + `</div>`;
@@ -6587,14 +6592,14 @@ function exploreShowResult(res){
     topEl.classList.toggle('hidden', !(tm && tr && tr.order >= 1));
     topEl.dataset.rar = tm ? tm.rarity : '';
     if(tm && tr) topEl.style.setProperty('--rc', tr.color);
-    topEl.innerHTML = (tm && tr) ? `<span class="exr-top-ico">${tm.icon}</span><span class="exr-top-main"><span class="exr-top-label">いちばんの収穫</span>`
+    topEl.innerHTML = (tm && tr) ? `<span class="exr-top-ico">${exploreItemPic(topIt.key)}</span><span class="exr-top-main"><span class="exr-top-label">いちばんの収穫</span>`
       + `<span class="exr-top-name">${tm.name}</span></span><span class="exr-top-rar">${tr.label}</span><span class="exr-top-n">×${topIt.kept}</span>` : '';
     // 縦持ち(狭い画面)は右列に大きな札の場所が無いので、同じ中身を見出しの行の小さな札で出す(情報は消さない=R3)
     const chip = document.getElementById('exploreResultTopChip');
     if(chip){
       chip.classList.toggle('hidden', !(tm && tr && tr.order >= 1));
       if(tm && tr) chip.style.setProperty('--rc', tr.color);
-      chip.innerHTML = (tm && tr) ? `<span class="exr-tc-label">いちばんの収穫</span><span class="exr-tc-main">${tm.icon} ${tm.name} ×${topIt.kept}</span>` : '';
+      chip.innerHTML = (tm && tr) ? `<span class="exr-tc-label">いちばんの収穫</span><span class="exr-tc-main">${exploreItemPic(topIt.key)} ${tm.name} ×${topIt.kept}</span>` : '';
     }
   }
   // ゴールドの内訳(exploreFinish の goldRows。0の行も出す=何で稼げるかが分かる)
@@ -6645,7 +6650,7 @@ function exploreShowResult(res){
   exploreListMoreHint(list);
   list.onscroll = ()=> exploreListMoreHint(list);
   // 竜に着けた装備を重ねる(フィールドと同じ exploreDrawWornGear)
-  exploreRenderWornFigure(document.getElementById('exploreResultFig'), res.element, heroGear, { padX:0.04, top:0.08, bottom:0.03 });
+  exploreRenderWornFigure(document.getElementById('exploreResultFig'), res.element, heroGear, { padX:0.04, top:0.08, bottom:0.03, stage:{ yaw:-0.42 } });
 }
 /* 一覧の下にまだ札があることを見せる(縦持ちで7つ目以降が黙って見えなかった=批評指摘)。
    見出しの行に「▼ 下にあとN件」、一覧の下の縁を薄くぼかす。送り切ったら消す */
@@ -6747,7 +6752,7 @@ function renderLobbyExplorePanel(){
   let lastTxt = '前回の持ち帰り: まだなし';
   if(last){
     const b = last.best && EXPLORE_RARITY[last.best];
-    const icons = (last.top || []).map(k=> EXPLORE_MATERIALS[k] ? EXPLORE_MATERIALS[k].icon : '').join('');
+    const icons = (last.top || []).map(k=> EXPLORE_MATERIALS[k] ? exploreItemPic(k) : '').join('');
     lastTxt = `前回: ${EXPLORE_LAST_REASON_LABEL[last.reason] || ''} ${icons} ${last.kept || 0}個${b ? ` <b style="color:${b.color}">${b.label}</b>` : ''}`;
   }
   ex.innerHTML = `<span class="lep-top"><span class="lep-slots">${slots}</span><span class="lep-go">⚒️ 工房</span></span>`
@@ -6767,93 +6772,14 @@ document.getElementById('lobbyExplorePanel').addEventListener('click', ()=> open
      装備の表と詳細の本文だけが送れる(R2)。縦が足りないときの削る順(R3)は style.css の工房の見出し
    ===================================================================== */
 const exploreForgeState = { sel:null, busy:false };
-/* 装備のアイコン(インラインSVG。画像ファイルを増やさない)。モンハンの装備アイコンと同じく
-   「部位の形 × セットの色の金属」で見分ける。枠の色(レア度)は外側の CSS が --rc で付ける。
-   金属は明るい→セットの色→暗いのグラデーション、エピック以上はレア度の色の宝石が入る */
-let _exfSvgN = 0;
-function exploreGearIconSvg(gearKey){
-  const g = EXPLORE_GEAR[gearKey];
-  if(!g) return '';
-  const set = EXPLORE_GEAR_SETS[g.set] || {};
-  const base = set.color || '#cccccc';
-  const rarC = (EXPLORE_RARITY[g.rarity] || EXPLORE_RARITY.common).color;
-  const id = 'exg' + (++_exfSvgN);
-  const mix = (a, b, t)=> exploreMixHex(a, b, t);
-  const trim = mix(base, '#1a1206', 0.62);
-  const defs = `<defs>`
-    + `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${mix(base,'#ffffff',0.6)}"/><stop offset="0.42" stop-color="${base}"/><stop offset="1" stop-color="${mix(base,'#000000',0.58)}"/></linearGradient>`
-    + `<linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(trim,'#ffffff',0.3)}"/><stop offset="1" stop-color="${trim}"/></linearGradient>`
-    + `<radialGradient id="${id}g"><stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="${rarC}"/><stop offset="1" stop-color="${mix(rarC,'#000000',0.5)}"/></radialGradient>`
-    + `</defs>`;
-  const M = `url(#${id}m)`, T = `url(#${id}t)`, G = `url(#${id}g)`;
-  const O = 'stroke="#0b0d12" stroke-width="1.6" stroke-linejoin="round"';
-  const HL = 'fill="rgba(255,255,255,0.42)"';
-  const gem = (x, y, r)=> (g.rarity==='epic' || g.rarity==='legendary') ? `<circle cx="${x}" cy="${y}" r="${r}" fill="${G}" stroke="#0b0d12" stroke-width="1"/>` : '';
-  let body = '';
-  if(g.slot === 'head'){
-    body = `<path d="M10 40C10 20 20 9 32 9S54 20 54 40L54 47L45 49L43 41L21 41L19 49L10 47Z" fill="${M}" ${O}/>`
-      + `<path d="M30 10C27 4 33 0 39 2C35 4 34 6 34 11Z" fill="${M}" ${O}/>`
-      + `<path d="M10 36H54V42H10Z" fill="${T}" ${O}/>`
-      + `<path d="M20 43H44L42 48H22Z" fill="#07090d"/>`
-      + `<path d="M31 12H33V36H31Z" ${HL}/>`
-      + `<path d="M16 33C17 22 23 15 30 13C25 18 21 25 20 34Z" ${HL}/>`
-      + [15, 24, 40, 49].map(x=> `<circle cx="${x}" cy="39" r="1.4" fill="#f4e7c0"/>`).join('')
-      + gem(32, 39, 2.8);
-  } else if(g.slot === 'body'){
-    body = `<path d="M5 25C5 15 13 10 22 12L25 23C18 23 12 27 8 32Z" fill="${M}" ${O}/>`
-      + `<path d="M59 25C59 15 51 10 42 12L39 23C46 23 52 27 56 32Z" fill="${M}" ${O}/>`
-      + `<path d="M19 15L26 12C28 17 36 17 38 12L45 15L47 24C47 37 45 47 41 57H23C19 47 17 37 17 24Z" fill="${M}" ${O}/>`
-      + `<path d="M26 12C28 17 36 17 38 12L36 9C34 12 30 12 28 9Z" fill="${T}" ${O}/>`
-      + `<path d="M32 18V54" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>`
-      + `<path d="M21 40C27 43 37 43 43 40M22 46C28 49 36 49 42 46M23 52C28 54 36 54 41 52" stroke="#0b0d12" stroke-width="1.3" fill="none" opacity="0.75"/>`
-      + `<path d="M8 27C10 22 15 19 21 18M56 27C54 22 49 19 43 18" stroke="rgba(0,0,0,0.55)" stroke-width="1.2" fill="none"/>`
-      + `<path d="M21 20C23 30 24 36 24 41L22 41C20 35 19 28 19 21Z" ${HL}/>`
-      + `<path d="M9 22C11 17 15 15 19 14L20 16C16 17 13 19 11 23Z" ${HL}/>`
-      + `<path d="M22 56H42V60H22Z" fill="${T}" ${O}/>`
-      + gem(32, 27, 3.2);
-  } else if(g.slot === 'arms'){
-    body = `<path d="M19 62L21 38H43L45 62Z" fill="${M}" ${O}/>`
-      + `<path d="M20 46H44V50H20ZM19 55H45V59H19Z" fill="${T}"/>`
-      + `<path d="M16 38C15 30 18 24 24 24H43C47 24 50 28 49 32L48 38Z" fill="${M}" ${O}/>`
-      + [[19,9,17],[26,7,19],[33,6,20],[40,8,18]].map(([x,y,h])=> `<rect x="${x}" y="${y}" width="6" height="${h}" rx="3" fill="${M}" ${O}/>`).join('')
-      + `<path d="M19 17H25M26 16H32M33 15H39M40 17H46" stroke="#0b0d12" stroke-width="1.1"/>`
-      + `<path d="M48 30C55 27 60 31 57 36L48 38Z" fill="${M}" ${O}/>`
-      + `<path d="M22 40L23 60H21L20 41Z" ${HL}/><path d="M20 11H21.5V24H20Z" ${HL}/>`
-      + gem(32, 31, 3);
-  } else if(g.shape === 'rifle'){
-    body = `<g transform="rotate(-32 32 34)">`
-      + `<path d="M3 33L17 29L19 40L7 45L3 42Z" fill="${T}" ${O}/>`
-      + `<path d="M17 28H39V37L20 38Z" fill="${M}" ${O}/>`
-      + `<path d="M39 30H60V34H39Z" fill="${M}" ${O}/>`
-      + `<path d="M58 28.5H63V35.5H58Z" fill="${T}" ${O}/>`
-      + `<path d="M22 20H40V26H22Z" fill="${T}" ${O}/>`
-      + `<ellipse cx="40" cy="23" rx="1.8" ry="3.2" fill="${G}"/>`
-      + `<path d="M26 26V28.5M36 26V28.5" stroke="#0b0d12" stroke-width="2"/>`
-      + `<path d="M27 37H33L32 46H27Z" fill="${T}" ${O}/>`
-      + `<path d="M20 37H24L22 47L18 46Z" fill="${T}" ${O}/>`
-      + `<path d="M18 29H38V30.6H19Z" ${HL}/><path d="M40 30.6H59V31.6H40Z" ${HL}/>`
-      + `</g>`;
-  } else {   // 弓
-    const limb = 'M38 5C54 15 55 28 42 32C55 36 54 49 38 59';
-    body = `<path d="${limb}" fill="none" stroke="#0b0d12" stroke-width="8" stroke-linecap="round"/>`
-      + `<path d="${limb}" fill="none" stroke="${M}" stroke-width="5" stroke-linecap="round"/>`
-      + `<path d="M40 8C50 16 51 26 43 30" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.4"/>`
-      + `<path d="M38 5L38 59" stroke="#f1ead8" stroke-width="1.2"/>`
-      + `<path d="M38 27L46 28L46 36L38 37Z" fill="${T}" ${O}/>`
-      + `<path d="M35 2L42 1L39 8ZM35 62L42 63L39 56Z" fill="${T}" ${O}/>`
-      + `<path d="M7 32H40" stroke="#d9cfb2" stroke-width="1.6"/>`
-      + `<path d="M3 32L10 28.5L10 35.5Z" fill="#e8e0c8" ${O}/>`
-      + `<path d="M34 32L40 28L39 32L40 36Z" fill="${rarC}"/>`
-      + gem(42, 32, 2.4);
-  }
-  return `<svg class="exf-svg" viewBox="0 0 64 64" aria-hidden="true">${defs}${body}</svg>`;
-}
+/* 装備のアイコン。絵は体に着ける立体と同じ形を焼いたもの(tools/explore_bake.mjs → images/explore/)。
+   枠の色(レア度)は外側の CSS が --rc で付け、角にセットの印を添える */
 function exploreGearIconHtml(gearKey, cls){
   const g = EXPLORE_GEAR[gearKey];
   if(!g) return '';
   const set = EXPLORE_GEAR_SETS[g.set] || {};
   const rar = EXPLORE_RARITY[g.rarity] || EXPLORE_RARITY.common;
-  return `<span class="exf-ico ${cls||''}" data-rar="${g.rarity}" style="--rc:${rar.color}">${exploreGearIconSvg(gearKey)}`
+  return `<span class="exf-ico ${cls||''}" data-rar="${g.rarity}" style="--rc:${rar.color}">${exploreItemPic(gearKey)}`
     + `<span class="exf-emb">${set.emblem || ''}</span></span>`;
 }
 // 1つの装備の状態(表の札・詳細のボタンが同じ判定を読む)
@@ -6906,7 +6832,8 @@ function exploreForgeScrollToSel(center){
   if(treeEl){
     treeEl.style.marginBottom = '';
     const max = list.scrollHeight - list.clientHeight;
-    if(want > max) treeEl.style.marginBottom = `${Math.ceil(want - max)}px`;
+    if(max <= 4) want = 0;   // 表が丸ごと入っている(行の高さは画面から決めるので、ふつうはこちら)
+    else if(want > max) treeEl.style.marginBottom = `${Math.ceil(want - max)}px`;
   }
   list.scrollTop = want;
 }
@@ -7075,6 +7002,8 @@ function renderExploreForge(){
   html += `</div>`;
   const keepPad = (listEl.querySelector('.exf-tree') || { style:{} }).style.marginBottom || '';
   listEl.innerHTML = html;
+  // 低い画面では升に字を2行入れず、名前だけにして絵を大きく見せる(状態は枠の色と角の印で分かる)
+  document.getElementById('exploreForgeBox').classList.toggle('is-low', exploreLowScreen() || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vw')) * 100 < 1100);   // 幅の狭いタブレットも右の列が同じくらい細い
   const newTree = listEl.querySelector('.exf-tree');
   if(newTree) newTree.style.marginBottom = keepPad;   // 行の区切りで止めるための送り代(exploreForgeScrollToSel)を引き継ぐ
   listEl.scrollTop = keepTop;
@@ -7129,18 +7058,17 @@ function renderExploreForgeDetail(gear, stash){
   // 着けたときの姿: 自分のモンスターに、着けた後にいちばん多いセットの色の光と足元の輪(フィールドと同じ見せ方)
   const wearSet = exploreGearMainSet({ ...gear.equip, [g.slot]: key });
   const wearDef = wearSet ? EXPLORE_GEAR_SETS[wearSet.set] : null;
-  const figHtml = (game && game.selectedElement)
-    ? `<span class="exf-stage-fig${wearSet && wearSet.active ? ' is-lit' : ''}" style="--wc:${wearDef ? wearDef.color : set.color || rar.color}">`
-      + `<span class="exf-fig-pic"><span class="exf-fig-ring"></span><canvas class="exf-fig-cv" id="exploreForgeFig"></canvas></span>`
-      + `<span class="exf-fig-cap">着けた姿</span></span>` : '';
-  // 絵・着けた姿・文字の3つを並べる(並べ方は style.css の .exf-d-stage のグリッド。横持ち=上段に絵と姿・下段に文字、
-  // 縦持ち=左に絵と文字・右に着けた姿を2段ぶちぬきで大きく)
-  stage.innerHTML = `<span class="exf-stage-art">${exploreGearIconHtml(key, 'is-stage')}</span>${figHtml}`
+  const heroEl = document.getElementById('exploreForgeStage');
+  heroEl.classList.toggle('is-lit', !!(wearSet && wearSet.active));
+  heroEl.style.setProperty('--wc', wearDef ? wearDef.color : set.color || rar.color);
+  document.getElementById('exploreForgeCap').innerHTML = `<b>${st==='equip' ? '着けている姿' : '着けた姿'}</b>`
+    + (wearDef ? `<span>${wearDef.emblem} ${wearDef.name} ${wearSet.n}部位</span>` : '');
+  stage.innerHTML = `<span class="exf-stage-art">${exploreGearIconHtml(key, 'is-stage')}</span>`
     + `<span class="exf-stage-text"><span class="exf-d-name">${g.name}</span>`
     + `<span class="exf-d-meta"><span class="exf-d-rar">${rar.label}</span><span class="exf-d-meta-to">${set.name}セット・${slot ? slot.label : ''}${g.shape ? (g.shape==='bow' ? '・弓' : '・銃') : ''}</span></span>`
     + (from.length ? `<span class="exf-d-from">派生元 ${from.map(f=> EXPLORE_GEAR[f].name).join(' / ')}</span>` : '')
     + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span></span>`;
-  if(game && game.selectedElement) exploreRenderWornFigure(document.getElementById('exploreForgeFig'), game.selectedElement, { ...gear.equip, [g.slot]: key }, { padX:0.02, top:0.145, bottom:0.08 });   // 上=兜の出っぱり分・下=足元の輪(.exf-fig-ring)の中心
+  if(game && game.selectedElement) exploreRenderWornFigure(document.getElementById('exploreForgeFig'), game.selectedElement, { ...gear.equip, [g.slot]: key }, { padX:0.02, top:0.145, bottom:0.10, stage:{ yaw: g.slot === 'weapon' ? 2.55 : -0.42, turn: g.slot === 'weapon' ? 0.2 : 0.35 } });   // 武器は背中に背負うので後ろから見せる
   const needEl = document.getElementById('exploreForgeDNeed');
   const setLineEl = document.getElementById('exploreForgeDSet');
   if(g.root){
@@ -7156,13 +7084,13 @@ function renderExploreForgeDetail(gear, stash){
   const statKeys = Object.keys(EXPLORE_GEAR_STATS).filter(s=> g.fx[s] || (cur && cur.fx[s]));
   const cmpRows = statKeys.map(s=>{
     const a = cur ? (cur.fx[s] || 0) : 0, b = g.fx[s] || 0;
-    return `<div class="exf-cmp"><span>${EXPLORE_GEAR_STATS[s].label}</span><span class="exf-cmp-v">${exploreFmtPct(a)}<i class="exf-arr">→</i><b>${exploreFmtPct(b)}</b></span>${exploreDeltaHtml(s, b - a)}</div>`;
+    return `<div class="exf-cmp"><span>${EXPLORE_GEAR_STATS[s].short}</span><span class="exf-cmp-v">${exploreFmtPct(a)}<i class="exf-arr">→</i><b>${exploreFmtPct(b)}</b></span>${exploreDeltaHtml(s, b - a)}</div>`;
   }).join('');
   const now = exploreGearTotals(gear.equip).fx;
   const after = exploreGearTotals({ ...gear.equip, [g.slot]: key }).fx;
   const totKeys = Object.keys(EXPLORE_GEAR_STATS).filter(s=> Math.round((now[s]||0)*100) !== Math.round((after[s]||0)*100));
   const totRows = totKeys.length ? totKeys.map(s=>
-      `<div class="exf-cmp"><span>${EXPLORE_GEAR_STATS[s].label}</span><span class="exf-cmp-v">${exploreFmtPct(now[s])}<i class="exf-arr">→</i><b>${exploreFmtPct(after[s])}</b></span>${exploreDeltaHtml(s, (after[s]||0) - (now[s]||0))}</div>`).join('')
+      `<div class="exf-cmp"><span>${EXPLORE_GEAR_STATS[s].short}</span><span class="exf-cmp-v">${exploreFmtPct(now[s])}<i class="exf-arr">→</i><b>${exploreFmtPct(after[s])}</b></span>${exploreDeltaHtml(s, (after[s]||0) - (now[s]||0))}</div>`).join('')
     : `<div class="exf-note">${st==='equip' ? '着けています。合計: ' + (exploreGearFxText(now) || 'なし') : '合計は変わりません'}</div>`;
   /* ---- 必要な素材(手持ち/必要)。足りない物は入手先を添える ----
      「足りない物だけ・1行のチップ」に絞ったら、素材そのものが1行も出ない(全部隠れる)
@@ -7176,7 +7104,7 @@ function renderExploreForgeDetail(gear, stash){
     // 入手先は1件だけ(2件目以降はR3で真っ先に落ちる場所なので、はじめから出さない=常に1件は残る)
     const src = r.have < r.need ? exploreMaterialSources(r.key, 1) : [];
     return `<div class="exf-matrow${r.have>=r.need?' is-ok':' is-short'}" style="--mc:${mr.color}">`
-      + `<span class="exf-mat-ico">${m.icon}</span><span class="exf-mat-name">${m.name}</span>`
+      + `<span class="exf-mat-ico">${exploreItemPic(r.key)}</span><span class="exf-mat-name">${m.name}</span>`
       + `<span class="exf-mat-n"><b>${r.have}</b>/${r.need}</span></div>`
       + (src.length ? `<div class="exf-src">入手: ${src.join(' / ')}</div>` : '');
   }).join('');

@@ -19,6 +19,8 @@ import { MonsterRig } from './mon3d_motion.js';
 import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
 import { bossDefOf, dressBoss, poseBoss } from './mon3d_boss.js';
+import { dressGear, tickGear, undress } from './gear3d.js';
+import { poseCrate } from './crate3d.js';
 
 /* モデルのあるモンスター(属性)と、専用モデルのあるSSRスキン(スキンid)。models/<名前>.glb を作ったらここへ足す。
    scale は見た目の大きさの微調整。ここに無いSSRスキンは従来の絵で出る */
@@ -174,7 +176,7 @@ function trimTextures(now){
   up.sort((a, b)=> a.used - b.used);
   for(let n = on.size + up.length - TEX_KEEP; n > 0 && up.length; n--){ const m = up.shift(); m.up = false; for(const t of [m.mat.map, m.mat.normalMap, m.mat.roughnessMap, m.mat.aoMap, m.mat.emissiveMap, ...Object.values(m.tex)]) if(t) t.dispose(); }
 }
-function dispose(it){ it.root.removeFromParent(); it.mat.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
+function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
 const hintOf = (o)=> (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
@@ -241,7 +243,8 @@ function frame(list, view){
   const fxList = [];
   for(const o of view.projectiles) if(!o.sniper){ const k = volKindFor(o); if(k) fxList.push({ o, k }); }
   for(const o of view.areaEffects){ const w = view.entity(o.ownerId), k = volKindFor(o, w && !w.isRaidBoss ? w.element : null); if(k) fxList.push({ o, k }); }
-  if((!jobs.length && !fxList.length) || !ensure()) return;
+  const props = view.props || [];             // 探検の補給箱
+  if((!jobs.length && !fxList.length && !props.length) || !ensure()) return;
   growAtlas(anyBoss ? BOSS_ATLAS_H : 1024);
   jobs.sort((a, b)=> b.scale - a.scale);
   cam.fov = view.fovDeg; cam.aspect = view.w/view.h;
@@ -278,6 +281,7 @@ function frame(list, view){
     if(it && it.mk !== J.mk){ dispose(it); live.delete(e); it = null; }
     if(!it){ it = makeInstance(J.m, e.id || 0); it.mk = J.mk; if(J.boss) dressBoss(it, J.mk); scene.add(it.root); live.set(e, it); }
     it.seen = now; it.boss = it.bossU ? J.boss : null;
+    dressGear(it, J.mk, view.gearOf ? view.gearOf(e) : null, renderer); tickGear(it, view.time, J.unit, e.hitFlash > 0 ? .5 : 0);   // 探検の装備
     if(it.boss) poseBoss(it, it.boss, it.boss.clock != null ? it.boss.clock : view.time)   // clock=試合の時計が止まっている演出の間の時刻;
     step(it, e, dt, J.unit, shots.get(e.id), view.time);
     // 翼と尻尾まで入る球を写した範囲。カメラに近すぎてはみ出すときは画面の中だけ
@@ -296,6 +300,10 @@ function frame(list, view){
       T.head = { x:a.x, y:a.z, z:a.y };
     }
     it.root.visible = false;
+  }
+  for(const q of props){
+    if(!place(q.o, q.x0, q.y0, q.x1, q.y1, view.dpr*(view.heavy ? .8 : 1))) continue;
+    const m = poseCrate(q, scene, renderer); m.visible = true; renderer.render(scene, cam); m.visible = false;
   }
   if(fxList.length){
     if(!vol) vol = new FxVolume();
@@ -346,6 +354,7 @@ class Stage {
     return true;
   }
   play(name){ if(this.it) this.it.rig.play(name); }
+  gear(o){ this.gearWant = o; }         // 探検の装備を着せる(null で脱がす)。実際に着せるのは次に描くとき
   stop(){ this.on = false; }
   tick(now){
     if(!this.on) return;
@@ -357,6 +366,7 @@ class Stage {
   draw(w, h, dt){
     const px = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w*px), H = Math.round(h*px);
     if(this.canvas.width !== W || this.canvas.height !== H) this.r.setSize(W, H, false);
+    dressGear(this.it, this.mk, this.gearWant || null, this.r); tickGear(this.it, performance.now()/1000, 1, 0);
     this.yaw += this.spin*dt; this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
     // 余白を除いた高さに体が収まる距離を決め、余白のぶんだけ引いて上を向く(体の大きさと足の位置は変わらない)
     const a = w/h, z = this.it.bound/BOUND.r, head = this.fit ? 1.06 : STAGE_HEAD, tall = this.fit && !this.it.rig.def.flap ? Math.min(z, Math.max(.9, (this.it.top + .30)/2.45)) : z;

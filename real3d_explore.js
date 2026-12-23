@@ -8,7 +8,7 @@
      EXPLORE_FIELD_LAYOUT が正(ここに座標を書かない)。
        ベースキャンプ(テント・焚き火・旗・帰還ビーコン=緑の灯火の塔と回る輪)/ 天然のアーチ岩 /
        監視塔 / 氷の尖塔 / 遺跡の大門 / 各ボスの巣 / 火山の噴煙
-   ・人工物: 廃村の家・一続きの石壁(回廊)。密林の巨木(区画ごとの InstancedMesh)。
+   ・人工物: 一続きの石壁(回廊)。密林の巨木(区画ごとの InstancedMesh)。
      溶岩の川(帯)・溶岩の照り返し・凍った湖の氷・火山の降る灰。
    ・当たり判定: 隠れられそうな大きさの物(テント・アーチの脚・塔・門の柱・家・石壁・巨木の幹)は
      world.js が「noMesh の山」として同じ位置に円の判定を置いている。ここで作る形は
@@ -27,6 +27,7 @@ import { zoneMaterial, exploreTintWater } from './real3d_water.js';
 import { foliageTexture, solidUv, LeafCards } from './real3d_plants.js';
 import { buildExploreFx, updateExploreFx, clearExploreFx } from './real3d_explore_fx.js';
 import { cloudTexture } from './real3d_pano.js';
+import { buildVillage, buildFolk, updateFolk, clearFolk } from './real3d_village.js';
 
 const FAR_HAZE = [0, 0];            // (互換のため残す。霞はシーンの霧)
 /* 帰還ビーコン。**縦の光の柱にしない**(色つきの縦の光=落ちている品の目印、という読み方を
@@ -64,6 +65,10 @@ const clothMat = ()=> shared('cloth', ()=> farHaze(new THREE.MeshStandardMateria
 const boneMat = ()=> shared('bone', ()=> farHaze(applySurfaceDetail(new THREE.MeshStandardMaterial({
   vertexColors:true, roughness:0.78, metalness:0, envMapIntensity:ENV_INTENSITY*0.7,
 }), { scale:10, bump:0.35, macro:140, stain:0.36, crack:0.20, rough:0.30 }), FAR_HAZE[0], FAR_HAZE[1]));
+// 家の漆喰の壁
+const wallPlaster = ()=> shared('plaster', ()=> applySurfaceDetail(new THREE.MeshStandardMaterial({
+  vertexColors:true, roughness:0.96, metalness:0, envMapIntensity:ENV_INTENSITY*0.9, side:THREE.DoubleSide,
+}), { scale:14, bump:0.35, macro:90, stain:0.30, crack:0.10, rough:0.2 }));
 // 葉は環境光(空)を受ける材質にする。Lambertは環境マップを読めず、逆光の蔦が真っ黒な棒になる
 const leafMat = ()=> shared('leaf', ()=> farHaze(new THREE.MeshStandardMaterial({
   vertexColors:true, side:THREE.DoubleSide, roughness:0.85, metalness:0, envMapIntensity:ENV_INTENSITY*1.4 }),
@@ -482,6 +487,13 @@ function beacon(group, bx, by){
   group.add(g);
   return { flame, rings, ring, halo };
 }
+function placeFire(group, anim, x, y){
+  const g = new THREE.Group();
+  anim.flames.push(campfire(g));
+  anim.fireGlow.push(g.children.find(o=> o.userData.flickerGlow));
+  placeAt(g, x, y, 2);
+  group.add(g);
+}
 function buildCamp(group, anim){
   const C = L().camp;
   const tentM = clothMat();
@@ -494,11 +506,7 @@ function buildCamp(group, anim){
       m.castShadow = true; m.receiveShadow = true;
       group.add(m);
     }else if(p.kind === 'fire'){
-      const g = new THREE.Group();
-      anim.flames.push(campfire(g));
-      anim.fireGlow.push(g.children.find(o=> o.userData.flickerGlow));
-      placeAt(g, x, y, 2);
-      group.add(g);
+      placeFire(group, anim, x, y);
     }
   }
   const b = beacon(group, C.beacon.x, C.beacon.y);
@@ -1128,115 +1136,6 @@ function buildIceSpire(group, lm){
   glow.userData.keep = true;
   placeAt(glow, lm.x, lm.y, -6);
   group.add(glow);
-}
-
-/* ---------------------------------------------------------------------
-   家(草原の廃村・凍った高地の野営地)。石の腰壁 + 木組みの上屋 + 張り出した切妻屋根。
-   窓と戸口は暗い凹み、煙突を1本。当たりは world.js の2つの円(床面 w×d)。
-   --------------------------------------------------------------------- */
-function houseGeo(hs){
-  const w = hs.w, d = hs.d, h = hs.h, sd = hs.seed;
-  const stone = [], wood = [], roof = [], dark = [], frame = [];
-  const baseH = h*0.48;
-  const rows = 4, rowH = baseH/rows;
-  for(let r=0;r<rows;r++){
-    for(const side of [0, 1, 2, 3]){
-      const len = (side % 2 === 0) ? w : d;
-      const n = Math.max(2, Math.round(len/46));
-      for(let i=0;i<n;i++){
-        const bw = len/n*(0.94 + hash2(i + r, side + sd)*0.1);
-        const b = chipBox(bw, rowH*0.94, 18, sd + r*3.1 + i*1.7 + side, 0.14);
-        const t = (i + 0.5 + (r % 2)*0.25)/n - 0.5;
-        if(side === 0) b.translate(t*w, rowH*(r + 0.5), d/2);
-        else if(side === 2) b.translate(t*w, rowH*(r + 0.5), -d/2);
-        else { b.rotateY(Math.PI/2); b.translate((side === 1 ? 1 : -1)*w/2, rowH*(r + 0.5), t*d); }
-        stone.push(b);
-      }
-    }
-  }
-  for(const [sx, sz, len, rot] of [[0, d/2, w, 0], [0, -d/2, w, 0], [w/2, 0, d, 1], [-w/2, 0, d, 1]]){
-    const pnl = new THREE.BoxGeometry(len, h - baseH, 10);
-    if(rot) pnl.rotateY(Math.PI/2);
-    pnl.translate(sx*0.98, baseH + (h - baseH)/2, sz*0.98);
-    wood.push(pnl);
-  }
-  for(const cx of [-1, 1]) for(const cz of [-1, 1]){
-    const post = chipBox(14, h + 6, 14, cx*3 + cz, 0.04); post.translate(cx*w/2, h/2, cz*d/2); wood.push(post);
-  }
-  for(const cz of [-1, 1]){
-    const beam = chipBox(w + 16, 12, 14, cz*5, 0.04); beam.translate(0, h, cz*d/2); wood.push(beam);
-    const beam2 = chipBox(w + 12, 10, 12, cz*7, 0.04); beam2.translate(0, baseH, cz*d/2 + cz*4); wood.push(beam2);
-  }
-  // 窓: 暗い凹みだけだと黒い穴に見えたので、木の枠+開いた鎧戸(片開き2枚)を付ける。
-  // faceRot=0は+z面のまま、Math.PIは-z面(裏側。板を裏返す)
-  const win = (x, y, ww, hh, z, faceRot)=>{
-    const q = new THREE.PlaneGeometry(ww, hh); if(faceRot) q.rotateY(faceRot); q.translate(x, y, z); dark.push(q);
-    // 窓枠(木)。壁から少し前(zo)へ出して面で立たせる。frame専用に濃い色を後で塗るので
-    // paintGeoの高さ基準の色に紛れて「枠が見えない」ことがないよう別ジオメトリで作る
-    const fr = 7, zo = (faceRot ? -1 : 1)*8, zf = z + zo;
-    for(const [fx, fy, fw, fh] of [[0, hh/2+fr/2, ww+fr*2, fr], [0, -hh/2-fr/2, ww+fr*2, fr], [ww/2+fr/2, 0, fr, hh+fr*2], [-ww/2-fr/2, 0, fr, hh+fr*2]]){
-      const b = new THREE.BoxGeometry(fw, fh, 6); b.translate(x+fx, y+fy, zf); frame.push(b);
-    }
-    /* 鎧戸(左右2枚)。窓の脇の枠の位置(ヒンジ)を中心に外へ開く形にする。
-       前は「板をずらしてから原点で回す」でヒンジが窓の中心に来てしまい、
-       回転で板が窓から離れた所へ飛んで浮いて見えた(2026-09-24 meadow_wide)。
-       ヒンジ側の辺を原点(x=0)に合わせてから回し、最後にヒンジの世界座標へ動かす。 */
-    for(const sx of [-1, 1]){
-      const shW = ww*0.56, shH = hh*0.92;
-      const sh = new THREE.BoxGeometry(shW, shH, 4);
-      sh.translate(-sx*shW/2, 0, 0);                       // ヒンジ側の辺をx=0へ(窓に近い側)
-      sh.rotateY(sx*0.85*(faceRot ? -1 : 1));                // ヒンジを軸に外へ開く
-      sh.translate(x + sx*(ww/2 + 1), y, zf);                // ヒンジを窓の脇(枠のすぐ外)の世界座標へ
-      wood.push(sh);
-    }
-  };
-  win(0, baseH*0.45, 38, baseH*0.9, d/2 + 10, 0);
-  win(-w*0.30, baseH + (h - baseH)*0.5, 30, 30, d/2 + 6, 0);
-  win( w*0.30, baseH + (h - baseH)*0.5, 30, 30, d/2 + 6, 0);
-  win(w*0.1, baseH + (h - baseH)*0.5, 30, 30, -d/2 - 6, Math.PI);
-  const rise = d*0.55, over = 22;
-  const slope = Math.hypot(d/2 + over, rise);
-  for(const sg of [1, -1]){
-    const r = new THREE.BoxGeometry(w + over*2, 9, slope);
-    r.rotateX(sg*Math.atan2(rise, d/2 + over));
-    r.translate(0, h + rise/2, sg*(d/2 + over)/2);
-    roof.push(r);
-  }
-  for(const sx of [-1, 1]){
-    const sh = new THREE.Shape(); sh.moveTo(-d/2, 0); sh.lineTo(d/2, 0); sh.lineTo(0, rise); sh.closePath();
-    const t = new THREE.ShapeGeometry(sh); t.rotateY(sx > 0 ? Math.PI/2 : -Math.PI/2); t.translate(sx*w/2*0.99, h, 0);
-    wood.push(t);
-  }
-  const ch = chipBox(26, rise + 50, 26, sd*2.1, 0.12); ch.translate(w*0.28, h + (rise + 50)/2, -d*0.12); stone.push(ch);
-  const sg = mergeGeos(stone); paintGeo(sg, new THREE.Color(0x4f4a42), new THREE.Color(0x847c6e), 0, h, 0.35); cavityShade(sg, 0.3, 0.2);
-  patchTint(sg, new THREE.Color(0x56703a), 0.35, sd, 0.03);
-  const wg = mergeGeos(wood); paintGeo(wg, new THREE.Color(0x4a3524), new THREE.Color(0x7c5c3e), baseH, h + rise, 0.3);
-  const rg = mergeGeos(roof); paintGeo(rg, new THREE.Color(0x5a2e22), new THREE.Color(0x8a4a30), h, h + rise, 0.3);
-  if(hs.snowy) tintTop(rg, new THREE.Color(0xf1f6ff), h, h + rise, 1.4);
-  const dg = mergeGeos(dark); paintSolid(dg, 0x120d09, 0);
-  // 窓枠は壁と混ざって見えない高さ基準の色ではなく、単色の濃い木で塗って輪郭を立たせる
-  // (2026-09-24 meadow_wide: 枠が壁と同じ色に沈んで「窓に枠が無い」に見えた)
-  const fg = frame.length ? mergeGeos(frame) : null;
-  if(fg) paintSolid(fg, 0x2c1c10, 0.10);
-  return { stone:sg, wood:wg, roof:rg, dark:dg, frame:fg };
-}
-function buildHouses(group, world){
-  for(const v of (world.volcanoes || [])){
-    const hs = v.house;
-    if(!hs) continue;
-    const g = houseGeo(hs);
-    const grp = new THREE.Group();
-    grp.add(new THREE.Mesh(g.stone, rockMat()));
-    grp.add(new THREE.Mesh(g.wood, woodMat()));
-    grp.add(new THREE.Mesh(g.roof, woodMat()));
-    grp.add(new THREE.Mesh(g.dark, clothMat()));
-    if(g.frame) grp.add(new THREE.Mesh(g.frame, woodMat()));
-    grp.children.forEach(o=>{ o.castShadow = true; o.receiveShadow = true; });
-    // 長手(ローカルx)を並びの向き ang へ、正面(+z)を通りへ向ける
-    placeAt(grp, hs.x, hs.y, 8);
-    grp.rotation.y = -hs.ang + (hs.face > 0 ? Math.PI : 0);
-    group.add(grp);
-  }
 }
 
 /* ---------------------------------------------------------------------
@@ -2299,7 +2198,7 @@ export function buildExploreWorld(group, world){
   }
 
   for(const k of Object.keys(lay.regions)) buildNest(lg, k, lay.regions[k].nest);
-  buildHouses(lg, world);
+  const spots = buildVillage(lg, world, { rockMat, woodMat, clothMat, wallPlaster, fire:(x, y)=> placeFire(lg, anim, x, y) });
   buildWalls(lg);
   buildTunnels(lg);
   bakeStatic(lg);
@@ -2313,6 +2212,7 @@ export function buildExploreWorld(group, world){
   buildIceLakes(group, world);
   anim.ash = buildAsh();
   group.add(anim.ash);
+  buildFolk(group, spots);
   buildExploreFx(group);   // 技の跡・岩の破片・雪と花粉
 }
 
@@ -2402,6 +2302,7 @@ export function updateExplore(t, cp, ctx){
   if(ctx.ridge) ctx.ridge.visible = false;
   syncFarTerrain();
   updateTunnelCull(cp);
+  updateFolk(t, cp);
   if(!anim) return;
   // 焚き火のゆらぎ
   for(const f of anim.flames){
@@ -2462,6 +2363,7 @@ export function updateExplore(t, cp, ctx){
 export function resetExplore(ctx){
   anim = null; baseSky = null; farTerrain = null; tunnels = [];
   clearExploreFx();
+  clearFolk();
   if(ctx && ctx.scene && savedFog && ctx.scene.fog === fogX) ctx.scene.fog = savedFog;
   savedFog = null;
   if(ctx && ctx.scene && hemi){ ctx.scene.remove(hemi); hemi = null; }

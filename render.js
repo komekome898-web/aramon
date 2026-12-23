@@ -1057,6 +1057,7 @@ function prepareMonsters3D(drawables){
     cam:camPos, yaw:camState.yaw, pitch:camState.pitch, fovDeg:effectiveFovDeg(), w:viewW, h:viewH, dpr, summonGlow:summonGlow(),
     project, projectiles, areaEffects, time:matchTime, bodyRatio:BODY_H_RATIO, drawScale:entityDrawScale,
     groundZ:groundZAt, entity:getEntity, heavy:gfxLevel >= 1,
+    gearOf: game.explore ? exploreGear3dOf : null, props: game.explore ? exploreCrates3d(drawables) : null,
   });
 }
 function monsterTile(e){ const m3 = window.__aramonMon3D; return m3 ? m3.tile(e) : null; }
@@ -1512,7 +1513,6 @@ function drawMonster(e,p,clipY){
   if(tile3d && game.explore && e.isExploreBoss){ ctx.globalAlpha *= exploreBossFade(e); }   // 討伐で薄れて消える
   if(tile3d){
     drawMonsterTile(e, tile3d, p);   // 被弾の白い光はモデル側で掛けてある
-    if(game.explore && e.isPlayer && displayImg && typeof sniperDrawSlungRifle === 'function') sniperDrawSlungRifle(e, portraitLayout);
   } else if(displayImg){
     /* 探検のボスは弱点命中を「体を白く塗る」のではなく当たった場所だけの光にした
        (exploreDrawWeakGlow。批評指摘: 体を白く塗る方式である限り顔が真っ白に飛んでいた)。
@@ -7580,6 +7580,56 @@ function obstacleBaseZ(o){
   }
   return o._obz;
 }
+/* ---- 探検の村(家・置き物・人)。3Dが描いた物の向こうにいるモンスターや箱を隠す ----
+   考え方は eraseObstacle と同じくり抜き。家は大きいので、面ごと・さらに横に切り分けた板にして1枚ずつ奥行きで並べる
+   (家1軒を1つの奥行きにすると、壁ぎわに立っている手前のモンスターまで欠ける)。
+   形は real3d_village.js の buildHouse と同じ寸法(軒の高さ h・棟の高さ d*0.62・軒の張り出し26)。 */
+const VILLAGE_ERASE_FAR = 2400;
+function villageHousePlates(hs){
+  if(hs._plates) return hs._plates;
+  const th = -hs.ang + (hs.face > 0 ? Math.PI : 0), c = Math.cos(th), s = Math.sin(th), z0 = groundZAt(hs.x, hs.y) - 8;
+  const W = hs.w/2 + 6, D = hs.d/2 + 6, OX = hs.w/2 + 26, OZ = hs.d/2 + 26, rise = hs.d*0.62, top = hs.h + rise + 8, eave = top - rise*(OZ/(hs.d/2));
+  const at = (x, y, z)=> [hs.x + x*c + z*s, hs.y - x*s + z*c, z0 + y], out = [];
+  // n=外向き(家の中の座標)。カメラがその面の表側にあるときだけ使う
+  const plate = (nx, nz, d, pts)=>{ const P = pts.map(p=> at(p[0], p[1], p[2])), m = [0, 1].map(k=> P.reduce((a, p)=> a + p[k], 0)/P.length); out.push({ nx: nx*c + nz*s, ny: -nx*s + nz*c, d, P, x:m[0], y:m[1], r:Math.max(...P.map(p=> Math.hypot(p[0]-m[0], p[1]-m[1], p[2]-z0-hs.h/2))) }); };
+  for(const f of [-1, 1]) for(let i=0;i<4;i++){
+    const a = -W + W*2*i/4, b = a + W*2/4, ra = -OX + OX*2*i/4, rb = ra + OX*2/4;
+    plate(0, f, D, [[a, 0, f*D], [b, 0, f*D], [b, hs.h, f*D], [a, hs.h, f*D]]);
+    plate(0, f, 0, [[ra, eave, f*OZ], [rb, eave, f*OZ], [rb, top, 0], [ra, top, 0]]);
+  }
+  for(const f of [-1, 1]) for(let i=0;i<4;i++){
+    const a = -D + D*2*i/4, b = a + D*2/4, hh = (z)=> hs.h + rise*(1 - Math.abs(z)/D);
+    plate(f, 0, W, [[f*W, 0, a], [f*W, 0, b], [f*W, hh(b), b], [f*W, hh(a), a]]);
+  }
+  return hs._plates = out;
+}
+// 画面へ出す。至近で暴れないよう奥行きの下限だけ持つ(カメラの後ろへ回った角も同じ下限で画面の外へ飛ばす)
+function villageProject(p){
+  const tx = p[0]-camPos.x, ty = p[1]-camPos.y, tz = p[2]-camPos.z, cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw), f = tx*cy + ty*sy;
+  const k = FOCAL/Math.max(12, f*Math.cos(camState.pitch) - tz*Math.sin(camState.pitch));
+  return [viewW/2 + (-tx*sy + ty*cy)*k, viewH/2 - (f*Math.sin(camState.pitch) + tz*Math.cos(camState.pitch))*k];
+}
+function eraseVillagePart(o){
+  const a = ctx.globalAlpha; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.beginPath();
+  o.P.forEach((p, i)=>{ const q = villageProject(p); if(i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+  ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
+}
+// 立っている細い物(人・置き物)は、カメラへ向けた1枚の板で足りる。sil=[横, 高さ]の並び(右半分。左は写す)
+function villageStanding(x, y, sil){
+  const d = Math.hypot(x-camPos.x, y-camPos.y) || 1, rx = -(y-camPos.y)/d, ry = (x-camPos.x)/d, z = groundZAt(x, y), at = (w, h)=> [x + rx*w, y + ry*w, z + h];
+  return { x, y, r:90, P:[...sil.map(q=> at(q[0], q[1])), ...sil.slice().reverse().map(q=> at(-q[0], q[1]))] };
+}
+let villageStand = null, villageStandKey = null;
+function pushVillageErasers(drawables){
+  if(!game.explore || !real3dActive) return;
+  const push = (o)=>{ const p = projectGround(o.x, o.y); if(p) drawables.push({ kind:'village', obj:o, p }); };
+  const near = (o)=> Math.hypot(o.x-camPos.x, o.y-camPos.y) < VILLAGE_ERASE_FAR;
+  if(villageStandKey !== volcanoObstacles){ villageStandKey = volcanoObstacles; villageStand = { houses:volcanoObstacles.filter(v=> v.house).map(v=> v.house), props:exploreVillagePlaces().flatMap(v=> v.props).filter(p=> EXPLORE_PROP_SIL[p.kind]) }; }
+  for(const hs of villageStand.houses) if(near(hs)) for(const q of villageHousePlates(hs)) if((camPos.x-hs.x)*q.nx + (camPos.y-hs.y)*q.ny > q.d) push(q);
+  for(const q of villageStand.props) if(near(q)) push(villageStanding(q.x, q.y, EXPLORE_PROP_SIL[q.kind]));
+  const api = window.__aramonReal3D;
+  if(api && api.villageFolk) for(const f of api.villageFolk()) push(villageStanding(f.x, f.y, [[17*f.s, 4], [15*f.s, 24*f.s], [8.5*f.s, 45*f.s], [14*f.s, 54*f.s], [14*f.s, 66*f.s], [7*f.s, 74*f.s]]));
+}
 function eraseObstacle(o, p, fallbackFlavor){
   const sh = obstShapeOf(o, fallbackFlavor);
   const r = o.radius || 30;
@@ -8115,6 +8165,7 @@ function render(){
     const p = project(pt.x,pt.y, pz); if(p) drawables.push({kind:'fx', obj:pt, p});
   }
 
+  pushVillageErasers(drawables);
   if(perfOn) perf.drawables = drawables.length;
   drawables.sort((a,b)=>b.p.depth-a.p.depth);
   safeDraw(()=> prepareMonsters3D(drawables));
@@ -8126,6 +8177,7 @@ function render(){
     if(d.kind==='volcano'){ for(const v of d.obj){ if(v.radius>r) r=v.radius; } }
     // 3Dの障害物は木のように背が高いものがある。足元が画面外でも上は見えるので高さぶん広げる
     else if(d.kind==='rock' || d.kind==='crystal'){ r = (d.obj.radius||0) * (real3dActive ? obstShapeOf(d.obj, d.kind).h : 1); }
+    else if(d.kind==='village'){ r = d.obj.r*1.4; }
     else if(d.kind==='ae'){ r = d.obj.range||0; }
     /* スコープのズーム中(viewZoom>1。探検モードだけ)は、足元が画面の下へ外れても体は見えている
        (巨体のボスで実際に消えた)。体の高さぶん余白を足す。倍率1では従来どおり0 */
@@ -8149,6 +8201,7 @@ function render(){
       // 探検: ボスの登場・討伐の視点演出の間は、カメラとボスの間の木・岩でボスを隠さない(explore.js)
       else if(d.kind==='rock'){ if(real3dActive){ if(!(game.explore && exploreCineSeeThrough(d.obj))) eraseObstacle(d.obj,d.p); } else drawRock(d.obj,d.p); }
       else if(d.kind==='crystal'){ if(real3dActive) eraseObstacle(d.obj,d.p,'crystal'); else drawCrystal(d.obj,d.p); }
+      else if(d.kind==='village') eraseVillagePart(d.obj);
       else if(d.kind==='ae') drawSingleAreaEffect(d.obj);
       else drawParticle(d.obj,d.p);
     }catch(err){ reportDrawError(err); }

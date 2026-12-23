@@ -68,6 +68,9 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
 | `cine.js` / `cine3d.js` | 節目の演出(召喚・決着・ガチャ・SSR獲得・転生/覚醒/秘伝)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`/`EVO_AT`・カメラ・文字・`evoStart()`(転生/覚醒/秘伝の進行)、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`。`summon`/`gacha`/`stand`=台に立たせる)。撮影は`tools/cine_shot.mjs` |
 | `raid_cine.js` / `real3d_raid.js` | レイドの見せ方。`raid_cine.js`=ボスの出現・怒り・決着のカメラと文字(時間割`RAID_OPEN_T`/`RAID_FIN_T`)、`real3d_raid.js`=闘技場の光る地割れと囲む柱。**見た目だけで当たり判定・通信は増やさない** |
+| `gear3d.js` | 探検の装備の立体。兜・鎧・小手は**体の形そのものを少しふくらませた殻**なので、どのモンスターにも自動で合う(1体ごとの直しは`FIT`)。骨の名前か体の形を変えたら`FIT`を見直す |
+| `crate3d.js` | 探検の補給箱の立体(レア度ごとに1つの形)。大きさは`EXPLORE_CRATE_SIZE`と同じ |
+| `real3d_village.js` | 探検の村(家・置き物・村人)。**配置は`data.js`の`EXPLORE_FIELD_LAYOUT.villages`が正**、当たりは`world.js`、向こう側を隠すのは`render.js`の`pushVillageErasers` |
 | `loot3d.js` | 落ちているアイテムと円盤石の立体(`window.__aramonLoot`)。10種×20方向を1枚の絵に焼いてから貼る(焼き終えたら裏のWebGLは捨てる)。焼けるまでは従来の絵 |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
@@ -80,6 +83,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `audio/` | `bgm_*.mp3`(final5 / lastbattle / shop / lobby / training / gokongo・aquaの専用3曲ずつ)、`se_*.mp3`、`best_update.mp3`、昇格演出・転生演出の音声。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
 | `fonts/` | `aramon_icons.woff2`(画面の絵文字を荒モンの絵で描く色つきフォント。`tools/icon_font.py`で作る。**絵文字の文字は書き換えない**) |
 | `images/` | `map_<キー>.jpg`/`mode_<モード>.jpg`(選択画面の絵。マップを足したら同じ名前で置く)、 タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
+| `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く |
 | `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |
 | `vendor/` | Three.js r160(MIT) |

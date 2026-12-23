@@ -2953,8 +2953,7 @@ function exploreDrawMaterialFx(){
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(p.x, p.y, sz*1.3, 0, Math.PI*2); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.font = `${Math.round(sz)}px sans-serif`;
-    ctx.fillText(f.icon, p.x, p.y);
+    exploreDrawItem(ctx, f.key, p.x, p.y, sz*1.6, f.t*0.8);
   }
   ctx.restore();
 }
@@ -3254,8 +3253,8 @@ function exploreDrawGainRow(items, cx, y, age){
     ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
     if(!renderHeavyLoad && m.rarity !== 'common'){ ctx.shadowBlur = 10; ctx.shadowColor = col; ctx.stroke(); ctx.shadowBlur = 0; }
     ctx.textAlign = 'center';
-    ctx.font = "17px sans-serif";
-    ctx.fillText(m.icon, -11, 1);
+    exploreDrawItem(ctx, it.key, -12, 0, 27, 0);
+    ctx.textBaseline = 'middle';
     ctx.font = "bold 13px 'Rajdhani', sans-serif";
     ctx.fillStyle = col;
     ctx.fillText('×' + it.n, 14, 1);

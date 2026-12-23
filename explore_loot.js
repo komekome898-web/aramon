@@ -39,6 +39,27 @@ function exploreItemInfo(key){
   if(f.kind==='scope' && typeof SNIPER_SCOPES==='object' && SNIPER_SCOPES[f.ref]) rarity = SNIPER_SCOPES[f.ref].rarity;
   return { key, kind:f.kind, ref:f.ref, name, icon:f.icon, rarity: rarity || 'common' };
 }
+/* 素材・拾い物の立体の絵(tools/explore_bake.mjs が焼いた images/explore/items.webp)。縦=この並び、横=向き。
+   並び・枚数・1マスの画素を変えたら必ず焼き直す(ツールもここを読む) */
+const EXPLORE_ITEM_ROWS = ['meadow_fiber','meadow_honey','meadow_plume','frost_shard','frost_dew','frost_hide','volcano_ore','volcano_heart','jungle_vine','jungle_relic','boss_horn','boss_scale','boss_fang','apex_core','life_crystal','heal_s','heal_m','heal_l','guts','longbow','scope2x','scope4x','scope8x'];
+const EXPLORE_ITEM_FRAMES = 16, EXPLORE_ITEM_PX = 112;
+let _exploreItemSheet = null;
+/* キャンバスへ立体の品を貼る。turn=向き(0〜1で1周)。まだ読めていなければ絵文字 */
+function exploreDrawItem(g, key, x, y, size, turn){
+  const row = EXPLORE_ITEM_ROWS.indexOf(key);
+  if(row >= 0 && !_exploreItemSheet){ _exploreItemSheet = new Image(); _exploreItemSheet.src = 'images/explore/items.webp'; }
+  if(row >= 0 && _exploreItemSheet.complete && _exploreItemSheet.naturalWidth){
+    const P = EXPLORE_ITEM_PX, n = EXPLORE_ITEM_FRAMES, f = ((Math.round((turn || 0)*n) % n) + n) % n;
+    g.drawImage(_exploreItemSheet, f*P, row*P, P, P, x - size/2, y - size/2, size, size);
+    return;
+  }
+  const info = exploreItemInfo(key);
+  if(!info) return;
+  g.font = `${Math.round(size*0.62)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+  g.fillText(info.icon, x, y);
+}
+// 画面(HTML)用の1枚絵。大きさは置いた場所の文字の大きさに従う(style.css の .ex-pic)
+const exploreItemPic = (key)=> `<img class="ex-pic" src="images/explore/ico_${key}.webp" alt="" draggable="false">`;
 function exploreRarityColor(r){ return (EXPLORE_RARITY[r] || EXPLORE_RARITY.common).color; }
 function exploreRarityOrder(r){ return (EXPLORE_RARITY[r] || EXPLORE_RARITY.common).order; }
 // '#rrggbb' → 'rgba(r,g,b,a)'(色は EXPLORE_RARITY が正。ここで決め打ちしない)
@@ -574,6 +595,40 @@ const EXPLORE_CRATE_METAL = [70, 78, 90];      // 箱の地の金属色(暗い�
 const EXPLORE_CRATE_TRIM  = [36, 40, 48];      // 台座・蓋の縁の暗い色
 const EXPLORE_CRATE_TINT  = 0.3;               // 胴の地にレア度の色を混ぜる割合(白=鋼・青=青鋼・紫・金=その色の金属)
 
+/* 立体の補給箱(crate3d.js の形を mon3d.js が裏で描く)。ここが渡すのは場所・大きさ・ふたの開き・光だけ。
+   近い箱から EXPLORE_CRATE3D_MAX 個まで。それより遠い箱や、立体を使えない端末は下の exploreDrawCrate の線画のまま */
+const EXPLORE_CRATE3D_MAX = 7, EXPLORE_CRATE3D_MIN_PX = 26;
+function exploreCrates3d(drawables){
+  const out = [];
+  for(const d of drawables){
+    if(d.kind !== 'exl' || d.draw !== exploreDrawCrate || !d.p) continue;
+    const c = d.obj, k = exploreCrateScale(c), s = d.p.scale, S = EXPLORE_CRATE_SIZE;
+    if(S.w*k*s*dpr < EXPLORE_CRATE3D_MIN_PX) continue;
+    const mid = project(c.x, c.y, c.z + S.h*k*0.75);
+    if(!mid) continue;
+    const r = S.w*k*(c.opened ? 1.15 : 0.80)*mid.scale;       // 開いたふたと光まで入る大きさ
+    if(mid.x < -r || mid.x > viewW + r || mid.y < -r || mid.y > viewH + r) continue;
+    const age = c.opened ? matchTime - c.openedAt : 0, t = clamp(age/EXPLORE_CRATE_LID_SEC, 0, 1), u = t - 1;
+    const open = c.opened ? (1 + 2.70158*u*u*u + 1.70158*u*u)*1.95 : clamp(c.hold/EXPLORE_CRATE_OPEN_SEC, 0, 1)*0.10*(0.7 + 0.3*Math.sin(matchTime*34));   // 開ける間はふたが震える
+    out.push({ o:c, rarity:c.rarity, x:c.x, y:c.y, z:c.z, scale:k, angle:c.angle + (c.lidFlip ? Math.PI : 0), open,
+               glow: c.opened ? Math.max(0.15, 1 - age/3) : 0.62 + 0.38*Math.sin(matchTime*3.2 + c.id), burst: c.opened ? Math.max(0, 1 - age/1.6) : 0,
+               x0:mid.x - r, y0:mid.y - r, x1:mid.x + r, y1:mid.y + r, depth:d.p.depth });
+  }
+  return out.sort((a, b)=> a.depth - b.depth).slice(0, EXPLORE_CRATE3D_MAX);
+}
+/* 装備の一式を、立体に着せるための形で返す(gear3d.js の dressGear)。weapon=手に入れている狙撃銃の種類 */
+function exploreGearLook(equip, weapon){
+  const E = equip || {}, set = (k)=> (EXPLORE_GEAR[k] ? EXPLORE_GEAR[k].set : null), w = weapon || (EXPLORE_GEAR[E.weapon] || {}).sniper || null;
+  const wk = w && Object.keys(EXPLORE_GEAR).find(k=> EXPLORE_GEAR[k].sniper === w);
+  return { head:set(E.head), body:set(E.body), arms:set(E.arms), weapon:w, weaponSet:set(wk) };
+}
+// 探検の試合中の1体(自分と仲間)。敵や野生は null
+function exploreGear3dOf(e){
+  if(!exploreIsHunter(e)) return null;
+  const g = e.exploreGear, w = (e.sniper && e.sniper.weapon) || (g && g.weapon) || null;
+  return g || w ? exploreGearLook(g && g.equip, w) : null;
+}
+
 /* 補給箱。胴(4面)+蓋(厚みのある板)を立体で描く。蓋は奥の辺を軸に開く。
    白・青の箱はレア度の色を「帯・縁・地面の光」にだけ使う(箱全体を塗るとおもちゃに見える)。
    紫・金の箱は一回り大きく(EXPLORE_CRATE_BIG_SCALE)、蓋と四隅の飾りがレア度の色の金属になる */
@@ -631,6 +686,7 @@ function exploreDrawCrate(c, p0){
   if(!far && !scoped){ const sh = groundCirclePoints(c.x, c.y, W*1.15, 20);
     if(sh){ _exlPoly(sh); ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fill(); } }
 
+  const tile3 = typeof monsterTile === 'function' ? monsterTile(c) : null;   // 立体で描けたコマ
   // --- 胴の4面 ---
   const bodySides = [
     { n:[0,-1,0], q:[[-W,-D],[W,-D]], c:[0,-D] },
@@ -838,12 +894,11 @@ function exploreDrawCrate(c, p0){
     }
     ctx.restore();
   };
+  if(tile3) ctx.drawImage(window.__aramonMon3D.sheet(), tile3.sx, tile3.sy, tile3.w, tile3.h, tile3.x, tile3.y, tile3.dw, tile3.dh);
   if(!c.opened){
-    drawBody();
-    drawLid();
-    if(!far) drawSeam();
+    if(!tile3){ drawBody(); drawLid(); if(!far) drawSeam(); }
     // 角の灯り(蓋の前の2隅。レア度の色で点る)
-    for(const sx of [-1, 1]){
+    if(!tile3) for(const sx of [-1, 1]){
       const q = LP(sx*(W+OV-3), D+OV, H+L*0.5);
       if(!q) continue;
       const r = Math.max(1.5, 3.2*q.scale);
@@ -863,7 +918,7 @@ function exploreDrawCrate(c, p0){
       ctx.shadowBlur = 0;
     }
     // 四隅の飾り(紫・金): 蓋の角に被さるレア度の色の金属の角当て
-    if(rich) for(const [sx, sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    if(rich && !tile3) for(const [sx, sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
       const cx0 = sx*(W+OV), cy0 = sy*(D+OV), k = W*0.3;
       const tri = [LP(cx0, cy0, H+L+0.5), LP(cx0 - sx*k, cy0, H+L+0.5), LP(cx0, cy0 - sy*k*0.9, H+L+0.5)];
       if(_exlPoly(tri)){
@@ -900,7 +955,8 @@ function exploreDrawCrate(c, p0){
     const lc = lidPt(0, 0, H + L/2);
     const dl = Math.hypot(camPos.x - wx(lc[0], lc[1]), camPos.y - wy(lc[0], lc[1]));
     const db = Math.hypot(camPos.x - c.x, camPos.y - c.y);
-    if(dl > db){ drawLid(); drawBody(); drawInside(); }
+    if(tile3){ /* 立体が描いた */ }
+    else if(dl > db){ drawLid(); drawBody(); drawInside(); }
     else { drawBody(); drawInside(); drawLid(); }
     // 開いた瞬間の光は WebGL層の火花と衝撃の輪(exploreCrateOpenFx)が受け持つ。中身は扇形の枠付きアイコン
     exploreDrawCrateFan(c);
@@ -1056,9 +1112,7 @@ function exploreDrawCrateFan(c){
     const bg = ctx.createLinearGradient(0, -iS/2, 0, iS/2);
     bg.addColorStop(0, 'rgba(40,46,58,0.97)'); bg.addColorStop(1, 'rgba(8,10,14,0.97)');
     ctx.fillStyle = bg; ctx.fill();
-    ctx.font = `${Math.round(S*0.58)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff';
-    ctx.fillText(info.icon, 0, S*0.03);
+    exploreDrawItem(ctx, it.key, 0, 0, S*1.02, matchTime*0.22 + it.off*0.1);
     // 個数とレア度の帯(下の縁)
     if(it.n > 1){
       ctx.font = `800 ${Math.max(11, Math.round(S*0.28))}px 'Share Tech Mono', monospace`;
@@ -1157,24 +1211,18 @@ function exploreDropAvoidRects(nearX, nearY){
   }
   return out;
 }
-// 品物のしるし(レア度の色の菱形+アイコン)。画面の大きさは投影のスケールで決まる
+/* 落ちている品。立体の絵がゆっくり回り、後ろにレア度の色の光をにじませる(何の品かと、良い物かが離れても分かる) */
 function exploreDrawDropBadge(q, info, rarity, alpha){
-  const col = exploreRarityColor(rarity);
-  const s = clamp(q.scale, 0.35, 2.2);
-  const R = Math.max(8, (EXPLORE_DROP_BADGE[rarity] || 15)*s);
+  const col = exploreRarityColor(rarity), ord = exploreRarityOrder(rarity);
+  const R = Math.max(8, (EXPLORE_DROP_BADGE[rarity] || 15)*clamp(q.scale, 0.35, 2.2));
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.translate(q.x, q.y);
-  if(!renderHeavyLoad){ ctx.shadowBlur = 10 + exploreRarityOrder(rarity)*4; ctx.shadowColor = col; }
-  ctx.beginPath(); ctx.moveTo(0, -R); ctx.lineTo(R, 0); ctx.lineTo(0, R); ctx.lineTo(-R, 0); ctx.closePath();
-  const g = ctx.createLinearGradient(0, -R, 0, R);
-  g.addColorStop(0, exploreRgba(col, 0.95)); g.addColorStop(1, exploreRgba(col, 0.55));
-  ctx.fillStyle = g; ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.beginPath(); ctx.moveTo(0, -R*0.78); ctx.lineTo(R*0.78, 0); ctx.lineTo(0, R*0.78); ctx.lineTo(-R*0.78, 0); ctx.closePath();
-  ctx.fillStyle = 'rgba(8,12,18,0.88)'; ctx.fill();
-  ctx.font = `${Math.round(R*1.12)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(info.icon, 0, R*0.06);
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, R*1.7);
+  g.addColorStop(0, exploreRgba(col, 0.42 + 0.10*ord)); g.addColorStop(0.45, exploreRgba(col, 0.16 + 0.05*ord)); g.addColorStop(1, exploreRgba(col, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, R*1.7, 0, Math.PI*2); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  exploreDrawItem(ctx, info.key, q.x, q.y, R*2.7, matchTime*0.16 + (q.x0 || 0));
   ctx.restore();
 }
 function exploreDrawDrop(d, p, entry){
@@ -1282,7 +1330,7 @@ function exploreFeedPush(row){
   el.style.setProperty('--rc-strong', exploreRgba(rc, 0.55));
   el.style.setProperty('--rc-band', row.band || exploreRarityBand(row.rarity));
   const esc = (s)=> String(s == null ? '' : s).replace(/[&<>"]/g, (ch)=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
-  el.innerHTML = `<span class="exp-feed-ico">${esc(row.icon)}</span>`
+  el.innerHTML = `<span class="exp-feed-ico">${row.key && exploreItemInfo(row.key) ? exploreItemPic(row.key) : esc(row.icon)}</span>`
     + `<span class="exp-feed-name">${esc(row.name)}</span>`
     + (row.tag ? `<span class="exp-feed-tag">${esc(row.tag)}</span>` : '')
     + (row.showN === false ? '' : `<span class="exp-feed-n">×${n}</span>`);
@@ -1506,8 +1554,7 @@ function exploreSyncGearRow(e, show){
   _exploreGearRowKey = key;
   row.innerHTML = keys.map(k=>{
     const rc = exploreRarityColor(EXPLORE_GEAR[k].rarity);
-    const svg = (typeof exploreGearIconSvg === 'function') ? exploreGearIconSvg(k) : '';
-    return `<span class="exp-gear-ic" style="border-color:${rc}">${svg}</span>`;
+    return `<span class="exp-gear-ic" style="border-color:${rc}">${exploreItemPic(k)}</span>`;
   }).join('');
 }
 /* 装備が見える: 着けている装備でいちばん多いセットの色で、足元の輪・紋章・体の縁の光を出す。
@@ -1573,7 +1620,7 @@ function exploreDrawGearAura(e, p){
   }
   // 体の縁の光(セットの色)。個数が多いほど強い
   const img = (typeof getDisplayImage==='function') ? getDisplayImage(e) : null;
-  if(img){
+  if(img && !monsterTile(e)){            // 立体のときは装備そのものが見えるので、絵の形の光は重ねない
     const L = portraitLayoutFor(e, img);
     const need = Math.max(L.dw, L.dh) * _monDrawScale * (typeof dpr!=='undefined' ? dpr : 1);
     const t = exploreTintSprite(scaledSpriteFor(img, need), col);
@@ -1591,7 +1638,7 @@ function exploreDrawGearAura(e, p){
 
 /* ===== 着けた装備を体に重ねる(探検だけの描画) =====
    工房の「着けた姿」・報酬画面の竜・フィールドの自分の3か所が、この exploreDrawWornGear 1つで描く。
-   部品の絵は工房のアイコンと同じ SVG(ui.js の exploreGearIconSvg)を一度だけ画像にし、セットの色の縁の光を焼き込んで使い回す
+   部品の絵は工房と同じ絵(images/explore/)を使い、セットの色の縁の光を焼き込んで使い回す
    (毎フレームの影のぼかしを掛けない)。置き場所は体の矩形(絵の不透明部分 opaqueBBoxFor)と EXPLORE_WORN の比:
    頭=てっぺんに兜 / 胴=胸に鎧 / 腕=左右に籠手 / 武器=前向きは体の後ろから覗き、後ろ姿は背中の上 */
 const EXPLORE_WORN_BAKE = 128, EXPLORE_WORN_PAD = 14;   // 焼いた部品の絵の大きさと、縁の光のための余白(画素)
@@ -1600,8 +1647,7 @@ function exploreGearBaked(key, onReady){
   let c = _exploreWornCache[key];
   if(!c){
     c = _exploreWornCache[key] = { canvas:null, waiters:[] };
-    const svg = (typeof exploreGearIconSvg==='function' && EXPLORE_GEAR[key]) ? exploreGearIconSvg(key) : '';
-    if(svg){
+    if(EXPLORE_GEAR[key]){
       const img = new Image();
       img.onload = ()=>{
         try{
@@ -1618,7 +1664,7 @@ function exploreGearBaked(key, onReady){
         const w = c.waiters; c.waiters = [];
         w.forEach(f=>{ try{ f(); }catch(err){} });
       };
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" '));
+      img.src = `images/explore/ico_${key}.webp`;
     }
   }
   if(!c.canvas && onReady) c.waiters.push(onReady);
@@ -1730,6 +1776,9 @@ function exploreRenderWornFigure(cv, element, equip, opts){
   if(!cv) return;
   const o = opts || {};
   const img = exploreFigureImage(element);
+  /* 立体があるモンスターは、同じ場所で本物に着せて見せる(画面共通の立体を借りる)。出るまでと、立体が無いときは下の絵 */
+  const host = cv.parentNode, sk = (typeof getEquippedSkin==='function' && getEquippedSkin(element)) || null;
+  if(host && typeof stageLend==='function'){ host.classList.add('ex-fig3d'); stageLend(host, element, sk, { gear:exploreGearLook(equip), spin:true, turn:0.35, tall:true, ...o.stage }); }
   const draw = ()=>{
     const cw = cv.clientWidth, ch = cv.clientHeight;
     if(!(cw > 0) || !(ch > 0)) return;
@@ -2163,8 +2212,7 @@ function exploreCineDraw(){
           const iS = S - Math.max(3, S*0.12);
           ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - iS/2, rowY - iS/2, iS, iS, iS*0.18) : ctx.rect(x - iS/2, rowY - iS/2, iS, iS);
           ctx.fillStyle = 'rgba(14,16,22,0.96)'; ctx.fill();
-          ctx.font = `${Math.round(S*0.56)}px sans-serif`; ctx.fillStyle = '#fff';
-          ctx.fillText(m.icon, x, rowY + S*0.03);
+          exploreDrawItem(ctx, it.key, x, rowY, S*0.98, 0);
           ctx.font = `800 ${Math.max(11, Math.round(S*0.3))}px 'Share Tech Mono', monospace`;
           ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
           ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
