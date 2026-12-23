@@ -1,3 +1,22 @@
+/* ===== ダイヤ・ゴールドの価格と報酬の切り替え(2026-12-26 = シーズン3・レイド第4回と同時) =====
+   実績では1日5〜9試合の人が10連を7回引けていて、ためる楽しみが無かった(tools/economy_sim.mjs)。
+   ねらい: 1日5〜9試合で10連およそ1回。**少し遊ぶ人ほど減らさず、試合数の節目に厚くする**。
+   日付で切り替えるのは、今持っているダイヤを使い切る猶予を取るため(手持ちには手を付けない)。
+   econ(旧, 新) と書いた数字が全部ここに従う。終わった旧の値は、次に触るときに消してよい。 */
+const ECONOMY_V2_DATE = '2026-12-26';
+const ECONOMY_V2 = Date.now() >= new Date(ECONOMY_V2_DATE + 'T00:00:00').getTime();
+function econ(before, after){ return ECONOMY_V2 ? after : before; }
+/* 試合以外でもらうダイヤ(ログボ・累計ミッション・遠征・チュートリアルなど)は、ガチャの値上げで
+   目減りしすぎないように2倍にする。**表の中の dia を全部たどる**ので、行を足しても付いてくる。 */
+const ECON_SIDE_DIA_MULT = 2;
+function econSideDia(v){
+  if(!ECONOMY_V2 || !v || typeof v !== 'object') return v;
+  if(Array.isArray(v)) return v.map(econSideDia);
+  const out = {};
+  for(const k of Object.keys(v)) out[k] = (k === 'dia' && typeof v[k] === 'number') ? v[k] * ECON_SIDE_DIA_MULT : econSideDia(v[k]);
+  return out;
+}
+
 const WORLD_BASE_SIZE = 18100;
 const WORLD = { w: WORLD_BASE_SIZE, h: WORLD_BASE_SIZE };
 const DASH_COOLDOWN_MAX = 3.0;
@@ -1364,6 +1383,7 @@ function ssrTier3DmgMult(move, attacker){
 // (書かないと、終わったレイドの札がロビーに残り続ける)。画面側は lobbyBannersNow() を読む。
 const LOBBY_BANNERS = [
   // 先頭が起動直後に表示される(lobbyBannerIdx=0 から始まる)。新しい順。
+  { rar:'SSR', name:'10連💎50は12/25まで', tag:'お知らせ', img:'images/promo_aramon100.jpg', size:'cover', pos:'50% 30%', open:'gacha', from:'2026-12-23', to:'2026-12-25' },
   // レイド第3回「あるるかん討伐」の告知(2026-09-04)。5件超のため末尾のバジリスエゾーを落とした
   { rar:'SSR', name:'あるるかん討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid', from:'2026-09-04', to:'2026-09-17' },
   { rar:'SSR', name:'氷獄竜グラキエス討伐', tag:'レイド', img:'images/raid_glacies.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2026-12-26', to:'2027-01-08' },
@@ -1406,6 +1426,9 @@ const CHANGELOG_TAGS = [
 const UPDATE_HISTORY = [
   { date:'2026-12-23', items:[
     { t:'🐲 21体すべてのモンスターが立体になりました。走る・撃つ・技を受ける・喜ぶ動きに合わせて体ごと動きます。翼のあるモンスターは羽ばたき、スエゾーは一本足ではね、デュラハンは剣、ジョーカーは大鎌、ケンタウロスは槍を振るいます。ドラゴンの火の技も立体の炎になります。SSRスキンは、フェニックス・イブリース・ラガモッチー・ゼウス・グラキエス・金継ぎの巨神の6種が立体になりました。ほかのSSRスキンはこれまでの絵で表示します', g:['feature','monster'] },
+    { t:'💎 12/26からガチャの価格とダイヤのもらい方が変わります。1回💎5→25、10連💎50→250。試合の参加で💎8→5、勝利で+15→8、レイド1回の与ダメージ分は最大60→30。今のダイヤは減らないので、12/25までは今の価格で引けます', g:['general','balance'] },
+    { t:'📋 12/26からデイリーミッションが試合数の節目ごとにもらえる形になります。1回・3回で💎20ずつ、5回で💎30、10回で💎50、勝利で💎20(今は10)、5キルで🪙500(今は200)。ログインボーナス・累計ミッション・遠征の当たりのダイヤは2倍になります', g:['general','balance'] },
+    { t:'🪙 12/26からショップの価格が変わります。トレーニングチケットと技強化チケットは🪙1000→1500、ステータスの実は🪙300→400。レベル上限のマスモンの経験値から変わるゴールドは5分の1になります', g:['general','balance'] },
     { t:'🔐 アカウントのパスコードを4〜8桁で決められるようにしました', g:['general'] },
     { t:'🎮 ロビーと各メニューの見た目を一新しました。アイコンは荒モン専用の絵になり、マップとプレイモードは絵を見て選べます。ロビーのモンスターも大きく表示されます', g:['feature','general'] },
     { t:'⚔️ 試合中の画面を作り直しました。上に方角のバーが出て、安全圏・味方・ピンの方向が分かります。技は3つの枠から直接選べ、減った体力は白く残って見えます', g:['feature','general'] },
@@ -2706,7 +2729,7 @@ const MASTERMON_EXP_GLOBAL_MULT = 3; // 全試合共通のEXP倍率
 // マスモン(bot補完・他プレイヤー)撃破ボーナス: 相手のレベル×この値のEXPを追加で獲得
 // (xpMult・GLOBAL_MULTは掛けない固定値。バランス調整はこの係数で行う)
 const MASTERMON_KILL_EXP_PER_LEVEL = 10;
-const MASTERMON_CAP_EXP_TO_GOLD = 1; // レベル上限到達後、経験値相当をこの倍率でゴールドに変換
+const MASTERMON_CAP_EXP_TO_GOLD = econ(1, 0.2); // レベル上限到達後、経験値相当をこの倍率でゴールドに変換
 function awardMastermonExp(mm, opts){
   opts = opts || {};
   const kills = opts.kills||0, damage = opts.damage||0, survivalSec = opts.survivalSec||0, champion = !!opts.champion;
@@ -3886,18 +3909,18 @@ const RAID_EDITIONS = {
     baseHp: 50000,
     keyImg: 'images/raid_glacies.jpg',
     totalTiers: [
-      { at:   60000, gold:1500, dia:20 },
-      { at:  250000, gold:3000, dia:40, item:'freeTrainTicket', n:3 },
-      { at:  600000, gold:5000, dia:60, item:'moveTicket', n:3 },
-      { at: 1500000, gold:8000, dia:100, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
-      { at: 3000000, gold:15000, dia:200, skin:RAID_CLEAR_SKIN },   // 討伐達成: 全員に限定SSR
+      { at:   60000, gold:1500, dia:40 },
+      { at:  250000, gold:3000, dia:80, item:'freeTrainTicket', n:3 },
+      { at:  600000, gold:5000, dia:120, item:'moveTicket', n:3 },
+      { at: 1500000, gold:8000, dia:200, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 3000000, gold:15000, dia:400, skin:RAID_CLEAR_SKIN },   // 討伐達成: 全員に限定SSR
     ],
     personalTiers: [
-      { at:   8000, gold:500,  dia:5 },
-      { at:  32000, gold:1200, dia:10, item:'freeTrainTicket', n:1 },
-      { at:  90000, gold:2500, dia:20, item:'moveTicket', n:1 },
-      { at: 210000, gold:4000, dia:35, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
-      { at: 480000, gold:8000, dia:80, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at:   8000, gold:500,  dia:10 },
+      { at:  32000, gold:1200, dia:20, item:'freeTrainTicket', n:1 },
+      { at:  90000, gold:2500, dia:40, item:'moveTicket', n:1 },
+      { at: 210000, gold:4000, dia:70, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 480000, gold:8000, dia:160, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
     ],
     repeatPersonal: { step:  200000, gold:1000, dia:30, item:'freeTrainTicket', n:1 },
     repeatTotal:    { step: 1000000, gold:5000, dia:70, item:'freeTrainTicket', n:5 },
@@ -4136,9 +4159,9 @@ function raidRepeatNextAt(tiers, rep, gotTimes){
    例: 5,000ダメージのソロ → 🪙20+55=75 / 💎5+4=9(通常の試合と同じくらい)
        50,000ダメージのマルチ → 🪙(20+555)×2=1,150 / 💎5+41=46           */
 const RAID_RUN_GOLD_PER_DMG = 1/90;
-const RAID_RUN_DIA_PER_DMG  = 1/1200;
+const RAID_RUN_DIA_PER_DMG  = econ(1/1200, 1/2400);
 const RAID_RUN_GOLD_MAX = 1500;   // 成果ぶんの上限(参加ぶん・討伐ボーナスは別)
-const RAID_RUN_DIA_MAX  = 60;
+const RAID_RUN_DIA_MAX  = econ(60, 30);
 // レイドの自己ベスト更新は勝利あつかいにする(倒しきれなくても手応えを返す)
 const RAID_BEST_IS_WIN = true;
 /* マスモンの経験値とシーズンSPは、通常の試合と同じ式(与ダメージから算出)を使う。
@@ -4414,7 +4437,7 @@ function titleCondText(t){
 const DAILY_STORAGE_KEY = 'aramon_daily_v1';
 // 7日サイクルの報酬(徐々に豪華に→7日目で大きく→ループ)
 // ゴールドはすべて100単位の値にする(端数の出ないきりの良い数値にそろえる方針)
-const LOGIN_BONUS = [
+const LOGIN_BONUS = econSideDia([
   null,                              // index0未使用
   { gold:100 },                      // Day1
   { gold:200 },                      // Day2
@@ -4425,12 +4448,19 @@ const LOGIN_BONUS = [
   { item:'freeTrainTicket', n:1 },   // Day5
   { dia:15 },                        // Day6
   { gold:500, dia:30 },              // Day7(大)
-];
-// 毎日リセットされるミッション(固定3種)。ゴールドは100単位
-const DAILY_MISSIONS = [
+]);
+// 毎日リセットされるミッション。ゴールドは100単位
+const DAILY_MISSIONS = ECONOMY_V2 ? [
+  // 試合数の節目を並べて「あと少しで次がもらえる」を作る。最初の1試合にも置く
+  { id:'play1',  name:'試合に1回参加する',  target:1,  reward:{ dia:20 },   track:'play' },
+  { id:'play',   name:'試合に3回参加する',  target:3,  reward:{ dia:20 },   track:'play' },
+  { id:'play5',  name:'試合に5回参加する',  target:5,  reward:{ dia:30 },   track:'play' },
+  { id:'play10', name:'試合に10回参加する', target:10, reward:{ dia:50 },   track:'play' },
+  { id:'kill',   name:'合計5キルする',      target:5,  reward:{ gold:500 }, track:'kill' },
+  { id:'win',    name:'1回勝利する',        target:1,  reward:{ dia:20 },   track:'win'  },
+] : [
   { id:'play', name:'試合に3回参加する', target:3, reward:{ gold:100 }, track:'play' },
   { id:'kill', name:'合計5キルする',     target:5, reward:{ gold:200 }, track:'kill' },
-  // 被り還元の廃止ぶんの埋め合わせで 5 → 10(2026-08-15)
   { id:'win',  name:'1回勝利する',       target:1, reward:{ dia:10 },   track:'win'  },
 ];
 /* 累計ミッション: マスモン1体ごとに、その子の戦歴(rec)や育成状況で進む。
@@ -4439,7 +4469,7 @@ const DAILY_MISSIONS = [
    数値バランスは発注者が実機で調整する前提なので、この表が唯一の置き場。
    【報酬の設計意図(2026-08-28)】💠(モン晶)は最終段のみ(秘伝の書=💠100 の長期目標を
    崩さない)。後半に🪙を残す(トレーニング消費は後半ほど大きい)。 */
-const LIFETIME_MISSIONS = [
+const LIFETIME_MISSIONS = econSideDia([
   { key:'matches',  icon:'⚔️', label:'試合に出る',       unit:'試合',
     value:(mm)=> mmRec(mm).m,
     tiers:[ {n:5,   reward:{gold:500}}, {n:20,  reward:{dia:20}},
@@ -4463,7 +4493,7 @@ const LIFETIME_MISSIONS = [
   { key:'training', icon:'💪', label:'トレーニングする', unit:'回',
     value:(mm)=> mmRec(mm).tr,
     tiers:[ {n:20, reward:{gold:1000}}, {n:60, reward:{dia:20}}, {n:150, reward:{gold:3000}} ] },
-];
+]);
 function lifetimeClaimedTier(mm, key){ return Math.max(0, Math.round((mm && mm.mis && mm.mis[key]) || 0)); }
 // 次に受け取れる段(1始まり)。無ければ0
 function lifetimeClaimableTier(mm, def){
@@ -4487,18 +4517,18 @@ function lifetimeLordEarned(elementKey){
    対応するのでずれない)。列が足りない段は既定 {gold:1000}。
    【報酬の設計意図】💠(モン晶)は各typeに多くて1段だけ(秘伝の書=💠100 の長期目標を
    崩さない)。数値は発注者が実機で調整する。 */
-const ACCOUNT_MISSION_REWARDS = {
+const ACCOUNT_MISSION_REWARDS = econSideDia({
   matches:     [ {gold:300}, {gold:1000}, {dia:30},   {dia:50},   {shard:50} ], // 1/10/50/100/300
   wins:        [ {gold:500}, {dia:20},    {dia:40},   {shard:50}, {dia:150}  ], // 1/5/10/25/50
   totalKills:  [ {dia:30},   {gold:5000}, {dia:100} ],                          // 100/500/1000
   totalDamage: [ {dia:30},   {dia:50} ],                                        // 50000/200000
-};
+});
 /* TITLES に段が無いプレイヤー累計ミッション。進捗の取り方は ui.js 側
    (titlesCumulativeStats の elemPlayed)。20種の段は称号「オールラウンダー」と同時期に届く。 */
-const ACCOUNT_EXTRA_MISSIONS = [
+const ACCOUNT_EXTRA_MISSIONS = econSideDia([
   { key:'elems', icon:'🌈', label:'いろんなモンスターで遊ぶ', unit:'種',
     tiers:[ {n:5, reward:{gold:1000}}, {n:10, reward:{dia:30}}, {n:20, reward:{dia:80}} ] },
-];
+]);
 function dailyTodayStr(){ const d=new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
 function loadDaily(){
   try{
@@ -4585,7 +4615,7 @@ const EXPEDITION_HOMEWARD_LOG = '🏠 帰り道に入った。もうすぐ！';
 /* 行き先。**ここに1行足すだけで画面・相性・抽選・遠征中の情景まで回る。**
    reward.items は固定のアイテム、reward.randomSeeds はステータスの実からランダムでN個。
    長いほど時間あたりの取り分を良くしてある(2h=30EXP/h → 12h=42EXP/h)。 */
-const EXPEDITIONS = [
+const EXPEDITIONS = econSideDia([
   { id:'quarry',  name:'石切り場',       icon:'⛏️', hours:2,  stat:'vitality',
     reward:{ items:[{ key:'seed_vitality', n:1 }] }, exp:60,
     rare:{ chance:0.08, reward:{ item:'freeTrainTicket', n:1 } },
@@ -4634,7 +4664,7 @@ const EXPEDITIONS = [
       mote:{ ch:'◦', color:'#9fd8ff', dir:'down' },
       logs:['足場を確かめながら降りていく', '暗がりの奥で何かが動いた…', '細いすき間をすり抜けた',
             'ランプで底をのぞきこむ', '落ちてきた小石をよけた', '手ざわりだけを頼りに進む'] } },
-];
+]);
 function expeditionDest(id){ return EXPEDITIONS.find(e=>e.id===id) || null; }
 // ステータスの実の一覧。**表(PLAYER_ITEMS)から作る**ので実を足せば自動で候補に入る
 function expeditionSeedItemKeys(){
@@ -4845,7 +4875,7 @@ const SEASON_EDITIONS = {
     startDate:'2026-12-26',   // レイド第4回と同時開幕
     endDate:'2027-01-31',
     mutators: WEEKDAY_MUTATORS,
-    rewards: [...SEASON_REWARDS_BASE24, { skin:'kintsugi_ssr' }],
+    rewards: [...econSideDia(SEASON_REWARDS_BASE24), { skin:'kintsugi_ssr' }],
     prevFinalSkin:'ganon_ssr',   // s3 が始まると自動でガチャ・カタログへ解放される(seasonExclusiveNow)
   },
 };
@@ -5085,8 +5115,8 @@ const GOLD_MULTI_MULT = 2;       // マルチプレイはゴールド2倍
    ログボ・デイリー・遠征・レイドの引き上げが+21💎/日なので、残りをここで埋めている。
    **試合はダイヤの最大の蛇口**(1日約70💎)なので、ここを動かすのが一番効く。
    **数値は発注者が実機で調整する。** */
-const DIA_MATCH_BASE = 8;        // 参加報酬
-const DIA_CHAMPION_BONUS = 15;   // チャンピオンボーナス
+const DIA_MATCH_BASE = econ(8, 5);        // 参加報酬
+const DIA_CHAMPION_BONUS = econ(15, 8);   // チャンピオンボーナス
 
 /* 試合報酬の内訳。**額の式はここ1か所だけに置く。**
    通常の試合とレイドでそれぞれ別に書いていたせいで、内訳が画面に残らず、
@@ -5307,8 +5337,8 @@ function playerItemTextLabel(key, n){
 }
 
 // ガチャ(ダイヤ専用)
-const GACHA_COST_DIA_SINGLE = 5;  // 単発ガチャ
-const GACHA_COST_DIA_TEN = 50;    // 10連ガチャ
+const GACHA_COST_DIA_SINGLE = econ(5, 25);  // 単発ガチャ
+const GACHA_COST_DIA_TEN = econ(50, 250);    // 10連ガチャ
 
 /* =====================================================================
    レアリティ・スキン(着せ替え)システム
@@ -6038,8 +6068,8 @@ function addCatalog(kind, n){ const c=loadCatalogs(); c[kind]=(c[kind]||0)+(n||1
 
 // ショップ(ゴールドでアイテム購入): [アイテムキー, 価格] ※スキンはショップには追加しない
 const SHOP_ITEMS = [
-  ['seed_life',300],['seed_power',300],['seed_wisdom',300],['seed_accuracy',300],['seed_evasion',300],['seed_vitality',300],
-  ['freeTrainTicket',1000],['moveTicket',1000],['expeditionRecall',800],
+  ...['seed_life','seed_power','seed_wisdom','seed_accuracy','seed_evasion','seed_vitality'].map(k=>[k, econ(300, 400)]),
+  ['freeTrainTicket',econ(1000, 1500)],['moveTicket',econ(1000, 1500)],['expeditionRecall',800],
 ];
 
 /* モン晶の交換所。**1行足せば品が増える**(画面もこの表から作る。手書きの一覧を作らない)。
@@ -6242,7 +6272,7 @@ const TUTORIAL_MATCH = {
   botThinkMult:  2.2,   // botの考え直す間隔(反応の鈍さ)。大きいほど動き出しが遅い
 };
 // チュートリアル完了のプレゼント
-const TUTORIAL_REWARD = { dia: 60, items: [{ key:'freeTrainTicket', n: 3 }] };
+const TUTORIAL_REWARD = { dia: econ(60, 250), items: [{ key:'freeTrainTicket', n: 3 }] };
 
 /* =====================================================================
    難易度「やさしい / ふつう」(D-6)
