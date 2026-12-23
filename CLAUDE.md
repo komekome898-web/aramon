@@ -50,7 +50,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 
 | 場所 | 担当 |
 |---|---|
-| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → world.js → combat.js → render.js → input.js → ui.js → tutorial.js → network.js |
+| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → world.js → combat.js → render.js → cine.js → input.js → ui.js → tutorial.js → network.js |
 | `style.css` | 全スタイル。CSS変数は`:root` |
 | `data.js` | 定数・マスタ: WORLD/MAPS/ELEMENTS/SIGNATURE_MOVES、マスモン(育成/EXP/倍率)、試合内アイテム、アカウント系(通貨・バッグ・ガチャ・ショップ・報酬)、`UPDATE_HISTORY`、オーラ/SSRスキン、SSRスキン専用メディア(`SKIN_MEDIA`=昇格演出・専用BGM/SE・宣伝画像)、色スキン(`SKIN_CONFIG`/`recolorToCanvas`)、歩行アニメ(`WALK_ANIM`/`getDisplayImage`)、`real3dHeightAt`、`OBST_SHAPES` |
 | `audio.js` | BGM/SE。原則Web Audio合成、一部のみ実音源 |
@@ -66,6 +66,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `firebase/database.rules.json` | データベースのルールの正本。コンソールへ貼るのは発注者。変えたら`tools/account_rules_test.mjs`を通す |
 | `real3d.js` | リアルマップのWebGL描画(`window.__aramonReal3D`) |
 | `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
+| `cine.js` / `cine3d.js` | 試合の節目の演出(召喚・決着)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`・カメラ・文字、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`)。撮影は`tools/cine_shot.mjs` |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
 | `mon3d_boss.js` | 探検のボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`が渡す |

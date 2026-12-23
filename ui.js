@@ -7389,7 +7389,8 @@ function resetMatchFinishAnim(){
   const ov = document.getElementById('matchFinishOverlay');
   if(ov) ov.className = 'hidden';
   const host = document.getElementById('matchFinishMonster');
-  if(host) host.innerHTML = '';
+  if(host){ if(typeof stageReturn==='function') stageReturn(host); host.innerHTML = ''; }
+  document.body.classList.remove('cine-win', 'cine-lose');
 }
 // 演出に出す「こちらを向いた姿」。装備スキン(SSR/色スキン)があればその見た目にする
 function matchFinishMonsterImgTag(){
@@ -7414,16 +7415,18 @@ function showResult(isWin, placement){
   matchFinishFreezeUntil = performance.now() + MATCH_FINISH_ANIM_MS;
   if(typeof setAutoRun==='function') setAutoRun(false);
   const sb = document.getElementById('spectateBar'); if(sb) sb.classList.add('hidden');
+  const world = isWin && canVictoryWorld();     // 戦った場所で台に乗せて見せる(cine.js)。だめなら覆いの中の1体
+  document.body.classList.toggle('cine-win', world);
+  document.body.classList.toggle('cine-lose', !isWin);   // 負けは景色の色を抜く
   host.innerHTML = matchFinishMonsterImgTag();
   label.textContent = isWin ? 'WIN!' : 'DEFEAT';
-  ov.className = isWin ? 'mf-win' : 'mf-lose';   // hiddenを外しつつ勝敗クラスを付ける
+  ov.className = isWin ? (world ? 'mf-win mf-world' : 'mf-win') : 'mf-lose';   // hiddenを外しつつ勝敗クラスを付ける
   // 前回のアニメーションが残っていると再生されないので、強制的に作り直す
   void ov.offsetWidth;
+  if(!world && player) stageLend(host, player.element, entitySkinId(player), isWin ? { act:'joy' } : { act:'sad', yaw:-0.3 });
   matchFinishTimer = setTimeout(()=>{
     matchFinishTimer = 0;
-    ov.className = 'hidden';
-    host.innerHTML = '';
-    matchFinishFreezeUntil = 0;
+    resetMatchFinishAnim();
     showResultNow(isWin, placement);
   }, MATCH_FINISH_ANIM_MS);
 }

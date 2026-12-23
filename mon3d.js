@@ -286,7 +286,7 @@ function frame(list, view){
     const useLow = J.px < (view.heavy ? LOD_PX*1.8 : LOD_PX) && it.lod[1];
     if(it.lod[1]) it.lod[1].visible = !!useLow; it.lod[0].visible = !useLow;
     wear(it, J.look.map);
-    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*(it.boss ? it.boss.flash : .75) : 0; it.mat.emissive.setScalar(it.glow + (it.glow ? fl*2.5 : fl));
+    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*(it.boss ? it.boss.flash : .75) : 0; it.mat.emissive.setScalar(it.glow + (it.glow ? fl*2.5 : fl) + (view.summonGlow || 0)*1.6);   // 召喚の間は光の中の白い影
     it.root.position.set(e.x, e.z || 0, e.y); it.root.rotation.y = Math.PI/2 - it.yaw; it.root.scale.setScalar(J.unit);
     it.root.visible = true;
     renderer.render(scene, cam);
@@ -372,6 +372,7 @@ window.__aramonMon3D = {
   ready: (element)=> !!(models[element] && models[element].state === 'ready'),
   frame,
   tile: (e)=> tiles.get(e) || null,
+  act: (e, name)=>{ const it = live.get(e); if(it) it.rig.play(name); },   // 試合中の1体に動きをさせる(召喚の雄叫び・勝ったときの喜び)
   sheet: ()=> sheet,
   stage: (canvas)=>{ try{ return new Stage(canvas); }catch(e){ return null; } },
   reset: ()=>{ for(const it of live.values()) dispose(it); live.clear(); tiles.clear(); },

@@ -1054,7 +1054,7 @@ function prepareMonsters3D(drawables){
     list.push({ e:d.obj, scale:d.p.scale, boss });
   }
   m3.frame(list, {
-    cam:camPos, yaw:camState.yaw, pitch:camState.pitch, fovDeg:effectiveFovDeg(), w:viewW, h:viewH, dpr,
+    cam:camPos, yaw:camState.yaw, pitch:camState.pitch, fovDeg:effectiveFovDeg(), w:viewW, h:viewH, dpr, summonGlow:summonGlow(),
     project, projectiles, areaEffects, time:matchTime, bodyRatio:BODY_H_RATIO, drawScale:entityDrawScale,
     groundZ:groundZAt, entity:getEntity, heavy:gfxLevel >= 1,
   });
@@ -1385,6 +1385,7 @@ function drawMonster(e,p,clipY){
 
   /* 狙撃スコープで覗いている間(探検モードだけ)は、頭上の表示(名前・「!」「?」・眠り・状態変化の札)と
      足元の輪を出さない。倍率ぶん大きくなって照準と的を横切るため。的の情報はスコープの右の札が出す(sniper.js) */
+  const cineUI = cineHidesLabels();
   const scopeUI = (typeof sniperHidesOverhead === 'function') && sniperHidesOverhead();
   if(scopeUI){
     // 覗いている間は足元の影を「縁のくっきりした灰色の楕円」にしない(8倍で平らな図形が丸見えになる=批評)。
@@ -1552,7 +1553,7 @@ function drawMonster(e,p,clipY){
      照準の先の1体だけ、スコープの距離表示の横に小さな帯で出す(sniper.js) */
   // 探検の野生は戦っているとき(気づいた・追う・逃げる・傷ついた)だけゲージを出す(頭上を静かにする)
   // 探検では自分の頭上のゲージも出さない(左上の欄と同じ情報で、画面の真ん中に緑の板が出るだけになる)
-  if(!e.isRaidBoss && !e.isExploreBoss && !scopeUI && !(game.explore && e.isExploreWild && !exploreWildShowsBar(e)) && !(game.explore && selfBar)){
+  if(!e.isRaidBoss && !e.isExploreBoss && !cineUI && !scopeUI && !(game.explore && e.isExploreWild && !exploreWildShowsBar(e)) && !(game.explore && selfBar)){
     const barW = e.radius*2.1*uiMult;
     const hpPct = clamp(e.hp/e.maxHp,0,1);
     /* 至近の味方のバーは薄れて消える(常に隣にいるので、カメラに近づくたび
@@ -1622,7 +1623,7 @@ function drawMonster(e,p,clipY){
     }
   }
 
-  if(e.stateUntil > matchTime && !scopeUI){
+  if(e.stateUntil > matchTime && !cineUI && !scopeUI){
     const sc = STATE_CHANGES[e.element];
     if(sc){
       // バトルの邪魔にならないよう、半透明・小さめでHPゲージのすぐ上に出す。
@@ -1646,7 +1647,7 @@ function drawMonster(e,p,clipY){
   if(game.explore && !scopeUI) exploreDrawMonsterMarks(e, barY, uiMult);   // 探検: 頭上の「!」「?」・眠り・転倒の印(explore.js)
   // 探検: ボスは画面上部のHPバーで、群れの取り巻きは名前無し(HPバーだけ)。名前は「群れの長」の1枚だけ
   // 探検の野生の名前は「群れの長」が気づいた(「!」が出ている)間だけ(exploreWildShowsName)
-  if(!scopeUI && !e.isPlayer && !entIsDowned && !e.isExploreBoss && !(e.isExploreWild && !exploreWildShowsName(e)) && (isAllyOfPlayer || dist(e,player)<700)){
+  if(!cineUI && !scopeUI && !e.isPlayer && !entIsDowned && !e.isExploreBoss && !(e.isExploreWild && !exploreWildShowsName(e)) && (isAllyOfPlayer || dist(e,player)<700)){
     // 頭上の名前・▽もスケール上限+近距離フェード(至近の味方でラベルが操作UIへ被る)
     ctx.save();
     { const lblK = Math.min(1, TEAM_LABEL_MAX_SCALE/Math.max(0.01,_monDrawScale)); ctx.scale(lblK,lblK); }
@@ -1731,7 +1732,7 @@ function drawLootItem(it,p){
     ctx.fillStyle='rgba(255,255,255,0.3)';
     ctx.beginPath(); ctx.ellipse(-2*sz, 1*sz, 1.2*sz, 4*sz, 0,0,Math.PI*2); ctx.fill();
     ctx.shadowBlur=0;
-    if(!game.explore && dist(it,player)<160){   // 探検は名前を出さない(拾った物は左の通知へ)
+    if(!game.explore && !cineHidesLabels() && dist(it,player)<160){   // 探検は名前を出さない(拾った物は左の通知へ)
       ctx.font=(game.explore ? exploreLootLabelPx(p, 10) : 10)+"px 'Rajdhani', sans-serif"; ctx.fillStyle='rgba(230,230,220,0.9)'; ctx.textAlign='center';   // 探検のボス戦中は小さく
       // 回復量は最大HPの割合なので、実際に自分が回復する数値を出す(見た目と結果を合わせる)
       ctx.fillText(`${hi.name} (+${healItemAmount(hi, player)})`, 0, -13*sz);
@@ -1751,7 +1752,7 @@ function drawLootItem(it,p){
     ctx.fillStyle='#2a5d80'; ctx.font="bold 7px 'Rajdhani', sans-serif"; ctx.textAlign='center';
     ctx.fillText('特訓', -4, 1.5);
     ctx.shadowBlur=0;
-    if(!game.explore && dist(it,player)<160){   // 探検は名前を出さない(拾った物は左の通知へ)
+    if(!game.explore && !cineHidesLabels() && dist(it,player)<160){   // 探検は名前を出さない(拾った物は左の通知へ)
       ctx.font=(game.explore ? exploreLootLabelPx(p, 10) : 10)+"px 'Rajdhani', sans-serif"; ctx.fillStyle='rgba(230,230,220,0.9)'; ctx.textAlign='center';   // 探検のボス戦中は小さく
       ctx.fillText(TICKET_ITEM.name, 0, -14);
     }
@@ -1766,7 +1767,7 @@ function drawLootItem(it,p){
     ctx.beginPath(); ctx.moveTo(-9,-3); ctx.lineTo(-6,0); ctx.lineTo(-9,3); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(9,-3); ctx.lineTo(6,0); ctx.lineTo(9,3); ctx.stroke();
     ctx.shadowBlur=0;
-    if(!game.explore && dist(it,player)<160){   // 探検は名前を出さない(拾った物は左の通知へ)
+    if(!game.explore && !cineHidesLabels() && dist(it,player)<160){   // 探検は名前を出さない(拾った物は左の通知へ)
       ctx.font=(game.explore ? exploreLootLabelPx(p, 10) : 10)+"px 'Rajdhani', sans-serif"; ctx.fillStyle='rgba(230,230,220,0.9)'; ctx.textAlign='center';   // 探検のボス戦中は小さく
       ctx.fillText(GUTS_ITEM.name, 0, -14);
     }
@@ -1782,7 +1783,7 @@ function drawLootItem(it,p){
     ctx.font="24px sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(ti.emoji, 0, 1);
     ctx.shadowBlur=0;
-    if(!game.explore && dist(it,player)<200){   // 探検は名前を出さない(拾った物は左の通知へ)
+    if(!game.explore && !cineHidesLabels() && dist(it,player)<200){   // 探検は名前を出さない(拾った物は左の通知へ)
       ctx.font="10px 'Rajdhani', sans-serif"; ctx.fillStyle=ti.accent; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
       // 効果は拾ったあとのカードで見せるので、地面では名前だけにする(長い説明は読ませない)
       ctx.fillText(ti.name, 0, -26);
@@ -1832,7 +1833,7 @@ function drawLootItem(it,p){
     ctx.strokeStyle = col(0.75*glow); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(0, 0, R, RY, 0, 0, Math.PI*2); ctx.stroke();
     ctx.shadowBlur = 0;
-    if(!game.explore && dist(it,player)<200){   // 探検は名前を出さない(拾った物は左の通知へ)
+    if(!game.explore && !cineHidesLabels() && dist(it,player)<200){   // 探検は名前を出さない(拾った物は左の通知へ)
       // 中身の個数も添える(拾う前に「何個入っているか」だけは分かるように=批評指摘)
       const n = (it.keys && it.keys.length) || 0;
       ctx.font="10px 'Rajdhani', sans-serif"; ctx.fillStyle=col(1); ctx.textAlign='center';
@@ -7861,6 +7862,8 @@ function render(){
      ここで1回ずらせば両方の層が一緒に揺れる。**必ず fxPunchRestore() で戻す。** */
   /* 経過時間は 0〜0.05秒に収める。時計が戻ると(撮影台は描く間 performance.now を固定する)負になり、
      揺れの残り時間が減らずに増え続けて、カメラが何万単位も飛んだまま戻らなかった(3D層が霞一色)。 */
+  safeDraw(cineCamApply);   // 召喚・決着の視点(cine.js。下の cineCamRestore で必ず戻す)
+  safeDraw(cineActs);
   fxPunchApply(_fxGlPrevMs ? Math.max(0, Math.min(0.05, (performance.now()-_fxGlPrevMs)/1000)) : 0.016);
   // 序盤など弾/エフェクトが同時に多い時は重い影描画(shadowBlur)を間引いて負荷を下げる
   renderHeavyLoad = gfxLevel >= 1 || (projectiles.length + particles.length) > 22;
@@ -7906,7 +7909,9 @@ function render(){
     safeDraw(drawRaidTelegraph);
   }
   safeDraw(drawLandingMarkers);
-  if(introState.active) safeDraw(drawSummonIntro);
+  let cine3d = false;   // 演出の石と光を立体で描けたか(描けなければ従来の絵)
+  if(introState.active || victoryElapsed() >= 0) safeDraw(()=>{ cine3d = cineDrawLayer('back'); });
+  if(introState.active && !cine3d) safeDraw(drawSummonIntro);
 
   const drawables = [];
   // 岩等の大きな障害物と正しく前後関係が付くよう、他のdrawablesと同じ深度ソートに乗せる
@@ -7940,7 +7945,9 @@ function render(){
   // predictedPickup: マルチのゲストが「拾った」と先読みして消したアイテム(ホストの確定待ち)
   // アイテムはマルチで420個ほど撒かれる。遠くのぶんまで描くと描画数が一気に増え、
   // 地平線に沿って粒が数珠つなぎに並んで浮いて見えるので、一定より遠いものは描かない
+  const cineClear = cineHidesLabels() && player ? player.radius*14 : 0;   // 演出の視点の目の前に来る物は出さない
   for(const it of lootItems){
+    if(cineClear && dist(it, player) < cineClear) continue;
     if(it.predictedPickup != null || it.respawnAt > matchTime) continue;
     if(occludedByMountain(it.x, it.y, it.z||0)) continue;
     const p = project(it.x,it.y,it.z||0);
@@ -8003,7 +8010,8 @@ function render(){
     }catch(err){ reportDrawError(err); }
     if(faded) ctx.globalAlpha = 1;
   }
-  if(introState.active) safeDraw(drawSummonIntroFront);
+  if(cine3d) safeDraw(()=> cineDrawLayer('front'));
+  else if(introState.active) safeDraw(drawSummonIntroFront);
   safeDraw(drawDangerVignette);
   safeDraw(drawHitDirection);    // 被弾方向の円弧+一瞬の赤ビネット(最も新しい情報なので警告類の最後)
   safeDraw(drawDownedOverlay);   // チーム戦: 自分がダウン中の赤いビネット+蘇生待ちの案内
@@ -8011,7 +8019,7 @@ function render(){
   safeDraw(drawZoneCompass);
   safeDraw(drawArenaScoreHud);   // アリーナ: 両チームの生存数と残り時間(アリーナ以外では何も描かない)
   safeDraw(exploreDrawScreen);   // 探検: ボスのHPバー・名前の札・咆哮・討伐完了・弾ける素材(探検以外では何も描かない)
-  if(introState.active) safeDraw(drawSummonCountdown);
+  if(introState.active) safeDraw(drawSummonTitle);
   /* 技エフェクトのWebGL層(fx_gl.js)。2Dの技の芯を描き終えたあとに、粒・軌跡・
      地面の輪を加算で重ねる。**2Dの上・ミニマップとHUDの下**。
      この層が無くても技は成立する(芯は2D側が描いている)ので、
@@ -8020,6 +8028,7 @@ function render(){
   // スコープの窓・照準・距離・残弾(専用の#sniperCanvasに描く=技のWebGL層より上・HUDより下)
   if(typeof drawSniperScope === 'function') safeDraw(drawSniperScope);
   fxPunchRestore();
+  cineCamRestore();
   safeDraw(drawFxFlash);
   safeDraw(drawNetStatusChip);   // 通信の遅延(マルチの試合中・設定でONのときだけ)
   safeDraw(renderMinimap);
@@ -8466,8 +8475,7 @@ function summonPhases(){
 // モンスターの出現アルファ(光が収束するにつれて姿を現す)
 function summonRevealAlpha(){
   if(!introState.active) return 1;
-  const elapsed = introState.duration - introState.timer;
-  return clamp((elapsed - 1.5)/2.4, 0, 1);
+  return cineSeg(summonElapsed(), SUMMON_T.hit + 0.02, SUMMON_T.hit + 0.3);   // 白い影として一気に立つ(色が戻るのは summonGlow)
 }
 // 召喚演出(モンスターの背面): 円盤石・落下する光の柱・虹色のオーラ・足元リング
 function drawSummonIntro(){
@@ -8581,23 +8589,6 @@ function drawSummonIntroFront(){
     ctx.closePath(); ctx.fill();
     ctx.restore();
   }
-}
-// 召喚演出: 中央のカウントダウン数字
-function drawSummonCountdown(){
-  const n = Math.max(1, Math.ceil(introState.timer));
-  const frac = introState.timer - Math.floor(introState.timer); // 秒内の進み具合(1→0)
-  const scale = 1 + Math.max(0, frac-0.7)*1.3;                   // 数字が変わった瞬間に大きくポップ
-  ctx.save();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `bold 22px 'Rajdhani', sans-serif`;
-  ctx.fillStyle = 'rgba(255,240,205,0.92)';
-  if(!renderHeavyLoad){ ctx.shadowBlur = 12; ctx.shadowColor = 'rgba(255,180,80,0.9)'; }
-  ctx.fillText('召 喚', viewW/2, viewH*0.16);
-  ctx.font = `bold ${Math.round(66*scale)}px 'Rajdhani', sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,0.96)';
-  if(!renderHeavyLoad){ ctx.shadowBlur = 22; ctx.shadowColor = 'rgba(120,200,255,0.95)'; }
-  ctx.fillText(String(n), viewW/2, viewH*0.31);
-  ctx.restore();
 }
 /* ===== チーム戦: ピンの旗マーカー(3D世界) =====
    毎フレームproject()で1点ずつ投影する(画面上の位置・角度を決め打ちしない)。
