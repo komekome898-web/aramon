@@ -26,6 +26,7 @@ export const DEFAULT_THEME = {
   skyTop:0x223652, skyBot:0x9aa8b0, haze:0xcfc2a6,
   low:0xa89066, high:0xd9c79b, steep:0x6f6152, gravel:0x8d8371, scrub:0x8a8a5c,
   ridgeRock:0x6a6a74, ridgeFoot:0x8a8072, ridgeSnow:0xe8eef6, snowLine:0.62,
+  sun:0xfff1d6, sky:{ seed:0, cover:0.42, cirrus:0.7, vivid:1.35 },
 };
 
 /* 現在のテーマを入れておく共有の箱。各モジュールは R3.theme を「毎回読む」ことで

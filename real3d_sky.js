@@ -51,7 +51,7 @@ function skyMood(){
 }
 
 /* シェーダーとJS(遠景の山)の両方が使う色。テーマから毎回作り直す。 */
-function buildPalette(){
+export function buildPalette(){
   const th = R3.theme;
   const m = skyMood();
   const C = (h)=> new THREE.Color(h);
@@ -105,7 +105,7 @@ function rnd1(i, seed){
 }
 
 // NX×NYの乱数格子。周期がそのままタイルの周期になるので継ぎ目が出ない
-function lattice(NX, NY, seed){
+export function lattice(NX, NY, seed){
   const a = new Float32Array(NX*NY);
   for(let i=0;i<a.length;i++) a[i] = rnd1(i, seed);
   return a;
@@ -124,7 +124,7 @@ function latAt(lat, NX, NY, u, v){
 
 /* 濃さの場を1枚作る。octs = [{nx, ny, amp}, …]。warpは低周波でUVを歪ませる量
    (まっすぐなfBmは規則的に見えるので、少し歪ませると自然な塊になる)。 */
-function densityField(S, octs, seed, warp, ridged){
+export function densityField(S, octs, seed, warp, ridged){
   const lats = octs.map((o,i)=> lattice(o.nx, o.ny, seed*97 + i*13 + 3));
   const wx = lattice(3, 3, seed*31 + 71), wy = lattice(3, 3, seed*31 + 137);
   const out = new Float32Array(S*S);

@@ -586,6 +586,30 @@ function mountainRib(ang, t, seed){
      ラスタライザが面をまたいで滑らかにつなぐ。
    ・境目のギザギザ = 法線マップのかたむき。岩肌の凹凸に沿って線が乱れる。
    sdGrad / vSdN は applySurfaceDetail が用意する(**必ず先に呼ぶこと**)。   */
+// 霞は「色空間変換のあと」に混ぜるので、画面に出る値(sRGB)のまま渡す。地面の霞・空の地平線と同じ色になる
+function mountHazeColor(){
+  return new THREE.Color(R3.theme ? R3.theme.haze : DEFAULT_THEME.haze).convertLinearToSRGB();
+}
+const MOUNT_HAZE_GLSL = [
+  '#include <colorspace_fragment>',
+  'gl_FragColor.rgb = mix(gl_FragColor.rgb, mcHaze,',
+  '  smoothstep(mcHazeR.x, mcHazeR.y, distance(vSdW, cameraPosition)) * 0.85);',
+].join('\n');
+/* ピラミッド用: 塗り分けは要らず、山と同じ薄い霞だけを掛ける
+   (地面用の濃い霞のままだと、少し離れただけで霞の色一色の三角形になる)。 */
+function applyMountainHaze(mat){
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.fog = false;
+  mat.onBeforeCompile = (sh, renderer)=>{
+    if(prev) prev(sh, renderer);
+    sh.uniforms.mcHaze = { value: mountHazeColor() };
+    sh.uniforms.mcHazeR = { value: new THREE.Vector2(MOUNT_FOG_NEAR, MOUNT_FOG_FAR) };
+    sh.fragmentShader = 'uniform vec3 mcHaze;\nuniform vec2 mcHazeR;\n'
+      + sh.fragmentShader.replace('#include <colorspace_fragment>', MOUNT_HAZE_GLSL);
+  };
+  mat.customProgramCacheKey = ()=> prevKey + 'aramonMH|';
+}
 function applyMountainCoat(mat, rockColor, lo, hi, hazeUniform){
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
@@ -602,7 +626,7 @@ function applyMountainCoat(mat, rockColor, lo, hi, hazeUniform){
     sh.uniforms.mcRock = { value: rockColor.clone() };
     sh.uniforms.mcA = { value: new THREE.Vector2(lo, hi) };
     // 探検フィールドは「いま立っている地域の空気」を全部の山で共有する(毎フレーム変わる)
-    sh.uniforms.mcHaze = hazeUniform || { value: new THREE.Color(R3.theme ? R3.theme.haze : DEFAULT_THEME.haze) };
+    sh.uniforms.mcHaze = hazeUniform || { value: mountHazeColor() };
     sh.uniforms.mcHazeR = { value: new THREE.Vector2(MOUNT_FOG_NEAR, MOUNT_FOG_FAR) };
     sh.vertexShader = 'attribute float aCoat;\nvarying float vCoat;\n' + sh.vertexShader;
     sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
@@ -610,11 +634,7 @@ function applyMountainCoat(mat, rockColor, lo, hi, hazeUniform){
     sh.fragmentShader = 'uniform vec3 mcRock;\nuniform vec2 mcA;\nuniform vec3 mcHaze;\n'
                       + 'uniform vec2 mcHazeR;\nvarying float vCoat;\n' + sh.fragmentShader;
     // 自前の霞。three と同じ「色空間変換のあと」に掛ける
-    sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', [
-      '#include <colorspace_fragment>',
-      'gl_FragColor.rgb = mix(gl_FragColor.rgb, mcHaze,',
-      '  smoothstep(mcHazeR.x, mcHazeR.y, distance(vSdW, cameraPosition)) * 0.85);',
-    ].join('\n'));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', MOUNT_HAZE_GLSL);
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', [
       '#include <color_fragment>',
       '{',
@@ -942,6 +962,7 @@ export function buildMountainMesh(v){
     : { scale:110, bump:0.8, macro:1400, stain:0.40, crack:0.20, rough:0.28 });
   // 露岩は画素ごと(applySurfaceDetail が用意する sdGrad / vSdN を使うので必ずこの順)
   if(!isPyramid) applyMountainCoat(mat, rockC, conf.coatLo, conf.coatHi, isExplore() ? EXPLORE_ATMO.haze : null);
+  else if(!isExplore()) applyMountainHaze(mat);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.userData.mountStyle = style;   // 探検フィールドは同じ種類の山を1つにまとめて描く(real3d_explore.js)
   const base = heightAt(v.x, v.y) - MOUNT_SKIRT;
