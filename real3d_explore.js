@@ -1410,6 +1410,7 @@ function buildWalls(group){
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), pos = new THREE.Vector3(), sc = new THREE.Vector3();
   const cLo = new THREE.Color(0x6a6456), cHi = new THREE.Color(0xbdb39a), moss = new THREE.Color(0x4a6630), c = new THREE.Color();
   let wi = 0;
+  const plates = [];   // 壁の面(列ごと)。向こう側の敵や物を隠すのに render.js の pushVillageErasers が読む
   const all = [];   // 全部の壁の石(形の種類ごとに InstancedMesh を1つ=描画は形の数だけ)
   for(const st of lay.structures){
     if(st.kind !== 'wall') continue;
@@ -1452,6 +1453,7 @@ function buildWalls(group){
           const spans = open ? [[archFloor + 20, wallH - 20]] : (window_ ? [[0, 100], [175, wallH - 20]] : [[0, wallH - 20]]);
           for(const [a0, a1] of spans){
             if(a1 - a0 < 20) continue;
+            plates.push({ x, y:z, ux, uy, half:(s1 - s0)/2 + 2, th:WALL_TH/2, z0:gz + a0 - 10 - (a0 ? 20 : 0), z1:gz + a1 + 4 });
             put(x, gz + (a0 + a1)/2 - 10, z, (s1 - s0)*1.0, a1 - a0, WALL_TH*0.82, yaw, 0, Math.max(0, 1 - a0/220)*0.5, 0.95);
           }
         }
@@ -1497,6 +1499,7 @@ function buildWalls(group){
           const H = st.h[1]*(0.9 + 0.2*R());
           let y = 0;
           while(y < H){ const bh = 42 + R()*10; put(x, gz + y + bh/2 - 10, z, 74, bh*0.97, WALL_TH*1.5, yaw + (R() - 0.5)*0.04, 0, Math.max(0, 1 - y/240)*0.7, 0.9 + R()*0.2); y += bh; }
+          plates.push({ x, y:z, ux, uy, half:36, th:WALL_TH*0.75, z0:gz - 10, z1:gz + y + 28 });
           put(x, gz + y + 4, z, 104, 22, WALL_TH*1.9, yaw, 0, 0.35, 1.05);          // 柱頭(張り出し)
           put(x, gz + y + 22, z, 88, 14, WALL_TH*1.7, yaw, 0, 0.45, 0.95);
         }
@@ -1504,6 +1507,7 @@ function buildWalls(group){
     }
     for(const v of list) all.push(v);
   }
+  window.__exploreWallPlates = plates;
   if(!all.length) return;
   const buckets = [];
   for(let k=0;k<STONE_VARIANTS;k++) buckets.push([]);

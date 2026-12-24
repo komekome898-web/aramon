@@ -84,6 +84,13 @@ const CUTS = [
   { name:'camp_out', kind:'field', desc:'ベースキャンプから外(草原の盆地の方角)を望む',
     at: ()=>{ const s = exploreState.spawn, r = exploreRegionCircle(exploreRegion('meadow'));
               return { x:s.x, y:s.y, yaw:Math.atan2(r.y-s.y, r.x-s.x), pitch:0.08, warm:0.3 }; } },
+  { name:'ruin_wall', kind:'field', desc:'遺跡の石壁の前。壁の奥(左右2体と箱の品)は隠れ、手前の1体だけが見える',
+    at: ()=>{
+      const X = 5597, Y = 12147, k = Math.SQRT1_2, put = (e, out, side)=>{ e.x = X + k*(out + side); e.y = Y + k*(side - out); e.z = groundZAt(e.x, e.y); };
+      const w = entities.filter(e=> e.alive && !e.isPlayer && !e.isBoss).slice(0, 3);
+      put(w[0], -160, -90); put(w[1], -330, 120); put(w[2], 95, 60);
+      const s = {}; put(s, 330, 0); return { x:s.x, y:s.y, yaw:Math.PI*0.75, pitch:0.10, warm:0 };
+    } },
   /* 村と人。沿い・横・向きは data.js の villages の中の座標(i=何番目の村か) */
   ...[['village',0,-930,30,0.05,0.14],['village_well',0,-330,40,-0.05,0.10],['village_smith',0,-520,-20,-2.4,0.10],['village_snow',1,-250,330,-0.75,0.14],['camp_folk',2,-250,60,3.0,0.12],['village_behind',0,-500,420,-0.9,0.10],['village_talk',0,-120,60,0.0,0.10],['village_shop',0,-330,60,1.5,0.10],['village_meet',0,-52,66,-0.02,0.12],['village_anvil',0,-712,-118,-0.45,0.12]].map(([name, i, a, b, yaw, pitch])=>({
     name, kind:'field', desc:'村と人: ' + name,

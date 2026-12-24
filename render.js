@@ -7532,6 +7532,15 @@ function pushVillageErasers(drawables){
   const near = (o)=> Math.hypot(o.x-camPos.x, o.y-camPos.y) < VILLAGE_ERASE_FAR;
   if(villageStandKey !== volcanoObstacles){ villageStandKey = volcanoObstacles; villageStand = { houses:volcanoObstacles.filter(v=> v.house).map(v=> v.house), props:exploreVillagePlaces().flatMap(v=> v.props).filter(p=> EXPLORE_PROP_SIL[p.kind]) }; }
   for(const hs of villageStand.houses) if(near(hs)) for(const q of villageHousePlates(hs)) if((camPos.x-hs.x)*q.nx + (camPos.y-hs.y)*q.ny > q.d) push(q);
+  /* 遺跡と石垣の壁。列ごとに、カメラ側の面を1枚の板にする(形は real3d_explore.js の buildWalls が積んだ物をそのまま読む)。
+     カメラは壁をすり抜けるので、**自分より手前にある壁では消さない**(壁を背にした自分が消える) */
+  const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw), ahead = (x, y)=> (x-camPos.x)*cy + (y-camPos.y)*sy, self = player ? ahead(player.x, player.y) : 0;
+  for(const w of window.__exploreWallPlates || []){
+    if(!near(w) || ahead(w.x, w.y) < self) continue;
+    const s = (camPos.x-w.x)*-w.uy + (camPos.y-w.y)*w.ux > 0 ? w.th : -w.th, x = w.x - w.uy*s, y = w.y + w.ux*s;
+    const at = (k, z)=> [x + w.ux*w.half*k, y + w.uy*w.half*k, z];
+    push({ x, y, P:[at(-1, w.z0), at(1, w.z0), at(1, w.z1), at(-1, w.z1)] });
+  }
   for(const q of villageStand.props) if(near(q)) push(villageStanding(q.x, q.y, EXPLORE_PROP_SIL[q.kind].map(c=> [c[0]*q.s, c[1]*q.s])));
   const api = window.__aramonReal3D;
   if(api && api.villageFolk) for(const f of api.villageFolk()) push(villageStanding(f.x, f.y, [[.20*f.s, 1], [.24*f.s, .7*f.s], [.20*f.s, 1.2*f.s], [.16*f.s, 1.35*f.s], [.19*f.s, 1.5*f.s], [.10*f.s, 1.72*f.s]]));

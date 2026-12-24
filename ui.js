@@ -5633,7 +5633,7 @@ function startGame(opts){
   }
   // 従来どおり個人戦30体(チュートリアルだけ体数が変わる)
   const totalEntityCount = game.tutorialMatch ? (1 + TUTORIAL_MATCH.botCount) : 30;
-  const spawnPoints = pickSpawnPointsBatch(totalEntityCount);
+  const spawnPoints = pickSpawnPointsBatch(totalEntityCount, game.tutorialMatch ? 0 : PLAYER_SPAWN_CLEAR);
   player = createMonster(game.selectedElement, true, playerDisplayName, { spawnPoint: spawnPoints[0] });
   applyMastermonToPlayer();
   applyMatchStartTierBoost();   // ミューテーター「技強化」と技強化チケット(マルチも同じ関数を通す)
