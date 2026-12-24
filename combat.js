@@ -384,7 +384,7 @@ function fireMove(attacker, target, move){
   for(let i=0;i<burstCount;i++){
     const spreadOffset = burstSpreadOffset(move, i, burstCount);   // 式は data.js に1つだけ
     // 横並びのときは進行方向をそろえたいので、狙いのぶれを乗せない
-    const jitter = sideStep ? 0 : rand(-1,1)*(attacker.isPlayer?0.02:0.07);
+    const jitter = sideStep ? 0 : rand(-1,1)*(attacker.isPlayer ? 0.02 : 0.07*matchBotAimMult(attacker));
     const ang = baseAng + jitter + spreadOffset;
     const sideOff = (burstCount>1 ? (i-(burstCount-1)/2) : 0) * sideStep;
     projectiles.push({
