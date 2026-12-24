@@ -172,7 +172,7 @@ def make(role):
         return p
 
     def tool():
-        k = g('tool'); p = Part('tool', voxel=.0056, tris=360, bone='tool', only='R'); x, y, z = .412, -.062, .722; rod = lambda a, b, r, mt='wood': p.cone(a, b, r, r, k=.003, mat=mt)
+        k = g('tool'); p = Part('tool', voxel=.0056, tris=700 if k == 'hammer' else 360, bone='tool', only='R'); x, y, z = .412, -.062, .722; rod = lambda a, b, r, mt='wood': p.cone(a, b, r, r, k=.003, mat=mt)
         if k == 'hammer': p.chain([(x, y + .12, z, .025), (x, y - .10, z, .024), (x, y - .33, z, .024)], n=4, k=.004, mat='wood'); p.box((x, y - .30, z), (.044, .046, .088), round=.012, k=.004, mat='steel')
         if k == 'spear': rod((x, y, z - .70), (x, y, z + 1.18), .014); p.add(Blade((x, y, z + 1.17), (x, y, z + 1.25), .020, .042, .012, .014, (0, 1, 0)), k=.004, mat='steel'); p.add(Blade((x, y, z + 1.25), (x, y, z + 1.44), .042, .002, .014, .003, (0, 1, 0)), k=.004, mat='steel'); p.cone((x, y, z + 1.12), (x, y, z + 1.17), .020, .020, k=.002, mat='buckle')
         if k == 'staff': p.chain([(x, y, z - .70, .014), (x, y, z, .016), (x, y, z + .42, .017), (x, y + .02, z + .56, .020), (x, y - .035, z + .66, .018), (x, y - .09, z + .60, .014), (x, y - .07, z + .53, .010)], n=5, k=.004, mat='wood')

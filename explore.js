@@ -2572,7 +2572,7 @@ function exploreDrawMonsterMarks(e, barY, uiMult){
     ctx.fillStyle = mark.calm ? '#e6f6ff' : '#ffe27a';
     ctx.fillText('?', 0, 1);
   } else if(mark.kind === 'flee'){
-    ctx.font = "bold 18px sans-serif";
+    ctx.font = "bold 18px 'Rajdhani', sans-serif";
     ctx.fillText('💦', 12, 10 - Math.abs(Math.sin(now*10))*4);   // 頭のすぐ上(横)
   } else if(mark.kind === 'zzz'){
     ctx.font = "bold 20px 'Russo One', sans-serif";

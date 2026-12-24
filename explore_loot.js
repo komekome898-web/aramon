@@ -55,7 +55,7 @@ function exploreDrawItem(g, key, x, y, size, turn){
   }
   const info = exploreItemInfo(key);
   if(!info) return;
-  g.font = `${Math.round(size*0.62)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+  g.font = `${Math.round(size*0.62)}px 'Rajdhani', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
   g.fillText(info.icon, x, y);
 }
 // 画面(HTML)用の1枚絵。大きさは置いた場所の文字の大きさに従う(style.css の .ex-pic)

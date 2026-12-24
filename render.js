@@ -1785,7 +1785,7 @@ function drawLootItem(it,p){
     ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2);
     ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
     ctx.strokeStyle = ti.accent; ctx.lineWidth = 2; ctx.stroke();
-    ctx.font="24px sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font="24px 'Rajdhani', sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(ti.emoji, 0, 1);
     ctx.shadowBlur=0;
     if(!game.explore && !cineHidesLabels() && dist(it,player)<200){   // 探検は名前を出さない(拾った物は左の通知へ)
@@ -3578,7 +3578,7 @@ function drawProjectile(pr,p){
     }
   } else if(pr.icon){
     if(!renderHeavyLoad){ ctx.shadowBlur=8; ctx.shadowColor=pr.color; }
-    ctx.font = `${Math.round((pr.hitR||10)*1.8)}px sans-serif`;
+    ctx.font = `${Math.round((pr.hitR||10)*1.8)}px 'Rajdhani', sans-serif`;
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(pr.icon, 0, 1);
   } else {
