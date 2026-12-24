@@ -231,7 +231,8 @@ function rankUpPlay(r, done){
   const color = r.after.color, hit = big ? [.52, .46] : [.5, .865], pcs = rankUpPieces(hit[0], hit[1]), run = rankUpRun = { raf:0 }, g = cv.getContext('2d'), cx2 = document.createElement('canvas').getContext('2d');
   st.className = big ? 'is-big' : 'is-div'; st.style.setProperty('--rku-c', color);
   st.querySelector('.rku-label').textContent = big ? '段位アップ' : '昇格'; st.querySelector('.rku-name').textContent = r.after.label || r.after.name;
-  const rew = (r.rewards || []).flatMap(x=> x.reward.flatMap(rewardParts)); st.querySelector('.rku-reward').innerHTML = rew.length ? `<b>段位の報酬</b>${rew.map(x=> `<span>${x}</span>`).join('')}` : '';
+  // 一度に何段も届いたら、報酬は合計で見せる
+  const rew = rewardParts(rewardSum((r.rewards || []).flatMap(x=> x.reward))); st.querySelector('.rku-reward').innerHTML = rew.length ? `<b>段位の報酬</b>${rew.map(x=> `<span>${x}</span>`).join('')}` : '';
   let t0 = performance.now(), named = false, seCrack = false, seSlam = false, late = 0;
   const close = ()=>{ if(rankUpRun !== run) return; rankUpStop(); if(done) done(); };
   st.onclick = ()=>{ const t = (performance.now() - t0)/1000; if(t < T.slam) t0 = performance.now() - T.slam*1000; else if(t > T.slam + .35) close(); };
