@@ -147,6 +147,8 @@ async function play(run){
   const page = await browser.newPage({ viewport:{ width:w, height:h }, screen:{ width:w, height:h }, isMobile:true, hasTouch:true });
   const res = { name:run.name, problems:[] };
   try{
+    // 本番のデータベースへは一切つながない(記録・ランキング・ゴーストを汚さない)
+    await page.route(/gstatic\.com\/firebasejs|firebasedatabase\.app|identitytoolkit/, r => r.abort());
     await page.addInitScript(installClock, { date:DATE, seed:SEED });
     await page.goto(`http://127.0.0.1:${server.address().port}/index.html`, { waitUntil:'load' });
     await page.waitForFunction(()=>{ const t = document.getElementById('titleTapStart'); return t && !t.classList.contains('hidden'); }, null, { timeout:40000, polling:100 });
