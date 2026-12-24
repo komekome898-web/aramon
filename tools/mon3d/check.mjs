@@ -5,6 +5,7 @@
                                             エラー・立体で描けた数・1コマの計算時間を出す
    node tools/mon3d/check.mjs fire --close  立ち姿を4方向から大きく見る
    --y 1.55 --d 2.4 --deg -20,20 を足すと顔だけ寄って見る
+   --match 12 --swap fire=jelly,ark=vitra_ssr --only fire,ark   登録前のモデルを、登録済みの子の代わりに試合へ出す(--act sp で撮る直前に技の動き)
    --acts shot,sp,melee   その技の動きを時間順に大きく並べる(--deg で向き、--d で距離)
    --faces rest,shot,hurt,joy   その動作の表情を並べる(--close --y --d と使う)
    --map wild_real / --shot <画像> / --skin fire:blue / --only rock,hum も使える。SSRスキンも --only kintsugi_ssr のように指定できる                                    */
@@ -15,10 +16,11 @@ let pw = null; for(const base of [import.meta.url, '/opt/node22/lib/node_modules
 if(!pw){ console.error('playwrightが見つかりません(npm i -g playwright)。'); process.exit(1); }
 const A = process.argv.slice(2), opt = (n, d)=>{ const i = A.indexOf('--'+n); return i < 0 ? d : A[i+1]; };
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.glb':'model/gltf-binary' };
+const SWAP = Object.fromEntries((opt('swap') || '').split(',').filter(Boolean).map(v=> v.split('=')));      // まだ登録していないモデルを、登録済みのモンスターの代わりに出す
 // サーバーは立てず、ブラウザの読み込みをそのままファイルで返す(通信を禁じた場所でも動く)
 const url = 'http://aramon.local';
 const serve = (pg)=> pg.route(`${url}/**`, (r)=>{
-  const f = path.resolve(ROOT, decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '') || 'index.html');
+  const f = path.resolve(ROOT, (decodeURIComponent(new URL(r.request().url()).pathname).replace(/^\/+/, '') || 'index.html').replace(/^models\/(\w+)\.glb$/, (a, m)=> `models/${SWAP[m] || m}.glb`));
   if(!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status:404 });
   return r.fulfill({ status:200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
 });
@@ -47,7 +49,8 @@ if(opt('match')){
     const f = __aramonMon3D.frame; window.__m = { ms:[], tiles:[], tris:[] };
     __aramonMon3D.frame = (l, v)=>{ const t = performance.now(); f(l, v); __m.ms.push(performance.now() - t); const q = __aramonMon3D.stats(); __m.tiles.push(q.tiles); };
   }, { els, map: opt('map', 'wild_real'), skin: opt('skin', '') });
-  await pg.waitForTimeout(1500); if(opt('shot')) await pg.screenshot({ path: opt('shot'), type:'jpeg', quality:88 });
+  await pg.waitForTimeout(1500); if(opt('act')) await pg.evaluate((a)=> entities.forEach(e=> __aramonMon3D.act(e, a)), opt('act')); if(opt('act')) await pg.waitForTimeout(600);
+  if(opt('shot')) await pg.screenshot({ path: opt('shot'), type:'jpeg', quality:88 });
   await pg.waitForTimeout(+opt('match')*1000 - 1500);
   await pg.waitForFunction(()=> __m.ms.length > 12, null, { timeout:120000 });   // 計算機が混んでいても、決まったコマ数は必ず描かせる
   const m = await pg.evaluate(()=>{ const a = __m.ms.slice(5).sort((x, y)=> x - y); return { コマ:a.length, 中央値ms:+a[a.length >> 1].toFixed(1), 最大同時:Math.max(...__m.tiles), 最後:__aramonMon3D.stats() }; });
@@ -56,7 +59,7 @@ if(opt('match')){
   const n = A[0] || 'fire', close = A.includes('--close');
   const rows = opt('acts') ? opt('acts').split(',').map(a=> [a, a === 'sp' ? 1.2 : 0, [.08, .16, .26, .34, .46, .58, .8], 0, 0, +opt('deg', -60)]) : opt('faces') ? opt('faces').split(',').map(a=> [a === 'rest' ? null : a, 0, [.1], 0, 0, +opt('deg', 0)]) : close ? (opt('deg') ? opt('deg').split(',').map(Number) : [-25, 30, 90, 180]).map(a=> [null, 0, [.1], 0, 0, a]) : [[null, 0, [0, .1, .2, .3, .4], 7, 0, -80], [null, 0, [0, .7, 1.4, 2.1, 2.8], 0, 0, -30], ['shot', 0, [.04, .1, .18, .3, .45], 0, 0, -60],
     ['sp', 1.2, [.1, .3, .6, .9, 1.1], 0, 0, -30], ['hurt', 0, [.03, .06, .12, .2, .3], 0, 0, -60], ['roar', 0, [.3, .7, 1, 1.4, 1.9], 0, 0, -30]];
-  await pg.goto(`${url}/tools/mon3d/viewer.html?m=${n}&lod=${opt('lod', 0)}${close ? (opt('faces') ? '&faces=1' : '') + '&one=1&w=' + opt('w', 560) + '&y=' + opt('y', 1.08) + '&d=' + opt('d', 7) : opt('acts') ? '&w=' + opt('w', 380) + '&y=' + opt('y', 1) + '&d=' + opt('d', 9) : ''}&sheet=${encodeURIComponent(JSON.stringify(rows))}`);
+  await pg.goto(`${url}/tools/mon3d/viewer.html?m=${n}&lod=${opt('lod', 0)}${close ? (opt('faces') ? '&faces=1' : '') + '&one=1&w=' + opt('w', 560) + '&y=' + opt('y', 1.08) + '&d=' + opt('d', 7) : opt('acts') ? '&w=' + opt('w', 380) + '&y=' + opt('y', 1) + '&d=' + opt('d', 9) : ''}&el=${opt('el', .2)}&sheet=${encodeURIComponent(JSON.stringify(rows))}`);
   await pg.waitForFunction(()=> document.title === 'ok', null, { timeout:40000 });
   const out = path.resolve(opt('shot', path.join(ROOT, `shots/mon3d_${n}.jpg`))); fs.mkdirSync(path.dirname(out), { recursive:true });
   fs.writeFileSync(out, Buffer.from((await pg.evaluate(()=> document.getElementById('c').toDataURL('image/jpeg', .9))).split(',')[1], 'base64')); console.log(out);

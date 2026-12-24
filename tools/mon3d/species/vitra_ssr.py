@@ -5,11 +5,12 @@ from sculpt import Blade, Cone, Part, rot
 from sculpt import smoothstep as ss
 
 NAME = 'vitra_ssr'
-MOTION = 'chubby_wing'
+MOTION = 'vitra'
 CRISP = True
 EXTRA = {'glow': .40, 'dim': .55, 'bound': 2.0}
 SHADE = (.50, .48, .80)
-CLEAR = {'pane.*': .80, 'window': .74, 'sprout': .55}
+CLEAR = {'pane.*': .80, 'window': .74, 'sprout': .55, 'floor': 1.}
+LOOSE = 'floor'
 PALETTE = {
     'skin': (120, 170, 240), 'gold': (226, 166, 62), 'lead': (92, 66, 40), 'leaf': (60, 190, 130), 'leafl': (130, 235, 170), 'mask': (250, 246, 236),
     'ruby': (232, 40, 74), 'rose': (255, 122, 160), 'amber': (255, 176, 40), 'lemon': (255, 232, 110), 'emerald': (30, 176, 110), 'mint': (130, 236, 200),
@@ -20,7 +21,7 @@ COL = {k: np.array(v) / 255 for k, v in PALETTE.items()}
 NAMES = list(PALETTE)
 ROOT = np.array([.17, .405, .93])
 BONES = {**base.BONES,
-    'wingAL': ('chest', ROOT, ROOT + [.30, .08, .30]), 'wingBL': ('wingAL', ROOT + [.30, .08, .30], ROOT + [.62, .12, .50]), 'wing1L': ('wingBL', ROOT + [.62, .12, .50], ROOT + [.95, .16, .70])}
+    'wingAL': ('chest', ROOT, ROOT + [.30, .08, .30]), 'wingBL': ('wingAL', ROOT + [.30, .08, .30], ROOT + [.62, .12, .50]), 'wing1L': ('wingBL', ROOT + [.62, .12, .50], ROOT + [.95, .16, .70]), 'floor': (None, (0, 0, 0), (0, 0, .1))}
 BONE_R = {**base.BONE_R, 'wingA': .30, 'wingB': .28, 'wing1': .34}
 TEXEL = {**base.TEXEL, 'pane1': .9, 'pane2': .9, 'window': 1.0, 'head': 1.7}
 mix = lambda c, color, t: c + ((COL[color] if isinstance(color, str) else color) - c) * np.clip(t, 0, 1)[:, None]
@@ -53,6 +54,16 @@ class Window:
         return np.maximum(np.maximum(np.abs(y - WC[1]) - self.h, q - out), self.r0 - q)
 
 
+
+class Disc:
+    """床に置く円の板(上の面だけを使う)"""
+    def __init__(self, r, h=.03): self.r, self.h = r, h
+
+    def bounds(self): return np.array([-self.r, -self.r, .015 - 2 * self.h]), np.array([self.r, self.r, .015])
+
+    def dist(self, x, y, z): return np.maximum(np.abs(z - .015 + self.h) - self.h, np.hypot(x, y) - self.r)
+
+
 def parts():
     own = {p.name: p for p in base.parts()}; h = Part('head', voxel=.0062, tris=2040, bone='head')
     for i in own['head'].items[:4]: h.items.append(i)
@@ -74,7 +85,8 @@ def parts():
     o = Part('halo', voxel=.0045, tris=504, bone='crest1'); o.add(base.Ring(), mat='gold')
     k = Part('stalk', voxel=.004, tris=88, bone='crest2'); k.cone((0, .15, 1.77), (0, .107, 1.821), .019, .012, mat='gold')
     g = Part('gem', voxel=.0045, tris=260, bone='head'); g.ball((0, -.375, 1.440), (.042, .030, .062), mat='ruby', k=.004); g.ball((0, -.350, 1.440), (.064, .024, .086), mat='gold', k=.004)
-    return [*out, w, f, p1, p2, s, o, k, g]
+    q = Part('floor', voxel=.014, tris=90, only=True, bone='floor'); q.add(Disc(1.15), mat='sky')      # 羽を通って床に落ちる色の光
+    return [*out, w, f, p1, p2, s, o, k, g, q]
 
 
 def base_mirror(s):
@@ -83,6 +95,9 @@ def base_mirror(s):
 
 
 def sheets(): return [s for s in base.sheets() if s['name'] == 'sprout']
+
+
+def shed(part, P, N): return N[:, 2] < .5 if part == 'floor' else None
 
 
 displace = base.displace
@@ -145,6 +160,10 @@ def paint(part, P, N, C, noise):
     if part == 'window':
         a = np.arctan2(x, z - WC[2]); q = np.hypot(x, z - WC[2]); k = np.clip(np.floor(a / (np.pi / 6)), 0, 5).astype(int); inner = np.array([COL[t] for t in ('sky', 'rose', 'lilac', 'mint', 'sky', 'lilac')])[k]; outer = np.array([COL[t] for t in ('azure', 'ruby', 'violet', 'emerald', 'cobalt', 'amber')])[k]
         c = np.where((q < .475)[:, None], inner, outer); m = np.abs((a / (np.pi / 6)) % 1 - .5); dot = np.hypot(m * np.pi / 6 * .537, q - .537); c = mix(c, 'lemon', ss(.040, .034, dot)); return mix(c, 'gold', ss(.009, .005, np.abs(dot - .040)))
+    if part == 'floor':
+        r = np.hypot(x, y) / 1.15; a = np.arctan2(x, y); n1, n2 = 12, 6; ring = np.where(r < .30, 0, np.where(r < .66, 1, 2)); k = np.where(ring == 1, np.floor(a / np.pi * n2 + .5), np.floor(a / np.pi * n1)).astype(int)
+        T = np.array([[COL[t] for t in L] for L in (('lemon', 'milk', 'amber', 'lemon'), ('ruby', 'azure', 'amber', 'emerald'), ('violet', 'rose', 'cobalt', 'mint'))]); c = T[ring, k % 4]
+        edge = np.minimum(np.abs(np.sin(np.where(ring == 1, a * n2 + np.pi / 2, a * n1))) * r * (.12 if True else 0), np.minimum(np.abs(r - .30), np.abs(r - .66))); return c * (ss(.006, .022, edge) * ss(1., .62, r) * (.75 + .25 * noise(P * 3)))[:, None]
     if part == 'gem': return mix(C, 'milk', ss(.016, .010, np.hypot(P[:, 0] + .012, z - 1.462)) * (C[:, 1] < .5))
     if part == 'halo': return mix(C, 'milk', .5 * ss(.19, .13, np.hypot(x, y)))
     return C

@@ -340,6 +340,36 @@ MOTIONS.reaper = { fly: true,
 /* 浮かぶ外套(腕も脚もない)。すそ(skirt)を広げ、はためかせる */
 MOTIONS.cloak = { ...MOTIONS.reaper, stance: { root: [0, .10, 0] }, run: { root: [0, .02, 0], hips: [24, 0, 0], spine: [6, 0, 0], head: [-20, 0, 0], cape1: [16, 0, 0], cape2: [16, 0, 0], skirt: [10, 0, 6] },
   acts: renamed(MOTIONS.biped.acts, { arm:['skirt', .34], fore: null, hand: null, clav: null }) };
+/* ユラギ: 傘を縮めて泳ぐ。技の直前に大きくふくらみ、縮む勢いで撃つ。怒ると赤紫に光る */
+MOTIONS.jelly = { ...MOTIONS.reaper,
+  stance: { root: [0, .10, 0], arm: [0, 0, 4] },
+  run: { root: [0, .04, 0], hips: [26, 0, 0], head: [-10, 0, 0], arm: [26, 0, 10], fore: [16, 0, 0], cape1: [22, 0, 0], cape2: [14, 0, 0], skirt: [22, 0, 4], hair1: [20, 0, 0], hair2: [12, 0, 0] },
+  gait: { stride: 0, lift: 0, bob: 0, sway: 4, width: 1, armSwing: 6, freq: [.8, 1.3] },
+  downed: { root: [0, -.34, 0], hips: [10, 0, 34], head: [16, 0, 10], arm: [20, 0, -8], cape1: [50, 0, 0], skirt: [40, 0, 0] },
+  swim: { hz: [.42, 1.05], wave: 1.9, pull: 9, chains: [[['cape1', 'cape2'], 0, 9], [['skirtL'], .7, 8], [['skirtR'], 1.9, 8], [['hair1L', 'hair2L'], .4, 7], [['hair1R', 'hair2R'], 1.6, 7], [['armL', 'foreL', 'handL'], .9, 5], [['armR', 'foreR', 'handR'], 2.6, 5]] },
+  heat: { sp: 1, angry: 1, roar: .85, burst: .5, melee: .5 },
+  acts: { ...MOTIONS.biped.acts,
+    shot: { dur: .52, keys: [
+      [.10, { root: [0, .05, -.08], hips: [-10, 0, 0], head: [-6, 0, 0], arm: [20, 0, 30], fore: [-20, 0, 0] }, 'out'],
+      [.27, { root: [0, -.04, .14], hips: [14, 0, 0], head: [-8, 0, 0], arm: [-82, 0, 4], fore: [18, 0, 0], hand: [10, 0, 0], skirt: [24, 0, 0], cape1: [24, 0, 0] }, 'out'],
+      [.52, { root: [0, -.02, .08], hips: [9, 0, 0], arm: [-66, 0, 4], fore: [12, 0, 0], skirt: [14, 0, 0], cape1: [14, 0, 0] }, 's'],
+    ] },
+    burst: { dur: .66, hold: true, keys: [
+      [.10, { root: [0, .02, .06], hips: [8, 0, 0], arm: [-70, 0, 12], fore: [10, 0, 0] }, 'out'],
+      [.28, { armL: [-88, 0, 4], armR: [-52, 0, -14], foreR: [-20, 0, 0], chest: [0, 8, 0] }, 's'], [.46, { armR: [-88, 0, -4], armL: [-52, 0, 14], foreL: [-20, 0, 0], chest: [0, -8, 0] }, 's'],
+      [.64, { armL: [-88, 0, 4], armR: [-52, 0, -14], foreR: [-20, 0, 0], chest: [0, 8, 0] }, 's'], [.82, { root: [0, 0, .05], arm: [-60, 0, 8], fore: [8, 0, 0] }, 's'],
+    ] },
+    sp: { dur: 1.14, hold: true, keys: [
+      [.16, { root: [0, -.10, -.06], hips: [6, 0, 0], head: [10, 0, 0], arm: [-20, 0, -14], fore: [-60, 0, 0], skirt: [-12, 0, -14], hair1: [0, 0, -10] }, 'out'],
+      [.32, { root: [0, .24, .06], hips: [-6, 0, 0], head: [-12, 0, 0], arm: [-60, 0, 74], fore: [-8, 0, 0], skirt: [-10, 0, 28], cape1: [34, 0, 0], hair1: [-8, 0, 34], hair2: [0, 0, 18] }, 'out'],
+      [.74, { root: [0, .20, .06], hips: [-3, 0, 0], head: [-8, 0, 0], arm: [-52, 0, 62], fore: [-14, 0, 0], skirt: [-8, 0, 23], cape1: [28, 0, 0], hair1: [-6, 0, 28], hair2: [0, 0, 12] }, 's'],
+    ] },
+    dash: { dur: .44, keys: [
+      [.24, { root: [0, .02, .20], hips: [34, 0, 0], arm: [60, 0, -4], fore: [20, 0, 0], cape1: [26, 0, 0], skirt: [30, 0, -4], hair1: [30, 0, 0] }, 'out'],
+      [.62, { root: [0, .01, .10], hips: [22, 0, 0], arm: [40, 0, 0], cape1: [18, 0, 0], skirt: [20, 0, 0], hair1: [18, 0, 0] }, 's'],
+    ] },
+    angry: { dur: 1.3, keys: [[.16, { root: [0, .10, 0], head: [-8, 0, 0], arm: [-30, 0, 50], fore: [-30, 0, 0], skirt: [0, 0, 26] }, 'back'], [.36, { hips: [0, 12, 0], arm: [-40, 0, 58] }, 's'], [.56, { hips: [0, -12, 0], arm: [-40, 0, 58], skirt: [0, 0, 26] }, 's'], [.78, { arm: [-24, 0, 40], skirt: [0, 0, 18] }, 's']] },
+  } };
 /* 半人半馬: 走りは四つ足、上半身は人と同じ動き */
 MOTIONS.centaur = { ...MOTIONS.quad,
   stance: { root: [0, -.02, 0], tail1: [6, 0, 0], armL: [-6, 0, 8], foreL: [-26, 0, 0], armR: [-10, 0, -6], foreR: [-24, 0, 0], toolR: [34, 0, 0] },
@@ -505,8 +535,40 @@ MOTIONS.brawler = { ...MOTIONS.knight,
   stance: { root: [0, -.03, 0], hips: [2, 6, 0], spine: [3, -4, 0], chest: [2, -2, 0], arm: [-6, 0, 10], fore: [-20, 0, 0], toolR: [24, 0, 0] },
   run: { ...MOTIONS.biped.run, arm: [16, 0, 12], fore: [-30, 0, 0], toolR: [30, 0, 0] }, gait: { ...MOTIONS.biped.gait, armSwing: 26 } };
 
+/* ゴロタ: 突進・体当たり・奥義の間は丸まって氷の玉になる */
+MOTIONS.roller = { ...MOTIONS.chubby, curl: ['dash', 'melee', 'sp'], run: { ...MOTIONS.chubby.run, tail1: [6, 0, 0] },
+  acts: { ...MOTIONS.chubby.acts,
+    sp: { dur: 1.2, hold: true, keys: [[.14, { root: [0, -.02, -.10] }, 'out'], [.30, { root: [0, .55, .06] }, 'out'], [.44, { root: [0, 0, .16] }, 'in'], [.60, { root: [0, .30, .16] }, 'out'], [.74, { root: [0, 0, .14] }, 'in'], [.90, { root: [0, .04, .06] }, 's']] },
+    melee: { dur: .56, keys: [[.16, { root: [0, 0, -.14] }, 'out'], [.40, { root: [0, .10, .44] }, 'out'], [.70, { root: [0, 0, .18] }, 's']] },
+    dash: { dur: .50, keys: [[.25, { root: [0, .06, .16] }, 'out'], [.65, { root: [0, 0, .08] }, 's']] },
+  } };
+/* モルドレア: 花の代わりに重いきのこ。腕は枝なので、葉のように開かず振り下ろす */
+MOTIONS.treant = { ...MOTIONS.plant,
+  stance: { hips: [2, 0, 0], arm: [-4, 0, 2], fore: [-8, 0, 0] }, run: { ...MOTIONS.plant.run, arm: [14, 0, 4], fore: [-14, 0, 0], ear1: [-7, 0, 0], ear2: [-5, 0, 0], crest1: [-6, 0, 0], crest2: [-4, 0, 0], cape1: [18, 0, 0], cape2: [12, 0, 0] },
+  gait: { ...MOTIONS.plant.gait, sway: 6, bob: .03, armSwing: 20, freq: [1.5, 2.6] },
+  acts: { ...eased(MOTIONS.plant.acts, { arm: .5, crest1: .35, crest2: .35, ear1: .35, ear2: .35 }),
+    shot: { dur: .56, keys: [
+      [.12, { root: [0, .01, -.07], hips: [-7, -8, 0], spine: [-6, -8, 0], armR: [-120, 0, -10], foreR: [-30, 0, 0], armL: [16, 0, 10] }, 'out'],
+      [.30, { root: [0, -.03, .12], hips: [9, 8, 0], spine: [9, 10, 0], armR: [-62, 0, 6], foreR: [-6, 0, 0], handR: [16, 0, 0], jaw: [20, 0, 0], crest1: [10, 0, 0], ear1: [10, 0, 0] }, 'out'],
+      [.56, { root: [0, -.02, .08], hips: [6, 5, 0], spine: [6, 6, 0], armR: [-48, 0, 6], jaw: [12, 0, 0] }, 's'],
+    ] },
+    burst: { dur: .70, hold: true, keys: [
+      [.12, { spine: [6, 0, 0], arm: [-78, 0, 6], fore: [-8, 0, 0], root: [0, -.02, .07] }, 'out'], [.34, { spine: [6, 10, 0], armL: [-92, 0, 6], armR: [-58, 0, -6] }, 's'], [.56, { spine: [6, -10, 0], armR: [-92, 0, -6], armL: [-58, 0, 6] }, 's'], [.80, { spine: [4, 0, 0], arm: [-66, 0, 6], root: [0, -.01, .05] }, 's'],
+    ] },
+    sp: { dur: 1.24, hold: true, keys: [
+      [.18, { root: [0, -.05, -.06], hips: [6, 0, 0], spine: [8, 0, 0], arm: [10, 0, 14], fore: [-40, 0, 0], crest1: [8, 0, 0], ear1: [8, 0, 0] }, 'out'],
+      [.36, { root: [0, .05, .04], hips: [-8, 0, 0], spine: [-10, 0, 0], arm: [-128, 0, 34], fore: [-10, 0, 0], jaw: [34, 0, 0], crest1: [-9, 0, 0], crest2: [-6, 0, 0], ear1: [-9, 0, 8] }, 'back'],
+      [.54, { root: [0, -.06, .14], hips: [12, 0, 0], spine: [14, 0, 0], arm: [-50, 0, 8], fore: [4, 0, 0], hand: [14, 0, 0], jaw: [30, 0, 0], crest1: [14, 0, 0], crest2: [8, 0, 0], ear1: [14, 0, 0] }, 'in'],
+      [.80, { root: [0, -.04, .10], hips: [8, 0, 0], spine: [9, 0, 0], arm: [-42, 0, 8], jaw: [18, 0, 0], crest1: [4, 0, 0], ear1: [4, 0, 0] }, 's'],
+    ] },
+    melee: { dur: .60, keys: [
+      [.18, { root: [0, 0, -.10], spine: [-8, -16, 0], armR: [-140, 0, -16], foreR: [-30, 0, 0] }, 'out'], [.40, { root: [0, -.05, .24], hips: [10, 10, 0], spine: [12, 16, 0], armR: [-34, 0, 10], foreR: [0, 0, 0], jaw: [26, 0, 0] }, 'out'], [.66, { root: [0, -.03, .10], spine: [6, 8, 0], armR: [-24, 0, 6] }, 's'],
+    ] },
+  } };
+/* ヴィトラ: 羽ばたくあいだ、羽を通った光が床に落ちる */
+MOTIONS.vitra = { ...MOTIONS.chubby_wing, floor: { wing: 1.25 } };
 /* 臼月: 体より大きい杵を右肩に担ぐ。走っても担いだまま、技のときだけ肩から振りぬく */
-MOTIONS.pestle = { ...MOTIONS.chubby,
+MOTIONS.pestle = { ...MOTIONS.chubby, floor: { shot: .75, burst: .75, melee: .75, sp: 1, joy: .8 },
   stance: { ...MOTIONS.chubby.stance, arm: [0, 0, 0], fore: [0, 0, 0], armL: [-10, 0, 4], foreL: [-14, 0, 0] },
   run: { ...MOTIONS.chubby.run, arm: [0, 0, 0], fore: [0, 0, 0], armL: [20, 0, 22], foreL: [-20, 0, 0], armR: [-6, 0, 0], toolR: [-6, 0, 0] },
   gait: { ...MOTIONS.chubby.gait, armSwing: 9 },
@@ -974,6 +1036,7 @@ export class MonsterRig {
 
     if(this.extra) for(const b in this.extra) this.add(b, this.extra[b], 1);      // 外から足す姿勢(探検のボスの咆哮など。mon3d_boss.js)
 
+    this.extras(dt, run, downed);
     // 骨へ反映
     for(const n in this.bones){
       const p = this.pose[n], b = this.bones[n];
@@ -984,6 +1047,43 @@ export class MonsterRig {
     if(this.face) this.face.tick(this, dt, downed);      // 表情(mon3d_face.js)
     this.floatPods(run, turn, downed);
     this.solveLegs(run, downed);
+  }
+
+  /* 決まった名前の骨があるモンスターだけの動き。どれも大きさ(scale)で出し入れする
+     swim(型の表) … クラゲの傘。きゅっと縮んで押し出し、ゆっくり開く。触手は付け根から先へ波が伝わる
+     ball(骨)     … 丸まった姿。型の表 curl の動作の間だけ、手足をたたんで玉と入れ替わり、転がる
+     floor(骨)    … 足元の光。型の表 floor の動作の間だけ(wing なら羽ばたきの強さで)広がる
+     drift1..(骨) … 体のまわりを舞い上がっては消える粒
+     heat(型の表) … 怒りの色。0-1 を this.heat に置き、材質(mon3d_surface.js)が読む */
+  extras(dt, run, downed){
+    const D0 = this.def, B = this.bones, name = downed ? null : this.act && this.act.name, ease = (k, to, up, dn)=> (this[k] = (this[k] || 0) + (to - (this[k] || 0))*(1 - Math.exp(-dt*(to > (this[k] || 0) ? up : dn))));
+    if(D0.swim){
+      const S = D0.swim, go = name ? 1 : run; this.beat = ((this.beat || 0) + dt*(S.hz[0] + (S.hz[1] - S.hz[0])*go)) % 1;
+      const u = this.beat, sq = u < .28 ? EASE.s(u/.28) : 1 - EASE.s((u - .28)/.72), a = downed ? .25 : .55 + .45*go;      // sq: 1=いちばん縮んだとき
+      if(B.head) B.head.scale.set(1 + (.045 - .115*sq)*a, 1 + (-.030 + .085*sq)*a, 1 + (.045 - .115*sq)*a);
+      this.off[1] += (Math.sin((u - .18)*Math.PI*2)*.055)*a;
+      S.chains.forEach(([chain, ph, amp], c)=> chain.forEach((b, i)=>{
+        const w = this.t*S.wave + ph - i*.95; const m = b.endsWith('R') ? -1 : b.endsWith('L') ? 1 : 0;
+        this.add(b, [Math.sin(w)*amp*(1 + i*.45) - sq*S.pull*a*(i ? .5 : 1), 0, Math.sin(w*.8 + c)*amp*.6 - m*sq*S.pull*.4*a], 1);
+      }));
+    }
+    if(D0.heat) this.heat = ease('heatV', D0.heat[name] || 0, 9, 2.2);
+    if(B.ball){
+      const c = ease('curl', D0.curl.includes(name) ? 1 : 0, 16, 11), k = c < .02 ? .0001 : Math.min(1, c*1.08);
+      B.ball.scale.setScalar(k); for(const b of ['spine', 'thighL', 'thighR', 'tail1']) if(B[b]) B[b].scale.setScalar(Math.max(.02, 1 - c*1.02));
+      this.roll = ((this.roll || 0) + dt*(c > .02 ? 900 + 500*run : 0)) % 360; this.pose.ball[0] = this.roll*(this.vz < -.3 ? -1 : 1);
+      const r = this.rest.ball; B.ball.position.set(r.x + this.off[0]*c, r.y + this.off[1]*c*.6 + Math.abs(Math.sin(this.roll*D))*.03, r.z + this.off[2]*c);
+    }
+    if(B.floor){
+      const F = D0.floor || {}, f = ease('floorV', downed ? 0 : F.wing ? Math.min(1, this.flap.amp*F.wing) : F[name] || 0, 9, 3.5), beat = F.wing ? .10*Math.sin(this.flap.ph) : .03*Math.sin(this.t*5);
+      B.floor.scale.set(Math.max(.0001, f*(1 + beat)), 1, Math.max(.0001, f*(1 + beat)));
+    }
+    for(let i = 1, n = 0; B['drift'+i]; i++){
+      n = n || Object.keys(B).filter(b=> b.startsWith('drift')).length;
+      const b = B['drift'+i], r = this.rest['drift'+i], u = (this.t*(.20 + .10*run) + i/n) % 1;
+      b.scale.setScalar(Math.max(.0001, Math.sin(Math.PI*u)*(name ? 1.35 : 1))); this.pose['drift'+i][1] = u*110 + i*77;
+      b.position.set(r.x + Math.sin(this.t*.9 + i*2)*.05, r.y + u*.85, r.z - run*u*.55);
+    }
   }
 
   /* 体から離れて浮かぶ物(骨 podL / podR)。左右で時間をずらして漂い、走ると少し遅れて付いてきて、

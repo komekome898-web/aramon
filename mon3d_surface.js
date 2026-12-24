@@ -12,6 +12,10 @@
 import * as THREE from './vendor/three.module.min.js';
 
 const FUR_MAX = .08;                     // tools/mon3d/build.py と同じ値
+/* 怒りの色(設計図の EXTRA の rage)。青い所だけを、明るさはそのままにその色へ寄せる。強さは mat.userData.rage.value */
+const RAGE = /* glsl */`
+vec3 rageTint(vec3 c){ float l = dot(c, vec3(.35, .45, .20)); return mix(c, uRageC*(.06 + 1.25*l) + vec3(.08*l*l), uRage*smoothstep(.02, .22, c.b - c.r)); }
+`;
 const GET = ['getX', 'getY', 'getZ', 'getW'];
 const LAYERS = 7;                        // 毛足の層の数
 const STRAND = .0115;                    // 毛の間隔(モデル単位)
@@ -64,6 +68,15 @@ function chain(mat, key, fn){
 export function dressSurface(mat, info){
   if(!info || !info.surf || !mat.roughnessMap) return mat;
   mat.metalness = 1;
+  if(info.rage){
+    const u = mat.userData.rage = { value:0 };
+    chain(mat, '|rage', (s)=>{
+      s.uniforms.uRage = u; s.uniforms.uRageC = { value:new THREE.Color(...info.rage) };
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRage; uniform vec3 uRageC;' + RAGE)
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = rageTint(diffuseColor.rgb);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = rageTint(totalEmissiveRadiance)*(1. + .15*uRage);');
+    });
+  }
   chain(mat, '|surf', (s)=>{
     s.fragmentShader = s.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat texelSoft = texelRoughness.r;')
@@ -132,6 +145,7 @@ vec2 furHash(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q +
 }
 
 /* ---- 透ける部品(クラゲの傘・ガラス)。設計図の CLEAR にある部品だけを別の網に分け、後から重ねて描く ----
+   濃さ1の部品は「床に落ちる光」で、絵の明るさがそのまま濃さになる。
    正面から見ると薄く、縁へ回り込むほど濃い。奥にある物(灯り・骨組み)はそのまま透けて見える。無い体は null */
 export function splitClear(meshes, mat, info){
   if(!meshes[0] || !meshes[0].geometry.attributes._clear) return null;
@@ -140,9 +154,11 @@ export function splitClear(meshes, mat, info){
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _clear; varying float vClear;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvClear = _clear;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vClear;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float edge = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); diffuseColor.a = mix(vClear, .96, pow(edge, 1.7)); totalEmissiveRadiance *= 1. + .8*edge; }`);
+if(vClear > .99){      // 床に落ちる光: 絵の明るさがそのまま濃さになる
+  float l = max(max(sampledDiffuseColor.r, sampledDiffuseColor.g), sampledDiffuseColor.b); diffuseColor.rgb = vec3(0.); totalEmissiveRadiance = pow(sampledDiffuseColor.rgb/max(l, .05), vec3(1.7))*.85; diffuseColor.a = smoothstep(.02, .75, l)*.85;
+} else { float edge = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); diffuseColor.a = mix(vClear, .96, pow(edge, 1.7)); totalEmissiveRadiance *= 1. + .8*edge; }`);
   });
-  m.transparent = true; m.depthWrite = false;
+  m.transparent = true; m.depthWrite = false; if(info.open) m.side = THREE.DoubleSide;      // open=1枚の膜(内側からも見える)
   for(const o of meshes) if(o){
     const g = o.geometry; let c = g.userData.clear;
     if(!c){      // 三角形を、透ける物と透けない物へ分ける(モデルごとに1回)

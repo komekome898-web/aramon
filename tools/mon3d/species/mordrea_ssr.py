@@ -4,10 +4,11 @@ from sculpt import Blade, Part, rot
 from sculpt import smoothstep as ss
 
 NAME = 'mordrea_ssr'
-MOTION = 'plant'
+MOTION = 'treant'
 CRISP = True
 EXTRA = {'glow': .55, 'dim': .60, 'bound': 1.9}
 SHADE = (.60, .62, .80)
+LOOSE = 'spore.*'
 PALETTE = {
     'bark': (122, 98, 78), 'barkd': (62, 46, 44), 'barkl': (186, 160, 124), 'wood': (214, 170, 108), 'hollow': (22, 18, 34), 'moss': (92, 134, 52), 'mossl': (164, 196, 82), 'mossd': (44, 76, 44),
     'cap': (92, 48, 156), 'capl': (176, 108, 226), 'capd': (48, 26, 100), 'glow': (120, 255, 214), 'glowl': (226, 255, 240), 'stem': (222, 214, 206), 'stemd': (150, 134, 160), 'shelf': (226, 142, 66), 'shelfl': (255, 224, 164),
@@ -39,6 +40,8 @@ BONES = {
     'fshinL':  ('fthighL', (.29, -.19, .14), (.42, -.28, .06)),
     'ffootL':  ('fshinL', (.42, -.28, .06), (.60, -.38, .02)),
 }
+SPORE = [(-.62, -.42, .40), (.58, .30, .55), (.40, -.62, .35), (-.50, .48, .60), (.70, -.10, .95), (-.72, .05, .85)]      # 舞う胞子のかたまり
+for _i, _p in enumerate(SPORE): BONES[f'drift{_i + 1}'] = (None, _p, (_p[0], _p[1], _p[2] + .1))
 BONE_R = {'hips': .30, 'spine': .28, 'jaw': .08, 'crest1': .11, 'crest2': .40, 'ear1': .08, 'ear2': .24, 'arm': .10, 'fore': .10, 'hand': .12, 'cape1': .20, 'cape2': .20,
           'thigh': .11, 'shin': .09, 'foot': .08, 'fthigh': .12, 'fshin': .10, 'ffoot': .08}
 TEXEL = {'trunk': 1.45, 'eyes': 1.4, 'king': 1.2, 'gill': 1.1, 'moss': .8, 'cape': .8}
@@ -128,7 +131,11 @@ def parts():
     for x, zb, w in ((.0, .10, .085), (.105, .17, .080), (.205, .12, .078), (.295, .27, .070)):
         q = [np.array([x * (1 + .35 * u), .345 - x * x * .9 + .20 * u ** 1.3, .96 + (zb - .96) * u]) for u in (0, .33, .66, 1)]
         for j in range(3): k.add(Blade(q[j], q[j + 1], w * (1, 1.15, 1.0)[j], w * (1.15, 1.0, .25)[j], .024, .022 if j < 2 else .008, (0, 1, .3)), k=.020, mat='moss', mirror=x > 0)
-    return [t, e, f, r, a, s, c1, c2, c3, h, m, k]
+    sp, g = [], np.random.default_rng(5)
+    for i, c in enumerate(SPORE):
+        q = Part(f'spore{i + 1}', voxel=.0050, tris=110, only=True, bone=f'drift{i + 1}'); sp.append(q)
+        for _ in range(5): q.ball(np.array(c) + g.uniform(-.17, .17, 3), g.uniform(.011, .022), k=.001, mat='glowl')
+    return [t, e, f, r, a, s, c1, c2, c3, h, m, k, *sp]
 
 
 def sheets(): return []
