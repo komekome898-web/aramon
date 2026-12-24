@@ -820,7 +820,7 @@ function killEntity(victim, killer){
     if(killer.isPlayer){
       playSe(skinKillSeName(killer) || 'kill'); // ザシュッ(切り裂き音)
       let bonusMsg = 'HP+50 ガッツ+50';
-      if(expBonus && game.selectedMastermonKey) bonusMsg += ` 経験値+${expBonus}`;
+      if(expBonus && game.selectedMastermonKey && !game.challenge) bonusMsg += ` 経験値+${expBonus}`;
       showKillBanner(displayNameFor(victim), bonusMsg);
     }
     const killerSc = STATE_CHANGES[killer.element];
@@ -1306,6 +1306,7 @@ let raidState = { bossId:null, nextAttackAt:0, pending:null, marks:[], repositio
    ボスAI・レイドの安置・レイドの決着判定が同時に走って試合が続行不能になる。      */
 function raidResetState(){
   game.raid = false;
+  game.challenge = null;   // 毎週の挑戦(challenge.js)も持ち越さない
   raidCineReset();   // 出現・怒り・決着の見せ方(raid_cine.js)
   if(typeof netState!=='undefined') netState.raid = false;
   raidState = { bossId:null, nextAttackAt:0, pending:null, marks:[], repositionAt:0, endsAt:0, nextLootAt:0 };

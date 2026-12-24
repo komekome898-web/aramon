@@ -92,7 +92,8 @@ function applyWorldScale(scale){
   ZONE_PHASES = ZONE_PHASES_BASE.map(p=>({...p, holdRadius: Math.round(p.holdRadius*scale)}));
   /* チュートリアルの練習試合だけ、安置の縮小と待ち時間を縮めて2〜3分で決着させる。
      **通常の試合は今までどおり(倍率1)。** 入口の判定は game.tutorialMatch 1つ。 */
-  const tutMult = (typeof game !== 'undefined' && game.tutorialMatch) ? TUTORIAL_MATCH.zoneTimeMult : 1;
+  const tutMult = (typeof game !== 'undefined' && game.tutorialMatch) ? TUTORIAL_MATCH.zoneTimeMult
+                : (typeof game !== 'undefined' && game.challenge) ? CHALLENGE_RULE.zoneTimeMult : 1;
   if(tutMult !== 1){
     ZONE_PHASES = ZONE_PHASES.map(p=>({
       ...p,
@@ -4509,6 +4510,9 @@ const TITLES = [
   { id:'ssr',     name:'強運の持ち主',   cat:'特殊', type:'ssr' },
   { id:'allElem', name:'オールラウンダー', cat:'特殊', type:'allElem' },
   { id:'tutorial', name:'新人モン動', cat:'特殊', type:'tutorial' },
+  // 毎週の挑戦(challenge.js)。週が終わったときの順位で届く
+  { id:'week_champ',  name:'週の覇者', cat:'特殊', type:'challenge' },
+  { id:'week_strong', name:'週の強者', cat:'特殊', type:'challenge' },
   // シーズンの段位(そのシーズンに届いた人だけ。次のシーズンの行を足すときは season を変える)
   { id:'rk3_gold', name:'シーズン3の金', cat:'段位', type:'rankSeason', season:'s3', rank:'gold' },
   { id:'rk3_plat', name:'シーズン3の白金', cat:'段位', type:'rankSeason', season:'s3', rank:'plat' },
@@ -4565,6 +4569,7 @@ function titleCondText(t){
     case 'totalDamage': return `通算${t.n}ダメージ`;
     case 'ssr':         return `SSRスキンを入手`;
     case 'tutorial':    return `チュートリアルを終える`;
+    case 'challenge':   return t.id==='week_champ' ? `「毎週の挑戦」で週の1位` : `「毎週の挑戦」で週の2〜3位`;
     case 'rankSeason':  return `${SEASON_EDITIONS[t.season].label}で${RANKS.find(r=>r.id===t.rank).name}に届く`;
     case 'allElem':     return `全モンスターでプレイ`;
     case 'lifetimeLord': return `${ELEMENTS[t.element].label}の累計ミッションをすべて達成`;
@@ -4674,7 +4679,7 @@ function loadDaily(){
   try{
     const d = JSON.parse(localStorage.getItem(DAILY_STORAGE_KEY)) || {};
     return { lastLoginDate: d.lastLoginDate||null, loginDay: d.loginDay||0,
-      missionDate: d.missionDate||null, missions: d.missions||{} };
+      missionDate: d.missionDate||null, missions: d.missions||{}, away: d.away||0 };
   }catch(err){ return { lastLoginDate:null, loginDay:0, missionDate:null, missions:{} }; }
 }
 function saveDaily(d){
@@ -6249,7 +6254,10 @@ function disownSkin(skinId){
   for(const el of Object.keys(s.equipped)) if(s.equipped[el]===skinId) delete s.equipped[el];
   saveSkins(s);
 }
-function getEquippedSkin(element){ return loadSkins().equipped[element] || null; }
+function getEquippedSkin(element){
+  if(typeof game!=='undefined' && game && game.challenge) return null;   // 毎週の挑戦は全員が素の姿(SSRの技の威力も乗せない)
+  return loadSkins().equipped[element] || null;
+}
 function setEquippedSkin(element, skinId){
   const s=loadSkins();
   if(skinId) s.equipped[element]=skinId; else delete s.equipped[element];
@@ -6692,7 +6700,7 @@ function matchDifficultyModeOk(isTeam, sub){
      の式をそのまま使う)。 */
 function matchDifficultyApplies(){
   if(typeof game==='undefined' || !game) return false;
-  if(game.trainingRange || game.raid || game.arena) return false;
+  if(game.trainingRange || game.raid || game.arena || game.challenge) return false;   // 毎週の挑戦は全員同じ手応え
   const isMulti = typeof netState!=='undefined' && netState && netState.mode==='multi';
   const isTeam = (typeof isTeamMatch==='function') && isTeamMatch();
   const sub = isTeam ? 'br20' : (isMulti ? 'pvp4' : 'br30');
