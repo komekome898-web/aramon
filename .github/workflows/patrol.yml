@@ -1,0 +1,26 @@
+# 毎朝の見回り(公開サイト・期限・試合の記録)。異常のときだけ Issue で知らせる。
+# 月曜は、先週までの数字の表を Issue「週の数字」に書く(名前は出さない)。
+name: 朝の見回り
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 日本時間 6:17
+  workflow_dispatch:
+permissions: { contents: read, issues: write }
+jobs:
+  patrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: '${{ github.token }}', TZ: Asia/Tokyo }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm init -y >/dev/null && npm i --no-save playwright@1.56 && npx playwright install --with-deps chromium
+      - name: 見回る
+        run: |
+          state=ok; node tools/patrol.mjs > out.txt 2>&1 || { sleep 120; node tools/patrol.mjs > out.txt 2>&1 || state=ng; }
+          cat out.txt; bash tools/notify_issue.sh '朝の見回りで異常が見つかりました' $state out.txt
+      - name: 週の数字
+        run: |
+          [ "$(date +%u)" = 1 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || exit 0
+          { echo "毎週月曜の朝に書き換わります。読み方は tools/numbers.mjs の先頭。"; echo; node tools/numbers.mjs --weeks 8; } > week.md
+          n=$(gh issue list --state open --search 'in:title "週の数字"' --json number,title --jq 'map(select(.title=="週の数字"))[0].number // empty')
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file week.md; else gh issue create --title '週の数字' --body-file week.md; fi
