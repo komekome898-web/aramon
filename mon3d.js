@@ -19,7 +19,7 @@ import { MonsterRig } from './mon3d_motion.js';
 import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
 import { bossDefOf, dressBoss, poseBoss } from './mon3d_boss.js';
-import { dressSurface, growFur } from './mon3d_surface.js';
+import { dressSurface, growFur, splitClear } from './mon3d_surface.js';
 import { dressFace } from './mon3d_face.js';
 import { dressGear, tickGear, undress } from './gear3d.js';
 import { poseCrate } from './crate3d.js';
@@ -166,14 +166,14 @@ export function makeInstance(model, seed){
   root.traverse(o=>{ if(o.isSkinnedMesh){ o.material = mat; o.frustumCulled = false; lod[+o.name.slice(3) || 0] = o; } });
   if(model.info.dim) mat.color.setScalar(model.info.dim);      // 影を浅くして絵の塗りに寄せる(glow と組で使う)
   dressSurface(mat, model.info);
-  const fur = growFur(lod[0], mat, model.info);
+  const clear = splitClear(lod, mat, model.info), fur = growFur(lod[0], mat, model.info);
   const rig = new MonsterRig(root, model.info.motion, seed); rig.face = dressFace(mat, model.info);
   const holder = new THREE.Group(); holder.add(root); holder.visible = false;
-  return { root:holder, mat, fur, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig };
+  return { root:holder, mat, fur, clear, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig };
 }
 /* 色の画像を着せる。glow(設計図の EXTRA)のあるモンスターは、同じ画像で自分から光る */
 function wear(it, map, light){
-  for(const m of it.fur ? [it.mat, it.fur.material] : [it.mat]){ m.map = map; m.emissive.setScalar(light); if(it.glow && m.emissiveMap !== map){ m.emissiveMap = map; m.needsUpdate = true; } }
+  for(const m of [it.mat, it.fur && it.fur.material, it.clear]) if(m){ m.map = map; m.emissive.setScalar(light); if(it.glow && m.emissiveMap !== map){ m.emissiveMap = map; m.needsUpdate = true; } }
 }
 /* 種類が多い試合で画像のメモリが積み上がらないよう、しばらく出ていないモデルの画像を下ろす(次に出るとき自動で載せ直される) */
 const TEX_KEEP = 14;
@@ -184,7 +184,7 @@ function trimTextures(now){
   up.sort((a, b)=> a.used - b.used);
   for(let n = on.size + up.length - TEX_KEEP; n > 0 && up.length; n--){ const m = up.shift(); m.up = false; for(const t of [m.mat.map, m.mat.normalMap, m.mat.roughnessMap, m.mat.aoMap, m.mat.emissiveMap, ...Object.values(m.tex)]) if(t) t.dispose(); }
 }
-function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
+function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); if(it.clear) it.clear.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
 const hintOf = (o)=> (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
