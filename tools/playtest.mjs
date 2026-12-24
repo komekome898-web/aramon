@@ -44,7 +44,7 @@ const RUNS = [
   { name:'raid',         mode:'raid',   demo:true },
   { name:'explore',      mode:'explore' },
   { name:'challenge',    mode:'single', sub:'br30', challenge:true },   // 毎週の挑戦(2026-12-28 より前は --date が要る)
-].filter(r => !ONLY || ONLY.split(',').some(k => r.name.includes(k)));
+].filter(r => !r.challenge || (DATE || new Date(Date.now() + 9*36e5).toISOString().slice(0, 10)) >= '2026-12-28').filter(r => !ONLY || ONLY.split(',').some(k => r.name.includes(k)));
 
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',
   '.png':'image/png', '.jpg':'image/jpeg', '.mp3':'audio/mpeg', '.mp4':'video/mp4', '.woff2':'font/woff2' };
