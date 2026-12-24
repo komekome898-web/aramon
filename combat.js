@@ -164,6 +164,14 @@ function fireAimSlope(attacker, target, maxRange, speed, grav){
   if(target && target.x!=null) return targetAimSlope(attacker, target, speed, grav);
   return 0;
 }
+/* bot が相手の動く先を読んで狙う(段位が上がるほど読む回数が増える。割合は data.js の RANK_RULES.lead)。
+   **真っすぐ走り続けると当たり、向きを変えれば外れる。** 返すのは狙う場所だけで、相手そのものではない */
+function botLeadTarget(attacker, target, move, speed){
+  const k = (attacker.isPlayer || attacker.isRemoteHuman || !target) ? 0 : matchBotLead(attacker);
+  if(!k || !speed || Math.random() >= k) return target;   // 半端に先を狙うと今の場所にも先の場所にも当たらないので、読むか読まないかの二択
+  const t = Math.min(1.2, dist(attacker, target) / speed + (move.aoeShape ? (move.telegraphTime!=null ? move.telegraphTime : 0.18) : 0));
+  return { x: target.x + (target.velX||0)*t, y: target.y + (target.velY||0)*t, z: target.z };
+}
 function fireMove(attacker, target, move){
   // スキン装備でtier3が専用技に変わる場合はここで解決し、以降すべて解決後の技で処理する
   // (威力・弾速・射程・爆風・消費ガッツ・技名がまとめて差し替わる)
@@ -223,6 +231,7 @@ function fireMove(attacker, target, move){
     }
     return;
   }
+  target = botLeadTarget(attacker, target, move, move.aoeShape ? Math.max(200, effProjSpeed||900) : effProjSpeed);
   if(move.aoeShape){
     const aimAngleBase = angTo(attacker, target) + rand(-1,1)*(attacker.isPlayer?0.01:0.03);
     const width = (move.rectWidth||move.beamWidth||move.zigzagWidth||0) * hbMult;
@@ -2715,7 +2724,13 @@ function update(dt){
   for(const e of entities){ if(e.alive && !e.isPlayer && !e.isRemoteHuman) updateBotAI(e, dt); }
   // needsDepenetrate を立ててから動かす。tryMoveAxis を通った者は自分で下ろすので、
   // 立ったまま残るのは「今フレーム一度も動こうとしなかった者」だけになる
-  for(const e of entities){ if(e.alive){ e.needsDepenetrate = true; resolveMovement(e, dt); } }
+  for(const e of entities){
+    if(!e.alive) continue;
+    const px = e.x, py = e.y;
+    e.needsDepenetrate = true; resolveMovement(e, dt);
+    // いまの速さ(bot が動く先を読むのに使う)。ダッシュの一瞬の速さは入れない
+    if(dt > 0 && !(e.dashTimer > 0)){ e.velX = (e.x - px)/dt; e.velY = (e.y - py)/dt; }
+  }
   separateEntities();
   depenetrateStuckEntities();   // 押し合い・非移動で障害物へ埋まった者を必ず外へ出す
   updateCamera(dt);

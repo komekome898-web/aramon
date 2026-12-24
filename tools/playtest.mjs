@@ -7,6 +7,7 @@
      node tools/playtest.mjs --out <dir>              30秒ごとと結果の画面を撮る
      node tools/playtest.mjs --date 2026-12-27        その日付で遊ぶ(催しの開幕前の確認)
      node tools/playtest.mjs --element dullahan --seed 5
+     node tools/playtest.mjs --date 2026-12-27 --rp 3000   段位のRPを決めて遊ぶ(相手の鋭さの確認)
 
    見る物(1つでもあれば最後に「問題あり」と出して終了コード1):
      ・ページのエラー / ループの中で握りつぶされたエラー
@@ -26,6 +27,7 @@ const argv = process.argv.slice(2);
 const opt = (n, d)=>{ const i = argv.indexOf('--'+n); return i>=0 ? argv[i+1] : d; };
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = opt('out', null), ONLY = opt('only', null), ELEMENT = opt('element', 'fire');
+const RANK_RP = opt('rp', null);   // 段位のRP(相手の鋭さの確認用。--date と一緒に使う)
 const DATE = opt('date', null), SEED = +opt('seed', 7), PORT = argv.includes('--port'), FRESH = argv.includes('--fresh');
 const WALL = +opt('wall', 55) * 1000;   // 1つの遊び方に使ってよい実時間
 
@@ -151,7 +153,8 @@ async function play(run){
     await page.evaluate(()=> document.getElementById('titleScreen').click());
     await page.waitForTimeout(500);
     await page.evaluate(installPlayer);
-    await page.evaluate(({ run, ELEMENT, FRESH })=>{
+    await page.evaluate(({ run, ELEMENT, FRESH, RANK_RP })=>{
+      if(RANK_RP != null) saveRank(Object.assign(loadRank(), { rp:+RANK_RP }));
       document.querySelectorAll('.mastermon-confirm-overlay:not(.hidden)').forEach(o => o.classList.add('hidden'));
       window.__aramonLogMatch = async ()=> true;   // 本番の記録を汚さない
       game.selectedElement = ELEMENT;
@@ -164,7 +167,7 @@ async function play(run){
       const real = window.render; let n = 0; window.render = (...a)=>{ if(window.__draw || n++ % 60 === 0) real(...a); };
       window.__live = false;
       if(run.demo) raidStart(false, true); else if(run.mode === 'team'){ netState.mode = 'solo'; startGame(); } else { updatePlayButtonsEnabled(); document.getElementById('joinBtn').click(); }
-    }, { run, ELEMENT, FRESH });
+    }, { run, ELEMENT, FRESH, RANK_RP });
     const t0 = Date.now(); let lastShot = -99, st = null;
     while(Date.now()-t0 < WALL){
       st = await page.evaluate(()=>{
