@@ -2023,7 +2023,7 @@ function renderMyPage(){
   card.style.setProperty('--myr-c', p.cur.color);
   card.innerHTML = `<div class="myp-name">${rankEscape(me ? me.name : RANK_DEFAULT_NAME)}</div>
     <div class="myp-mon">${monShotImgTag(el, getEquippedSkin(el) || null)}</div>
-    <div class="myp-rank"><span>${p.cur.icon}</span><b>${p.cur.name}</b><em>${Math.round(loadRank().rp)} RP</em><i><u style="width:${Math.round(p.pct*100)}%"></u></i></div>`;
+    <div class="myp-rank"><span>${rankEmblemHtml(p.cur.id, { div:p.div })}</span><b>${p.label}</b><em>${Math.round(loadRank().rp)} RP</em><i><u style="width:${Math.round(p.pct*100)}%"></u></i></div>`;
   document.getElementById('myPageAccountNote').textContent = accountState.loggedIn
     ? `「${accountState.name}」で保存しています。パスコードの変更やログアウトもここから`
     : 'いまの記録はこの端末の中だけにあります。消えないように保存しましょう';
@@ -2039,12 +2039,12 @@ function updateLobbyRankPanel(){
   const rp = loadRank().rp;
   const p = rankProgress(rp);
   panel.style.setProperty('--rank-color', p.cur.color);
-  document.getElementById('lobbyRankIcon').textContent = p.cur.icon;
-  document.getElementById('lobbyRankName').textContent = p.cur.name;
+  document.getElementById('lobbyRankIcon').innerHTML = rankEmblemHtml(p.cur.id, { div:p.div });
+  document.getElementById('lobbyRankName').textContent = p.label;
   document.getElementById('lobbyRankRp').innerHTML = `${Math.round(rp)}<em>RP</em>`;
   document.getElementById('lobbyRankFill').style.width = `${Math.round(p.pct*100)}%`;
   document.getElementById('lobbyRankNext').textContent = p.next
-    ? `${p.next.icon} ${p.next.name} まで あと ${Math.max(0, p.next.rp - Math.round(rp))} RP`
+    ? `${p.nextLabel} まで あと ${p.nextNeed} RP`
     : '最高段位に到達しています';
 }
 // アカウント名をランキング表示名として反映する(入力欄は非表示でも値は参照される)
@@ -7912,9 +7912,10 @@ function showResultNow(isWin, placement){
   if(typeof dailyOnMatchEnd==='function') dailyOnMatchEnd({ kills: player.kills, isWin: !!isWin });
   const _seasonSp = (typeof seasonOnMatchEnd==='function') ? seasonOnMatchEnd({ kills: player.kills, damage: _dmg, isWin: !!isWin }) : 0;
   // 段位。**シーズンSPと同じ「試合終了フック」の並びに置く**(game.overガードで1試合1回)
-  const _rank = rankOnMatchEnd({ placement, total: entities.length, kills: player.kills,
+  const _rank = rankOnMatchEnd({ placement, total: rankFieldSize(), kills: player.kills,
                                  mode: netState.mode==='multi' ? 'multi' : 'solo',
                                  element: player.element });
+  if(_rank && RANK_V2 && typeof checkTitleUnlocks==='function') _newTitles.push(...checkTitleUnlocks());   // 段位の称号は段位が動いたあとで決まる
   /* 【記録を更新した数字に虹の印を付ける】発注者指定 ―― 勝ち負けに関わらず、
      自己ベストを更新したスコアは虹色で強調する。
      判定はバッジと**同じ材料**(記録を書き込む前に控えた自己ベスト)を使う。
@@ -8617,13 +8618,21 @@ function updateResultActions(o){
 /* ===== 段位(数字と表は data.js) =====
    **RPを動かすのは rankOnMatchEnd だけ。** 呼ぶのは showResultNow と raidShowResult の
    1回ずつで、どちらも game.over ガードの内側なので1試合1回が保証されている。 */
+/* 順位の母数。**チーム戦の順位はチーム単位なので、人数で割ると最下位でも上位あつかいになる。** */
+function rankFieldSize(){
+  return RANK_V2 && isTeamMatch() ? new Set(entities.map(e=> e.teamId)).size : entities.length;
+}
 function rankOnMatchEnd(o){
   if(game.trainingRange) return null;      // 射撃訓練場は勝敗が無い
   // 「やさしい」は段位RPも動かさない(判定は matchDifficultyRanked() 1つ)
   if(typeof matchDifficultyRanked==='function' && !matchDifficultyRanked()) return null;
   if(typeof addRankRp!=='function') return null;
   // 第2引数=そのモンスターの取り分。ランキングの「モンスター別RP」はこの集計を送っている
-  const res = addRankRp(rankRpForMatch(o), o && o.element);
+  const detail = RANK_V2 ? rankRpDetail(o) : null;   // 足す前の段位で計算する
+  const res = addRankRp(detail ? detail.total : rankRpForMatch(o), o && o.element);
+  res.detail = detail;                 // 内訳(rows)と倍率。参加RPの行も入っている
+  res.entry = detail && (!o || o.mode!=='raid') ? rankFee(res.before.id) : 0;
+  res.rewards = rankClaimRewards();   // 届いた段位の報酬はその場で渡す
   updateAccountBar();
   return res;
 }
@@ -8707,6 +8716,7 @@ function renderResultBadges(o){
   /* 段位アップは棚に**同じことを言うチップ(`〈記章〉石 +40 RP`)が必ず出る**ので、
      札からあふれたときは棚へ回さない(dup=同じ話題が棚にある)。 */
   if(o.rank && o.rank.promoted) leads.push({ html:`${icoRank}段位アップ ${o.rank.after.name}`, dup:true });
+  else if(o.rank && o.rank.divUp) leads.push({ html:`${icoRank}${o.rank.after.label} に昇格`, dup:true });
   // 札は主役1件だけ。あふれたぶんは件数に畳まず、そのままチップにして棚のいちばん前へ置く
   for(const e of rsRenderLeadRecord(leads)){
     if(!e.dup) badges.push(`<span class="result-badge rs-lead-extra">${e.html}</span>`);
@@ -8729,7 +8739,13 @@ function renderResultBadges(o){
   if(o.seasonSp>0) badges.push(`<span class="result-badge season">${rsIconHtml('season')}シーズン +${rsNum(o.seasonSp)} SP</span>`);
   if(o.rank && o.rank.delta !== 0){
     const sign = o.rank.delta > 0 ? '+' : '';
-    badges.push(`<span class="result-badge rankrp">${icoRank}${o.rank.after.name} ${sign}${rsNum(o.rank.delta)} RP</span>`);
+    badges.push(`<span class="result-badge rankrp">${icoRank}${o.rank.after.label || o.rank.after.name} ${sign}${rsNum(o.rank.delta)} RP</span>`);
+  }
+  if(o.rank && o.rank.shieldUsed) badges.push(`<span class="result-badge rankrp">${icoRank}守りの盾で残留 あと${o.rank.shield}枚</span>`);
+  if(o.rank && o.rank.demoted) badges.push(`<span class="result-badge rankrp">${icoRank}${o.rank.after.label} に降格</span>`);
+  if(o.rank && o.rank.rewards && o.rank.rewards.length){
+    const dia = o.rank.rewards.reduce((n, x)=> n + x.reward.reduce((m, y)=> m + (y.dia||0), 0), 0), gold = o.rank.rewards.reduce((n, x)=> n + x.reward.reduce((m, y)=> m + (y.gold||0), 0), 0);
+    badges.push(`<span class="result-badge rankrp">${icoRank}段位報酬 ${dia ? `💎${dia} ` : ''}🪙${rsNum(gold)}</span>`);
   }
   /* 畳んだので通常は3個以内に収まるが、上限は残しておく(棚の段数は決め打ちのため) */
   const MAX_RESULT_BADGES = 6;
@@ -9018,7 +9034,7 @@ function buildResultShare(o){
   const chips = [];
   if(o.best) chips.push('🏆 自己ベスト');
   // 段位はチップで出す(rowsは4本までなので、行を増やすより崩れにくい)
-  if(typeof loadRank==='function'){ const r = rankOf(loadRank().rp); chips.push(`${r.icon} ${r.name}`); }
+  if(typeof loadRank==='function'){ chips.push(rankLabel(loadRank().rp)); }
   chips.push(shareModeLabel());
   const spec = {
     ...(o.isWin ? SHARE_ACCENT.win : SHARE_ACCENT.lose),
@@ -9491,6 +9507,7 @@ function titleConditionMet(t, cum){
     case 'totalKills':  return cum.kills   >= t.n;
     case 'totalDamage': return cum.damage  >= t.n;
     case 'ssr':         return ownsAnySsr();
+    case 'rankSeason':  return RANK_V2 && SEASON_ID === t.season && rankIdx(loadRank().top) >= rankIdx(t.rank);
     case 'tutorial':    return (typeof tutorialIsDone==='function') && tutorialIsDone();
     case 'allElem':     return Object.keys(ELEMENTS).every(k=> cum.elemPlayed.has(k));
     case 'lifetimeLord': return (typeof lifetimeLordEarned==='function') && lifetimeLordEarned(t.element);
@@ -10438,6 +10455,7 @@ function submitScoreToRanking(isWin, placement){
     mastermonRebirth,
     mastermonStatTotal: mastermonStatTotalVal,
     rankPoint: (typeof loadRank==='function') ? loadRank().rp : 0,   // 段位(地形で分けない)
+    rankLatest: RANK_V2,   // 新しい規則では段位が落ちるので、最高値ではなく今の値で上書きする
     // このモンスターで稼いだRPの合計。**送るのは端末側の集計そのもの**(サーバで足し込まない)
     rankRpSum: (typeof rankElemRp==='function') ? rankElemRp(player.element) : 0,
     /* この行がどのシーズンのものかを既存のseasonStateKey()で持たせる(新しい期間の概念は作らない)。
@@ -13407,17 +13425,17 @@ function renderRankRankingList(listEl, mode, rows){
     const valueOf = (u)=> u.rp;
     const bodyOf = (u,rank)=>{
       const p = rankProgress(u.rp);
-      if(me && u.name===me.name && !mine) mine = { rank, val:u.rp, rankName:`${p.cur.icon} ${p.cur.name}`,
+      if(me && u.name===me.name && !mine) mine = { rank, val:u.rp, rankName:p.label, rankId:p.cur.id, rankDiv:p.div,
         element: u.elems[0] ? u.elems[0].element : null,      // シェア画像に出す絵は一番稼いだ子
         monsterLabel: u.elems[0] && ELEMENTS[u.elems[0].element] ? ELEMENTS[u.elems[0].element].label : '' };
-      return `<span class="rankrp-mark" style="--rank-color:${p.cur.color}">${p.cur.icon}<i>${p.cur.name}</i></span>` +
+      return `<span class="rankrp-mark" style="--rank-color:${p.cur.color}">${rankEmblemHtml(p.cur.id, { div:p.div })}<i>${p.label}</i></span>` +
              `<span class="rank-who"><span class="rankrp-user">${rankEscape(u.name)}</span>${rankElemChipsHtml(u.elems)}</span>` +
              `<span class="rv">${u.rp}<em>RP</em></span>`;
     };
     podiumOf = (u)=>{
       const p = rankProgress(u.rp);
       return { name:u.name, element:u.elems[0] ? u.elems[0].element : null,   // 絵は一番稼いだ子
-        sub:`<span style="color:${p.cur.color}">${p.cur.icon} ${p.cur.name}</span>`, value:`${u.rp}<em>RP</em>` };
+        sub:`<span style="color:${p.cur.color}">${rankEmblemHtml(p.cur.id, { div:p.div })} ${p.label}</span>`, value:`${u.rp}<em>RP</em>` };
     };
     shown = users.slice(0,SHOWN);
     built = rankRowsHtml(shown, valueOf, bodyOf, nameOf, me);
@@ -13624,10 +13642,10 @@ function renderMyStats(){
     ${art}
     <div class="myr-used">${used ? `よく使う ${ELEMENTS[elem].label}・${used[1].matches}試合` : ''}</div>
     ${rkNow ? `<div class="myr-tier">
-      <div class="myr-tier-row"><span class="myr-tier-ico">${rkNow.cur.icon}</span><b>${rkNow.cur.name}</b><span class="myr-rp">${rk.rp} RP</span></div>
+      <div class="myr-tier-row"><span class="myr-tier-ico">${rankEmblemHtml(rkNow.cur.id, { div:rkNow.div })}</span><b>${rkNow.label}</b><span class="myr-rp">${rk.rp} RP</span></div>
       <div class="myr-bar"><i style="width:${(rkNow.pct*100).toFixed(1)}%"></i></div>
-      <div class="myr-tier-sub"><span>${rkNow.next ? `${rkNow.next.name}まで ${rkNow.next.rp - rk.rp}` : '最高の段位です'}</span>
-        <span>最高 <em style="color:${rkBest.color}">${rkBest.icon} ${rkBest.name}</em></span></div></div>` : ''}`;
+      <div class="myr-tier-sub"><span>${rkNow.next ? `${rkNow.nextLabel}まで ${rkNow.nextNeed}` : '最高の段位です'}</span>
+        <span>最高 <em style="color:${rkBest.color}">${rankEmblemHtml(rkBest.id)} ${rkBest.name}</em></span></div></div>` : ''}`;
   const num = (v)=> Number(v||0).toLocaleString();
   const big = (label, value, chip)=>`<div class="myr-big"><div class="myr-l">${label}${chip||''}</div><div class="myr-v">${value}</div></div>`;
   const small = (label, value)=>`<div class="myr-cell"><div class="myr-l">${label}</div><div class="myr-v">${value}</div></div>`;

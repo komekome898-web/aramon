@@ -245,7 +245,7 @@
           mastermonLevel: Math.max(cur.mastermonLevel||0, entry.mastermonLevel||0) || null,
           mastermonRebirth: Math.max(cur.mastermonRebirth||0, entry.mastermonRebirth||0) || null,
           mastermonStatTotal: Math.max(cur.mastermonStatTotal||0, entry.mastermonStatTotal||0) || null,
-          rankPoint: (sameSeason ? Math.max(cur.rankPoint||0, entry.rankPoint||0) : (entry.rankPoint||0)) || null,
+          rankPoint: (sameSeason && !entry.rankLatest ? Math.max(cur.rankPoint||0, entry.rankPoint||0) : (entry.rankPoint||0)) || null,   // rankLatest=段位が落ちる規則。最高値ではなく今の値を出す
           rankRpSum: entry.rankRpSum != null ? entry.rankRpSum : (cur.rankRpSum||0),
           season: entry.season || null,
           killsNormal: (isReal||isTeam) ? killsNormal : Math.max(killsNormal, entry.kills||0),
@@ -501,7 +501,7 @@
     const roomRef = ref(fbDb, `rooms/${roomId}`);
     await set(roomRef, {
       meta: { hostId: myPlayerId, capacity, teamSize: roomTeamSize, sub: roomSub, status:'waiting', mode:roomMode, createdAt: Date.now(), hostName: playerName, mapPick: mapPick||null },
-      players: { [myPlayerId]: { name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, joinedAt: Date.now(), isHost:true, input:{} } },
+      players: { [myPlayerId]: { name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, rp: window.loadRank ? window.loadRank().rp : null, joinedAt: Date.now(), isHost:true, input:{} } },
     });
     /* mapPick は部屋一覧に「どのマップか」を出すためだけの表示用。**|| null が必須** ――
        RTDBは undefined が1つでも混ざると書き込みを丸ごと拒否する。
@@ -575,7 +575,7 @@
       activeLobbySeat = { lobbyKey };   // 退出時にこの席を返す
 
       await set(child(roomPlayersRef, myPlayerId), {
-        name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, joinedAt: Date.now(), isHost:false, input:{}
+        name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, rp: window.loadRank ? window.loadRank().rp : null, joinedAt: Date.now(), isHost:false, input:{}
       });
       onDisconnect(child(roomPlayersRef, myPlayerId)).remove();
       activeRoomId = roomId;
@@ -620,7 +620,7 @@
         if(await reserveLobbySeat(cand.lobbyKey, cand.roomId, capacity)){
           activeLobbySeat = { lobbyKey: cand.lobbyKey };   // 退出時にこの席を返す
           await set(child(roomPlayersRef, myPlayerId), {
-            name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, joinedAt: Date.now(), isHost:false, input:{}
+            name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, rp: window.loadRank ? window.loadRank().rp : null, joinedAt: Date.now(), isHost:false, input:{}
           });
           onDisconnect(child(roomPlayersRef, myPlayerId)).remove();
           joinedRoomId = cand.roomId;
@@ -635,7 +635,7 @@
       const roomRef = ref(fbDb, `rooms/${roomId}`);
       await set(roomRef, {
         meta: { hostId: myPlayerId, capacity, teamSize: wantTeamSize, sub: wantSub, status:'waiting', mode:wantMode, createdAt: Date.now() },
-        players: { [myPlayerId]: { name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, joinedAt: Date.now(), isHost:true, input:{} } },
+        players: { [myPlayerId]: { name: playerName, element: elementKey, ...mmEntryFields(mmInfo), skin: skinId||null, rp: window.loadRank ? window.loadRank().rp : null, joinedAt: Date.now(), isHost:true, input:{} } },
       });
       const lobbyEntryRef = push(ref(fbDb,'lobby'), { roomId, capacity, teamSize: wantTeamSize, sub: wantSub, count:1, status:'waiting', mode:wantMode, createdAt: Date.now() });
       onDisconnect(ref(fbDb, `rooms/${roomId}/players/${myPlayerId}`)).remove();

@@ -1425,6 +1425,7 @@ const CHANGELOG_TAGS = [
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
   { date:'2026-12-24', items:[
+    { t:'👑 段位が12/26のシーズン3から新しくなります。各段位が III→II→I の3段階になり、上がるほど相手の狙いと動きが鋭くなります。銀から上は試合ごとに参加RPを払い、落ちそうなときは守りの盾が3回まで守ります。届いた段位ごとに報酬と称号があり、次のシーズンは0からではなく2つ下の段位から始まります', g:['feature','balance'] },
     { t:'🎒 画面に残っていた端末まかせの絵文字を、すべて荒モンの絵にそろえました。天気・道具・感情ボタンなど80種類が新しくなり、どの端末でも同じ絵で見えます', g:['general'] },
     { t:'💪 マスモンを育てる画面を作り直しました。訓練場に自分のマスモンが立ち、トレーニングは立体の絵を見て選べます。鍛えると喜んで、上がった数字が浮かびます。着せ替えは、選んだスキンにその場で着替えて回して見られます', g:['feature','monster'] },
     { t:'✨ 覚醒・転生・秘伝の書を「覚醒・転生」にまとめました。まだできないマスモンでも、あと何が必要かが分かります', g:['monster'] },
@@ -4506,6 +4507,11 @@ const TITLES = [
   { id:'ssr',     name:'強運の持ち主',   cat:'特殊', type:'ssr' },
   { id:'allElem', name:'オールラウンダー', cat:'特殊', type:'allElem' },
   { id:'tutorial', name:'新人モン動', cat:'特殊', type:'tutorial' },
+  // シーズンの段位(そのシーズンに届いた人だけ。次のシーズンの行を足すときは season を変える)
+  { id:'rk3_gold', name:'シーズン3の金', cat:'段位', type:'rankSeason', season:'s3', rank:'gold' },
+  { id:'rk3_plat', name:'シーズン3の白金', cat:'段位', type:'rankSeason', season:'s3', rank:'plat' },
+  { id:'rk3_dia', name:'シーズン3のダイヤ', cat:'段位', type:'rankSeason', season:'s3', rank:'dia' },
+  { id:'rk3_king', name:'シーズン3の覇王', cat:'段位', type:'rankSeason', season:'s3', rank:'king' },
 ];
 // 種族ごとの覇者称号。ELEMENTS に1体足せば称号も自動で増える
 Object.keys(ELEMENTS).forEach(key=>{
@@ -4516,6 +4522,7 @@ const TITLES_BY_ID = {}; TITLES.forEach(t=>{ TITLES_BY_ID[t.id]=t; });
 // 称号の記章。大きさは使う側の font-size(1em)に乗る
 function titleIconHtml(def){
   if(!def) return '';
+  if(def.type==='rankSeason') return `<span class="ttl-ico">${rankEmblemHtml(def.rank)}</span>`;
   return def.element
     ? `<span class="ttl-ico"><img src="images/titles/lord.webp" alt="" draggable="false"><img class="ttl-face" src="${imgSrcFor('monsters/' + def.element)}" alt="" draggable="false"></span>`
     : `<span class="ttl-ico"><img src="images/titles/${def.id}.webp" alt="" draggable="false"></span>`;
@@ -4556,6 +4563,7 @@ function titleCondText(t){
     case 'totalDamage': return `通算${t.n}ダメージ`;
     case 'ssr':         return `SSRスキンを入手`;
     case 'tutorial':    return `チュートリアルを終える`;
+    case 'rankSeason':  return `${SEASON_EDITIONS[t.season].label}で${RANKS.find(r=>r.id===t.rank).name}に届く`;
     case 'allElem':     return `全モンスターでプレイ`;
     case 'lifetimeLord': return `${ELEMENTS[t.element].label}の累計ミッションをすべて達成`;
     default:            return '';
@@ -5123,6 +5131,79 @@ const RANKS = [
   { id:'dia',    name:'ダイヤ', icon:'🔷', color:'#9fd1ff', rp:2100 },
   { id:'king',   name:'覇王',   icon:'👑', color:'#ff9a5a', rp:3000 },
 ];
+/* =====================================================================
+   段位の新しい規則(シーズン3=2026-12-26から。発注者採用 2026-12-24)
+
+   ・切り替えは**シーズンの版の開始日だけ**で決まる(RANK_V2)。それより前は従来の規則のまま。
+   ・区分: 各段位を III→II→I の3つに等分する(覇王は区分が無く、RPの順位で競う)。
+   ・参加RP(fee): 銀から上は試合ごとに払う。順位と撃破の点から引くので、早く倒れると減る。
+     参加RPを払うかわりに、順位の点は0を下回らない。ソロは増減とも0.5倍。
+   ・守りの盾: 段位が落ちる試合で1枚使い、段位の下限に踏みとどまる。0枚で落ちると1つ下の段位へ。
+     段位が変わる(上がる・落ちる)たびに RANK_SHIELD_MAX 枚に戻る。区分だけの上下では減らない。
+   ・引き継ぎ: 次のシーズンは、前の段位から RANK_CARRY_DOWN 個下の段位の下限で始まる。
+   ・相手: 段位が上がるほど bot の考え直しと狙いが鋭くなる。**ステータスは上げない**
+     (「自分以外は自分のステータス合計を上回らせない」という約束を守る)。
+   ・報酬: 届いた段位ごとにシーズン1回だけ。RANK_REWARDS が正。
+   数字の根拠: 2026年8月の実際の記録に当てると、よく遊ぶ強い人が約150〜260試合で覇王に届き、
+   月664試合・795試合の人でも3,000RP前後で釣り合う(従来の規則だと1か月で3万RPを超えていた)。
+===================================================================== */
+const RANK_V2_START = '2026-12-26';
+const RANK_V2 = SEASON_EDITIONS[SEASON_EDITION].startDate >= RANK_V2_START;
+const RANK_DIVS = 3;
+const RANK_DIV_NAMES = ['', 'I', 'II', 'III'];   // 数が小さいほど上
+const RANK_SHIELD_MAX = 3;
+const RANK_CARRY_DOWN = 2;
+// 段位ごとの参加RP・相手の鋭さ(think=考え直す間隔 / aim=狙いのぶれ。どちらも小さいほど強い)
+const RANK_RULES = {
+  novice: { fee:0,  think:1.35, aim:1.5  },
+  stone:  { fee:0,  think:1.15, aim:1.2  },
+  bronze: { fee:0,  think:1,    aim:1    },
+  silver: { fee:12, think:0.92, aim:0.9  },
+  gold:   { fee:24, think:0.84, aim:0.75 },
+  plat:   { fee:36, think:0.76, aim:0.6  },
+  dia:    { fee:48, think:0.68, aim:0.45 },
+  king:   { fee:60, think:0.6,  aim:0.3  },
+};
+// 届いた段位ごとの報酬(シーズン1回)。称号は TITLES の type:'rankSeason' が持つ
+const RANK_REWARDS = {   // 1行の形はシーズンパスの報酬と同じ
+  stone:  [{ gold:1000 }],
+  bronze: [{ gold:1500 }, { dia:40 }],
+  silver: [{ gold:2000 }, { dia:80 },  { item:'freeTrainTicket', n:2 }],
+  gold:   [{ gold:3000 }, { dia:120 }, { item:'moveTicket', n:1 }],
+  plat:   [{ gold:4000 }, { dia:160 }, { item:'freeTrainTicket', n:3 }],
+  dia:    [{ gold:6000 }, { dia:220 }, { item:'moveTicket', n:2 }],
+  king:   [{ gold:10000 }, { dia:300 }, { item:'moveTicket', n:3 }, { item:'freeTrainTicket', n:5 }],
+};
+for(const r of RANKS){ r.entry = RANK_RULES[r.id].fee; r.reward = RANK_REWARDS[r.id] || []; }   // 画面はこの2つを読む
+const RANK_V2_PLACE = [ { top:0.10, rp:35 }, { top:0.34, rp:18 }, { top:0.67, rp:5 }, { top:1.00, rp:0 } ];
+const RANK_V2_WIN = 60;
+function rankFee(id){ return RANK_V2 ? (RANK_RULES[id] || RANK_RULES.novice).fee : 0; }
+const rankBotCache = { at:0, rule:null };
+// いまの段位での相手の鋭さ(matchBotThinkMult / matchBotAimMult が掛ける)
+function rankBotRule(){
+  if(!RANK_V2 || typeof matchDifficultyApplies!=='function' || !matchDifficultyApplies() || !matchDifficultyRanked()) return null;
+  // 弾1発ごとに呼ばれるので、保存から読み直すのは数秒に1回だけにする(試合中に段位は動かない)
+  const now = Date.now();
+  if(now - rankBotCache.at > 5000){ rankBotCache.at = now; rankBotCache.rule = RANK_RULES[rankOf(loadRank().rp).id] || null; }
+  return rankBotCache.rule;
+}
+/* 区分。3=III(下)〜1=I(上)。区分が無い段位(覇王・旧規則)は0 */
+function rankDivOf(rp){
+  const v = Math.max(0, Math.round(rp||0)), cur = rankOf(v), next = RANKS[RANKS.indexOf(cur) + 1];
+  if(!RANK_V2 || !next) return 0;
+  return Math.max(1, RANK_DIVS - Math.floor((v - cur.rp) * RANK_DIVS / (next.rp - cur.rp)));
+}
+function rankDivFloor(cur, div){   // その区分に入るRP
+  const next = RANKS[RANKS.indexOf(cur) + 1];
+  return !next || !div ? cur.rp : cur.rp + Math.ceil((next.rp - cur.rp) * (RANK_DIVS - div) / RANK_DIVS);
+}
+function rankLabel(rp){ const d = rankDivOf(rp); return rankOf(rp).name + (d ? ' ' + RANK_DIV_NAMES[d] : ''); }
+/* 紋章。**画面に段位の印を出すときは必ずここを通す。** o = { div, size } */
+function rankEmblemHtml(id, o){
+  const r = RANKS.find(x=>x.id===id) || RANKS[0];
+  return `<span class="rk-emblem">${r.icon}</span>`;
+}
+
 /* 順位のぶん。上から順に「上位◯以内なら」で判定する(ratio=順位÷参加数)。
    1位だけは人数に関係なく別枠。 */
 const RANK_RP_PLACE = [
@@ -5149,13 +5230,20 @@ function rankProgress(rp){
   const v = Math.max(0, Math.round(rp||0));
   const cur = rankOf(v);
   const next = RANKS[RANKS.indexOf(cur) + 1] || null;
-  const pct = next ? Math.max(0, Math.min(1, (v - cur.rp) / (next.rp - cur.rp))) : 1;
-  return { cur, next, pct };
+  const div = rankDivOf(v);
+  // 新しい規則では「次の区分まで」を見せる(段位まで通しで見せると、なかなか進まないため)
+  const from = div ? rankDivFloor(cur, div) : cur.rp;
+  const to   = !next ? null : div > 1 ? rankDivFloor(cur, div - 1) : next.rp;
+  const pct = to != null ? Math.max(0, Math.min(1, (v - from) / (to - from))) : 1;
+  return { cur, next, pct, div, label: rankLabel(v),
+           nextLabel: to != null ? rankLabel(to) : null, nextRp: to, nextNeed: to != null ? to - v : 0,
+           nextId: to != null ? rankOf(to).id : null };
 }
 /* 1試合ぶんの増減。**計算はここ1か所。**
    placement=順位(1始まり) / total=参加数 / kills=撃破数 / mode='solo'|'multi'|'raid' */
 function rankRpForMatch(o){
   o = o || {};
+  if(RANK_V2) return rankRpDetail(o).total;
   if(o.mode === 'raid'){
     if(o.raidClear) return RANK_RP_RAID.clear;
     if(o.raidBest)  return RANK_RP_RAID.best;
@@ -5175,7 +5263,49 @@ function rankRpForMatch(o){
   const hardMult = (typeof matchRankRpMult==='function') ? matchRankRpMult() : 1;
   return Math.round((base + killRp) * mult * hardMult);
 }
+/* 新しい規則の1試合ぶん。結果画面が内訳を出せるように、行ごとの点も返す。
+   { rows:[{label,rp}], mult, total }。rows の合計 × mult を丸めた物が total */
+function rankRpDetail(o){
+  o = o || {};
+  const cur = rankOf(o.rp != null ? o.rp : loadRank().rp), fee = rankFee(cur.id);
+  if(o.mode === 'raid'){
+    /* レイドは参加RPの半分を引き、マイナスにはしない。
+       引かないと、上の段位の人が討伐を回すだけで上がり続けてしまう */
+    const got = o.raidClear ? RANK_RP_RAID.clear : o.raidBest ? RANK_RP_RAID.best : RANK_RP_RAID.other;
+    const total = Math.max(0, got - Math.round(fee / 2));
+    return { rows: got ? [{ label: o.raidClear ? '討伐' : '自己ベスト', rp: total }] : [], mult:1, total };
+  }
+  const total = Math.max(1, Math.round(o.total || 0));
+  const place = Math.max(1, Math.min(total, Math.round(o.placement || total)));
+  const placeRp = place === 1 ? RANK_V2_WIN : (RANK_V2_PLACE.find(p=> place / total <= p.top) || RANK_V2_PLACE[RANK_V2_PLACE.length-1]).rp;
+  const killRp = Math.min(RANK_RP_KILL_MAX, Math.max(0, Math.round(o.kills||0)) * RANK_RP_PER_KILL);
+  const rows = [{ label:`${place}位`, rp:placeRp }];
+  if(killRp) rows.push({ label:'撃破', rp:killRp });
+  if(fee) rows.push({ label:'参加', rp:-fee });
+  const mult = (RANK_RP_MULT[o.mode] != null ? RANK_RP_MULT[o.mode] : RANK_RP_MULT.multi)
+             * ((typeof matchRankRpMult==='function') ? matchRankRpMult() : 1);
+  return { rows, mult, total: Math.round(rows.reduce((n, x)=> n + x.rp, 0) * mult) };
+}
+function rankIdx(id){ return Math.max(0, RANKS.findIndex(x=>x.id===id)); }
+// 新しいシーズンの始まり。前の段位から少し下の段位の下限で始める
+function rankCarryOver(key, r){
+  const from = r && r.seasonId && r.rp ? rankOf(r.rp) : null;
+  const start = RANKS[Math.max(0, (from ? rankIdx(from.id) : 0) - RANK_CARRY_DOWN)];
+  return { seasonId:key, rp:start.rp, best:(r && r.best) || RANKS[0].id, elem:{}, shield:RANK_SHIELD_MAX,
+           top:start.id, got:{}, from: from ? from.id : null };
+}
 function loadRank(){
+  if(RANK_V2){
+    const key = seasonStateKey();
+    let r = null;
+    try{ r = JSON.parse(localStorage.getItem(RANK_STORAGE_KEY)); }catch(err){}
+    if(!r || typeof r!=='object' || r.seasonId !== key) return rankCarryOver(key, r);
+    const rp = Math.max(0, Math.round(r.rp||0)), sh = Number(r.shield);
+    return { seasonId:key, rp, best:r.best || RANKS[0].id, elem:(r.elem && typeof r.elem==='object') ? r.elem : {},
+             shield: r.shield != null && isFinite(sh) ? Math.max(0, Math.min(RANK_SHIELD_MAX, Math.round(sh))) : RANK_SHIELD_MAX,
+             top: RANKS[Math.max(rankIdx(r.top), rankIdx(rankOf(rp).id))].id,
+             got:(r.got && typeof r.got==='object') ? r.got : {}, from:r.from || null };
+  }
   const key = seasonStateKey();
   const fresh = ()=>({ seasonId:key, rp:0, best:RANKS[0].id, elem:{} });
   try{
@@ -5196,6 +5326,7 @@ function saveRank(r){
    **足すのは「実際に動いた量」**(下限で止まったぶんは含めない)。
    こうしておくと `Σ r.elem = r.rp` が常に成り立ち、ランキングの内訳と総量がズレない。 */
 function addRankRp(delta, element){
+  if(RANK_V2) return addRankRpV2(delta, element);
   const r = loadRank();
   const prev = r.rp;
   const before = rankOf(prev);
@@ -5211,6 +5342,42 @@ function addRankRp(delta, element){
   }
   saveRank(r);
   return { delta: gained, rp: r.rp, before, after, promoted: after !== before };
+}
+/* 新しい規則。戻り値:
+   { delta, rp, before, after, promoted(段位が上がった), demoted(段位が落ちた),
+     divUp / divDown(区分だけの上下)。before / after は RANKS の行に div と label を足した物,
+     shieldUsed(この試合で盾を使った), shield(残り) } */
+function addRankRpV2(delta, element){
+  const at = v=> Object.assign({}, rankOf(v), { div:rankDivOf(v), label:rankLabel(v) });
+  const r = loadRank(), prev = r.rp, before = at(prev);
+  let rp = Math.max(0, prev + Math.round(delta||0)), shieldUsed = false;
+  if(rp < before.rp){
+    if(r.shield > 0){ r.shield--; shieldUsed = true; rp = before.rp; }
+    else rp = Math.max(rp, RANKS[rankIdx(before.id) - 1].rp);   // 一度に2段は落とさない
+  }
+  r.rp = rp;
+  const after = at(rp), move = rankIdx(after.id) - rankIdx(before.id);
+  if(move) r.shield = RANK_SHIELD_MAX;
+  if(rankIdx(after.id) > rankIdx(r.best)) r.best = after.id;
+  if(rankIdx(after.id) > rankIdx(r.top))  r.top  = after.id;
+  if(element) r.elem[element] = Math.round((r.elem[element]||0) + rp - prev);
+  saveRank(r);
+  return { delta: rp - prev, rp, before, after, promoted: move > 0, demoted: move < 0,
+           divUp: !move && after.div < before.div, divDown: !move && after.div > before.div,
+           shieldUsed, shield: r.shield };
+}
+/* 届いた段位の報酬のうち、まだ渡していない物をまとめて渡す。戻り値=渡した [{ id, name, reward }] */
+function rankClaimRewards(){
+  if(!RANK_V2) return [];
+  const r = loadRank(), out = [];
+  for(let i = 1; i <= rankIdx(r.top); i++){
+    const k = RANKS[i];
+    if(r.got[k.id] || !RANK_REWARDS[k.id]) continue;
+    r.got[k.id] = 1;
+    out.push({ id:k.id, name:k.name, reward:RANK_REWARDS[k.id] });
+  }
+  if(out.length){ saveRank(r); out.forEach(x=> x.reward.forEach(grantReward)); }
+  return out;
 }
 // そのモンスターで稼いだRPの合計(ランキングへ送る値)
 function rankElemRp(element){
@@ -6526,9 +6693,17 @@ function matchBotPowerMult(){   // bot のステータス合計の上限に掛�
   return Math.min(TUTORIAL_MATCH.botPowerMult, dif);
 }
 function matchBotThinkMult(){   // bot が考え直す間隔に掛ける(大きいほど反応が鈍い、小さいほど速い)
-  const dif = matchDifficultyApplies() ? matchDifficulty().botThinkMult : 1;
+  const rk = rankBotRule();
+  const dif = (matchDifficultyApplies() ? matchDifficulty().botThinkMult : 1) * (rk ? rk.think : 1);
   if(!(typeof game!=='undefined' && game && game.tutorialMatch)) return dif;
   return Math.max(TUTORIAL_MATCH.botThinkMult, dif);
+}
+// bot の狙いのぶれに掛ける(小さいほど正確)。段位だけが動かす
+function matchBotAimMult(bot){
+  if(bot && typeof isTeamMatch==='function' && isTeamMatch() && typeof player!=='undefined' && player && bot.teamId === player.teamId) return 1;   // 味方は変えない
+  if(typeof game!=='undefined' && game && game.tutorialMatch) return 1;
+  const rk = rankBotRule();
+  return rk ? rk.aim : 1;
 }
 /* 段位RP・経験値の倍率(ハードだけ1以外になる)。**呼ぶ側は id で分岐せず、この2関数だけ見る。**
    表(MATCH_DIFFICULTIES)に rpMult/expMult が無い行は1(倍率なし)として扱う。 */
@@ -6701,7 +6876,15 @@ const GLOSSARY = [
             + `SRの被りで${DUP_SKIN_SHARD}個・SSRの被りで${DUP_SSR_SHARD}個。`
             + `ショップの「${SHARD_ICON}モン晶こうかん」で、${SHARD_EXCHANGE.map(e=>shardExchangeLabel(e)).join('・')} と交換できる。` },
   { id:'rank', cat:'meta', icon:'👑', term:'段位とRP',
-    desc:()=> `試合の成績でたまる点がRP、その量で決まる位が段位(${RANKS.map(r=>r.name).join('→')})。`
+    desc:()=> RANK_V2
+          ? `試合の成績でたまる点がRP、その量で決まる位が段位(${RANKS.map(r=>r.name).join('→')})。各段位は III→II→I の順に上がる。`
+            + `1試合で 1位=+${RANK_V2_WIN} / `
+            + RANK_V2_PLACE.map((p,i)=> `${i === RANK_V2_PLACE.length-1 ? 'それ以下' : `上位${Math.round(p.top*100)}%`}=${p.rp>0?'+':''}${p.rp}`).join(' / ')
+            + `、撃破1体につき+${RANK_RP_PER_KILL}(最大+${RANK_RP_KILL_MAX})。`
+            + `銀から上は試合ごとに参加RPを払う(${RANKS.filter(r=>rankFee(r.id)).map(r=>`${r.name}${rankFee(r.id)}`).join('・')})。ソロは増えるぶんも減るぶんも${RANK_RP_MULT.solo}倍。`
+            + `段位が落ちそうになると守りの盾が${RANK_SHIELD_MAX}回まで守ってくれる。段位が上がるほど相手の狙いと動きが鋭くなる。`
+            + `届いた段位ごとに報酬があり、次のシーズンは${RANK_CARRY_DOWN}つ下の段位から始まる。`
+          : `試合の成績でたまる点がRP、その量で決まる位が段位(${RANKS.map(r=>r.name).join('→')})。`
             + `1試合で 1位=+${RANK_RP_WIN} / `
             + RANK_RP_PLACE.map((p,i)=> `${i === RANK_RP_PLACE.length-1 ? 'それ以下' : `上位${Math.round(p.top*100)}%`}=${p.rp>0?'+':''}${p.rp}`).join(' / ')
             + `、さらに撃破1体につき+${RANK_RP_PER_KILL}(最大+${RANK_RP_KILL_MAX})。`
