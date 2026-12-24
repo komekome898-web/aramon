@@ -1425,7 +1425,7 @@ const CHANGELOG_TAGS = [
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
   { date:'2026-12-24', items:[
-    { t:'👑 段位が12/26のシーズン3から新しくなります。各段位が III→II→I の3段階になり、上がるほど相手の狙いと動きが鋭くなります。銀から上は試合ごとに参加RPを払い、落ちそうなときは守りの盾が3回まで守ります。届いた段位ごとに報酬と称号があり、次のシーズンは0からではなく2つ下の段位から始まります', g:['feature','balance'] },
+    { t:'👑 段位が12/26のシーズン3から新しくなります。各段位が III→II→I の3段階になり、上がるほど相手の判断が速くなり、走る先を読んで撃ってきます(向きを変えればかわせます)。銀から上は試合ごとに参加RPを払い、落ちそうなときは守りの盾が3回まで守ります。届いた段位ごとに報酬と称号があり、次のシーズンは0からではなく2つ下の段位から始まります', g:['feature','balance'] },
     { t:'🎒 画面に残っていた端末まかせの絵文字を、すべて荒モンの絵にそろえました。天気・道具・感情ボタンなど80種類が新しくなり、どの端末でも同じ絵で見えます', g:['general'] },
     { t:'💪 マスモンを育てる画面を作り直しました。訓練場に自分のマスモンが立ち、トレーニングは立体の絵を見て選べます。鍛えると喜んで、上がった数字が浮かびます。着せ替えは、選んだスキンにその場で着替えて回して見られます', g:['feature','monster'] },
     { t:'✨ 覚醒・転生・秘伝の書を「覚醒・転生」にまとめました。まだできないマスモンでも、あと何が必要かが分かります', g:['monster'] },
@@ -5141,7 +5141,8 @@ const RANKS = [
    ・守りの盾: 段位が落ちる試合で1枚使い、段位の下限に踏みとどまる。0枚で落ちると1つ下の段位へ。
      段位が変わる(上がる・落ちる)たびに RANK_SHIELD_MAX 枚に戻る。区分だけの上下では減らない。
    ・引き継ぎ: 次のシーズンは、前の段位から RANK_CARRY_DOWN 個下の段位の下限で始まる。
-   ・相手: 段位が上がるほど bot の考え直しと狙いが鋭くなる。**ステータスは上げない**
+   ・相手: 段位が上がるほど bot の考え直しと狙いが鋭くなり、動く先を読んで撃つ。
+     (狙いのぶれだけ減らしても、動く相手には当たらず強くならない。実測で分かった)**ステータスは上げない**
      (「自分以外は自分のステータス合計を上回らせない」という約束を守る)。
    ・報酬: 届いた段位ごとにシーズン1回だけ。RANK_REWARDS が正。
    数字の根拠: 2026年8月の実際の記録に当てると、よく遊ぶ強い人が約150〜260試合で覇王に届き、
@@ -5153,16 +5154,16 @@ const RANK_DIVS = 3;
 const RANK_DIV_NAMES = ['', 'I', 'II', 'III'];   // 数が小さいほど上
 const RANK_SHIELD_MAX = 3;
 const RANK_CARRY_DOWN = 2;
-// 段位ごとの参加RP・相手の鋭さ(think=考え直す間隔 / aim=狙いのぶれ。どちらも小さいほど強い)
+// 段位ごとの参加RP・相手の鋭さ(think=考え直す間隔・aim=狙いのぶれは小さいほど強い / lead=相手の動く先を読んで撃つ割合。0=いまいる場所を狙う)
 const RANK_RULES = {
-  novice: { fee:0,  think:1.35, aim:1.5  },
-  stone:  { fee:0,  think:1.15, aim:1.2  },
-  bronze: { fee:0,  think:1,    aim:1    },
-  silver: { fee:12, think:0.92, aim:0.9  },
-  gold:   { fee:24, think:0.84, aim:0.75 },
-  plat:   { fee:36, think:0.76, aim:0.6  },
-  dia:    { fee:48, think:0.68, aim:0.45 },
-  king:   { fee:60, think:0.6,  aim:0.3  },
+  novice: { fee:0, think:1.35, aim:1.5, lead:0 },
+  stone:  { fee:0, think:1.15, aim:1.2, lead:0 },
+  bronze: { fee:0, think:1, aim:1, lead:0 },
+  silver: { fee:12, think:0.92, aim:0.9, lead:0.25 },
+  gold:   { fee:24, think:0.84, aim:0.75, lead:0.45 },
+  plat:   { fee:36, think:0.76, aim:0.6, lead:0.6 },
+  dia:    { fee:48, think:0.68, aim:0.45, lead:0.75 },
+  king:   { fee:60, think:0.6, aim:0.3, lead:0.9 },
 };
 // 届いた段位ごとの報酬(シーズン1回)。称号は TITLES の type:'rankSeason' が持つ
 const RANK_REWARDS = {   // 1行の形はシーズンパスの報酬と同じ
@@ -6705,6 +6706,13 @@ function matchBotAimMult(bot){
   const rk = rankBotRule();
   return rk ? rk.aim : 1;
 }
+// bot が相手の動く先を読む割合(0〜1)。味方と練習試合は0
+function matchBotLead(bot){
+  if(typeof game!=='undefined' && game && game.tutorialMatch) return 0;
+  if(isTeamMatch() && player && bot.teamId === player.teamId) return 0;
+  const rk = rankBotRule();
+  return rk ? rk.lead : 0;
+}
 /* 段位RP・経験値の倍率(ハードだけ1以外になる)。**呼ぶ側は id で分岐せず、この2関数だけ見る。**
    表(MATCH_DIFFICULTIES)に rpMult/expMult が無い行は1(倍率なし)として扱う。 */
 function matchRankRpMult(){
@@ -6882,7 +6890,7 @@ const GLOSSARY = [
             + RANK_V2_PLACE.map((p,i)=> `${i === RANK_V2_PLACE.length-1 ? 'それ以下' : `上位${Math.round(p.top*100)}%`}=${p.rp>0?'+':''}${p.rp}`).join(' / ')
             + `、撃破1体につき+${RANK_RP_PER_KILL}(最大+${RANK_RP_KILL_MAX})。`
             + `銀から上は試合ごとに参加RPを払う(${RANKS.filter(r=>rankFee(r.id)).map(r=>`${r.name}${rankFee(r.id)}`).join('・')})。ソロは増えるぶんも減るぶんも${RANK_RP_MULT.solo}倍。`
-            + `段位が落ちそうになると守りの盾が${RANK_SHIELD_MAX}回まで守ってくれる。段位が上がるほど相手の狙いと動きが鋭くなる。`
+            + `段位が落ちそうになると守りの盾が${RANK_SHIELD_MAX}回まで守ってくれる。段位が上がるほど相手の判断が速くなり、走る先を読んで撃ってくる。同じ向きに走り続けず、向きを変えるとかわせる。`
             + `届いた段位ごとに報酬があり、次のシーズンは${RANK_CARRY_DOWN}つ下の段位から始まる。`
           : `試合の成績でたまる点がRP、その量で決まる位が段位(${RANKS.map(r=>r.name).join('→')})。`
             + `1試合で 1位=+${RANK_RP_WIN} / `

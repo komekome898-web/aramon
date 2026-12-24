@@ -77,9 +77,15 @@ check('称号は届いた段位まで', await p.evaluate(()=>{
 }), [true, true, false, false]);
 const bot = await p.evaluate(()=> ['novice','bronze','gold','king'].map(id=>{
   localStorage.setItem('aramon_rank_v1', JSON.stringify({ seasonId:seasonStateKey(), rp:RANKS.find(r=>r.id===id).rp, best:id, elem:{}, got:{} }));
-  rankBotCache.at = 0; return [matchBotThinkMult(), matchBotAimMult()];
+  rankBotCache.at = 0; return [matchBotThinkMult(), matchBotAimMult(), matchBotLead({})];
 }));
-check('段位が上がるほど相手が鋭い', bot, [[1.35,1.5],[1,1],[0.84,0.75],[0.6,0.3]]);
+check('段位が上がるほど相手が鋭い', bot, [[1.35,1.5,0],[1,1,0],[0.84,0.75,0.45],[0.6,0.3,0.9]]);
+check('動く先を読むのは段位の相手だけ(自分・ほかの人は読まない)', await p.evaluate(()=>{
+  const r = Math.random; Math.random = ()=> 0;   // 必ず読むほうを引く
+  const t = { x:500, y:0, z:0, velX:0, velY:200 }, mv = {}, a = { x:0, y:0 };
+  const out = [botLeadTarget(a, t, mv, 1000).y, botLeadTarget({ ...a, isPlayer:true }, t, mv, 1000).y, botLeadTarget({ ...a, isRemoteHuman:true }, t, mv, 1000).y];
+  Math.random = r; return out;
+}), [100, 0, 0]);
 check('「やさしい」と練習試合には段位の強さを掛けない', await p.evaluate(()=>{
   setMatchDifficulty('easy'); const a = matchBotAimMult(); setMatchDifficulty('normal');
   game.tutorialMatch = true; const b = matchBotAimMult(); game.tutorialMatch = false; return [a, b];
