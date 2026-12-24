@@ -250,6 +250,9 @@ def skirt_fold(a, t):
     return np.cos(14*a + .70*np.sin(4*a)*ss(.53, .12, t))
 
 
+HEM_Z = .692          # スカートの裾。ひざの少し上
+
+
 def hem_wave(a):
     """ひだの山を長めに垂らした裾。縁取りと形で共用する。"""
     return .017*(1-np.cos(14*a)) - .010*np.sin(a)**2
@@ -293,7 +296,7 @@ def outfit():
     # 腰から長靴の縁まで前後の切れ目がないスカート。内側に裾を折り返す。
     def flutes(g, t, u, v):
         a = np.arctan2(u, -v)
-        opening = ss(1.122, .61, g[..., 2])
+        opening = ss(1.122, HEM_Z+.046, g[..., 2])
         # 上端と裏地は滑らかに閉じ、ひだを裾の折り返しに集中させる。
         fade = ss(0, .15, t)*ss(.99, .74, t)
         wave = skirt_fold(a, t)*(.003 + .013*opening)*fade
@@ -305,11 +308,11 @@ def outfit():
     # 膝を曲げたときに、膝下の布はすねの動きにもなじませる。
     skirt = Sweep('skirt', 448, 'hips thigh shin')
     skirt.strand([(0, .014, 1.151, 0, 0), (0, .013, 1.120, .149, .109),
-                  (0, .010, 1.043, .176, .139), (0, .007, .876, .190, .155),
-                  (0, .000, .694, .213, .189), (0, .000, .598, .231, .207),
-                  (0, .000, .566, .235, .211), (0, .000, .569, .218, .195),
-                  (0, .000, .612, .194, .174), (0, .008, .706, .122, .108),
-                  (0, .016, .736, 0, 0)], mid=True, vertical=True, sides=99, shape=flutes)
+                  (0, .010, 1.043, .176, .139), (0, .007, .900, .194, .160),
+                  (0, .000, .790, .212, .186), (0, .000, .722, .228, .203),
+                  (0, .000, HEM_Z+.002, .232, .207), (0, .000, HEM_Z+.005, .215, .191),
+                  (0, .000, .736, .192, .172), (0, .008, .800, .122, .108),
+                  (0, .016, .826, 0, 0)], mid=True, vertical=True, sides=99, shape=flutes)
     yield skirt
 
     pearl = Sweep('clasp', 44, skirt.bones)
@@ -336,8 +339,8 @@ def outfit():
             (.076, .053, .012, .022, .027), (.119, .051, .023, .039, .047),
             (.208, .049, .024, .036, .041), (.291, .050, .015, .041, .046),
             (.446, .055, -.001, .061, .069), (.530, .058, -.019, .056, .061),
-            (.580, .060, -.025, .051, .055), (.624, .064, -.011, .041, .043),
-            (.683, .071, .002, .032, .034), (.757, .075, .010, .033, .035),
+            (.580, .060, -.025, .053, .058), (.624, .064, -.020, .055, .060),
+            (.683, .071, -.012, .057, .062), (.757, .075, .000, .050, .054),
             (.820, .080, .015, .022, .027)
         ]))
         p.ball((.054, .020, .093), (.041, .052, .058), k=.014)
@@ -692,7 +695,7 @@ def crown(P, N):
     return hairline(P, mix(c, col['root'], .64*ss(.26, .96, -N[:, 2])))
 
 
-def dress(P):
+def dress(P, N):
     """一枚の赤い身頃に金糸の縁。背中側にも同じ布を回す。"""
     x, y, z = abs(P[:, 0]), P[:, 1], P[:, 2]
     front = ss(.015, -.040, y)
@@ -702,13 +705,20 @@ def dress(P):
     c = mix(c, col['garnet'], .62*line(seam, .008, .007))
     c = mix(c, col['gold'], .85*line(seam, .003, .0025))
     c = mix(c, col['blaze'], .24*line(seam+.014, .005, .006))
-    return mix(c, col['garnet'], .48*ss(1.465, 1.514, z))
+    c = mix(c, col['garnet'], .48*ss(1.465, 1.514, z))
+    # 身頃は肋骨の下まで。裾に金糸を通し、その下はおなか
+    hem = 1.292 + .012*np.cos(2*np.arctan2(x, -y)) - .020*ss(.03, .0, x)*front
+    c = mix(c, col['garnet'], .6*ss(.030, .004, z-hem))
+    c = mix(c, col['gold'], .94*line(z-hem-.010, .006, .003))
+    belly = mix(rgb(250, 205, 190), rgb(214, 132, 122), .60*ss(.45, .98, abs(N[:, 0])) + .30*ss(.040, .0, hem-z))
+    belly = mix(belly, rgb(190, 104, 98), .7*ss(1.1, .7, np.hypot(x/.005, (z-1.186)/.009))*front)
+    return mix(c, belly, ss(.002, -.002, z-hem))
 
 
 def skirt_cloth(P, C):
     x, y, z = abs(P[:, 0]), P[:, 1], P[:, 2]
     a = np.arctan2(x*.898, -y)
-    h = z - .564 - hem_wave(a)
+    h = z - HEM_Z - hem_wave(a)
     # 赤いひだと暗い裏地の間に、裾の波に沿って細い金糸を通す。
     c = mix(C, col['garnet'], .64*ss(.063, .028, h))
     c = mix(c, col['gold'], .94*line(h-.037, .006, .003))
@@ -732,7 +742,7 @@ def paint(part, P, N, C, noise):
             return hairline(P, C)
         return C
     if part == 'dress':
-        return dress(P)
+        return dress(P, N)
     if part == 'charm':
         c = mix(col['bronze'], col['gold'], ss(-.57, .13, N[:, 2]))
         c = mix(c, col['gleam'], ss(.16, .68, N[:, 2]))
@@ -797,7 +807,9 @@ def paint(part, P, N, C, noise):
             c = mix(c, col['white'], ss(.018, .011, abs(q)+abs(z-h+.045)*.54))
             c = mix(c, col['shell'], .84*ss(.012, .006, abs(q)+abs(z-h+.086)*.68))
         c = mix(c, col['garnet'], .56*line(abs(a)-1.18, .065, .08))
-        return mix(c, col['garnet'], .68*ss(.57, .68, z))
+        # 長靴の口から上は素足
+        knee = mix(rgb(250, 205, 190), rgb(214, 132, 122), .55*ss(.35, .95, abs(N[:, 0]))+.35*ss(.64, .70, z))
+        return mix(c, knee, ss(.588, .594, z))
     return mix(C, col['garnet'], .68*ss(.1, -.83, N[:, 2]))
 
 

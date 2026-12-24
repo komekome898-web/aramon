@@ -845,7 +845,7 @@ def leg_color(P, N, C):
     cx = np.interp(z, [.139, .42, .689], [.303, .250, .189])
     cy = np.interp(z, [.139, .42, .566, .689], [.034, .039, .018, -.015])
     a = np.arctan2(x-cx, cy-y)
-    h = z-.646-.173*(x-cx)
+    h = z-.400-.173*(x-cx)      # 靴下の口はふくらはぎ
     # 靴下は白いリブと折り返しをひと続きに。裏地の下まで重ねる。
     rib = .5+.5*np.cos(a*36)
     sock = rgb(243, 243, 253)*(1-(.033+.055*ss(-.044, -.034, h))*rib)[:, None]
@@ -856,6 +856,9 @@ def leg_color(P, N, C):
     bend = z-.165-.022*np.sin(a)+.014*np.cos(2*a)
     shade = ss(.085, .01, abs(bend))*ss(.20, .90, abs(np.cos(a)))
     sock = mix(sock, rgb(147, 151, 177), .32*shade*ss(.06, .85, np.sin(175*bend)))
+    skin = mix(np.tile(COL['skin'], (len(P), 1)), rgb(214, 132, 98), .55*ss(.35, .95, abs(N[:, 0])) + .30*ss(.012, .0, h))
+    skin = mix(skin, rgb(222, 146, 110), .35*ss(.05, .0, abs(z-.60))*ss(.4, 1., -np.cos(a)))
+    C = mix(C, skin, ss(.690, .680, z))
     return mix(C, sock, ss(.003, -.003, h))
 
 

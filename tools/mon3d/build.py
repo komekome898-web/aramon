@@ -9,7 +9,8 @@
      → 骨と重みを付ける → 遠く用の軽い網も入れて書き出す
 必要な物: pip install -r tools/mon3d/requirements.txt
 """
-import argparse, ctypes, importlib, io, json, struct, sys, time
+import argparse
+import re, ctypes, importlib, io, json, struct, sys, time
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -18,10 +19,12 @@ from scipy.spatial import cKDTree
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE), str(HERE / 'species'), str(HERE / 'species/v1')]   # v1 = 磨く前の素体の設計図。それを土台にしたSSRスキンが使う
+import surface  # noqa: E402
 from sculpt import Part, normals, spline, smoothstep as ss  # noqa: E402
 
 BONE_SOFT = 0.16      # 関節のなじみ幅(骨の太さに対する割合)
 LOD1_RATIO = 0.30     # 遠く用の網の割合
+FUR_MAX = .08             # 毛の長さの入れ物の上限(モデル単位)。mon3d_surface.js と同じ値
 
 
 # ---------------------------------------------------------------- 模様の部品
@@ -295,12 +298,14 @@ def build(name, tex=1024, out=None, log=print):
     tp = pid[T[ti, 0]]; SU = np.einsum('ij,ijk->ik', bc, suv[T[ti]])
     ok = np.linalg.norm(Nl, axis=1) > .5; Nl[~ok] = [0, 0, 1]      # つぶれた三角形の画素
     M = len(P); col, Nh, rough, cav = np.zeros((M, 3)), Nl.copy(), np.full(M, .6), np.ones(M)
+    surf = np.zeros((M, 3))
     for i, p in enumerate(parts):
         m = tp == i
         if not m.any(): continue
         if p['kind'] == 'sheet':
             c, h, r = sp.paint_sheet(p['name'], p['side'], P[m], SU[m], p['col'], noise)
             col[m], rough[m] = c, r
+            surf[m] = surface.of_pixels(name, p['name'], np.broadcast_to(c, (m.sum(), 3)), rough[m])
             Nh[m] = perturb(P[m], Nl[m], lambda q, _u=SU[m], _p=p: h(q))
             continue
         d, k = p['tree'].query(P[m], k=4, workers=-1)
@@ -312,6 +317,14 @@ def build(name, tex=1024, out=None, log=print):
         _, cv, tone, r = det(Ph)
         col[m] = c * (.62 + .38 * cv)[:, None] * (.90 + .20 * tone)[:, None]
         cav[m] = cv; rough[m] = r
+        surf[m] = surface.of_pixels(name, p['name'], c, rough[m])
+        if surface.scale_size(name, p['name']):       # うろこ。1枚ずつふくらませ、境目はつやを落とす
+            sc = Scales(p['hv'], np.full(len(p['hv']), surface.scale_size(name, p['name'])))
+            on = surface.is_scale(name, p['name'], c)
+            Nh[m] = np.where(on[:, None], perturb(Ph, n, lambda q: det(q)[0] + sc(q)[0] * .45), Nh[m])
+            _, e, tn = sc(Ph)
+            col[m] *= np.where(on, (.86 + .14 * e) * (.95 + .10 * tn), 1)[:, None]
+            surf[m] += np.c_[0 * e, np.where(on, .22 * (1 - e) + .14 * (tn - .5), 0), 0 * e]
     log(f'  細部 ({time.time() - t0:.0f}s)')
 
     # 4) くぼみの陰(AO)。鏡写しにした全身で計る。膜は薄いので陰を作る側から外す
@@ -348,7 +361,7 @@ def build(name, tex=1024, out=None, log=print):
         im = np.zeros((tex, tex, vals.shape[1])) + fill; im[mask] = vals
         return Image.fromarray((np.clip(dilate(im, mask), 0, 1) * 255 + .5).astype(np.uint8))
     I_col, I_nrm = image(col, 0), image(nm * .5 + .5, .5)
-    I_orm = image(np.c_[np.ones(M), rough, np.zeros(M)], 0).resize((tex // 2, tex // 2), Image.BOX)
+    I_orm = image(surf, 0).resize((tex // 2, tex // 2), Image.BOX)
 
     # 6) 左右を合わせ、骨の重みを付ける
     B, order = expand_bones(sp)
@@ -356,10 +369,12 @@ def build(name, tex=1024, out=None, log=print):
     for i, p in enumerate(parts):
         m = pid == i
         Vw[m] = apply_xf(V[m], p['xf']); J[m], W[m] = skin_weights(sp, p, Vw[m], B, order)
+    fur = np.array([surface.fur_len(name, p['name']) for p in parts])[pid]          # 毛の長さ
+    fur = fur * surface.near_face(name, V, [p['lv'] for p in parts if re.search('nose|eye|jaw|teeth|gums|tongue|beak', p['name'])])
     swap = np.array([order.index(k[:-1] + ('R' if k[-1] == 'L' else 'L')) if k[-1] in 'LR' and k[:-1] + 'L' in B else i for i, k in enumerate(order)])
     n = len(V)
     V2 = np.vstack([Vw, Vw * [-1, 1, 1]]); N2 = np.vstack([N, N * [-1, 1, 1]]); U2 = np.vstack([uv, uv])
-    J2, W2 = np.vstack([J, swap[J]]), np.vstack([W, W])
+    J2, W2 = np.vstack([J, swap[J]]), np.vstack([W, W]); F2 = np.r_[fur, fur]
     keep = lambda t, no: t[np.array([p['only'] != no for p in parts])[pid[t[:, 0]]]]
     both = lambda t: np.vstack([keep(t, 'R'), keep(t, True)[:, ::-1] + n])
     T2 = both(T)
@@ -379,8 +394,8 @@ def build(name, tex=1024, out=None, log=print):
     zup = lambda a: np.c_[a[:, 0], a[:, 2], -a[:, 1]]
     write_glb(out, zup(V2), zup(N2), U2, J2, W2, [T2, L1], order,
               {k: (B[k][0], zup(B[k][1][None])[0]) for k in order}, I_col, I_nrm, I_orm,
-              dict(motion=sp.MOTION, height=float(V2[:, 2].max()), tips={k: zup(B[k][2][None])[0].round(4).tolist() for k in order},
-                   **getattr(sp, 'EXTRA', {})))
+              dict(motion=sp.MOTION, surf=1, tpu=round(float(lo / tex), 4), height=float(V2[:, 2].max()), tips={k: zup(B[k][2][None])[0].round(4).tolist() for k in order},
+                   **getattr(sp, 'EXTRA', {})), F2 if fur.any() else None)
     log(f'[{name}] 完成 {len(T2)}面/遠景{len(L1)}面 骨{len(order)} {out.stat().st_size / 1024:.0f}KB ({time.time() - t0:.0f}s)')
     return out
 
@@ -397,7 +412,7 @@ def perturb(P, N, height, eps=.0016):
 
 
 # ---------------------------------------------------------------- GLB
-def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, extras):
+def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, extras, fur=None):
     buf, views, acc = bytearray(), [], []
 
     def view(data, target=None, stride=None):
@@ -408,17 +423,19 @@ def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, ext
         buf.extend(data); views.append(v); return len(views) - 1
 
     def accessor(a, ctype, typ, target=34962, norm=False, stride=None, mm=False):
-        d = dict(bufferView=view(a.tobytes(), target, stride), componentType=ctype, count=len(a) if typ != 'SCALAR' else a.size, type=typ)
+        d = dict(bufferView=view(a.tobytes(), target, stride), componentType=ctype, count=len(a) if typ != 'SCALAR' else len(V) if target == 34962 else a.size, type=typ)
         if norm: d['normalized'] = True
         if mm: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
         acc.append(d); return len(acc) - 1
 
+    def pad4(a): return np.c_[a, np.zeros((len(a), 3), a.dtype)]
     pad = lambda a: np.c_[a, np.zeros((len(a), 1), a.dtype)]
     w = np.round(W * 255).astype(int); w[:, 0] += 255 - w.sum(1)      # 合計を必ず1に
     at = dict(POSITION=accessor(V.astype(np.float32), 5126, 'VEC3', mm=True),
               NORMAL=accessor(pad(np.round(N * 127).astype(np.int8)), 5120, 'VEC3', norm=True, stride=4),
               TEXCOORD_0=accessor(np.round(np.clip(UV, 0, 1) * 65535).astype(np.uint16), 5123, 'VEC2', norm=True),
               JOINTS_0=accessor(J.astype(np.uint8), 5121, 'VEC4'), WEIGHTS_0=accessor(w.astype(np.uint8), 5121, 'VEC4', norm=True))
+    if fur is not None: at['_FUR'] = accessor(pad4(np.round(fur / FUR_MAX * 255).astype(np.uint8)), 5121, 'SCALAR', norm=True, stride=4)
     idx = [accessor(t.astype(np.uint16 if len(V) < 65536 else np.uint32).ravel(), 5123 if len(V) < 65536 else 5125, 'SCALAR', 34963) for t in lods]
     ibm = np.tile(np.eye(4), (len(order), 1, 1)); ibm[:, 3, :3] = [-bones[k][1] for k in order]
     ib = accessor(ibm.astype(np.float32).reshape(-1, 16), 5126, 'MAT4', None)

@@ -19,6 +19,7 @@ import { MonsterRig } from './mon3d_motion.js';
 import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
 import { bossDefOf, dressBoss, poseBoss } from './mon3d_boss.js';
+import { dressSurface, growFur } from './mon3d_surface.js';
 import { dressGear, tickGear, undress } from './gear3d.js';
 import { poseCrate } from './crate3d.js';
 
@@ -78,6 +79,7 @@ export const MODELS = {
 const ATLAS_W = 1024;                   // 1コマぶんのモンスターを並べる裏キャンバス
 let ATLAS_H = 1024;                     // 探検の大型ボスが居る間だけ縦に広げる(growAtlas)
 const LOD_PX = 150;                     // 体の高さがこれ(実ピクセル)より小さければ軽い網を使う
+const FUR_PX = 170;                     // 毛足を生やす大きさ(実ピクセル)。これより小さいと1本ずつが見えない
 const MIN_PX = 12;                      // これより小さく映るときは立体にする意味がないので従来の絵
 const BOUND = { r: 1.75, y: 1.12 };     // 翼と尻尾まで入る球(モデル単位)。もっと大きいものは設計図の EXTRA の bound で決める
 const FADE_FORGET_MS = 4000;            // しばらく画面に出ていない個体の骨は片付ける
@@ -162,11 +164,15 @@ export function makeInstance(model, seed){
   const root = cloneSkinned(model.base), mat = model.mat.clone(), lod = [];
   root.traverse(o=>{ if(o.isSkinnedMesh){ o.material = mat; o.frustumCulled = false; lod[+o.name.slice(3) || 0] = o; } });
   if(model.info.dim) mat.color.setScalar(model.info.dim);      // 影を浅くして絵の塗りに寄せる(glow と組で使う)
+  dressSurface(mat, model.info);
+  const fur = growFur(lod[0], mat, model.info);
   const holder = new THREE.Group(); holder.add(root); holder.visible = false;
-  return { root:holder, mat, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig:new MonsterRig(root, model.info.motion, seed) };
+  return { root:holder, mat, fur, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig:new MonsterRig(root, model.info.motion, seed) };
 }
 /* 色の画像を着せる。glow(設計図の EXTRA)のあるモンスターは、同じ画像で自分から光る */
-function wear(it, map){ it.mat.map = map; if(it.glow && it.mat.emissiveMap !== map){ it.mat.emissiveMap = map; it.mat.needsUpdate = true; } }
+function wear(it, map, light){
+  for(const m of it.fur ? [it.mat, it.fur.material] : [it.mat]){ m.map = map; m.emissive.setScalar(light); if(it.glow && m.emissiveMap !== map){ m.emissiveMap = map; m.needsUpdate = true; } }
+}
 /* 種類が多い試合で画像のメモリが積み上がらないよう、しばらく出ていないモデルの画像を下ろす(次に出るとき自動で載せ直される) */
 const TEX_KEEP = 14;
 function trimTextures(now){
@@ -176,7 +182,7 @@ function trimTextures(now){
   up.sort((a, b)=> a.used - b.used);
   for(let n = on.size + up.length - TEX_KEEP; n > 0 && up.length; n--){ const m = up.shift(); m.up = false; for(const t of [m.mat.map, m.mat.normalMap, m.mat.roughnessMap, m.mat.aoMap, m.mat.emissiveMap, ...Object.values(m.tex)]) if(t) t.dispose(); }
 }
-function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
+function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
 const hintOf = (o)=> (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
@@ -289,8 +295,8 @@ function frame(list, view){
     if(!c || !place(e, c.x - r, c.y - r, c.x + r, c.y + r, view.dpr*(view.heavy ? .8 : 1), !!it.boss)) continue;
     const useLow = J.px < (view.heavy ? LOD_PX*1.8 : LOD_PX) && it.lod[1];
     if(it.lod[1]) it.lod[1].visible = !!useLow; it.lod[0].visible = !useLow;
-    wear(it, J.look.map);
-    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*(it.boss ? it.boss.flash : .75) : 0; it.mat.emissive.setScalar(it.glow + (it.glow ? fl*2.5 : fl) + (view.summonGlow || 0)*1.6);   // 召喚の間は光の中の白い影
+    if(it.fur) it.fur.visible = !useLow && !view.heavy && !it.boss && J.px > FUR_PX;
+    const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*(it.boss ? it.boss.flash : .75) : 0; wear(it, J.look.map, it.glow + (it.glow ? fl*2.5 : fl) + (view.summonGlow || 0)*1.6);   // 召喚の間は光の中の白い影
     it.root.position.set(e.x, e.z || 0, e.y); it.root.rotation.y = Math.PI/2 - it.yaw; it.root.scale.setScalar(J.unit);
     it.root.visible = true;
     renderer.render(scene, cam);
@@ -362,7 +368,7 @@ class Stage {
     if(!m) return mk && models[mk].state === 'loading' ? 'loading' : false;
     const look = lookOf(element, skinOf({ element, skinId }), m); if(!look) return false;
     if(this.mk !== mk){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; this.it.top = topOf(this.it); if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
-    wear(this.it, look.map); this.it.mat.emissive.setScalar(this.it.glow);
+    wear(this.it, look.map, this.it.glow);
     if(!this.on){ this.on = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
     return true;
   }

@@ -405,6 +405,9 @@ def sheets():
     return []
 
 
+CHEST = 1.225         # 胸の毛皮の下の縁
+
+
 def fleece_edge(a, level, tufts):
     u = tufts*a/np.pi + .13*np.sin(5*a)
     tip = H.zig(u)**1.24
@@ -416,7 +419,7 @@ def displace(part, P, N):
         x, y, z = P.T
         a = np.arctan2(x, .012-y)
         # 上着の毛先を腰巻きに被せる。陰影も同じ縁から付ける。
-        h = z - fleece_edge(a, 1.115, 7)
+        h = z - fleece_edge(a, CHEST, 7)
         return .018*ss(-.005, .019, h)*ss(.105, .019, h)
     return np.zeros(len(P))
 
@@ -509,9 +512,12 @@ def body_paint(P, N, C, noise):
     # 腰巻きの内側も同じ白い毛皮でつなぐ。首だけを赤く残す。
     az = np.arctan2(x, .012-y)
     neck = ss(.003, -.003, z-1.399-.15*x-.012*H.zig(az*3.2))
-    coat = neck*ss(.780, .799, z)
+    coat = neck*np.maximum(ss(-.003, .003, z-fleece_edge(az, CHEST, 7)), ss(.780, .799, z)*ss(1.075, 1.065, z))
+    # おなか。割れた腹筋の浅い陰
+    belly = ss(1.05, 1.08, z)*ss(1.24, 1.21, z)*front
+    C = mix(C, rgb(158, 38, 34), belly*(.42*ss(.012, .002, abs(x)) + .30*ss(.010, .002, abs(abs(x)-.078-.10*(z-1.12)))*ss(.12, .07, x)))
     C = fur(C, coat, P, N, noise)
-    C = fleece(C, coat, az, z, 1.115, 7)
+    C = fleece(C, coat, az, z, CHEST, 7)
     C = mix(C, rgb(255, 254, 239), .45*coat*ss(1.089, 1.250, z))
     # 襟から下ろす毛流れ。房の先だけに柔らかい陰を付ける。
     strand = H.zig(az*2.2+.21*np.sin(4*az)+.31*z)
