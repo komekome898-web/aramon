@@ -63,7 +63,8 @@ if(Q.get('sheet')){
       for(let i = 0; face && i < 40; i++) face.tick(f, 1/60, R[0] === 'downed');
     } else if(R[0]) g.play(R[0], R[1]);
     let t = 0;
-    R[2].forEach((T, i)=>{ while(!Q.get('faces') && t < T - 1e-6){ g.update(1/60, inp); t += 1/60; }
+    const loop = Q.get('cycle') ? 1/(g.def.swim ? g.def.swim.hz[1] : g.def.gait.freq[1]) : 1;      // cycle=時刻を「歩き1周のどこか(0-1)」で指定する
+    R[2].forEach((T, i)=>{ T *= loop; const st = Q.get('cycle') ? loop/64 : 1/60; while(!Q.get('faces') && t < T - 1e-6){ g.update(st, inp); t += st; }
       const X = (one ? j : i)*W, Y = (one ? 0 : N - 1 - j)*W;
       r.setViewport(X, Y, W, W); r.setScissor(X, Y, W, W);
       rage(g); aim((R[5] ?? -40)*Math.PI/180, +(Q.get('el') || .2), +(Q.get('y') || 1.08), +(Q.get('d') || (one ? 7 : 9))); r.render(s, cam); });

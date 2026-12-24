@@ -343,7 +343,7 @@ MOTIONS.cloak = { ...MOTIONS.reaper, stance: { root: [0, .10, 0] }, run: { root:
 /* ユラギ: 傘を縮めて泳ぐ。技の直前に大きくふくらみ、縮む勢いで撃つ。怒ると赤紫に光る */
 MOTIONS.jelly = { ...MOTIONS.reaper,
   stance: { root: [0, .10, 0], arm: [0, 0, 4] },
-  run: { root: [0, .04, 0], hips: [26, 0, 0], head: [-10, 0, 0], arm: [26, 0, 10], fore: [16, 0, 0], cape1: [22, 0, 0], cape2: [14, 0, 0], skirt: [22, 0, 4], hair1: [20, 0, 0], hair2: [12, 0, 0] },
+  run: { root: [0, .04, 0], hips: [15, 0, 0], head: [-9, 0, 0], arm: [26, 0, 10], fore: [16, 0, 0], cape1: [22, 0, 0], cape2: [14, 0, 0], skirt: [22, 0, 4], hair1: [20, 0, 0], hair2: [12, 0, 0] },
   gait: { stride: 0, lift: 0, bob: 0, sway: 4, width: 1, armSwing: 6, freq: [.8, 1.3] },
   downed: { root: [0, -.34, 0], hips: [10, 0, 34], head: [16, 0, 10], arm: [20, 0, -8], cape1: [50, 0, 0], skirt: [40, 0, 0] },
   swim: { hz: [.42, 1.05], wave: 1.9, pull: 9, chains: [[['cape1', 'cape2'], 0, 9], [['skirtL'], .7, 8], [['skirtR'], 1.9, 8], [['hair1L', 'hair2L'], .4, 7], [['hair1R', 'hair2R'], 1.6, 7], [['armL', 'foreL', 'handL'], .9, 5], [['armR', 'foreR', 'handR'], 2.6, 5]] },
