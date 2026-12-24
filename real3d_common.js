@@ -102,6 +102,15 @@ function trailSegs(){
 export function exploreTrail(x, y){
   const segs = trailSegs();
   let best = 0;
+  // 村の通り(villages の yard)。ふちは波打たせ、道よりは少し草を残す
+  const L = window.__aramonExploreLayout;
+  if(L) for(const v of L.villages || []){
+    if(!v.yard) continue;
+    const dx = x - v.x, dy = y - v.y; if(Math.abs(dx) + Math.abs(dy) > (v.yard[0] + v.yard[1])*1.5) continue;
+    const c = Math.cos(v.ang), s = Math.sin(v.ang), a = (dx*c + dy*s)/v.yard[0], b = (dy*c - dx*s)/v.yard[1];
+    const d = Math.pow(a*a*a*a + b*b*b*b, 0.25) + 0.10*Math.sin(x*0.021 + y*0.013) + 0.07*Math.sin(x*0.047 - y*0.039);
+    if(d < 1){ const k = Math.min(1, (1 - d)/0.38), q = k*k*(3 - 2*k)*(0.86 + 0.10*Math.sin(x*0.033)*Math.sin(y*0.029)); if(q > best) best = q; }
+  }
   for(let i=0;i<segs.length;i++){
     const s = segs[i];
     if(x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) continue;

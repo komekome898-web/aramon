@@ -1473,21 +1473,27 @@
   .bag-title-hint{ font-size:11px; color:var(--ink-dim); margin-bottom:8px; line-height:1.35; }
   /* 高さは箱から決まる(#bagTitlePane が残りを渡す)。ここで max-height を別に決めると
      箱の高さと食い違って、下に余白が出たり二重スクロールになる */
-  .bag-title-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:8px;
+  .bag-title-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(172px,1fr)); gap:8px;
     align-content:start; flex:1 1 auto; min-width:0; min-height:0;
     overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; padding:2px 15px 2px 2px; }
-  .bag-title-cell{ position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:8px 10px;
+  .bag-title-cell{ position:relative; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:3px; min-height:60px; padding:8px 8px 8px 58px;
     background:rgba(255,255,255,0.05); border:1px solid var(--panel-line); border-radius:8px; text-align:left; cursor:pointer; }
-  .bag-title-cell.locked{ opacity:0.55; cursor:default; }
+  .bag-title-cell.locked{ opacity:0.72; cursor:default; }
   .bag-title-cell.owned:active{ background:rgba(244,196,48,0.16); }
   .bag-title-cell.equipped{ border-color:var(--amber); background:rgba(244,196,48,0.14); }
-  .bag-title-emoji{ font-size:17px; }
+  /* 称号の記章(data.js の titleIconHtml)。大きさは使う側の font-size に乗る。覇者はモンスターの顔を枠の穴(中心 50%,48%)へ重ねる */
+  .ttl-ico{ position:relative; display:inline-block; width:1em; height:1em; flex:0 0 auto; vertical-align:-0.16em; }
+  .ttl-ico img{ position:absolute; left:0; top:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+  .ttl-ico .ttl-face{ left:24%; top:22%; width:52%; height:52%; border-radius:50%; }
+  .bag-title-ico{ position:absolute; left:7px; top:50%; margin-top:-22px; font-size:44px; line-height:1; }
+  .bag-title-cell.locked .ttl-ico{ filter:grayscale(1) brightness(0.45); }
+  .bag-title-lock{ position:absolute; right:-2px; bottom:-2px; font-size:15px; font-style:normal; }
   .bag-title-name{ font-size:12px; font-weight:700; color:var(--ink); line-height:1.15; }
   .bag-title-cond{ font-size:9.5px; color:var(--ink-dim); }
   .bag-title-eqbadge{ position:absolute; top:6px; right:6px; font-size:8.5px; font-weight:700; letter-spacing:0.5px;
     color:#1a1306; background:linear-gradient(180deg,#ffd76a,#f4c430); border-radius:8px; padding:1px 6px; }
   /* ヘッダーの装着称号(アイコンのみ・最大3つ) */
-  .header-title-chip{ font-size:14px; letter-spacing:2px; margin-left:7px; white-space:nowrap; vertical-align:middle; }
+  .header-title-chip{ font-size:22px; line-height:1; letter-spacing:0; display:inline-flex; gap:2px; margin-left:7px; white-space:nowrap; vertical-align:middle; }
   /* リザルト: 自己ベスト更新・獲得称号バッジ */
   .result-badges{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-top:6px; max-width:min(92 * var(--vw),560px); }
   .result-badge{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:11.5px; letter-spacing:0.5px;
@@ -2134,6 +2140,9 @@
      チップの高さ20px=--rs-badge-row が狂って棚の段数の計算が合わなくなる。
      ここを触ったら **チップの高さが20pxのまま**か必ず測ること。 */
   #resultScreen .result-badge .rs-ico{ width:1.28em; height:1.28em; }
+  #resultScreen .result-badge .ttl-ico{ font-size:18px; margin:-3px 3px -3px 0; vertical-align:middle; }
+  .toast-line .ttl-ico{ font-size:2em; margin:-0.4em 0.35em -0.4em 0; vertical-align:middle; }
+  .mission-reward-line .ttl-ico{ font-size:1.7em; margin:-0.3em 0.25em -0.3em 0; vertical-align:middle; }
   /* 【通貨の絵だけ色を決め打ちする】発注者指定 ―― コインは銀、ダイヤは光沢のある水色。
      ほかの絵(トロフィー・称号・シーズン・チケット・段位)は今までどおり使う側の
      文字色に乗り、勝ちなら金・負けなら銀になる。**通貨だけは勝敗で色が変わらない。**
@@ -4735,7 +4744,7 @@
   .rank-mastermon{ font-size:10px; color:var(--amber); flex-shrink:0; max-width:96px; white-space:nowrap; letter-spacing:-0.02em; }
   .rank-row .rn{ flex:1; text-align:left; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .rank-titles{ display:inline-flex; gap:1px; flex-shrink:0; margin:0 5px; }
-  .rank-title-chip{ font-size:13px; }
+  .rank-title-chip{ font-size:21px; line-height:1; }
   .rank-row .rv{ font-family:'Share Tech Mono',monospace; font-size:14px; color:var(--ink); flex-shrink:0; }
   .rank-row .rv em{ font-style:normal; font-size:9px; color:var(--ink-dim); margin-left:2px; }
   .rank-row .rv.up{ color:#7fe3a8; }
@@ -7117,7 +7126,7 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .myr-l{ font-size:12px; line-height:1.35; color:var(--ink-dim); white-space:nowrap; }
 .myr-v{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:23px; line-height:1.15; color:var(--ink); white-space:nowrap; }
 .myr-big .myr-v{ font-size:38px; } .myr-v small{ font-size:0.6em; margin-left:2px; }
-.myr-big{ position:relative; } .myr-l .rank-title-chip{ position:absolute; right:8px; top:6px; font-size:20px; line-height:1.3; }   /* 数字の横に置くと5桁で隣の箱へ出る */
+.myr-big{ position:relative; } .myr-l .rank-title-chip{ position:absolute; right:8px; top:6px; font-size:32px; line-height:1; }   /* 数字の横に置くと5桁で隣の箱へ出る */
 #myStatsSide .mystat-jump-note{ font-size:11px; text-align:right; padding:0; }
 
 /* ---------- 育てる画面(マスモン詳細)とモンスター詳細 ----------

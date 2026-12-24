@@ -7530,9 +7530,9 @@ function pushVillageErasers(drawables){
   const near = (o)=> Math.hypot(o.x-camPos.x, o.y-camPos.y) < VILLAGE_ERASE_FAR;
   if(villageStandKey !== volcanoObstacles){ villageStandKey = volcanoObstacles; villageStand = { houses:volcanoObstacles.filter(v=> v.house).map(v=> v.house), props:exploreVillagePlaces().flatMap(v=> v.props).filter(p=> EXPLORE_PROP_SIL[p.kind]) }; }
   for(const hs of villageStand.houses) if(near(hs)) for(const q of villageHousePlates(hs)) if((camPos.x-hs.x)*q.nx + (camPos.y-hs.y)*q.ny > q.d) push(q);
-  for(const q of villageStand.props) if(near(q)) push(villageStanding(q.x, q.y, EXPLORE_PROP_SIL[q.kind]));
+  for(const q of villageStand.props) if(near(q)) push(villageStanding(q.x, q.y, EXPLORE_PROP_SIL[q.kind].map(c=> [c[0]*q.s, c[1]*q.s])));
   const api = window.__aramonReal3D;
-  if(api && api.villageFolk) for(const f of api.villageFolk()) push(villageStanding(f.x, f.y, [[17*f.s, 4], [15*f.s, 24*f.s], [8.5*f.s, 45*f.s], [14*f.s, 54*f.s], [14*f.s, 66*f.s], [7*f.s, 74*f.s]]));
+  if(api && api.villageFolk) for(const f of api.villageFolk()) push(villageStanding(f.x, f.y, [[.20*f.s, 1], [.24*f.s, .7*f.s], [.20*f.s, 1.2*f.s], [.16*f.s, 1.35*f.s], [.19*f.s, 1.5*f.s], [.10*f.s, 1.72*f.s]]));
 }
 function eraseObstacle(o, p, fallbackFlavor){
   const sh = obstShapeOf(o, fallbackFlavor);

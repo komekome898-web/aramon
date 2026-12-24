@@ -217,7 +217,7 @@ function buildResultShot(o){
         prevBestKills: 3, prevBestDamage: 1200,
         prevElemBestKills: 0, prevElemBestDamage: 0,
         rank: { delta: 18, promoted: true, after: { icon:'🥈', name:'シルバーⅡ' } },
-        newTitles: [{ id:'tk100', emoji:'🌀', name:'百人斬り' }],
+        newTitles: [{ id:'tk100', name:'百人斬り' }],
         elemNewTitles: [], seasonSp: 12,
         elementLabel: (ELEMENTS[ELEM] ? ELEMENTS[ELEM].label : ELEM),
       });
