@@ -15,6 +15,7 @@ const RAID_OPEN_T = { shot:1.55, roar:1.75, title:1.95, back:3.45, end:4.85 };
 const RAID_FIN_T = { land:1.75, title:2.05, melt:3.7, win:5.6, lose:3.4 };
 const RAID_RAGE_AT = [0.5, 1];        // 怒りの段(raidEscalation の値)。越えた瞬間に吠える
 const RAID_ROAR_SEC = 1.7;
+const RAID_LOW_HP = 0.25;             // 残り体力がこの割合を切ると、弱った姿になる
 const RAID_MOTES = 46;
 const RAID_PITCH_UP = 0.12;           // 始まりの視点を少し上げる(巨体の顔が上の体力バーに隠れないように)
 
@@ -67,7 +68,8 @@ function raidRageUpdate(){
 function raidBoss3d(e){
   const now = raidNow(), pd = raidState.pending, roar = raidRoarElapsed();
   const b = { state:'', t:0, left:9, k:0, w:0, side:1, clock:now%1000, floor:-1e6, broken:false, grey:0, weak:0, flash:0.18, pulse:0, color:raidGlowColor(),
-              rage: raidRage.stage/RAID_RAGE_AT.length };
+              rage: raidRage.stage/RAID_RAGE_AT.length,
+              low: e.hp <= e.maxHp*RAID_LOW_HP, raidBroken: raidRage.stage >= RAID_RAGE_AT.length };   // 弱った姿と欠け。使うのは mon3d_boss.js の表に wear / raidCut があるボスだけ
   if(raidFin && raidFin.defeated){
     const t = now - raidFin.t0;
     b.state = 'dying'; b.t = t*0.84/RAID_FIN_T.land; b.rage = 0; b.grey = 0.75*cineSeg(t, RAID_FIN_T.land - 0.3, RAID_FIN_T.land + 1.2); b.floor = (e.z||0) - e.radius*0.05;

@@ -189,7 +189,9 @@ function trimTextures(now){
 function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); if(it.clear) it.clear.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
-const hintOf = (o)=> (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
+/* 見た目(style)ごとに体の動きが決まっている技。[動き, 続ける秒数の上限]。null=体は動かさない(通った跡など) */
+const STYLE_ACT = { iceShot:['shot', 9], shockBubble:['shot', 9], tentacleRain:['burst', 1.4], abyssLight:['sp', 1.3], iceRoad:null };
+const hintOf = (o)=> o.projStyle in STYLE_ACT ? STYLE_ACT[o.projStyle][0] : (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
 function readShots(projectiles, areaEffects){
   const fresh = new Map();
   for(const p of projectiles){
@@ -200,8 +202,9 @@ function readShots(projectiles, areaEffects){
   }
   for(const a of areaEffects){
     if(seenShots.has(a)) continue; seenShots.add(a);
-    if(a.ownerId == null || a.kind === 'circle') continue;     // circle は着弾の爆風
-    fresh.set(a.ownerId, { kind:'sp', hold:a.life || 1, n:9 });
+    const act = STYLE_ACT[a.style]; if(a.ownerId == null || act === null || (!act && a.kind === 'circle')) continue;     // circle は着弾の爆風
+    if(act) fresh.set(a.ownerId, { kind:act[0], hold:Math.min(a.life || 1, act[1]), n:act[0] === 'shot' ? 1 : 9 });
+    else fresh.set(a.ownerId, { kind:'sp', hold:a.life || 1, n:9 });
   }
   return fresh;
 }

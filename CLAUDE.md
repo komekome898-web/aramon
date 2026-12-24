@@ -84,6 +84,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `mon3d_boss.js` | 探検とレイドのボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`/`raid_cine.js`の`raidBoss3d()`が渡す |
 | `fx_vol.js` | 技の立体エフェクト。技の種類ごとの組み立て(`BUILD`)と、炎・煙のかたまり。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
 | `fx_solid.js` | 立体エフェクトの部品(殻=竜巻・筒・ドーム / かけら=結晶・岩・葉 / 物=こぶし・門・列車 / 光の筋=稲妻・光)。置き方は知らない |
+| `fx_ground.js` | 技の立体エフェクトのうち、地面の起伏に沿って敷く光(満月・ステンドグラス・海の灯・氷の道・胞子)。絵は式で描く。`up:true`で宙に立てる |
 | `fx_props.js` | 技で出す「物」の形(こぶし・手のひら・ハート・いちご・貝がら・7・列車・門・触手・大剣)。three の基本の形を寄せ集めて作る |
 | `models/` | 3Dモデル。**手で直さない。** `tools/mon3d/species/`の設計図から`build.py`で作る(手順は`tools/mon3d/README.md`) |
 | `sw.js` / `manifest.json` | SW(コード=ネットワーク優先 / 素材=stale-while-revalidate) / PWAマニフェスト |

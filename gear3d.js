@@ -32,6 +32,7 @@ const FIT = {
   satsuki_ssr_awake: { hat:[-.10, 0, .80] },
   dullahan: { arms:/^(fore|hand)R$/ },   // 左腕は盾。殻をかけると盾まで包んでしまう
   centaur: { body:/^(waist|bust|clav[LR])$/, bodyBone:'bust', gemZ:.035, gemY:.66 },
+  mordrea_ssr: { body:/^cape[12]$/, bodyBone:'hips', gunBone:'hips' },   // 幹が顔なので、鎧は背の苔のマントにかける(口をふさがない)
   oki_ssr: { body:/^(waist|bust|clav[LR])$/, bodyBone:'bust' },
 };
 const HEAD = /^head$/, BODY = /^(chest|spine|clav[LR])$/, ARMS = /^(fore|hand)[LR]$/;
