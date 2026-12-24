@@ -2,7 +2,7 @@
      node tools/rank_bake.mjs                    全部焼いて images/ranks/ へ書く
      node tools/rank_bake.mjs --sheet /tmp/a.jpg 重ねた姿と小さい姿を1枚で見る(書かない)
    出力: <段位id>.webp / div1〜3.webp(区分の札)/ frame_<シーズンid>.webp(飾り枠)。大小2つ(_s=小さく出す場所用)。
-   全部同じ画角なので、画面では重ねるだけで合う(ui.js の rankEmblemHtml)。形は tools/rank_emblems.js。 */
+   全部同じ画角なので、画面では重ねるだけで合う(data.js の rankEmblemHtml)。形は tools/rank_emblems.js。 */
 import fs from 'fs'; import http from 'http'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), OUT = path.join(ROOT, 'images/ranks');
 const { chromium } = createRequire(import.meta.url)('playwright');

@@ -2056,7 +2056,7 @@ function updateLobbyRankPanel(){
 const RANK_CARRY_SEEN_KEY = 'aramon_rank_carry_seen_v1';
 function showRankCarry(){
   const r = loadRank();
-  if(!r.from || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return;
+  if(!r.from || r.from === RANKS[0].id || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return;
   try{ if(localStorage.getItem(RANK_CARRY_SEEN_KEY) === SEASON_ID) return; localStorage.setItem(RANK_CARRY_SEEN_KEY, SEASON_ID); }catch(err){ return; }
   const from = RANKS.find(x=> x.id === r.from), v = rankView(r.rp);
   const one = (cap, id, div, name, color, frame)=> `<div class="rkc-one"><small>${cap}</small>${rankEmblemHtml(id, { div, size:'var(--rkc-emb)', small:false, frame })}<b style="color:${color}">${name}</b></div>`;
@@ -2069,7 +2069,7 @@ function openRankInfo(){ renderRankInfo(); lobbyOpenOverlay('rankInfoOverlay'); 
 function renderRankInfo(){
   const r = loadRank(), v = rankView(r.rp), shieldMax = RANK_V2 ? RANK_SHIELD_MAX : 0, d = new Date(RANK_V2_START + 'T00:00');
   const best = RANKS.find(x=> x.id === r.best) || RANKS[0], now = RANKS.indexOf(v.cur);
-  document.getElementById('rankInfoNote').textContent = RANK_V2 ? 'ソロはRPの増減が半分です。段位が落ちる試合では、守りの盾が1枚ずつ守ります' : `参加RPと報酬は、${d.getMonth()+1}/${d.getDate()}の新しいシーズンから始まります`;
+  document.getElementById('rankInfoNote').textContent = RANK_V2 ? '段位が落ちる試合は、守りの盾が1枚ずつ守ります。ソロはRPの増減が半分です。上の段位ほど相手の判断が速くなり、走る先を読んで撃ってきます。向きを変えるとかわせます' : `参加RPと報酬は、${d.getMonth()+1}/${d.getDate()}の新しいシーズンから始まります`;
   const me = document.getElementById('rankInfoMe'); me.style.setProperty('--rank-color', v.cur.color);
   me.innerHTML = `<div class="rki-emb">${v.emblem('100%', { small:false })}</div>
     <div class="rki-name">${v.label}</div><div class="rki-rp">${v.rp.toLocaleString()}<em>RP</em></div>

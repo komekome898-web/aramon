@@ -250,7 +250,7 @@ function rankUpPlay(r, done){
     const q = Math.min(1.75, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, W = Math.round(w*q), H = Math.round(h*q);
     if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(q, 0, 0, q, 0, 0);
-    const out = cineSeg(t, T.end - .3, T.end), inn = cineSeg(t, 0, .22), X = w/2, Y = h*(big ? .40 : .40), S = h*(big ? .66 : .58), a = t - T.slam, b = t - T.burst;
+    const out = cineSeg(t, T.end - .3, T.end), inn = cineSeg(t, 0, .22), X = w/2, Y = h*(rew.length ? .345 : .40), S = h*(big ? (rew.length ? .60 : .66) : .58), a = t - T.slam, b = t - T.burst;
     g.globalAlpha = inn*(1 - out);
     const bg = g.createRadialGradient(X, Y, 0, X, Y, w*.6); bg.addColorStop(0, 'rgba(12,18,32,.90)'); bg.addColorStop(1, 'rgba(3,5,10,.97)'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
     const add = f=>{ g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
