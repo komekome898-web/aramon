@@ -4693,6 +4693,15 @@ function rewardParts(r){
   if(r.skin){ const m = (typeof skinMeta==='function') ? skinMeta(r.skin) : null; parts.push(`✨${m?m.name:'スキン'}`); }
   return parts;
 }
+// 報酬をいくつも足し合わせて1つにする(見せる用。スキンは足せないので含めない)
+function rewardSum(list){
+  const o = { gold:0, dia:0, shard:0, items:[] };
+  for(const r of list || []){
+    o.gold += r.gold||0; o.dia += r.dia||0; o.shard += r.shard||0;
+    for(const x of rewardItemList(r)){ const y = o.items.find(i=> i.key === x.key); if(y) y.n += x.n; else o.items.push({ key:x.key, n:x.n }); }
+  }
+  return o;
+}
 function rewardText(r){ return rewardParts(r).join(' '); }
 // 報酬を実際に付与
 // 報酬のアイテムを {key,n} の配列にそろえる。1個だけなら item/n、複数なら items:[{key,n}...]
