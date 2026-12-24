@@ -25,6 +25,51 @@ const DASH_SPEED_MULT = 6.0; // ダッシュ速度倍率(旧3.0から距離2倍�
 const DASH_REF_SPEED = 200; // この移動速度を基準に、遅いほどダッシュ距離が伸び、速いほど縮む
 const ZONE_CENTER0 = { x: WORLD.w/2, y: WORLD.h/2 };
 
+/* =====================================================================
+   予定表。**日付で切り替わる物は、ここへ1行足すだけ**(当日に人の作業は要らない)。
+
+   ・シーズンとレイドは中身が大きいので SEASON_EDITIONS / RAID_EDITIONS の startDate が正。
+     それ以外の「いつから出すか」はここに置く。
+   ・全部を1枚の表で見るには `node tools/ops_check.mjs --calendar`(空いている期間も出る)。
+   ・用意が間に合わなくても止まらない: 特集が無い日は曜日替わりのピックアップ、
+     挑戦の表に無い週は自動の組み合わせになる。
+===================================================================== */
+const SCHEDULE = {
+  // 新しいモンスター・スキンを出す日。ここに書いた日まで、ガチャにも一覧にも出ない
+  release: {
+  },
+  /* ガチャの特集(2週間が目安)。ids はスキンガチャに出るSSR。出ていない物は自動で外れる */
+  pickup: [
+    { from:'2027-01-16', to:'2027-01-31', label:'空と炎の王者',     ids:['phoenix_ssr','oki_ssr','ganon_ssr'] },
+    { from:'2027-02-01', to:'2027-02-14', label:'鋼のかたまり',     ids:['metag_ssr','warm_ssr','leaf_ssr'] },
+    { from:'2027-02-15', to:'2027-02-28', label:'神々の戦い',       ids:['zeus_ssr','narga_ssr','iblees_ssr'] },
+    { from:'2027-03-01', to:'2027-03-14', label:'月夜の忍び',       ids:['suezo_ssr','zan_ssr','tamamo_ssr'] },
+    { from:'2027-03-15', to:'2027-03-31', label:'荒モン100%', ids:['satsuki_ssr','tsukasa_ssr'], promoImg:'images/promo_aramon100.jpg',
+      promoLines:['荒モン100%ダブルピックアップ！','セクシーvsプリティー　あなたはどっち派？','専用技&ボイス&BGM&ムービー搭載'] },
+  ],
+  // 毎週の挑戦(月曜の日付)。決まりは challenge.js
+  challenge: {
+    '2026-12-28': { element:'fire',    mapKey:'wild',     title:'炎竜の年越し' },
+    '2027-01-04': { element:'suezo',   mapKey:'toble',    title:'ひとつ目の浜勝負' },
+    '2027-01-11': { element:'rock',    mapKey:'papas',    title:'雪山の岩石王' },
+    '2027-01-18': { element:'spark',   mapKey:'mandy',    title:'砂漠を裂く雷' },
+    '2027-01-25': { element:'leaf',    mapKey:'palepale', title:'密林の根くらべ' },
+    '2027-02-01': { element:'phoenix', mapKey:'kaurea',   title:'火口の不死鳥' },
+    '2027-02-08': { element:'aqua',    mapKey:'toble',    title:'潮騒の歌姫' },
+    '2027-02-15': { element:'dullahan',mapKey:'wild',     title:'首なし騎士の荒野' },
+    '2027-02-22': { element:'fox',     mapKey:'papas',    title:'雪に舞う九尾' },
+    '2027-03-01': { element:'zan',     mapKey:'mandy',    title:'砂塵の刃' },
+    '2027-03-08': { element:'warm',    mapKey:'palepale', title:'密林の毒' },
+    '2027-03-15': { element:'centaur', mapKey:'wild',     title:'荒野を駆ける矢' },
+    '2027-03-22': { element:'joker',   mapKey:'kaurea',   title:'火口の道化師' },
+  },
+};
+function scheduleToday(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function isReleased(id){ return !SCHEDULE.release[id] || SCHEDULE.release[id] <= scheduleToday(); }
+
 const ZONE_PHASES_BASE = [
   { holdRadius: 7910, shrinkTime: 0,  holdTime: 61, dps: 0  },
   { holdRadius: 5495, shrinkTime: 36, holdTime: 48, dps: 3  },
@@ -6044,14 +6089,14 @@ function gachaSsrSkinIds(){
   const raidOnly = raidExclusiveSkinIds();
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
+    return isReleased(id) && !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
   });
 }
 // レイドガチャ・レイドSSRスキンカタログに出るSSR(シーズンパス報酬と討伐報酬だけを除く)
 function raidGachaSsrSkinIds(){
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf;
+    return isReleased(id) && !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf;
   });
 }
 /* 覚醒スキンの対応表。**SSR_SKINS の awakenOf から自動で作る**ので、
@@ -6155,9 +6200,17 @@ function gachaPickupOfToday(){
     return { ids:GACHA_PICKUP_SSR_IDS, label:GACHA_PICKUP_LABEL,
              promoImg:GACHA_PICKUP_PROMO_IMG, promoLines:GACHA_PICKUP_PROMO_LINES };
   }
+  // 期間の決まった特集(予定表)があればそれ。無い日は曜日替わり
+  const today = scheduleToday(), feat = SCHEDULE.pickup.find(p=> p.from <= today && today <= p.to);
+  if(feat){
+    const can = gachaSsrSkinIds(), ids = feat.ids.filter(id=> can.includes(id));
+    if(ids.length) return { ids, label:feat.label || null, promoImg:feat.promoImg || null, promoLines:feat.promoLines || null, to:feat.to };
+  }
   const day = new Date().getDay();
   return GACHA_DAILY_PICKUPS[day] || GACHA_DAILY_PICKUPS[0];
 }
+/* 特集の間だけ「1/31まで」のように終わりを出す。曜日替わりの日は null */
+function gachaPickupUntil(){ const t = gachaPickupOfToday().to; return t ? t.slice(5).split('-').map(Number).join('/') + 'まで' : null; }
 function isGachaPickupSsr(id){ return gachaPickupOfToday().ids.indexOf(id) >= 0; }
 function pickGachaSsrSkinId(){
   const ids    = gachaSsrSkinIds();

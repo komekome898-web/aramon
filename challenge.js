@@ -4,20 +4,12 @@
    毎週月曜0時(日本時間)に中身が替わる。全員が同じモンスター(素の姿・同じ強さ)・同じ地形・
    同じ相手・同じ落とし物で戦い、点数を競う。何度でも挑めて、一番良い点だけが残る。
 
-   ・何を遊ぶかは CHALLENGE_WEEKS の表だけ。**表に無い週は自動で決まる**(用意を忘れても止まらない)。
+   ・何を遊ぶかは予定表(data.js の SCHEDULE.challenge)だけ。**表に無い週は自動で決まる**(用意を忘れても止まらない)。
    ・試合は startGame({challenge:週}) が組み立てる。違いの入口は game.challenge(週の文字列 / null)1つ。
    ・記録は raids/ch_<週>/players(レイドと同じ場所の別の名前。データベースのルールを変えずに済む)。
    ・画面は challenge_ui.js。ここは決まりと記録と報酬だけを持つ。
 ===================================================================== */
 const CHALLENGE_START = '2026-12-28';   // 最初の週(月曜)。これより前は入口を出さない
-const CHALLENGE_WEEKS = {
-  '2026-12-28': { element:'fire',    mapKey:'wild',     title:'炎竜の年越し' },
-  '2027-01-04': { element:'suezo',   mapKey:'toble',    title:'ひとつ目の浜勝負' },
-  '2027-01-11': { element:'rock',    mapKey:'papas',    title:'雪山の岩石王' },
-  '2027-01-18': { element:'spark',   mapKey:'mandy',    title:'砂漠を裂く雷' },
-  '2027-01-25': { element:'leaf',    mapKey:'palepale', title:'密林の根くらべ' },
-  '2027-02-01': { element:'phoenix', mapKey:'kaurea',   title:'火口の不死鳥' },
-};
 const CHALLENGE_RULE = {
   bots: 10, mapScale: 0.5, zoneTimeMult: 0.5,   // 広さと安全圏の速さは練習試合と同じ(2〜3分で決着)
   level: 60,            // 自分と相手の育ち具合。全員同じ
@@ -76,7 +68,7 @@ function challengePick(list, week, salt){ return list[Math.floor(challengeRng(we
 function challengeInfo(week){
   week = week || (challengeOpen() ? challengeWeekNow() : CHALLENGE_START);
   const maps = Object.keys(MAPS).filter(k=> isSelectableMap(k) && !MAPS[k].real3d);
-  const row = CHALLENGE_WEEKS[week] || {};
+  const row = SCHEDULE.challenge[week] || {};
   const element = ELEMENTS[row.element] ? row.element : challengePick(Object.keys(CHALLENGE_POOL()), week, 'e');
   const mapKey = maps.includes(row.mapKey) ? row.mapKey : challengePick(maps, week, 'm');
   // 相手は自分と違うモンスターだけ

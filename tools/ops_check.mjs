@@ -5,6 +5,7 @@
      node tools/ops_check.mjs                    今日(日本時間)で検査
      node tools/ops_check.mjs --date 2026-12-26  その日になったつもりで検査
      node tools/ops_check.mjs --json             数字だけ出す
+     node tools/ops_check.mjs --calendar         これからの予定を1枚の表で出す(空いている期間も)
    終了コード: 0=問題なし / 1=対応が要る(❌) / 2=data.js を評価できない
 
    ❌ = もう切れている・壊れている   ⚠ = 期限が近い(次の版を作り始める) */
@@ -46,7 +47,7 @@ let g;
 try {
   vm.createContext(ctx);
   g = vm.runInContext(fs.readFileSync(path.join(ROOT, 'data.js'), 'utf8') + `
-;({ SEASON_EDITIONS, SEASON_EDITION, RAID_EDITIONS, RAID_EDITION, SSR_SKINS, SSR_SKIN_AURA, SEASON_MAX_TIER,
+;({ SCHEDULE, ELEMENTS, MAPS, SEASON_EDITIONS, SEASON_EDITION, RAID_EDITIONS, RAID_EDITION, SSR_SKINS, SSR_SKIN_AURA, SEASON_MAX_TIER,
    open: raidOpenNow(), nextSeason: nextEditionOf(SEASON_EDITIONS), nextRaid: nextEditionOf(RAID_EDITIONS),
    banners: lobbyBannersNow(), pickup: RAID_GACHA_PICKUP_IDS.slice(), raidGacha: raidGachaSsrSkinIds(),
    gacha: gachaSsrSkinIds(), today: gachaPickupOfToday(), effect: RAID_EFFECT_SKINS })`, ctx, { filename: 'data.js' });
@@ -82,6 +83,35 @@ for(const id of new Set(used.filter(Boolean))){
 }
 for(const f of [r.keyImg, ...(r.gacha ? [r.gacha.promoImg] : []), ...g.banners.map(b => b.img)].filter(Boolean)) if(!exists(f)) bad.push(`${f} がありません`);
 
+// 予定表(data.js の SCHEDULE)。書き間違いは❌、空きは知らせるだけ(空いても自動の中身で回る)
+const S = g.SCHEDULE, addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n*864e5).toISOString().slice(0, 10);
+for(const [w, c] of Object.entries(S.challenge)){
+  if(new Date(w + 'T00:00:00Z').getUTCDay() !== 1) bad.push(`挑戦 ${w} は月曜ではありません`);
+  if(!g.ELEMENTS[c.element] || !g.MAPS[c.mapKey]) bad.push(`挑戦 ${w} のモンスターかマップがありません`);
+}
+S.pickup.forEach((p, i) => {
+  if(p.from > p.to) bad.push(`特集「${p.label}」の日付が逆です`);
+  if(S.pickup.some((q, k) => k > i && q.from <= p.to && p.from <= q.to)) bad.push(`特集「${p.label}」の期間が重なっています`);
+  for(const id of p.ids) if(!g.SSR_SKINS[id]) (p.from <= addDays(TODAY, PREPARE_DAYS) ? bad : warn).push(`特集「${p.label}」の ${id} がまだ登録されていません`);
+  if(p.promoImg && !exists(p.promoImg)) bad.push(`${p.promoImg} がありません`);
+});
+for(const [id, d] of Object.entries(S.release)) if(!g.SSR_SKINS[id] && !g.ELEMENTS[id]) (d <= addDays(TODAY, PREPARE_DAYS) ? bad : warn).push(`${d} に出す ${id} がまだ登録されていません`);
+const lastOf = a => a.sort().at(-1) || TODAY;
+if(TODAY >= '2026-12-28' || args.includes('--calendar')){
+  if(lastOf(Object.keys(S.challenge)) < addDays(TODAY, 30)) warn.push('毎週の挑戦の予定が30日先まで埋まっていません(埋めなくても自動の組み合わせで続きます)');
+  if(lastOf(S.pickup.map(p => p.to)) < addDays(TODAY, 30)) warn.push('ガチャの特集の予定が30日先まで埋まっていません(無い日は曜日替わり)');
+}
+if(args.includes('--calendar')){
+  const name = id => (g.SSR_SKINS[id] || g.ELEMENTS[id] || {}).name || (g.ELEMENTS[id] || {}).label || id;
+  const ev = [
+    ...Object.values(g.SEASON_EDITIONS).map(e => [e.startDate, e.endDate, `${e.label}(最終報酬 ${name(e.rewards.at(-1).skin)})`]),
+    ...Object.values(g.RAID_EDITIONS).map(e => [e.startDate, addDays(e.startDate, e.durationDays - 1), `レイド${e.label}「${e.boss.name}」`]),
+    ...S.pickup.map(p => [p.from, p.to, `ガチャ特集「${p.label}」 ${p.ids.map(name).join('・')}`]),
+    ...Object.entries(S.release).map(([id, d]) => [d, d, `新登場 ${name(id)}`]),
+    ...Object.entries(S.challenge).map(([w, c]) => [w, addDays(w, 6), `挑戦「${c.title}」 ${name(c.element)} / ${g.MAPS[c.mapKey].label}`]),
+  ].filter(e => e[1] >= TODAY).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  console.log(`予定 ${TODAY} から`); for(const [a, b, t] of ev) console.log(`  ${a}${a === b ? '            ' : ' 〜 ' + b.slice(5) + '   '} ${t}`);
+}
 if(args.includes('--json')) console.log(JSON.stringify({ today: TODAY, season: g.SEASON_EDITION, raid: g.RAID_EDITION, raidOpen: g.open, bad, warn }));
 else {
   console.log(`運営の検査 ${TODAY}\n` + info.map(t => '  ' + t).join('\n'));

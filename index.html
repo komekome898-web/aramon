@@ -31,7 +31,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<!-- ===== プレビュー用ハーネス(?harness=1)。**このページで最初に動くスクリプト。** =====
+<script>
+/* 遊んでいる人の端末で起きたエラーを数える。試合の記録(ui.js の matchOutcomeFields)に件数と最初の1文だけ載せ、
+   朝の見回り(tools/numbers.mjs --anomaly)が増えていないかを見る。送るのはエラーの文だけ。 */
+window.__aramonErr = { n:0, m:'' };
+window.__aramonNoteErr = function(e){
+  var m = String((e && e.message) || e || '');
+  if(!m || /^Script error|ResizeObserver|Failed to fetch|NetworkError|Load failed|AbortError|play\(\)/i.test(m)) return;   // 通信や再生の中断は不具合ではない
+  window.__aramonErr.n++; if(!window.__aramonErr.m) window.__aramonErr.m = m.slice(0, 80);
+};
+window.addEventListener('error', function(e){ window.__aramonNoteErr(e.error || e.message); });
+window.addEventListener('unhandledrejection', function(e){ window.__aramonNoteErr(e.reason); });
+</script>
+<!-- ===== プレビュー用ハーネス(?harness=1)。**保存データを触るどのスクリプトよりも前。** =====
      モンスター作成スタジオ(tools/studio_web.html)が、技の見た目を確かめるために
      このページを iframe で開く。スタジオも本番も同じオリジンなので、**そのまま開くと
      プレビューが本物の保存データ(aramon_*)を書き換えてしまう**(装備スキン・所持金など)。

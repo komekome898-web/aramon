@@ -3138,7 +3138,7 @@ function setGachaMode(mode){
      レイドは日替わりではない(RAID_GACHA_PICKUP_IDSは版で固定)ので変えない。
      新しい要素は足さず、HTML側に既にある札(.gacha-pickup-tag)の文字を差し替えるだけ。 */
   const tagEl = document.querySelector('.gacha-pickup-tag');
-  if(tagEl) tagEl.textContent = raid ? 'PICK UP' : '本日のPICK UP';
+  if(tagEl) tagEl.textContent = raid ? 'PICK UP' : gachaPickupUntil() ? `PICK UP ${gachaPickupUntil()}` : '本日のPICK UP';
   // 開催前は引けない。ボタンとゲージの上に「近日公開」を被せる
   const locked = raid && !raidGachaOpenNow();
   document.getElementById('gachaSoonMask').classList.toggle('hidden', !locked);
@@ -8852,7 +8852,10 @@ function renderResultBadges(o){
 /* 1試合ぶんの成績。通常戦とレイドで同じ形にしておく(集計側で分岐を増やさないため)。
    **記録は後から遡れない**ので、増やすならプレイ前に入れる。 */
 function matchOutcomeFields(){
+  const er = window.__aramonErr || { n:0 }, errs = er.n ? { err: er.n, em: er.m } : {};   // 前の記録から今までに出たエラー(無ければ付けない)
+  window.__aramonErr = { n:0, m:'' };
   return {
+    ...errs,
     sec: Math.round(player && player.deathAt ? player.deathAt : matchTime), // 1試合の長さ(秒)
     kills: player ? player.kills : 0,
     dmg: player ? Math.round(player.damageDealt) : 0,

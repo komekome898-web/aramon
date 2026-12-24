@@ -7939,7 +7939,7 @@ function trimParticles(){
 let drawErrorCount = 0;
 function reportDrawError(err){
   drawErrorCount++;
-  if(drawErrorCount<=5) console.error('[aramon] draw error', err);
+  if(drawErrorCount<=5){ console.error('[aramon] draw error', err); window.__aramonNoteErr(err); }
   if(drawErrorCount===1 && typeof pushToast==='function'){
     // 中身も出す。文言だけだと実機からの報告で原因を追えない
     const detail = (err && (err.message || err.name)) ? String(err.message || err.name).slice(0,90) : '';
