@@ -2,6 +2,8 @@
    layout_test.mjs が寸法を数字で見るのに対し、こちらは**目で見て採点するための絵**を出す。
      node tools/ui_shot.mjs --out <dir> [--only 名前の一部,…] [--port] [--scale 2]
    --port は縦持ち(強制横向き)。絵は実機を手に持った向きへ戻して保存する。
+   --emoji は絵の代わりに「端末の絵文字のまま出ている字」を画面ごとに書き出す(0なら全部荒モンの絵。
+   出たら tools/icon_font.py へ絵を足すか、その場所の font-family を直す)。
    画面を1つ足したら SHOTS へ1行足す。battle は本物の試合を始めて数秒後を撮る。 */
 import fs from 'fs';
 import http from 'http';
@@ -15,6 +17,7 @@ const opt = (n, d)=>{ const i = argv.indexOf('--'+n); return i>=0 ? argv[i+1] : 
 const OUT = path.resolve(opt('out', '/tmp/ui_shot'));
 const ONLY = opt('only', null);
 const PORT = argv.includes('--port');
+const EMOJI = argv.includes('--emoji');
 const SCALE = +opt('scale', 1);
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -123,6 +126,30 @@ const browser = await chromium.launch({ args:['--use-angle=swiftshader','--enabl
 fs.mkdirSync(OUT, { recursive:true });
 const [w, h] = PORT ? [390, 844] : [844, 390];
 
+// 端末の絵文字の字形で描かれた字を探す(見えている要素だけ。ブラウザ自身に「何のフォントで描いたか」を聞く)
+async function deviceEmoji(page){
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
+  const texts = await page.evaluate(()=>{
+    const re = /[\p{Extended_Pictographic}\u2139]/u, out = [];
+    document.querySelectorAll('body *').forEach(e=>{
+      const t = [...e.childNodes].filter(n=> n.nodeType === 3).map(n=> n.data).join('');
+      if(re.test(t) && e.getClientRects().length && !/^(SCRIPT|STYLE)$/.test(e.tagName)){ e.setAttribute('data-emj', out.length); out.push(t.trim().slice(0, 24)); }
+    });
+    return out;
+  });
+  const { root } = await cdp.send('DOM.getDocument', { depth:0 });
+  const found = [];
+  for(let i=0;i<texts.length;i++){
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId:root.nodeId, selector:`[data-emj="${i}"]` });
+    if(!nodeId) continue;
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    if(fonts.some(f=> /emoji/i.test(f.familyName))) found.push(texts[i]);
+  }
+  return { seen:texts.length, found:[...new Set(found)] };
+}
+let emojiLeft = 0;
+
 for(const [name, js, wait, after] of SHOTS){
   const page = await browser.newPage({ viewport:{width:w,height:h}, screen:{width:w,height:h}, deviceScaleFactor:SCALE, isMobile:true, hasTouch:true });
   page.on('pageerror', e => console.log(`[${name}] JSエラー`, String(e).slice(0, 300)));
@@ -149,6 +176,11 @@ for(const [name, js, wait, after] of SHOTS){
     await page.evaluate(()=>{ window.__hold = false; });
     await page.waitForTimeout(4500);
   }
+  if(EMOJI){
+    const r = await deviceEmoji(page); emojiLeft += r.found.length;
+    console.log(`[${name}] 絵文字を含む所 ${r.seen} / 端末の絵のまま ${r.found.length}${r.found.length ? '  ' + r.found.join(' | ') : ''}`);
+    await page.close(); continue;
+  }
   const file = path.join(OUT, `${name}${PORT ? '_port' : ''}.png`);
   let buf = await page.screenshot({ timeout:120000 });
   if(PORT){   // 90度戻して、手に持ったときの向きで保存する
@@ -164,4 +196,5 @@ for(const [name, js, wait, after] of SHOTS){
   console.log(file);
   await page.close();
 }
+if(EMOJI) console.log(emojiLeft ? `端末の絵文字が ${emojiLeft} か所残っています` : '端末の絵文字は残っていません');
 await browser.close(); server.close();
