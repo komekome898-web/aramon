@@ -85,7 +85,7 @@ const CUTS = [
     at: ()=>{ const s = exploreState.spawn, r = exploreRegionCircle(exploreRegion('meadow'));
               return { x:s.x, y:s.y, yaw:Math.atan2(r.y-s.y, r.x-s.x), pitch:0.08, warm:0.3 }; } },
   /* 村と人。沿い・横・向きは data.js の villages の中の座標(i=何番目の村か) */
-  ...[['village',0,-930,30,0.05,0.14],['village_well',0,-330,40,-0.05,0.10],['village_smith',0,-520,-20,-2.4,0.10],['village_snow',1,-250,330,-0.75,0.14],['camp_folk',2,-250,60,3.0,0.12],['village_behind',0,-500,420,-0.9,0.10]].map(([name, i, a, b, yaw, pitch])=>({
+  ...[['village',0,-930,30,0.05,0.14],['village_well',0,-330,40,-0.05,0.10],['village_smith',0,-520,-20,-2.4,0.10],['village_snow',1,-250,330,-0.75,0.14],['camp_folk',2,-250,60,3.0,0.12],['village_behind',0,-500,420,-0.9,0.10],['village_talk',0,-120,60,0.0,0.10],['village_shop',0,-330,60,1.5,0.10],['village_meet',0,-52,66,-0.02,0.12],['village_anvil',0,-712,-118,-0.45,0.12]].map(([name, i, a, b, yaw, pitch])=>({
     name, kind:'field', desc:'村と人: ' + name,
     at: new Function(`const v = EXPLORE_FIELD_LAYOUT.villages[${i}], c = Math.cos(v.ang), s = Math.sin(v.ang);
       return { x:v.x + ${a}*c - ${b}*s, y:v.y + ${a}*s + ${b}*c, yaw:v.ang + ${yaw}, pitch:${pitch}, warm:0.3 };`) })),

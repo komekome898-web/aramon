@@ -1439,6 +1439,8 @@ const UPDATE_HISTORY = [
     { t:'📍 チーム戦のピンが、光の柱と打った人の名前つきになりました。観戦では、見ている相手の顔と撃破数が出て、前の人にも戻れます', g:['multi'] },
     { t:'🔊 試合の音を作り直しました。雨・雷・風・鳥・虫の声が天気とマップに合わせて聞こえ、足音も地面で変わります。技・命中・撃破・勝敗の音も新しくなりました', g:['av'] },
     { t:'🎵 試合中の曲が新しくなりました。残りの人数が減ると太鼓や金管が加わって盛り上がり、マップごとに主役の楽器が変わります', g:['av'] },
+    { t:'🏅 称号が、1つずつ絵柄の違う記章になりました。難しい称号ほど、銅・銀・金・虹と豪華になります。モンスターの覇者は、そのモンスターの顔が入ります', g:['feature','general'] },
+    { t:'🏘️ 探検の村の人を作り直しました。鍛冶屋・商人・衛兵・子どもなどが、モンスターより小さい背丈で歩いたり働いたりします。家は2階建てになり、屋台や荷物も増えました', g:['solo','multi','av'] },
     { t:'🌦️ 試合ごとに天気と時間帯が変わるようになりました。夕焼け・夜・雨・吹雪・砂嵐・降灰・朝もや・極光の夜があり、マップによって出るものが違います。変わるのは見た目だけで、速さや見える距離は変わりません', g:['feature','av'] },
     { t:'🏚️ リアルマップの石壁・遺跡の柱・小屋・コンテナを作り直しました。身を隠せる大きさは今までと同じです', g:['av'] },
     { t:'🏞️ 通常マップの景色が立体になりました。空・山・草・岩・木・海や溶岩がリアルマップと同じ絵になり、地面は今までどおり平らなので遊び方は変わりません', g:['general','av'] },
@@ -3511,28 +3513,29 @@ const EXPLORE_FIELD_LAYOUT = {
   ],
   /* 村と人(見た目だけ。形は real3d_village.js、座標への直しと当たりは world.js の exploreVillagePlaces)。
      x,y=中心 / ang=村の向き(通りの方向)。中の座標はすべて村の向きでのずれ(1つ目=通りに沿って、2つ目=横)。
-     props: [種類, 沿い, 横, 向き(0=正面が横の+側), 当たりの半径(0=すり抜ける)]
+     props: [種類, 沿い, 横, 向き(0=正面が横の+側), 当たりの半径(0=すり抜ける)]。大きさは EXPLORE_PROP_SCALE(人の背=約33に合わせる)
+     yard:  踏み固められた土の広さ[沿い, 横]。草が短くまばらになる(real3d_common.js の exploreTrail)
      folk:  { role:役, at:[沿い,横], rot:向き(0=通りの先), to:[沿い,横]=そこまで行き来する, ring:半径=そのまわりを走る } */
   villages: [
-    { x:6350, y:6250, ang:0.71,       // 草原の村(家は上の houseRow の2列。通りの幅は横±200)
+    { x:6350, y:6250, ang:0.71, yard:[980,300],       // 草原の村(家は上の houseRow の2列。通りの幅は横±200)
       props:[
-        ['well', 40, 20, 0, 50], ['stall', -338, 172, 3.14, 66], ['stall', 338, -176, 0, 66], ['smithy', -675, -168, 0, 84],
+        ['well', 40, 20, 0, 50], ['stall', -338, 172, 3.14, 66], ['stall', 338, -176, 0, 66], ['stall', 108, -172, 0, 66], ['crates', -402, 178, 0.3, 40], ['crates', 46, -178, 0.9, 40], ['barrels', 400, -182, 0.5, 34], ['smithy', -675, -168, 0, 84],
         ['cart', 676, 190, 0.35, 56], ['hay', -676, 214, 2.9, 58], ['barrels', 300, 226, 3.0, 34], ['barrels', -60, -190, 0.2, 34], ['woodpile', -330, -214, 0, 50],
         ['bench', 60, 178, 3.14, 0], ['laundry', 676, -226, 0, 0], ['sign', -900, 70, -1.57, 0], ['sign', 900, -70, 1.57, 0],
         ['lantern', -510, 128, 0, 0], ['lantern', -200, -128, 0, 0], ['lantern', 200, 128, 0, 0], ['lantern', 520, -128, 0, 0], ['lantern', 850, 120, 0, 0], ['lantern', -850, -120, 0, 0],
       ],
       folk:[
-        { role:'smith', at:[-634,-138], rot:-2.75 }, { role:'merchant', at:[-338,214], rot:-1.57 }, { role:'merchant', at:[338,-218], rot:1.57 },
-        { role:'villager', at:[-30,78], rot:-0.35 }, { role:'elder', at:[48,102], rot:-2.7 }, { role:'sweeper', at:[-168,164], rot:-0.6 },
-        { role:'farmer', at:[-560,60], to:[610,96] }, { role:'villager', at:[720,-60], to:[-420,-70] }, { role:'child', at:[40,20], ring:112 },
+        { role:'smith', at:[-647,-152], rot:-2.75 }, { role:'merchant', at:[-296,158], rot:-1.75 }, { role:'merchant', at:[300,-158], rot:1.35 }, { role:'merchant', at:[146,-154], rot:1.75 },
+        { role:'villager', at:[2,64], rot:0.15 }, { role:'elder', at:[34,70], rot:-3.0 }, { role:'sweeper', at:[-168,150], rot:-0.6 },
+        { role:'farmer', at:[-560,60], to:[610,96] }, { role:'villager', at:[720,-60], to:[-420,-70] }, { role:'villager', at:[338,-140], rot:-1.5 }, { role:'child', at:[40,20], ring:74 }, { role:'child', at:[-300,128], rot:1.2 },
         { role:'guard', at:[872,40], rot:0.1 }, { role:'guard', at:[-884,-30], rot:3.1 },
       ] },
-    { x:15300, y:6700, ang:0.4,       // 凍った高地の野営地(家は houseRing の4軒)
-      props:[ ['fire', 0, 0, 0, 48], ['bench', 0, 96, 3.14, 0], ['bench', -98, -10, 1.57, 0], ['woodpile', 190, -60, 0.6, 50], ['barrels', -190, 130, 1.2, 34], ['lantern', 130, 150, 0, 0], ['lantern', -170, -120, 0, 0] ],
-      folk:[ { role:'elder', at:[34,74], rot:-2.0 }, { role:'villager', at:[-76,30], rot:-0.4 }, { role:'guard', at:[230,210], to:[-240,230] } ] },
+    { x:15300, y:6700, ang:0.4, yard:[330,330],       // 凍った高地の野営地(家は houseRing の4軒)
+      props:[ ['fire', 0, 0, 0, 48], ['bench', 0, 76, 3.14, 0], ['bench', -78, -10, 1.57, 0], ['woodpile', 190, -60, 0.6, 50], ['barrels', -190, 130, 1.2, 34], ['lantern', 130, 150, 0, 0], ['lantern', -170, -120, 0, 0] ],
+      folk:[ { role:'elder', at:[24,58], rot:-2.0 }, { role:'villager', at:[-52,24], rot:-0.4 }, { role:'child', at:[44,-30], rot:2.5 }, { role:'guard', at:[230,210], to:[-240,230] } ] },
     { x:9050, y:9050, ang:0,          // ベースキャンプ(テントは camp.props)
       props:[ ['stall', -560, 120, -1.57, 66], ['barrels', -470, 30, 0.4, 34], ['woodpile', 130, 330, 0.3, 50], ['cart', 610, 60, 1.4, 56], ['sign', -90, 620, 0, 0], ['lantern', -250, 300, 0, 0], ['lantern', 260, -60, 0, 0] ],
-      folk:[ { role:'merchant', at:[-604,120], rot:0 }, { role:'smith', at:[560,-20], rot:1.2 }, { role:'guard', at:[-240,-330], rot:-1.6 }, { role:'guard', at:[240,-330], rot:-1.5 }, { role:'farmer', at:[-300,230], to:[330,250] } ] },
+      folk:[ { role:'merchant', at:[-540,162], rot:0.2 }, { role:'smith', at:[560,-20], rot:1.2 }, { role:'guard', at:[-240,-330], rot:-1.6 }, { role:'guard', at:[240,-330], rot:-1.5 }, { role:'farmer', at:[-300,230], to:[330,250] } ] },
   ],
   // 密林の巨木。幹だけ当たり判定(foot)、樹冠は頭上で判定なし。空を隠す天井になる
   // canopyClr=樹冠の見た目の半径のだいたいの平均(h*0.52ほど)。キャンプ・道からはここまで離す
@@ -4452,60 +4455,69 @@ function saveHudLayout(o){ try{ localStorage.setItem(HUD_LAYOUT_KEY, JSON.string
    称号(タイトル): 実績で解放。バッグの「称号」タブで確認・装備できる
    type: matchKills/matchDamage=1試合の自己ベスト, wins/matches/totalKills/totalDamage=累計,
          ssr=SSRスキン所持, allElem=全モンスターでプレイ
+   絵は images/titles/<id>.webp(覇者は lord.webp の枠+モンスターの顔)。称号を足したら tools/title_art.js に絵柄を1行足し、
+   node tools/title_bake.mjs で焼く。画面へ出すときは必ず titleIconHtml() を通す。
 ===================================================================== */
 const TITLES = [
   // 1試合のキル数
-  { id:'kill3',  name:'ビギナーハンター', emoji:'🎯', cat:'キル', type:'matchKills', n:3 },
-  { id:'kill5',  name:'ハンター',         emoji:'🏹', cat:'キル', type:'matchKills', n:5 },
-  { id:'kill8',  name:'スレイヤー',       emoji:'⚔️', cat:'キル', type:'matchKills', n:8 },
-  { id:'kill10', name:'キラー',           emoji:'🔪', cat:'キル', type:'matchKills', n:10 },
-  { id:'kill15', name:'プレデター',       emoji:'🐾', cat:'キル', type:'matchKills', n:15 },
-  { id:'kill20', name:'爪痕プレデター',   emoji:'🩸', cat:'キル', type:'matchKills', n:20 },
-  { id:'kill25', name:'モンスターの覇者', emoji:'👑', cat:'キル', type:'matchKills', n:25 },
-  { id:'kill30', name:'修羅',             emoji:'👹', cat:'キル', type:'matchKills', n:30 },
-  { id:'kill40', name:'荒野の死神',       emoji:'💀', cat:'キル', type:'matchKills', n:40 },
+  { id:'kill3',  name:'ビギナーハンター', cat:'キル', type:'matchKills', n:3 },
+  { id:'kill5',  name:'ハンター',         cat:'キル', type:'matchKills', n:5 },
+  { id:'kill8',  name:'スレイヤー',       cat:'キル', type:'matchKills', n:8 },
+  { id:'kill10', name:'キラー',           cat:'キル', type:'matchKills', n:10 },
+  { id:'kill15', name:'プレデター',       cat:'キル', type:'matchKills', n:15 },
+  { id:'kill20', name:'爪痕プレデター',   cat:'キル', type:'matchKills', n:20 },
+  { id:'kill25', name:'モンスターの覇者', cat:'キル', type:'matchKills', n:25 },
+  { id:'kill30', name:'修羅',             cat:'キル', type:'matchKills', n:30 },
+  { id:'kill40', name:'荒野の死神',       cat:'キル', type:'matchKills', n:40 },
   // 1試合の与ダメージ
-  { id:'dmg1000', name:'パンチ',           emoji:'👊', cat:'ダメージ', type:'matchDamage', n:1000 },
-  { id:'dmg1500', name:'アッパー',         emoji:'🥊', cat:'ダメージ', type:'matchDamage', n:1500 },
-  { id:'dmg2000', name:'ハンマー',         emoji:'🔨', cat:'ダメージ', type:'matchDamage', n:2000 },
-  { id:'dmg2500', name:'ビリビリハンマー', emoji:'⚡', cat:'ダメージ', type:'matchDamage', n:2500 },
-  { id:'dmg3000', name:'縦ハンマー',       emoji:'⛏️', cat:'ダメージ', type:'matchDamage', n:3000 },
-  { id:'dmg4000', name:'ダブルハンマー',   emoji:'🛠️', cat:'ダメージ', type:'matchDamage', n:4000 },
-  { id:'dmg5000', name:'メテオハンマー',   emoji:'☄️', cat:'ダメージ', type:'matchDamage', n:5000 },
-  { id:'dmg7500',  name:'ギガハンマー',   emoji:'🌋', cat:'ダメージ', type:'matchDamage', n:7500 },
-  { id:'dmg10000', name:'テラハンマー',   emoji:'🌠', cat:'ダメージ', type:'matchDamage', n:10000 },
-  { id:'dmg15000', name:'星砕き',         emoji:'💫', cat:'ダメージ', type:'matchDamage', n:15000 },
-  { id:'dmg20000', name:'創世ハンマー',   emoji:'🌌', cat:'ダメージ', type:'matchDamage', n:20000 },
+  { id:'dmg1000', name:'パンチ',           cat:'ダメージ', type:'matchDamage', n:1000 },
+  { id:'dmg1500', name:'アッパー',         cat:'ダメージ', type:'matchDamage', n:1500 },
+  { id:'dmg2000', name:'ハンマー',         cat:'ダメージ', type:'matchDamage', n:2000 },
+  { id:'dmg2500', name:'ビリビリハンマー', cat:'ダメージ', type:'matchDamage', n:2500 },
+  { id:'dmg3000', name:'縦ハンマー',       cat:'ダメージ', type:'matchDamage', n:3000 },
+  { id:'dmg4000', name:'ダブルハンマー',   cat:'ダメージ', type:'matchDamage', n:4000 },
+  { id:'dmg5000', name:'メテオハンマー',   cat:'ダメージ', type:'matchDamage', n:5000 },
+  { id:'dmg7500',  name:'ギガハンマー',   cat:'ダメージ', type:'matchDamage', n:7500 },
+  { id:'dmg10000', name:'テラハンマー',   cat:'ダメージ', type:'matchDamage', n:10000 },
+  { id:'dmg15000', name:'星砕き',         cat:'ダメージ', type:'matchDamage', n:15000 },
+  { id:'dmg20000', name:'創世ハンマー',   cat:'ダメージ', type:'matchDamage', n:20000 },
   // 累計勝利
-  { id:'win1',  name:'初モン勝ち',       emoji:'🎉', cat:'勝利', type:'wins', n:1 },
-  { id:'win5',  name:'常勝の風格',       emoji:'🌟', cat:'勝利', type:'wins', n:5 },
-  { id:'win10', name:'王者への道',       emoji:'🏆', cat:'勝利', type:'wins', n:10 },
-  { id:'win25', name:'覇王',             emoji:'👑', cat:'勝利', type:'wins', n:25 },
-  { id:'win50', name:'伝説のモンスター', emoji:'🔥', cat:'勝利', type:'wins', n:50 },
+  { id:'win1',  name:'初モン勝ち',       cat:'勝利', type:'wins', n:1 },
+  { id:'win5',  name:'常勝の風格',       cat:'勝利', type:'wins', n:5 },
+  { id:'win10', name:'王者への道',       cat:'勝利', type:'wins', n:10 },
+  { id:'win25', name:'覇王',             cat:'勝利', type:'wins', n:25 },
+  { id:'win50', name:'伝説のモンスター', cat:'勝利', type:'wins', n:50 },
   // 累計試合数
-  { id:'match1',   name:'新米モンスター', emoji:'🐣', cat:'試合数', type:'matches', n:1 },
-  { id:'match10',  name:'野生の常連',     emoji:'🌿', cat:'試合数', type:'matches', n:10 },
-  { id:'match50',  name:'歴戦の猛者',     emoji:'🗡️', cat:'試合数', type:'matches', n:50 },
-  { id:'match100', name:'百戦錬磨',       emoji:'💯', cat:'試合数', type:'matches', n:100 },
-  { id:'match300', name:'荒野の主',       emoji:'🏔️', cat:'試合数', type:'matches', n:300 },
+  { id:'match1',   name:'新米モンスター', cat:'試合数', type:'matches', n:1 },
+  { id:'match10',  name:'野生の常連',     cat:'試合数', type:'matches', n:10 },
+  { id:'match50',  name:'歴戦の猛者',     cat:'試合数', type:'matches', n:50 },
+  { id:'match100', name:'百戦錬磨',       cat:'試合数', type:'matches', n:100 },
+  { id:'match300', name:'荒野の主',       cat:'試合数', type:'matches', n:300 },
   // 累計キル
-  { id:'tk100',  name:'百人斬り',     emoji:'🌀', cat:'累計キル', type:'totalKills', n:100 },
-  { id:'tk500',  name:'殺戮マシン',   emoji:'🤖', cat:'累計キル', type:'totalKills', n:500 },
-  { id:'tk1000', name:'千の牙',       emoji:'🐺', cat:'累計キル', type:'totalKills', n:1000 },
+  { id:'tk100',  name:'百人斬り',     cat:'累計キル', type:'totalKills', n:100 },
+  { id:'tk500',  name:'殺戮マシン',   cat:'累計キル', type:'totalKills', n:500 },
+  { id:'tk1000', name:'千の牙',       cat:'累計キル', type:'totalKills', n:1000 },
   // 累計ダメージ
-  { id:'td50k',  name:'破壊者', emoji:'💥', cat:'累計ダメージ', type:'totalDamage', n:50000 },
-  { id:'td200k', name:'天災',   emoji:'🌪️', cat:'累計ダメージ', type:'totalDamage', n:200000 },
+  { id:'td50k',  name:'破壊者', cat:'累計ダメージ', type:'totalDamage', n:50000 },
+  { id:'td200k', name:'天災',   cat:'累計ダメージ', type:'totalDamage', n:200000 },
   // 特殊
-  { id:'ssr',     name:'強運の持ち主',   emoji:'🍀', cat:'特殊', type:'ssr' },
-  { id:'allElem', name:'オールラウンダー', emoji:'🌈', cat:'特殊', type:'allElem' },
-  { id:'tutorial', name:'新人モン動', emoji:'🔰', cat:'特殊', type:'tutorial' },
+  { id:'ssr',     name:'強運の持ち主',   cat:'特殊', type:'ssr' },
+  { id:'allElem', name:'オールラウンダー', cat:'特殊', type:'allElem' },
+  { id:'tutorial', name:'新人モン動', cat:'特殊', type:'tutorial' },
 ];
 // 種族ごとの覇者称号。ELEMENTS に1体足せば称号も自動で増える
 Object.keys(ELEMENTS).forEach(key=>{
-  TITLES.push({ id:`lord_${key}`, name:`${ELEMENTS[key].label}の覇者`, emoji:'👑',
+  TITLES.push({ id:`lord_${key}`, name:`${ELEMENTS[key].label}の覇者`,
                 cat:'覇者', type:'lifetimeLord', element:key });
 });
 const TITLES_BY_ID = {}; TITLES.forEach(t=>{ TITLES_BY_ID[t.id]=t; });
+// 称号の記章。大きさは使う側の font-size(1em)に乗る
+function titleIconHtml(def){
+  if(!def) return '';
+  return def.element
+    ? `<span class="ttl-ico"><img src="images/titles/lord.webp" alt="" draggable="false"><img class="ttl-face" src="${imgSrcFor('monsters/' + def.element)}" alt="" draggable="false"></span>`
+    : `<span class="ttl-ico"><img src="images/titles/${def.id}.webp" alt="" draggable="false"></span>`;
+}
 
 /* =====================================================================
    試合ハイライト: リザルトの1枚目に**1試合1つだけ**出す。上から順に最初に当たった物。

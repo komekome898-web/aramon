@@ -75,6 +75,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `gear3d.js` | 探検の装備の立体。兜・鎧・小手は**体の形そのものを少しふくらませた殻**なので、どのモンスターにも自動で合う(1体ごとの直しは`FIT`)。骨の名前か体の形を変えたら`FIT`を見直す |
 | `crate3d.js` | 探検の補給箱の立体(レア度ごとに1つの形)。大きさは`EXPLORE_CRATE_SIZE`と同じ |
 | `real3d_village.js` | 探検の村(家・置き物・村人)。**配置は`data.js`の`EXPLORE_FIELD_LAYOUT.villages`が正**、当たりは`world.js`、向こう側を隠すのは`render.js`の`pushVillageErasers` |
+| `models/folk_<役>.glb` | 探検の村の人8役。**手で直さない。** 設計図は`tools/mon3d/species/_folk.py`(`python3 tools/mon3d/build.py folk_smith --tex 512`)、動きは`real3d_village.js`の`poseFolk`。**背はモンスター(約40)より低い33前後**で、家の扉と置き物(`EXPLORE_PROP_SCALE`)もこの背に合わせる |
 | `loot3d.js` | 落ちているアイテムと円盤石の立体(`window.__aramonLoot`)。10種×20方向を1枚の絵に焼いてから貼る(焼き終えたら裏のWebGLは捨てる)。焼けるまでは従来の絵 |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
@@ -88,6 +89,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `audio/` | `bgm_*.mp3`(final5 / lastbattle / shop / lobby / training / gokongo・aquaの専用3曲ずつ)、`se_*.mp3`、`best_update.mp3`、昇格演出・転生演出の音声。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
 | `fonts/` | `aramon_icons.woff2`(画面の絵文字を荒モンの絵で描く色つきフォント。`tools/icon_font.py`で作る。**絵文字の文字は書き換えない**) |
 | `images/` | `map_<キー>.jpg`/`mode_<モード>.jpg`(選択画面の絵。`_l`付きは画面いっぱいに敷く大きい版。**`tools/pick_art.mjs`で焼く**。マップを足したらそこの表へ1行)、 タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
+| `images/titles/` | 称号の記章。**手で直さない。** 絵柄は`tools/title_art.js`、焼くのは`node tools/title_bake.mjs`(`TITLES`へ足したら絵も焼く)。出すときは`titleIconHtml()` |
 | `images/training/` | トレーニング10種の絵と育てる画面の背景。**手で直さない。** 形は`tools/training_items.js`、焼くのは`node tools/explore_bake.mjs --only training`(`TRAINING_MENU`へ足したら絵も焼く) |
 | `images/expedition/` | 遠征の行き先6つの景色。**手で直さない。** 形は`tools/expedition_scenes.js`、焼くのは`node tools/explore_bake.mjs --only expedition`(`EXPEDITIONS`へ行き先を足したら絵も焼く) |
 | `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く |

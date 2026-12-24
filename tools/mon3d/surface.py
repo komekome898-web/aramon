@@ -96,6 +96,9 @@ TABLE = {
     'satsuki_ssr_awake': 'horn=horn; mane|pony|fringe|cap=hair; ribbon|knot|trim=silk; tunic|pleats=cloth; rock|plates=rock; talon=horn; amber=gem; .*=skin',
     'tsukasa_ssr': 'leg=cloth; skirt|shirt=cloth; bow=silk; cardigan|sleeve=fur:.012; head|hand=skin; hair|fringe=hair; wing|membrane|tail=leather; .*=skin',
 }
+# 探検の村の人(species/_folk.py)。役が違っても部品名は同じ
+FOLK = 'head|hand=skin; hair|beard=hair; leg=leather@dark; hat=metal@grey; tool=metal@grey; tool|basket=wood; fruit=skin; .*=cloth'
+TABLE.update({f'folk_{r}': FOLK for r in ('smith', 'guard', 'merchant', 'elder', 'farmer', 'villager', 'sweeper', 'child')})
 
 
 def rules(name):

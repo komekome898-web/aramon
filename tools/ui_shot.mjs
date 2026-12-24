@@ -28,6 +28,9 @@ const SHOTS = [
   ['gacha',    click('openGachaBtn')],
   ['shop',     click('openShopBtn')],
   ['bag',      click('openBagBtn')],
+  ['titles',   `(()=>{ const t = loadTitles(), skip = ['kill40','dmg20000','win50','match300','tk1000','td200k','lord_leaf']; TITLES.forEach(d=>{ if(!skip.includes(d.id)) t.unlocked[d.id] = 1; }); t.equipped = ['kill30','win10','lord_fire']; saveTitles(t); updateHeaderTitle(); document.getElementById('openBagBtn').click(); document.querySelectorAll('.bag-tab')[1].click(); })()`],
+  ['titlesend',   `(()=>{ const t = loadTitles(), skip = ['kill40','dmg20000','win50','match300','tk1000','td200k','lord_leaf']; TITLES.forEach(d=>{ if(!skip.includes(d.id)) t.unlocked[d.id] = 1; }); t.equipped = ['kill30','win10','lord_fire']; saveTitles(t); updateHeaderTitle(); document.getElementById('openBagBtn').click(); document.querySelectorAll('.bag-tab')[1].click(); document.getElementById('bagTitleGrid').scrollTop = 99999; })()`],
+  ['titleshead',   `(()=>{ const t = loadTitles(), skip = ['kill40','dmg20000','win50','match300','tk1000','td200k','lord_leaf']; TITLES.forEach(d=>{ if(!skip.includes(d.id)) t.unlocked[d.id] = 1; }); t.equipped = ['kill30','win10','lord_fire']; saveTitles(t); updateHeaderTitle(); })()`],
   ['gallery',  click('openGalleryBtn')],
   // 中身が入った状態(持ち物・スキン・ガチャの結果)
   ['fullbag',  `Object.keys(PLAYER_ITEMS).slice(0,14).forEach((k,i)=>addBagItem(k,i+1));` + click('openBagBtn')],

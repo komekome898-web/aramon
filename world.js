@@ -1413,9 +1413,11 @@ function explorePoint(p){
   if(typeof p === 'string'){ const q = EXPLORE_FIELD_LAYOUT.passes[p]; return { x:q[0], y:q[1] }; }
   return { x:p[0], y:p[1] };
 }
+/* 村の置き物の大きさ。形(real3d_village.js の PROPS)は元の寸法のまま、ここの倍率で人の背(約33)に合わせる。当たりの半径にも同じ倍率が掛かる */
+const EXPLORE_PROP_SCALE = { well:0.62, stall:0.52, cart:0.62, hay:0.66, barrels:0.60, crates:0.60, woodpile:0.62, smithy:0.50, laundry:0.62, bench:0.52, lantern:0.66, sign:0.66 };
 // 置き物の向こう側を隠すときの輪郭(正面から見た右半分の [横, 高さ]。render.js が読む)。向こうが透けて見える物(屋台の上・灯り・洗濯物)は入れない
 const EXPLORE_PROP_SIL = {
-  well:[[42,0],[42,44]], stall:[[60,0],[60,60]], cart:[[50,24],[50,66]], hay:[[48,0],[48,48],[22,88]], barrels:[[36,0],[34,38]],
+  well:[[42,0],[42,44]], stall:[[60,0],[60,60]], cart:[[50,24],[50,66]], hay:[[48,0],[48,48],[22,88]], barrels:[[36,0],[34,38]], crates:[[34,0],[34,30]],
   woodpile:[[56,0],[18,62]], smithy:[[60,0],[58,50]],
 };
 /* 村の置き物と人の場所(EXPLORE_FIELD_LAYOUT.villages を座標に直す)。当たり(下の world 生成)と見た目(real3d_village.js)が両方ここを読む */
@@ -1423,7 +1425,7 @@ function exploreVillagePlaces(){
   return (EXPLORE_FIELD_LAYOUT.villages || []).map(v=>{
     const c = Math.cos(v.ang), s = Math.sin(v.ang), at = (a, b)=> ({ x:v.x + a*c - b*s, y:v.y + a*s + b*c });
     return { x:v.x, y:v.y,
-      props: v.props.map(([kind, a, b, rot, foot])=> ({ kind, foot, rot:v.ang + rot, ...at(a, b) })),
+      props: v.props.map(([kind, a, b, rot, foot])=>{ const s = EXPLORE_PROP_SCALE[kind] || 1; return { kind, s, foot:foot*s, rot:v.ang + rot, ...at(a, b) }; }),
       folk: v.folk.map(f=> ({ role:f.role, ring:f.ring || 0, rot:v.ang + (f.rot || 0), to: f.to ? at(f.to[0], f.to[1]) : null, ...at(f.at[0], f.at[1]) })) };
   });
 }
@@ -2001,6 +2003,7 @@ function pushToast(text, opts){
   const div = document.createElement('div');
   div.className = 'toast-line';
   div.textContent = msg;
+  if(o.icon) div.insertAdjacentHTML('afterbegin', o.icon);   // 絵(自前のHTMLだけを渡す。名前などの文字は msg へ)
   el.appendChild(div);
   const row = { el: div, text: msg, timer: null };
   row.timer = setTimeout(()=> removeToastRow(row), dur);

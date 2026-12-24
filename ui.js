@@ -2316,7 +2316,7 @@ function renderBagTitles(){
     const owned = !!t.unlocked[def.id];
     const eq = owned && (t.equipped||[]).includes(def.id);
     return `<button class="bag-title-cell ${owned?'owned':'locked'} ${eq?'equipped':''}" data-title="${def.id}" ${owned?'':'disabled'}>
-      <span class="bag-title-emoji">${owned?def.emoji:'🔒'}</span>
+      <span class="bag-title-ico">${titleIconHtml(def)}${owned?'':'<i class="bag-title-lock">🔒</i>'}</span>
       <span class="bag-title-name">${owned?def.name:'？？？'}</span>
       <span class="bag-title-cond">${titleCondText(def)}</span>
       ${eq?'<span class="bag-title-eqbadge">装着中</span>':''}
@@ -2345,8 +2345,8 @@ function updateHeaderTitle(){
   if(!chip || typeof loadTitles!=='function') return;
   const t = loadTitles();
   const ids = t.equipped || [];
-  const emojis = ids.map(id=> TITLES_BY_ID[id] ? TITLES_BY_ID[id].emoji : '').filter(Boolean);
-  if(emojis.length){ chip.textContent = emojis.join(''); chip.classList.remove('hidden'); }
+  const icons = ids.map(id=> titleIconHtml(TITLES_BY_ID[id])).filter(Boolean);
+  if(icons.length){ chip.innerHTML = icons.join(''); chip.classList.remove('hidden'); }
   else { chip.textContent = ''; chip.classList.add('hidden'); }
 }
 document.querySelectorAll('.bag-tab').forEach(tab=>{
@@ -8717,10 +8717,8 @@ function renderResultBadges(o){
   const titles = (o.newTitles||[]).slice();
   for(const t of (o.elemNewTitles||[])){ if(!globalNewIds.has(t.id)) titles.push(t); }
   const titleGot = titles.length > 0;
-  /* **称号ごとの絵文字(TITLES.emoji)もここでは出さない。** 出すと1つのチップの中で
-     記章(SVG)と既製の絵文字が並び、絵文字を外した意味が無くなる。TITLES の表は
-     称号画面などで使うので触らない ―― リザルトで出さないだけ。 */
-  const icoTitle = rsIconHtml('title');
+  // 取った称号の記章そのものを並べる(3つまで。棚の高さは変えない)
+  const icoTitle = titles.slice(0, 3).map(titleIconHtml).join('');
   if(titles.length === 1){
     badges.push(`<span class="result-badge title">${icoTitle}${titles[0].name}</span>`);
   } else if(titles.length === 2){
@@ -9760,7 +9758,7 @@ function ltRowHtml(o){
   const prog = o.allDone
     ? '<span class="lt-done">達成🎉</span>'
     : `<span class="daily-progress-num">${Math.min(o.value,o.n)} / ${o.n}${o.unit?' '+o.unit:''}</span>`;
-  const titleTxt = (!o.allDone && o.title) ? `称号「${o.title.name}」` : '';
+  const titleTxt = (!o.allDone && o.title) ? `${titleIconHtml(o.title)}称号「${o.title.name}」` : '';
   const reward = o.allDone ? '' : missionRewardHtml(o.reward, titleTxt);
   const action = o.allDone ? ''
     : `<div class="daily-mission-action"><button class="daily-claim-btn ${o.btnClass}" ${o.attrs} ${o.claimable?'':'disabled'}>受け取る</button></div>`;
@@ -9891,7 +9889,7 @@ function renderLifetimeMissions(){
       if(typeof pushToast==='function') pushToast(`報酬 ${rewardText(reward)} を受け取った！`);
       // 全段そろったら覇者称号が解放される(判定は titleConditionMet の lifetimeLord)
       const newly = (typeof checkTitleUnlocks==='function') ? checkTitleUnlocks() : [];
-      newly.forEach(t=>{ if(typeof pushToast==='function') pushToast(`👑 称号「${t.name}」を獲得！`); });
+      newly.forEach(t=>{ if(typeof pushToast==='function') pushToast(`称号「${t.name}」を獲得！`, { icon: titleIconHtml(t) }); });
       renderLifetimeMissions();
       updateLifetimeBadge();
       refreshMissionScrollbar();
@@ -13217,7 +13215,7 @@ function highestTitleOf(type, value){
 // 単一の記録値が満たす最上位称号をアイコンで返す(マイ記録用)
 function statTitleChip(type, value){
   const t = highestTitleOf(type, value);
-  return t ? `<span class="rank-title-chip" title="${t.name}（${titleCondText(t)}）">${t.emoji}</span>` : '';
+  return t ? `<span class="rank-title-chip" title="${t.name}（${titleCondText(t)}）">${titleIconHtml(t)}</span>` : '';
 }
 // ランキングの記録が満たす称号(最上位のキル称号＋ダメージ称号)をアイコンで表示
 // mapType('normal'/'real')に応じて通常/リアルマップどちらの記録を見るか切り替える
@@ -13225,8 +13223,8 @@ function recordTitleBadgesHtml(r, mapType){
   const chips = [];
   const kt = highestTitleOf('matchKills', mmMapStat(r,'kills',mapType));
   const dt = highestTitleOf('matchDamage', mmMapStat(r,'damage',mapType));
-  if(kt) chips.push(`<span class="rank-title-chip" title="${kt.name}（${titleCondText(kt)}）">${kt.emoji}</span>`);
-  if(dt) chips.push(`<span class="rank-title-chip" title="${dt.name}（${titleCondText(dt)}）">${dt.emoji}</span>`);
+  if(kt) chips.push(`<span class="rank-title-chip" title="${kt.name}（${titleCondText(kt)}）">${titleIconHtml(kt)}</span>`);
+  if(dt) chips.push(`<span class="rank-title-chip" title="${dt.name}（${titleCondText(dt)}）">${titleIconHtml(dt)}</span>`);
   return chips.length ? `<span class="rank-titles">${chips.join('')}</span>` : '';
 }
 // マスモン名は長くても「…」で切らず、枠幅に収まるよう文字数に応じて字を小さくする
