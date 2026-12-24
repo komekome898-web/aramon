@@ -97,3 +97,13 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 
 登録していないモデルを試合で試す: `node tools/mon3d/check.mjs --match 6 --swap hum=jelly --only hum --act sp --shot /tmp/a.jpg`
 技の動きを時間順に見る: `node tools/mon3d/check.mjs jelly --acts shot,sp,angry --deg -50`
+
+## アイコン・立ち絵・歩きの絵を焼く
+
+`python3 tools/mon3d/stills.py <id>` で、3Dモデルから `monsters/` へアイコン・後ろ姿・歩き16枚をまとめて書き出す(約3秒)。
+SSRスキン(`_ssr`)の後ろ姿は `<元>_player_ssr.png`。すでに別のSSRがある元モンスターなら `--player` で名前を変える。
+
+## 重さとボスの見た目
+
+- `check.mjs --match 5 --bench --only fire,aqua --swap aqua=jelly` … 同じ場面で全員をその子に入れ替え、描く時間を比べる
+- `check.mjs <id> --boss --acts calm,rage,low,roar,windup,stagger,dying` … ボスとしての姿勢と光(`mon3d_boss.js` の表)

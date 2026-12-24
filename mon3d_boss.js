@@ -23,6 +23,12 @@ export const BOSS3D = {
   zod_ssr:       { top:2.04, eye:[.071, 1.790, .312], eyeR:.055, lid:[.030, .028, .034], doze:DOZE_BIPED, cut:{ c:[-.42, 1.94, .30], r:.37, o:[-.24, 1.96, .09],  n:[-1, 0, 0] } },   // 大きい角は本人の右だけ
   glacies_ssr:   { top:2.15, eye:[.100, 1.845, .315], eyeR:.050, lid:[.24, .35, .55], doze:DOZE_BIPED, cut:{ c:[0, 9, 0], r:.01, o:[0, 9, 0], n:[0, 1, 0] } },   // レイドだけのボス(部位破壊は無い)
 };
+// 骨の名前が違う体(きのこの冠・根の足)の、弱った姿。crest=冠のきのこ、ear=横の大きいきのこ
+BOSS3D.mordrea_ssr = { top:2.02, eye:[.128, .785, .318], eyeR:.075, lid:[.085, .050, .030],
+  doze:{ root:[0, -.10, 0], spine:[12, 0, 0], crest1:[10, 0, 8], ear1:[14, 0, -10], arm:[-26, 0, -20], fore:[-10, 0, 0] },
+  // 弱ると(体力が残り少ない): うなだれ、きのこの冠がしおれ、腕が垂れ、息が荒くなる
+  wear:(t)=>{ const s = Math.sin(t*3.2); return { spine:[15 + 4*s, 0, 3*Math.sin(t*1.3)], jaw:[13 + 7*s, 0, 0], crest1:[11 + 2*s, 0, 9], crest2:[6, 0, 5], ear1:[10, 0, -20 - 3*s], arm:[-12, 0, -17 + 3*s], fore:[-14, 0, 0] }; },
+  raidCut:true, cut:{ c:[-.50, 1.46, .05], r:.36, o:[-.47, 1.40, .05], n:[-.80, .45, .40] } };   // レイドでも怒りの2段目で、本人の右のきのこが割れる
 /* 表に無いボス(レイドの新しい版など)。目の光・まぶた・欠けは出ないが、姿勢と縁の光は同じに動く */
 const BOSS_ANY = { top:2, eye:[0, 9, 0], eyeR:.001, lid:[.3, .3, .3], doze:DOZE_BIPED, cut:{ c:[0, 9, 0], r:.01, o:[0, 9, 0], n:[0, 1, 0] } };
 export const bossDefOf = (key)=> BOSS3D[key] || BOSS_ANY;
@@ -36,7 +42,7 @@ export function dressBoss(it, key){
     uPulse:{ value:new THREE.Color(0) }, uTime:{ value:0 }, uFloor:{ value:-1e6 }, uCut:{ value:0 }, uShut:{ value:0 }, uLid:{ value:v(D.lid) },
     uCutC:{ value:v(D.cut.c) }, uCutR:{ value:D.cut.r }, uCutO:{ value:v(D.cut.o) }, uCutN:{ value:v(D.cut.n).normalize() },
   };
-  it.bossDoze = D.doze;
+  it.bossDoze = D.doze; it.bossDef = D;
   const m = it.mat;
   m.side = THREE.DoubleSide;                        // 欠けた断面から中が抜けて見えないように、裏の面も描く
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();      // 質感(mon3d_surface.js)の上に重ねる
@@ -86,6 +92,7 @@ const smooth = (x)=>{ x = clamp01(x); return x*x*(3 - 2*x); };
 
 /* 骨へ足す角度(度)。MonsterRig.extra に渡す */
 function bonesFor(it, b, t){
+  if(!b.state) return b.low && it.bossDef.wear ? it.bossDef.wear(t) : null;
   if(b.state === 'roar'){
     const w = smooth(b.t/.35)*smooth(b.left/.4), sh = Math.sin(t*52)*1.6;
     return { hips:[-4*w, 0, 0], spine:[-4*w, 0, 0], chest:[-8*w, 0, 0], neck:[-4*w, sh*w, 0], head:[-6*w, sh*w, 0], jaw:[34*w + sh*w, 0, 0],
@@ -127,7 +134,7 @@ export function poseBoss(it, b, t){
   } else if(b.state === 'sleep'){ sy = 1 + .02*Math.sin(t*1.6); sx = 1 - .01*Math.sin(t*1.6); }
   else if(b.state === 'flee'){ const p = t*3.4; roll = .07 + .08*Math.sin(p); pitch = .08; up = .03*Math.abs(Math.sin(p)); }
   g.rotation.set(pitch, 0, roll, 'YXZ'); g.position.set(side, up, 0); g.scale.set(sx, sy, sx);
-  u.uTime.value = t; u.uRage.value = b.rage*(.75 + .25*Math.sin(t*7)); u.uWeak.value = b.weak; u.uGrey.value = b.grey; u.uCut.value = b.broken ? 1 : 0;
+  u.uTime.value = t; u.uRage.value = b.rage*(.75 + .25*Math.sin(t*7)); u.uWeak.value = b.weak; u.uGrey.value = b.grey; u.uCut.value = b.broken || (b.raidBroken && it.bossDef.raidCut) ? 1 : 0;
   u.uPulse.value.set(b.color || '#ffffff').multiplyScalar(b.pulse);
   u.uShut.value = b.state === 'sleep' || (b.state === 'dying' && b.t > .8) ? 1 : 0;
   u.uFloor.value = b.state === 'dying' ? b.floor : -1e6;

@@ -106,6 +106,8 @@ const SECS  = Math.max(0.1, parseFloat(opt('secs', '2.2')));
 const LEAD  = Math.max(0, parseFloat(opt('lead', '0.3')));   // 発射前に写す秒数(溜めの間)
 const QUAL  = Math.max(1, Math.min(100, parseInt(opt('quality', '92'), 10)));
 
+/* --swap hum=hum_ssr: まだ登録していない3Dモデルを、登録済みのモンスターの代わりに出す */
+const SWAP = Object.fromEntries(opt('swap', '').split(',').filter(Boolean).map(v=> v.split('=')));
 fs.mkdirSync(OUT, { recursive:true });
 
 /* ---- リポジトリを配る小さなHTTPサーバ(ESモジュールは file:// から読めない) ---- */
@@ -114,7 +116,7 @@ const MIME = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javasc
                '.webp':'image/webp', '.mp3':'audio/mpeg', '.mp4':'video/mp4', '.webm':'video/webm' };
 const server = http.createServer((req, res)=>{
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
-  const file = path.resolve(ROOT, rel);
+  const file = path.resolve(ROOT, rel.replace(/^models\/(\w+)\.glb$/, (a, m)=> `models/${SWAP[m] || m}.glb`));
   if(!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()){
     res.writeHead(404); res.end('not found'); return;
   }
