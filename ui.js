@@ -13492,7 +13492,7 @@ function renderRankRankingList(listEl, mode, rows){
     podiumOf = (u)=>{
       const p = rankView(u.rp);
       return { name:u.name, element:u.elems[0] ? u.elems[0].element : null,   // 絵は一番稼いだ子
-        sub:`<span class="rkp-tier" style="color:${p.cur.color}">${p.emblem(26)}${p.label}</span>`, value:`${u.rp}<em>RP</em>` };
+        sub:`<span class="rkp-tier" style="color:${p.cur.color}">${p.emblem(19)}${p.label}</span>`, value:`${u.rp}<em>RP</em>` };
     };
     shown = users.slice(0,SHOWN);
     built = rankRowsHtml(shown, valueOf, bodyOf, nameOf, me);
