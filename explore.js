@@ -3526,6 +3526,7 @@ function exploreFinish(reason){
     name: player ? player.name : '',
     gear: (player && player.exploreGear) ? { ...player.exploreGear.equip } : {},   // 着て出た装備(報酬画面でモンスターの横に並べる)
   };
+  if(typeof logExploreForAdmin==='function') logExploreForAdmin(exploreState.finished);
   const ehud = document.getElementById('exploreHud');
   if(ehud) ehud.classList.add('hidden');
   exploreHudHide();

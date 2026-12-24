@@ -353,7 +353,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <div class="set-pane" data-set="other">
         <button id="howToPlayBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">📖</span><span class="lobby-menu-text"><b>遊び方ガイド</b><i>操作・相性・アイテム・状態変化</i></span></button>
         <button id="setTutorialBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">🔰</span><span class="lobby-menu-text"><b>はじめての説明をもう一度</b><i>最初に出た説明を見返します</i></span></button>
-        <button id="adminEntryBtn">管理者用</button>
+        <button id="adminEntryBtn" class="lobby-menu-btn"><span class="lobby-menu-icon">📊</span><span class="lobby-menu-text"><b>管理者画面</b><i>運営用(パスワードが必要です)</i></span></button>
       </div>
     </div>
   </div>
@@ -1286,13 +1286,18 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
   <div id="adminStatsPane">
     <div class="admin-subtabs" id="adminStatSubtabs">
-      <button class="admin-substat active" data-substat="count">プレイ回数</button>
+      <button class="admin-substat active" data-substat="sum">まとめ</button>
+      <button class="admin-substat" data-substat="count">プレイ回数</button>
       <button class="admin-substat" data-substat="player">プレイヤー情報</button>
       <button class="admin-substat" data-substat="recent">直近プレイ</button>
       <button class="admin-substat" data-substat="raid">レイド分析</button>
     </div>
+    <!-- サブタブ: まとめ(いま何人が遊んでいるか) -->
+    <div id="adminStatSumPane" class="admin-sub-pane">
+      <div id="adminSummary" class="admin-chart-scroll"></div>
+    </div>
     <!-- サブタブ: プレイ回数 -->
-    <div id="adminStatCountPane" class="admin-sub-pane">
+    <div id="adminStatCountPane" class="admin-sub-pane hidden">
       <div id="adminMonthFilter" class="admin-month-filter"></div>
       <div id="adminTotalMatches" class="admin-total-line"></div>
       <div id="adminCountScroll" class="admin-chart-scroll">
@@ -1309,7 +1314,11 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <!-- サブタブ: プレイヤー情報 -->
     <div id="adminStatPlayerPane" class="admin-sub-pane hidden">
       <div id="adminPlayerListWrap" class="admin-chart-scroll">
-        <div class="admin-col-title">プレイヤー別プレイ回数(名前タップで詳細)</div>
+        <div class="admin-month-filter" id="adminPlayerSort">
+          <button class="admin-month-btn active" data-sort="last">最近遊んだ順</button>
+          <button class="admin-month-btn" data-sort="count">回数が多い順</button>
+        </div>
+        <div class="admin-col-title">名前を押すと詳しく見られます</div>
         <div id="adminPlayerList" class="admin-bar-chart"></div>
       </div>
       <div id="adminPlayerDetail" class="admin-chart-scroll hidden"></div>
