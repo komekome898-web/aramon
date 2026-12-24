@@ -8,12 +8,12 @@ on:
 permissions: { contents: read, issues: write }
 jobs:
   patrol:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env: { GH_TOKEN: '${{ github.token }}', TZ: Asia/Tokyo }
     steps:
       - uses: actions/checkout@v4
-      - run: npm init -y >/dev/null && npm i --no-save playwright@1.56 && npx playwright install --with-deps chromium
+      - run: npm init -y >/dev/null && npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: 見回る
         run: |
           state=ok; node tools/patrol.mjs > out.txt 2>&1 || { sleep 120; node tools/patrol.mjs > out.txt 2>&1 || state=ng; }
