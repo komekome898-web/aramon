@@ -813,7 +813,6 @@
   .set-card-txt{ flex:1 1 0; min-width:0; } .set-card-txt b{ font-size:16px; } .set-card-txt p{ margin:5px 0 11px; font-size:12.5px; line-height:1.55; color:var(--ink-dim); }
   .set-card-txt button{ color:#1a1306; background:var(--cta); border:0; font-weight:800; }
   .set-pane .lobby-menu-btn{ min-height:calc(14 * var(--vh)); }
-  .set-pane #adminEntryBtn{ align-self:flex-end; margin-top:auto; }
   .audio-slider-row{ display:flex; align-items:center; gap:10px; }
   .audio-slider-label{ flex:0 0 clamp(74px, calc(13 * var(--vw)), 150px); text-align:left; font-size:15px; font-weight:700; color:var(--ink); line-height:1.25; }
   .audio-slider-label i{ display:block; font-style:normal; font-weight:500; font-size:10.5px; color:var(--ink-dim); }
@@ -5715,13 +5714,7 @@
   #rotateOverlay{ display:none; }
 
   /* ---------- 管理者画面 ---------- */
-  #adminEntryBtn{
-    margin-top:22px; padding:4px 10px; font-family:'Rajdhani',sans-serif; font-weight:500; font-size:9px;
-    letter-spacing:1px; color:rgba(255,255,255,0.18); background:transparent;
-    border:1px solid rgba(255,255,255,0.08); border-radius:10px; cursor:pointer;
-  }
-  #adminEntryBtn:active{ color:rgba(255,255,255,0.4); border-color:rgba(255,255,255,0.18); }
-
+  #adminPassScreen, #adminScreen{ background:#0a0f19; }   /* 後ろの画面を透かさない */
   #adminPassScreen{ padding:14px 24px; }
   #adminPassScreen .rank{ font-size:20px; letter-spacing:1px; }
   #adminPassDots{ display:flex; gap:14px; margin-top:12px; }
@@ -5844,6 +5837,19 @@
   .asr-k{ font-size:11px; color:var(--ink-dim); min-width:0; overflow-wrap:anywhere; }
   .asr-v{ font-size:12px; font-weight:700; color:var(--ink); text-align:right; white-space:nowrap; }
   .asr-sub{ display:block; font-size:9px; font-weight:400; color:var(--ink-dim); white-space:normal; }
+  /* まとめ: 期間ごとの人数と試合数 */
+  .admin-sum-grid{ display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; width:100%; margin-bottom:14px; }
+  .admin-sum-card{ min-width:0; padding:8px 10px; border-radius:6px; background:var(--surf-row); text-align:left; }
+  .admin-sum-card > span{ display:block; font-size:11px; color:var(--ink-dim); }
+  .admin-sum-card > b{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:24px; line-height:1.15; color:var(--ink); }
+  .admin-sum-card > b i{ font-style:normal; font-size:12px; margin-left:2px; color:var(--ink-dim); }
+  .admin-sum-card > .admin-sum-up{ color:#6bff8e; } .admin-sum-card > .admin-sum-down{ color:#ff8a8a; }
+  /* プレイヤーの一覧(名前 / 最後に遊んだ日 / 回数) */
+  .admin-player-row{ display:flex; align-items:center; gap:12px; min-height:var(--tap-pick); flex-shrink:0; width:100%; padding:0 12px; text-align:left; cursor:pointer;
+    color:var(--ink); background:var(--surf-row); border:0; border-radius:6px; font-size:13px; }
+  .admin-player-row > b{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .admin-player-row > span{ flex:0 0 auto; font-size:12px; color:var(--ink-dim); }
+  .admin-player-row > .admin-player-n{ width:58px; text-align:right; color:var(--ink); font-weight:700; }
   /* 横棒グラフ */
   .admin-bar-chart{ display:flex; flex-direction:column; gap:5px; width:100%; }
   .admin-bar-row{ display:flex; align-items:center; gap:8px; }

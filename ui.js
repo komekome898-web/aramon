@@ -9200,6 +9200,19 @@ function logMatchForAdmin(isWin, placement){
     ts: Date.now(),
   });
 }
+// 探検版。win=帰還できたか。協力のときは1人ずつ自分のぶんを記録する
+function logExploreForAdmin(res){
+  if(!window.__aramonLogMatch) return;
+  const el = ELEMENTS[res.element];
+  window.__aramonLogMatch({
+    name: getDisplayNameFromInput(), map:'explore', mapLabel:'探検',
+    element: res.element, elementLabel: el ? el.label : res.element,
+    mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return',
+    ...matchOutcomeFields(),
+    sec: Math.round(res.timeSec), kills: res.kills, bosses: res.bosses.length, end: res.reason,
+    ts: Date.now(),
+  });
+}
 // レイド版のlogMatchForAdmin。管理者画面の各項目(プレイ回数/プレイヤー情報/直近プレイ)に
 // レイドの参加が出るように、通常の試合と同じmatchLogsへ記録する(raid系フィールドを追加で持たせる)。
 function logRaidMatchForAdmin(dmg, result){
@@ -13662,7 +13675,8 @@ let adminMatchLogsAll = null;
 let adminSelectedPeriod = 'all';
 let adminSelectedMap = null;
 let adminSelectedMonster = null;
-let adminStatSubtab = 'count';    // プレイ状況タブ内のサブタブ(count=プレイ回数 / player=プレイヤー情報 / recent=直近プレイ)
+let adminPlayerSort = 'last';     // プレイヤー一覧の並び(last=最近遊んだ順 / count=回数順)
+let adminStatSubtab = 'sum';      // プレイ状況タブ内のサブタブ(sum=まとめ / count=プレイ回数 / player=プレイヤー情報 / recent=直近プレイ)
 let adminSelectedPlayer = null;   // プレイヤー情報で詳細表示中のプレイヤー名
 
 function updateAdminPassDots(){
@@ -13741,8 +13755,8 @@ function adminBarChartHtml(entries, color){
   const max = Math.max(1, ...entries.map(e=>e.count));
   return entries.map(e=>{
     const pct = Math.round(e.count/max*100);
-    return `<div class="admin-bar-row"${e.player?` data-player="${encodeURIComponent(e.player)}"`:''}>
-      <span class="admin-bar-label">${e.label}</span>
+    return `<div class="admin-bar-row">
+      <span class="admin-bar-label">${roomListEscape(e.label)}</span>
       <span class="admin-bar-track"><span class="admin-bar-fill" style="width:${pct}%;background:${color||'#f4c430'}"></span></span>
       <span class="admin-bar-count">${e.count}</span>
     </div>`;
@@ -13759,10 +13773,12 @@ function renderAdminMonthFilter(logs){
 }
 function adminFmtDate(ts){ if(!ts) return '—'; const d=new Date(ts); return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`; }
 function adminFmtDateTime(ts){ if(!ts) return '—'; const d=new Date(ts); return `${adminFmtDate(ts)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
-function adminMapLabel(r){ return MAPS[r.map] ? MAPS[r.map].label : (r.mapLabel || r.map || '?'); }
-function adminMonLabel(r){ return ELEMENTS[r.element] ? ELEMENTS[r.element].label : (r.elementLabel || r.element || '?'); }
+// 記録は誰でも書き込める場所にあるので、画面へ出す文字は必ず roomListEscape を通す
+function adminMapLabel(r){ return MAPS[r.map] ? MAPS[r.map].label : roomListEscape(r.mapLabel || r.map || '?'); }
+function adminMonLabel(r){ return ELEMENTS[r.element] ? ELEMENTS[r.element].label : roomListEscape(r.elementLabel || r.element || '?'); }
 // モード表示。レイドは別枠だが、ソロ/マルチも記録してあるので括弧で添える
 function adminModeLabel(r){
+  if(r.mode==='explore') return r.coop ? '探検(協力)' : '探検';
   // 'team' は2026-08-28以降のログだけ(それ以前のチーム戦はmultiに含まれ区別できない)
   const co = r.mode==='team' ? 'チーム戦' : r.mode==='multi' ? 'マルチ' : 'ソロ';
   return r.raid ? `レイド(${co})` : co;
@@ -13776,6 +13792,7 @@ function adminSecLabel(r){
 function adminWinLabel(r){ return typeof r.win!=='boolean' ? '' : (r.win ? '勝' : '負'); }
 
 function renderAdminData(){
+  renderAdminSummary();
   const totalEl = document.getElementById('adminTotalMatches');
   if(adminFetchFailed){
     totalEl.textContent = '取得に失敗しました(Firebaseの読み取り権限をご確認ください)';
@@ -13821,21 +13838,67 @@ function renderAdminData(){
   // --- 直近プレイタブ(全期間・日時降順) ---
   renderAdminRecentTab();
 }
+// その日の0時。「何日前」「直近7日」はこの刻みで数える
+function adminDayStart(ts){ const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+function adminDaysAgo(ts){
+  if(!ts) return '—';
+  const n = Math.round((adminDayStart(Date.now()) - adminDayStart(ts))/86400000);
+  return n<=0 ? '今日' : n===1 ? '昨日' : `${n}日前`;
+}
+/* まとめタブ: いま何人が・どれだけ・何で遊んでいるか。前の同じ長さの期間と比べて増減を出す */
+function renderAdminSummary(){
+  const el = document.getElementById('adminSummary');
+  if(adminFetchFailed){ el.innerHTML = '<div class="rank-empty">試合の記録を読み込めませんでした。電波の良い場所で開き直してください</div>'; return; }
+  const logs = adminMatchLogsCache || [];
+  const DAY = 86400000, end = adminDayStart(Date.now()) + DAY;
+  const nameOf = r=> r.name || '名無しのモンスター';
+  const span = (days, back=0)=> logs.filter(r=> (r.ts||0) >= end-DAY*days*(back+1) && (r.ts||0) < end-DAY*days*back);
+  const people = rows=> new Set(rows.map(nameOf)).size;
+  const card = (label, days)=>{
+    const now = span(days), diff = people(now) - people(span(days, 1));
+    return `<div class="admin-sum-card"><span>${label}</span><b>${people(now)}<i>人</i></b><span>${now.length}試合</span>
+      <span class="${diff>0?'admin-sum-up':diff<0?'admin-sum-down':''}">${days===1?'昨日':'その前'}と比べて ${diff>0?'+':''}${diff}人</span></div>`;
+  };
+  const first = {};
+  logs.forEach(r=>{ const n = nameOf(r); first[n] = Math.min(first[n] || Infinity, r.ts||0); });
+  const month = span(30);
+  const fresh = [...new Set(month.map(nameOf))].filter(n=> first[n] >= end-DAY*30).length;
+  const days = Array.from({length:14}, (_,i)=>{
+    const from = end-DAY*(i+1), d = new Date(from), rows = logs.filter(r=> (r.ts||0)>=from && (r.ts||0)<from+DAY);
+    return { label:`${d.getMonth()+1}/${d.getDate()}(${'日月火水木金土'[d.getDay()]}) ${people(rows)}人`, count:rows.length };
+  });
+  const modes = {};
+  month.forEach(r=>{ const m = adminModeLabel(r); modes[m] = (modes[m]||0)+1; });
+  el.innerHTML = `<div class="admin-sum-grid">${card('今日',1)}${card('直近7日',7)}${card('直近30日',30)}
+      <div class="admin-sum-card"><span>30日以内に始めた人</span><b>${fresh}<i>人</i></b><span>これまでの合計</span><span>${people(logs)}人・${logs.length}試合</span></div></div>
+    <div class="admin-col-title">この14日間の試合数</div><div class="admin-bar-chart">${adminBarChartHtml(days,'#6bff8e')}</div>
+    <div class="admin-col-title" style="margin-top:14px;">遊び方(直近30日)</div>
+    <div class="admin-bar-chart">${adminBarChartHtml(Object.entries(modes).map(([label,count])=>({label,count})).sort((a,b)=>b.count-a.count),'#5aa6ff')}</div>
+    <div class="admin-analysis-note">運営者(${ADMIN_EXCLUDE_NAME})の試合は含みません。探検は2026年12月24日から数えています。</div>`;
+}
 // プレイヤー情報タブ: 一覧 or 詳細
 function renderAdminPlayerTab(){
   if(adminSelectedPlayer){ renderAdminPlayerDetail(adminSelectedPlayer); return; }
   document.getElementById('adminPlayerListWrap').classList.remove('hidden');
   document.getElementById('adminPlayerDetail').classList.add('hidden');
   const logs = adminMatchLogsCache || [];
-  const byPlayer = {};
-  logs.forEach(r=>{ const nm = r.name || '名無しのモンスター'; byPlayer[nm] = (byPlayer[nm]||0)+1; });
-  const rows = Object.entries(byPlayer).sort((a,b)=> b[1]-a[1])
-    .map(([nm,cnt],i)=>({ label:`#${i+1} ${nm}`, count:cnt, player:nm }));
   const listEl = document.getElementById('adminPlayerList');
-  listEl.innerHTML = rows.length ? adminBarChartHtml(rows, '#6bff8e') : '<div class="rank-empty">記録がありません</div>';
-  listEl.querySelectorAll('.admin-bar-row[data-player]').forEach(row=>{
-    row.style.cursor = 'pointer';
-    row.onclick = ()=>{ adminSelectedPlayer = decodeURIComponent(row.dataset.player); renderAdminPlayerTab(); };
+  if(adminFetchFailed) return;   // 「読み込みエラー」の表示を上書きしない
+  const byPlayer = new Map();
+  logs.forEach(r=>{
+    const nm = r.name || '名無しのモンスター', p = byPlayer.get(nm) || { nm, n:0, last:0 };
+    p.n++; p.last = Math.max(p.last, r.ts||0); byPlayer.set(nm, p);
+  });
+  const rows = [...byPlayer.values()].sort((a,b)=> adminPlayerSort==='last' ? b.last-a.last : b.n-a.n);
+  listEl.innerHTML = rows.length ? rows.map(p=>
+    `<button class="admin-player-row"><b>${roomListEscape(p.nm)}</b><span>最後 ${adminFmtDate(p.last)}(${adminDaysAgo(p.last)})</span><span class="admin-player-n">${p.n}回</span></button>`
+  ).join('') : '<div class="rank-empty">記録がありません</div>';
+  listEl.querySelectorAll('.admin-player-row').forEach((row,i)=>{
+    row.onclick = ()=>{ adminSelectedPlayer = rows[i].nm; renderAdminPlayerTab(); };
+  });
+  document.querySelectorAll('#adminPlayerSort button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.sort===adminPlayerSort);
+    b.onclick = ()=>{ adminPlayerSort = b.dataset.sort; renderAdminPlayerTab(); };
   });
 }
 // プレイヤー詳細: そのプレイヤーの情報をできるだけ多く表示
@@ -13846,9 +13909,7 @@ function renderAdminPlayerDetail(name){
   const logs = (adminMatchLogsCache||[]).filter(r=> (r.name||'名無しのモンスター')===name);
   const total = logs.length;
   const raidLogs = logs.filter(r=> r.raid);
-  const nonRaidLogs = logs.filter(r=> !r.raid);
-  const solo = nonRaidLogs.filter(r=> r.mode!=='multi').length;
-  const multi = nonRaidLogs.filter(r=> r.mode==='multi').length;
+  const byMode = (m)=> logs.filter(r=> !r.raid && r.mode===m).length;
   const raidRuns = raidLogs.length;
   const raidBestDmg = raidLogs.length ? Math.max(...raidLogs.map(r=> r.raidDamage||0)) : 0;
   const raidDefeats = raidLogs.filter(r=> r.raidResult==='defeated').length;
@@ -13874,10 +13935,10 @@ function renderAdminPlayerDetail(name){
   const favMap = mapEntries[0] ? mapEntries[0].label : '—';
   detail.innerHTML = `
     <button class="admin-back-btn" id="adminPlayerBackBtn">← 一覧へ戻る</button>
-    <div class="admin-detail-name">${name}</div>
+    <div class="admin-detail-name">${roomListEscape(name)}</div>
     <div class="admin-detail-grid">
       <div><span class="admin-dk">合計プレイ</span><span class="admin-dv">${total}回</span></div>
-      <div><span class="admin-dk">ソロ / マルチ</span><span class="admin-dv">${solo} / ${multi}</span></div>
+      <div><span class="admin-dk">ソロ / マルチ / チーム / 探検</span><span class="admin-dv">${byMode('solo')} / ${byMode('multi')} / ${byMode('team')} / ${byMode('explore')}</span></div>
       <div><span class="admin-dk">勝率</span><span class="admin-dv">${winText}</span></div>
       <div><span class="admin-dk">総プレイ時間</span><span class="admin-dv">${timed.length?fmtMin(totalSec):'—'}</span></div>
       <div><span class="admin-dk">1試合の平均</span><span class="admin-dv">${timed.length?fmtMin(avgSec):'—'}</span></div>
@@ -13906,6 +13967,7 @@ function renderAdminPlayerDetail(name){
 function adminShowStatSubtab(sub){
   adminStatSubtab = sub;
   document.querySelectorAll('#adminStatSubtabs .admin-substat').forEach(t=>t.classList.toggle('active', t.dataset.substat===sub));
+  document.getElementById('adminStatSumPane').classList.toggle('hidden', sub!=='sum');
   document.getElementById('adminStatCountPane').classList.toggle('hidden', sub!=='count');
   document.getElementById('adminStatPlayerPane').classList.toggle('hidden', sub!=='player');
   document.getElementById('adminStatRecentPane').classList.toggle('hidden', sub!=='recent');
@@ -13922,7 +13984,7 @@ function renderAdminRecentTab(){
   listEl.innerHTML = recent.length ? recent.map(r=>
     `<div class="admin-recent-row">
       <span class="ar-dt">${adminFmtDateTime(r.ts)}</span>
-      <span class="ar-name">${r.name || '名無しのモンスター'}</span>
+      <span class="ar-name">${roomListEscape(r.name || '名無しのモンスター')}</span>
       <span class="ar-map">${adminMapLabel(r)}</span>
       <span class="ar-mon">${adminMonLabel(r)}</span>
       <span class="ar-mode">${adminModeLabel(r)}</span>
@@ -14521,7 +14583,8 @@ async function openAdminScreen(){
   document.getElementById('adminScreen').classList.remove('hidden');
   adminShowTab('stats'); // デフォルトはプレイ状況
   adminSelectedPlayer = null;
-  adminShowStatSubtab('count'); // プレイ状況内はデフォルトで「プレイ回数」
+  adminShowStatSubtab('sum'); // プレイ状況内はデフォルトで「まとめ」
+  document.getElementById('adminSummary').innerHTML = '<div class="rank-empty">読み込み中…</div>';
   document.getElementById('adminTotalMatches').textContent = '読み込み中…';
   document.getElementById('adminMapChart').innerHTML = '';
   document.getElementById('adminMonsterChart').innerHTML = '';

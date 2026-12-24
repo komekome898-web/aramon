@@ -58,7 +58,9 @@ const isReal = v => /リアル/.test(v.mapLabel || '');
 const login = { gold:0, dia:0 };
 g.LOGIN_BONUS.forEach(r => { if(r){ login.gold += (r.gold||0)/7; login.dia += (r.dia||0)/7; } });
 
+// 探検(mode:'explore')は報酬の式が別なので、ここでは数えない
 function dayIncome(ms){
+  ms = ms.filter(v => v.mode !== 'explore');
   let gold = login.gold, dia = login.dia, cap = 0;
   const cnt = { play: ms.length, kill: 0, win: 0 };
   for(const v of ms){
