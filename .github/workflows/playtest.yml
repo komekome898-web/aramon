@@ -9,11 +9,11 @@ permissions: { contents: read, issues: write }
 concurrency: { group: playtest, cancel-in-progress: true }
 jobs:
   play:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: npm init -y >/dev/null && npm i --no-save playwright@1.56 && npx playwright install --with-deps chromium
+      - run: npm init -y >/dev/null && npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: 遊ぶ
         run: |
           set +e
