@@ -1064,7 +1064,7 @@ function updateBotAI(b, dt){
   }
 
   const enemy = findNearestAliveEnemy(b, 900);
-  if(enemy){ b.attackTargetId = enemy.id; b.destination=null; b.aiState='FIGHT'; return; }
+  if(enemy && !(game.challenge && challengeCalm(enemy))){ b.attackTargetId = enemy.id; b.destination=null; b.aiState='FIGHT'; return; }
 
   // ===== チーム戦(小隊行動①): 交戦相手がいなければリーダー(生存最古=id最小)へ緩く追従 =====
   // リーダーの走査はチーム内(最大teamSize体)だけなので、60体でも全ペア距離計算にはならない

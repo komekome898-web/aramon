@@ -298,10 +298,10 @@ function tutorialCardHide(){
 }
 
 /* ===== 帯(操作中の指示) ===== */
-function tutorialBandShow(st){
+function tutorialBandShow(st, counter){   // counter=「n/N」を自分で数えるとき(毎週の挑戦の案内)
   const band = document.getElementById('tutorialBand');
   if(!band) return;
-  document.getElementById('tutorialBandStep').textContent = tutorialStepCounter();
+  document.getElementById('tutorialBandStep').textContent = counter || tutorialStepCounter();
   document.getElementById('tutorialBandText').textContent = st.hint || '';
   tutorialBandPlace(!!st.inMatch);
   band.classList.toggle('hidden', !!st.inMatch && !st.hint);   // 帯の中身が無い段(matchEnd)は出さない

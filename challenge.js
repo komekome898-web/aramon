@@ -16,6 +16,7 @@ const CHALLENGE_RULE = {
   botPowerMult: 0.8,    // 相手の力の合計(自分に対する割合)
   spawnClear: 1000,     // 開始時に敵がいない半径
   loot: 260,            // 落とし物の数
+  calmSec: 12,          // 始まってからこの秒数は、自分から当てるまで狙われない(リンクで初めて来た人が操作を確かめる間)
 };
 // 点の決まり。速さは勝ったときだけ付く
 const CHALLENGE_POINT = { kill:300, dmg:1, win:1000, hp:500, fastSec:240, fastPt:5 };
@@ -139,6 +140,8 @@ function challengeBotMastermon(element){
   lim.total = Math.round(lim.total * CHALLENGE_RULE.botPowerMult);
   return capMastermonToLimit(challengeMastermon(element), lim);
 }
+
+function challengeCalm(target){ return target === player && matchTime < CHALLENGE_RULE.calmSec && !(player.damageDealt > 0); }
 
 /* ===== 点数 ===== */
 function challengeScore(o){

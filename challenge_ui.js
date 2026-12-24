@@ -183,11 +183,37 @@ function challengeTitleInvite(){
     audioInit(); playSe('titleStart');
     const scr = document.getElementById('titleScreen');
     scr.classList.add('fading'); setTimeout(()=> scr.classList.add('hidden'), 660);
-    startChallenge(info.week);
+    if(startChallenge(info.week)) startChallengeGuide();
   };
   box.classList.remove('hidden');
   document.getElementById('titleScreen').classList.add('has-challenge');
   return true;
+}
+
+/* ===== 初めて遊ぶ人の操作の案内 =====
+   リンクから来た人はチュートリアルより先に試合をするので、練習試合と同じ帯で1つずつ出す。
+   文と条件は data.js の TUTORIAL_STEPS が正。最初の「移動」だけここで足す */
+const CHG_GUIDE_IDS = ['mLook', 'mAim', 'mKill', 'mTier', 'mZone'];
+let chgGuideTimer = 0;
+function startChallengeGuide(){
+  clearInterval(chgGuideTimer);
+  if(accountState.loggedIn || ['done', 'declined'].includes(loadTutorialProgress().state) || challengeMine().runs > 0) return;
+  let from = null;
+  const steps = [{ inMatch:true, limitSec:12, hint:'左下のスティックで移動しよう', enter:()=>{ from = { x:player.x, y:player.y }; }, done:()=> dist(player, from) > 120 },
+    ...CHG_GUIDE_IDS.map(id=> TUTORIAL_STEPS.find(s=> s.id === id)).filter(Boolean)];
+  game.tipTimer = 0;   // 全部入りの1行の説明とは重ねない
+  let i = -1, at = 0;
+  chgGuideTimer = setInterval(()=>{
+    if(introState.active) return;
+    if(!game.challenge || game.over || !player.alive){ clearInterval(chgGuideTimer); tutorialBandHide(); document.getElementById('tutorialLayer').classList.add('hidden'); return; }
+    const st = steps[i];
+    if(st && matchTime - at < Math.max(1.5, st.limitSec) && (matchTime - at < 1.5 || !st.done())) return;
+    const next = steps[++i];
+    if(!next){ clearInterval(chgGuideTimer); tutorialBandHide(); document.getElementById('tutorialLayer').classList.add('hidden'); return; }
+    at = matchTime;
+    if(next.enter) next.enter();
+    tutorialBandShow(next, `${i + 1}/${steps.length}`);
+  }, 200);
 }
 
 /* ===== おかえりの札 ===== */
