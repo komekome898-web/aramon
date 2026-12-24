@@ -730,6 +730,9 @@ function tryMoveAxis(m, dx, dy){
   m.z = getTerrainHeightAt(m.x, m.y);
 }
 const MIN_SPAWN_SEPARATION = 500;
+/* ソロの自分のまわりだけは広く空ける。bot は900以内の敵を見つけて撃つので、500だと
+   始まって1秒で撃たれ、2〜7秒で終わる試合があった(8〜9月の記録でも30秒未満が13%)。 */
+const PLAYER_SPAWN_CLEAR = 1600;
 // ===== 海/川(水域) =====
 // 海はワールド左端に沿った波打つ境界線として、川は右側から海へ流れる帯状の円チェーンとして表現する。
 // 座標(x,y)から境界線を求める部分は純粋な数式なので、シード無しでもホスト/ゲスト間で常に一致する。
@@ -796,7 +799,8 @@ function pickSpawnPoint(){
 // n体分のスポーン地点を、安置内で角度方向にできるだけ均等に割り振って生成する。
 // (1体ずつ完全ランダムに決めると、距離が近くなったり中心付近に偏ったりしやすいため、
 //  まず円周をn等分した担当角度を割り当ててから、その範囲内でランダム性を持たせる)
-function pickSpawnPointsBatch(n){
+// firstClear: 最初の1か所(=自分)から他の全員を離す距離
+function pickSpawnPointsBatch(n, firstClear){
   const R = ZONE_PHASES[0].holdRadius*0.85;
   const angleStep = (Math.PI*2)/n;
   const angleOffset = rand(0, angleStep); // 毎回同じ並びにならないよう全体をランダム回転
@@ -813,7 +817,7 @@ function pickSpawnPointsBatch(n){
       for(const rk of rocks){ if(Math.hypot(x-rk.x,y-rk.y) < rk.radius+40){ onRock=true; break; } }
       if(onRock) continue;
       let tooClose=false;
-      for(const p of points){ if(Math.hypot(x-p.x,y-p.y) < MIN_SPAWN_SEPARATION){ tooClose=true; break; } }
+      for(const p of points){ if(Math.hypot(x-p.x,y-p.y) < (p===points[0] && firstClear || MIN_SPAWN_SEPARATION)){ tooClose=true; break; } }
       if(tooClose) continue;
       placed = {x,y};
     }
