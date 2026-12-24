@@ -131,6 +131,8 @@ const SCREENS = [
              枠の中の一覧・本文はスクロールしてよい(挙げない)。R2そのもの。 */
 const PANELS = [
   { id:'loginBonusPopup',   name:'ログインボーナス', open:[{call:['showLoginBonusPopup',{ day:7, reward:{ gold:500, dia:30 } }]}], noScroll:['loginBonusPopup'] },
+  { id:'rankInfoOverlay',   name:'段位の説明',     open:[{call:['openRankInfo']}], noScroll:['rankInfoOverlay'] },
+  { id:'rankCarryPopup',    name:'段位の引き継ぎ', open:[{call:['__rankCarryTestOpen']}], noScroll:['rankCarryPopup'] },
   { id:'shopOverlay',       name:'ショップ',       open:[{btn:'openShopBtn'}], noScroll:['shopOverlay'] },
   { id:'shopOverlay',       name:'ショップ(交換)', open:[{btn:'openShopBtn'},{sel:'.shop-tab',idx:2}], noScroll:['shopOverlay'] },
   { id:'bagOverlay',        name:'バッグ',         open:[{btn:'openBagBtn'}], noScroll:['bagOverlay'] },
@@ -283,6 +285,7 @@ function pushFindings(label, r){
 }
 /* 直している画面だけ見る: --panel マスモン詳細 で、名前にその字が入る画面だけを測る(公開前は必ず丸ごと) */
 const PANEL_ONLY = process.argv.includes('--panel') ? process.argv[process.argv.indexOf('--panel')+1] : null;
+const DATE = process.argv.includes('--date') ? process.argv[process.argv.indexOf('--date')+1] : null;
 if(PANEL_ONLY){ PANELS.splice(0, PANELS.length, ...PANELS.filter(p=> p.name.includes(PANEL_ONLY))); MODES.length = 0; SCREENS.length = 0; }
 for(const dev of DEVICES){
   const page = await browser.newPage({
@@ -293,6 +296,8 @@ for(const dev of DEVICES){
   page.on('pageerror', e=> jsErrors.push(String(e)));
   /* マスモン詳細を測るには育成済みの子が1体要る。チュートリアルは済み扱いにして
      案内カードを出さない(出ると全画面を覆って測定にならない)。 */
+  // --date 2026-12-27 でその日のつもりにして測る(シーズンの切り替わりの確認)
+  if(DATE) await page.addInitScript(d=>{ const off = new Date(d + 'T12:00').getTime() - Date.now(), D = Date; window.Date = class extends D{ constructor(...a){ if(a.length) super(...a); else super(D.now() + off); } static now(){ return D.now() + off; } }; }, DATE);
   await page.addInitScript(()=>{
     try{
       localStorage.setItem('aramon_tutorial_v1', JSON.stringify({ state:'done' }));
@@ -714,6 +719,14 @@ for(const dev of DEVICES){
         killsNormal:29-i-j, damageNormal:12400-i*90-j, rankPoint:2900-i*30, rankRpSum:1120-i*9 })));
       currentRankingMapType = cat; currentRankingMode = mode;
       await openRankingScreen(true);
+    };
+    // 新しいシーズンの最初の1回だけ出る札なので、「ダイヤから来た」ことにして開く
+    window.__rankCarryTestOpen = ()=>{
+      const real = loadRank;
+      loadRank = ()=> ({ ...real(), from:'dia' });
+      localStorage.removeItem('aramon_rank_carry_seen_v1');
+      showRankCarry();
+      loadRank = real;
     };
     window.__expeditionTestOpen = (pickSlot)=>{
       const mms = loadMastermons(), base = mms.suezo || Object.values(mms)[0], now = Date.now();

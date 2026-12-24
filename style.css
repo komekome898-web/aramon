@@ -644,8 +644,14 @@
     background:var(--surf); border:1px solid var(--surf-line); border-left:3px solid var(--rank-color, var(--amber));
     box-shadow:var(--surf-lit);
   }
+  /* 押すと段位の説明(#rankInfoOverlay)。紋章は左に絶対配置=**パネルの高さを決めない** */
+  .lrp-btn{ position:relative; display:block; width:100%; color:inherit; font:inherit; text-align:left; cursor:pointer; --lrp-emb:clamp(46px, calc(14 * var(--vh)), 62px); padding-left:calc(var(--lrp-emb) + 12px); }
+  .lrp-btn.hidden{ display:none; }
+  .lrp-icon{ position:absolute; left:6px; top:50%; width:var(--lrp-emb); height:var(--lrp-emb); transform:translateY(-50%); }
   .lrp-top{ display:flex; align-items:baseline; gap:4px; }
-  .lrp-icon{ font-size:clamp(12px, calc(3.2 * var(--vh)), 15px); }
+  /* 段位の紋章(ui.js の rankEmblemHtml)。同じ画角の層を重ねるだけ */
+  .rk-emb{ position:relative; display:inline-block; flex:0 0 auto; width:var(--rk-size); height:var(--rk-size); vertical-align:middle; }
+  .rk-emb img{ position:absolute; left:0; top:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
   .lrp-name{ font-family:'Rajdhani',sans-serif; font-weight:800; letter-spacing:0.5px;
     font-size:clamp(11px, calc(3 * var(--vh)), 14px); color:var(--rank-color, var(--amber));
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1670,6 +1676,19 @@
   @keyframes lgbLift{ 0%{ opacity:0; transform:scale(.86); } 100%{ opacity:1; transform:scale(1); } }
   @keyframes lgbFlip{ 0%{ transform:rotateY(540deg) scale(.5); } 100%{ transform:rotateY(0) scale(1); } }
   @keyframes lgbBeam{ 0%{ opacity:0; } 20%{ opacity:1; } 100%{ opacity:.35; } }
+  .rankrp-detail{ margin-left:6px; font-size:.82em; color:var(--ink-dim); }
+  #resultScreen .result-badge .rk-emb{ margin:-4px 3px -4px -2px; }
+  /* 昇格の演出(cine.js の rankUpPlay)。絵は1枚のキャンバス、文字だけDOM */
+  #rankUpStage{ position:absolute; inset:0; z-index:645; overflow:hidden; cursor:pointer; }
+  #rankUpStage.hidden{ display:none; }
+  #rankUpCanvas{ position:absolute; inset:0; width:100%; height:100%; }
+  .rku-text{ position:absolute; left:0; right:0; bottom:calc(5 * var(--vh)); text-align:center; opacity:0; }
+  #rankUpStage.is-named .rku-text{ opacity:1; animation:rkuName .5s cubic-bezier(.2,1.5,.4,1) both; }
+  .rku-label{ font-size:calc(4.4 * var(--vh)); font-weight:800; letter-spacing:.4em; text-indent:.4em; line-height:1.2; color:var(--rku-c); }
+  .rku-name{ font-family:'Russo One',sans-serif; font-size:calc(14 * var(--vh)); line-height:1.1; color:#fff; text-shadow:0 0 calc(3 * var(--vh)) var(--rku-c), 0 2px 0 rgba(0,0,0,.6); white-space:nowrap; }
+  .rku-reward{ display:flex; justify-content:center; align-items:center; gap:calc(2 * var(--vh)); margin-top:calc(1 * var(--vh)); font-size:calc(4.4 * var(--vh)); line-height:1.4; color:#fff; } .rku-reward b{ font-size:calc(3.4 * var(--vh)); color:var(--ink-dim); } .rku-reward:empty{ display:none; }
+  .rku-skip{ position:absolute; right:calc(16px + var(--safe-r, 0px)); bottom:calc(10px + var(--safe-b, 0px)); font-size:11px; color:var(--ink-dim); }
+  @keyframes rkuName{ 0%{ opacity:0; transform:scale(1.7); } 100%{ opacity:1; transform:scale(1); } }
   /* 段位アップ・レベルアップの帯(showMilestones)。1つ2.3秒 = ui.js の MILESTONE_MS */
   #milestoneBand{ position:absolute; inset:0; z-index:640; overflow:hidden; pointer-events:none; display:flex; align-items:center; justify-content:center; gap:calc(4 * var(--vh)); }
   #milestoneBand.hidden{ display:none; }
@@ -1681,6 +1700,7 @@
     background:repeating-conic-gradient(var(--msb) 0deg 5deg, transparent 5deg 18deg); -webkit-mask-image:radial-gradient(circle, #000, transparent 62%); mask-image:radial-gradient(circle, #000, transparent 62%); animation:msbRays 2.3s linear both; }
   .msb-emblem{ position:relative; flex:0 0 auto; width:calc(34 * var(--vh)); height:calc(34 * var(--vh)); display:flex; align-items:center; justify-content:center; animation:msbEmblem .6s cubic-bezier(.2,1.4,.4,1) both; filter:drop-shadow(0 0 calc(3 * var(--vh)) var(--msb)); }
   .msb-emblem img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; filter:brightness(.55); }
+  .msb-emblem .rk-emb img{ filter:none; }
   .msb-emblem b{ position:relative; font-family:'Russo One',sans-serif; font-weight:400; font-size:calc(16 * var(--vh)); line-height:1; color:#fff; text-shadow:0 0 calc(2 * var(--vh)) var(--msb); }
   .msb-text{ position:relative; text-align:left; animation:msbText .45s .18s cubic-bezier(.2,.9,.3,1) both; }
   .msb-label{ font-size:calc(5.4 * var(--vh)); font-weight:800; letter-spacing:.08em; line-height:1.2; color:var(--msb); white-space:nowrap; max-width:calc(62 * var(--vw)); overflow:hidden; text-overflow:ellipsis; }
@@ -3432,6 +3452,7 @@
   .wr-slot-name, .wr-slot-sub{ position:relative; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 4px #000; line-height:1.3; }
   .wr-slot-name{ font-size:13px; font-weight:700; color:#fff; } .wr-slot-sub{ font-size:10.5px; color:rgba(233,230,220,0.86); }
   .wr-slot-tags{ position:absolute; z-index:1; left:5px; top:5px; display:flex; gap:4px; }
+  .wr-slot-rank{ position:absolute; z-index:1; right:3px; top:3px; line-height:0; filter:drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
   .wr-slot-tags em{ font-style:normal; font-size:10px; font-weight:700; line-height:1.5; padding:0 6px; border-radius:3px; color:#e9f1ff; background:rgba(8,13,24,0.82); }
   .wr-slot.is-me .wr-slot-tags em:last-child{ color:#1a1306; background:var(--amber); }
   .wr-slot.is-own-mm{ filter:saturate(0.75); }
@@ -4763,6 +4784,7 @@
     border:1px solid var(--rank-color,var(--panel-line)); border-radius:999px;
     padding:1px 6px; background:rgba(255,255,255,0.05);
   }
+  .rankrp-mark .rk-emb{ margin:-5px 0 -5px -5px; }
   .rankrp-mark i{ font-style:normal; font-size:10px; letter-spacing:-0.02em; }
   /* 名前が主役なので、他のタブの .rn より一段大きく・太く */
   /* min-width は「名前が主役」を守るための床。これが小さいと内訳チップに押されて
@@ -7119,6 +7141,7 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .myr-used{ flex:0 0 auto; min-height:17px; text-align:center; font-size:11px; line-height:1.5; color:var(--ink); text-shadow:0 1px 3px #000; }
 .myr-tier{ flex:0 0 auto; margin-top:4px; padding:8px 12px 9px; background:rgba(8,12,20,0.82); border-top:2px solid var(--myr-c); }
 .myr-tier-row{ display:flex; align-items:center; gap:7px; font-size:17px; line-height:1.3; color:var(--myr-c); }
+.myr-tier-row .rk-emb{ margin:-8px -2px -8px -6px; } .rkp-sub:has(.rkp-tier), .rkp-sub.rkp-tier{ overflow:visible; } .rkp-tier .rk-emb{ margin:-3px 3px -3px 0; }
 .myr-rp{ margin-left:auto; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:17px; color:var(--ink); }
 .myr-bar{ height:6px; margin:5px 0; background:rgba(255,255,255,0.12); } .myr-bar i{ display:block; height:100%; background:var(--myr-c); }
 .myr-tier-sub{ display:flex; justify-content:space-between; gap:8px; font-size:11px; line-height:1.4; color:var(--ink-dim); white-space:nowrap; } .myr-tier-sub em{ font-style:normal; }
@@ -7279,6 +7302,7 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .myp-name{ flex:0 0 auto; padding:9px 13px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:19px; font-weight:800; line-height:1.4; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,0.9); }
 .myp-mon{ position:relative; flex:1 1 0; min-height:0; } .myp-mon img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 6px 5px rgba(0,0,0,0.5)); }
 .myp-rank{ flex:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:8px 13px 10px; background:rgba(8,12,20,0.84); border-top:2px solid var(--myr-c); font-size:16px; line-height:1.3; }
+.myp-rank .rk-emb{ margin:-8px 0 -8px -4px; }
 .myp-rank b{ color:var(--myr-c); } .myp-rank em{ margin-left:auto; font-style:normal; font-family:'Rajdhani',sans-serif; font-weight:700; font-size:18px; color:var(--ink); } .myp-rank i{ flex:0 0 100%; height:5px; background:rgba(255,255,255,0.14); } .myp-rank u{ display:block; height:100%; background:var(--myr-c); }
 .myp-side{ min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; }
 .myp-account{ flex:0 0 auto; min-height:60px; display:flex; align-items:center; gap:12px; padding:8px 14px; text-align:left; cursor:pointer; color:#1a1306; background:var(--cta); border:0; border-radius:4px; }
@@ -7331,3 +7355,36 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .lobby-bgm-item.active{ border-color:var(--amber); box-shadow:0 0 0 2px var(--amber); } .lobby-bgm-item.active b{ color:var(--amber); }
 .lobby-bgm-eq{ position:absolute; right:12px; bottom:12px; height:22px; display:flex; align-items:flex-end; gap:3px; } .lobby-bgm-eq i{ width:4px; height:100%; background:var(--amber); transform-origin:50% 100%; animation:bgmEq 0.7s ease-in-out infinite alternate; } .lobby-bgm-eq i:nth-child(2){ animation-duration:0.5s; } .lobby-bgm-eq i:nth-child(3){ animation-duration:0.85s; } .lobby-bgm-eq i:nth-child(4){ animation-duration:0.6s; }
 @keyframes bgmEq{ from{ transform:scaleY(0.25); } to{ transform:scaleY(1); } }
+
+/* ===== 段位の説明と報酬(#rankInfoOverlay) =====
+   左=今の自分の札、右=8段位を4列×2段。箱は画面から決め、紋章の大きさは段の高さから決める(R1)。 */
+.rki-body{ flex:1 1 0; min-height:0; display:flex; gap:12px; }
+.rki-me{ flex:0 0 27%; min-width:0; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; padding:8px 14px 12px; border-radius:6px;
+  background:radial-gradient(90% 60% at 50% 30%, color-mix(in srgb, var(--rank-color) 26%, transparent), transparent), var(--surf); border:1px solid var(--surf-line); border-top:3px solid var(--rank-color); }
+.rki-emb{ flex:1 1 0; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; }
+.rki-emb .rk-emb{ width:auto; height:100%; aspect-ratio:1/1; max-width:100%; filter:drop-shadow(0 10px 14px rgba(0,0,0,.6)); }
+.rki-name{ font-family:'Russo One',sans-serif; font-size:24px; line-height:1.15; color:var(--rank-color); }
+.rki-rp{ font-family:'Rajdhani',sans-serif; font-weight:800; font-size:20px; line-height:1.1; } .rki-rp em{ font-style:normal; font-size:12px; margin-left:3px; color:var(--ink-dim); }
+.rki-me .lrp-track{ flex:0 0 auto; width:100%; height:6px; }
+.rki-next, .rki-best{ font-size:11px; line-height:1.4; color:var(--ink-dim); white-space:nowrap; } .rki-best b{ margin-left:3px; }
+.rki-shield{ display:flex; align-items:center; gap:5px; font-size:11px; line-height:1.4; }
+.rki-shield i{ width:13px; height:15px; background:rgba(255,255,255,.16); clip-path:polygon(50% 0, 100% 16%, 94% 66%, 50% 100%, 6% 66%, 0 16%); } .rki-shield i.on{ background:linear-gradient(135deg, #d6f1ff, #4aa8f0); }
+.rki-list{ flex:1 1 0; min-width:0; min-height:0; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); grid-template-rows:repeat(2, minmax(0,1fr)); gap:8px; --rki-emb:clamp(44px, calc(17 * var(--vh)), 84px); }
+.rki-cell{ position:relative; min-width:0; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:4px 6px; border-radius:6px; text-align:center;
+  background:var(--surf-row); border:1px solid var(--surf-line); border-bottom:2px solid var(--rank-color); }
+.rki-cell.is-now{ border-color:var(--amber); background:radial-gradient(80% 70% at 50% 30%, color-mix(in srgb, var(--rank-color) 24%, transparent), transparent), var(--surf-row); }
+.rki-cell:not(.is-got) .rk-emb{ filter:brightness(.8) saturate(.85); }
+.rki-cell-name{ font-weight:800; font-size:15px; line-height:1.2; color:var(--rank-color); }
+.rki-cell-rp{ font-family:'Rajdhani',sans-serif; font-weight:700; font-size:13px; line-height:1.2; } .rki-cell-entry{ font-size:10px; line-height:1.3; color:var(--ink-dim); }
+.rki-cell-rew{ display:flex; flex-wrap:wrap; justify-content:center; gap:0 6px; font-size:11px; line-height:1.35; } .rki-cell-rew span{ white-space:nowrap; }
+.rki-here{ position:absolute; right:4px; top:4px; padding:0 6px; border-radius:3px; font-style:normal; font-size:10px; font-weight:700; line-height:1.5; color:#1a1306; background:var(--amber); }
+.rki-cell-rew em{ font-style:normal; font-weight:700; color:var(--amber); } .rki-cell-rew.is-done span{ opacity:.5; }
+/* 新しいシーズンの始まりの札(showRankCarry) */
+.rkc-box{ --rkc-emb:clamp(84px, calc(32 * var(--vh)), 150px); width:min(520px, calc(88 * var(--vw))); text-align:center; }
+.rkc-title{ font-weight:800; font-size:18px; line-height:1.3; color:var(--ink); }
+.rkc-body{ display:flex; align-items:center; justify-content:center; gap:22px; margin:6px 0; }
+.rkc-one{ display:flex; flex-direction:column; align-items:center; } .rkc-one small{ font-size:11px; line-height:1.5; color:var(--ink-dim); } .rkc-one b{ font-size:19px; line-height:1.2; }
+.rkc-one:first-child .rk-emb{ filter:brightness(.7) saturate(.75); }
+.rkc-arrow{ width:26px; height:26px; background:var(--amber); clip-path:polygon(0 36%, 52% 36%, 52% 8%, 100% 50%, 52% 92%, 52% 64%, 0 64%); }
+.rkc-note{ font-size:12px; line-height:1.5; color:var(--ink-dim); }
+.rkc-btns{ display:flex; gap:10px; margin-top:10px; } .rkc-btns button{ flex:1 1 0; min-height:var(--tap-main); margin:0; }

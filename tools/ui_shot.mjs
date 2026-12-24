@@ -17,6 +17,7 @@ const opt = (n, d)=>{ const i = argv.indexOf('--'+n); return i>=0 ? argv[i+1] : 
 const OUT = path.resolve(opt('out', '/tmp/ui_shot'));
 const ONLY = opt('only', null);
 const PORT = argv.includes('--port');
+const DATE = opt('date', null);   // --date 2026-12-27 でその日のつもりにして撮る(シーズンの切り替わりの確認)
 const EMOJI = argv.includes('--emoji');
 const SCALE = +opt('scale', 1);
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -31,6 +32,18 @@ const SHOTS = [
   ['gacha',    click('openGachaBtn')],
   ['shop',     click('openShopBtn')],
   ['bag',      click('openBagBtn')],
+  // 段位。RPを入れて各画面を撮る(rankup* は昇格の演出を、指定した時刻で止めて撮る)
+  ['rkinfo',  `saveRank({...loadRank(), rp:1120, best:'plat'});updateAccountBar();openRankInfo()`],
+  ['rkcarry', `localStorage.removeItem('aramon_rank_carry_seen_v1');localStorage.setItem('aramon_rank_v1', JSON.stringify({seasonId:'old',rp:2300,best:'dia',elem:{}}));showRankCarry()`],
+  ['rkroom', `document.getElementById('lobbyScreen').classList.remove('hidden');Object.assign(netState,{raid:false,capacity:8,hostId:'p0',isHost:true,myPlayerId:'p0',humanPlayers:{p0:{name:'テスト',element:'suezo'},p1:{name:'そら',element:'phoenix',rp:3300},p2:{name:'りく',element:'dragon',rp:1700},p3:{name:'あおい',element:'mocchi'}}});renderLobbyPlayerList()`, 5000],
+  ['rkrank', `const el=['phoenix','dragon','suezo'];window.__aramonFetchRanking=async()=>[3400,2300,1600,1120,640,320,40].map((rp,i)=>({name:['りく','そら','ゆうき','あおい','はると','ひなた','みなと'][i],element:el[i%3],rankPoint:rp,rankRpSum:rp,season:seasonStateKey(),seasonKey:seasonStateKey(),kills:3,damage:900,mode:'solo',ts:Date.now()}));` + `openRankingScreen(false)` + `;setTimeout(()=>{document.querySelector('.rank-map-tab[data-maptype=rank]').click()},600)`, 5000],
+  ['rkstats', `saveRank({...loadRank(), rp:1120, best:'plat'});openMyStatsScreen&&openMyStatsScreen()`, 5000],
+  ['rkresult', `saveRank({...loadRank(), rp:990, best:'plat'});game.selectedElement='suezo';startGame()`, 2500, `player.kills=9;player.damageDealt=2240;player.placement=1;showResultNow(true,1);window.__hold=false`],
+  ['rkresultp2', `saveRank({...loadRank(), rp:1500, shield:2, best:'plat'});game.selectedElement='suezo';startGame()`, 2500, `player.kills=1;player.damageDealt=240;player.placement=25;showResultNow(false,25);resultGoPage(1)`],
+  ['rklobby', `saveRank({...loadRank(), rp:1120, best:'plat'});updateAccountBar()`],
+  ['rkmypage', `saveRank({...loadRank(), rp:1120, best:'plat'});` + click('headerMyPageBtn'), 5000],
+  ['rkshare', `saveRank({...loadRank(), rp:1120, best:'plat'});const s=buildResultShare({element:'suezo',isWin:true,placement:1,kills:9,dmg:2210,timeText:'6:12',mapLabel:'荒野',best:true});openShareOverlay(s.spec,s.text)`, 8000],
+  ...[['a','big',.3],['b','big',1.2],['c','big',1.5],['d','big',1.72],['e','big',2.6],['f','div',.5],['g','div',.66],['h','div',1.3]].map(([n,k,t])=> ['rankup_'+n, `window.rsScreenHidden=()=>false;rankUpPlay({before:{...RANKS[${k==='big'?3:4}],div:${k==='big'?1:3}},after:{...RANKS[4],div:${k==='big'?3:2},label:'金 ${k==='big'?'III':'II'}'},promoted:${k==='big'}});rankUpRun.at=${t}`, 1500]),
   ['titles',   `(()=>{ const t = loadTitles(), skip = ['kill40','dmg20000','win50','match300','tk1000','td200k','lord_leaf']; TITLES.forEach(d=>{ if(!skip.includes(d.id)) t.unlocked[d.id] = 1; }); t.equipped = ['kill30','win10','lord_fire']; saveTitles(t); updateHeaderTitle(); document.getElementById('openBagBtn').click(); document.querySelectorAll('.bag-tab')[1].click(); })()`],
   ['titlesend',   `(()=>{ const t = loadTitles(), skip = ['kill40','dmg20000','win50','match300','tk1000','td200k','lord_leaf']; TITLES.forEach(d=>{ if(!skip.includes(d.id)) t.unlocked[d.id] = 1; }); t.equipped = ['kill30','win10','lord_fire']; saveTitles(t); updateHeaderTitle(); document.getElementById('openBagBtn').click(); document.querySelectorAll('.bag-tab')[1].click(); document.getElementById('bagTitleGrid').scrollTop = 99999; })()`],
   ['titleshead',   `(()=>{ const t = loadTitles(), skip = ['kill40','dmg20000','win50','match300','tk1000','td200k','lord_leaf']; TITLES.forEach(d=>{ if(!skip.includes(d.id)) t.unlocked[d.id] = 1; }); t.equipped = ['kill30','win10','lord_fire']; saveTitles(t); updateHeaderTitle(); })()`],
@@ -153,6 +166,7 @@ let emojiLeft = 0;
 for(const [name, js, wait, after] of SHOTS){
   const page = await browser.newPage({ viewport:{width:w,height:h}, screen:{width:w,height:h}, deviceScaleFactor:SCALE, isMobile:true, hasTouch:true });
   page.on('pageerror', e => console.log(`[${name}] JSエラー`, String(e).slice(0, 300)));
+  if(DATE) await page.addInitScript(d=>{ const off = new Date(d + 'T12:00').getTime() - Date.now(), D = Date; window.Date = class extends D{ constructor(...a){ if(a.length) super(...a); else super(D.now() + off); } static now(){ return D.now() + off; } }; }, DATE);
   await page.addInitScript(()=>{
     // 撮る直前にゲームのループを止める(ソフトウェア描画では次のコマが重く、撮影が終わらない)
     const raf = window.requestAnimationFrame.bind(window);

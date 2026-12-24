@@ -70,7 +70,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `real3d_*.js` | リアルマップの部品(空・地面・水・物)。分担は aramon-real3d スキル |
 | `real3d_ruins.js` | 遮蔽物のうち人が作った物(石壁・遺跡の柱・丸太小屋)の形。枠の大きさは`OBST_SHAPES`が正 |
 | `real3d_weather.js` | 天気の粒(雨・雪・砂・灰・もや)と稲光。**天気の表は`data.js`の`WEATHERS`/`THEME_WEATHERS`が正**(空と地面の色は`themeWithWeather()`がテーマの色として作る)。見た目だけで遊び方は変えない |
-| `cine.js` / `cine3d.js` | 節目の演出(召喚・決着・ガチャ・SSR獲得・転生/覚醒/秘伝)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`/`EVO_AT`・カメラ・文字・`evoStart()`(転生/覚醒/秘伝の進行)、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`。`summon`/`gacha`/`stand`=台に立たせる)。撮影は`tools/cine_shot.mjs` |
+| `cine.js` / `cine3d.js` | 節目の演出(召喚・決着・ガチャ・SSR獲得・転生/覚醒/秘伝)。`cine.js`=時間割`SUMMON_T`/`VICTORY_T`/`EVO_AT`・カメラ・文字・`evoStart()`(転生/覚醒/秘伝の進行)・`rankUpPlay()`(段位の昇格。時間割`RANKUP_T`)、`cine3d.js`=円盤石と光の立体(`window.__aramonCine`。`summon`/`gacha`/`stand`=台に立たせる)。撮影は`tools/cine_shot.mjs` |
 | `raid_cine.js` / `real3d_raid.js` | レイドの見せ方。`raid_cine.js`=ボスの出現・怒り・決着のカメラと文字(時間割`RAID_OPEN_T`/`RAID_FIN_T`)、`real3d_raid.js`=闘技場の光る地割れと囲む柱。**見た目だけで当たり判定・通信は増やさない** |
 | `gear3d.js` | 探検の装備の立体。兜・鎧・小手は**体の形そのものを少しふくらませた殻**なので、どのモンスターにも自動で合う(1体ごとの直しは`FIT`)。骨の名前か体の形を変えたら`FIT`を見直す |
 | `crate3d.js` | 探検の補給箱の立体(レア度ごとに1つの形)。大きさは`EXPLORE_CRATE_SIZE`と同じ |
@@ -91,6 +91,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `fonts/` | `aramon_icons.woff2`(画面の絵文字を荒モンの絵で描く色つきフォント。`tools/icon_font.py`で作る。**絵文字の文字は書き換えない**。新しい絵文字を使ったら`node tools/ui_shot.mjs --emoji`で端末の絵のまま残っていないか見る) |
 | `images/` | `map_<キー>.jpg`/`mode_<モード>.jpg`(選択画面の絵。`_l`付きは画面いっぱいに敷く大きい版。**`tools/pick_art.mjs`で焼く**。マップを足したらそこの表へ1行)、 タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
 | `images/titles/` | 称号の記章。**手で直さない。** 絵柄は`tools/title_art.js`、焼くのは`node tools/title_bake.mjs`(`TITLES`へ足したら絵も焼く)。出すときは`titleIconHtml()` |
+| `images/ranks/` | 段位の紋章(8段位・区分の札・シーズンの飾り枠)。**手で直さない。** 形は`tools/rank_emblems.js`、焼くのは`node tools/rank_bake.mjs`。出すときは必ず`rankEmblemHtml(段位id, {div, size})`(data.js)。新しいシーズンの飾り枠は`FRAMES`へ形を、`RANK_FRAME_SEASONS`へ1行 |
 | `images/training/` | トレーニング10種の絵と育てる画面の背景。**手で直さない。** 形は`tools/training_items.js`、焼くのは`node tools/explore_bake.mjs --only training`(`TRAINING_MENU`へ足したら絵も焼く) |
 | `images/expedition/` | 遠征の行き先6つの景色。**手で直さない。** 形は`tools/expedition_scenes.js`、焼くのは`node tools/explore_bake.mjs --only expedition`(`EXPEDITIONS`へ行き先を足したら絵も焼く) |
 | `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く |
