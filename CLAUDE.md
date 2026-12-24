@@ -94,7 +94,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |
 | `vendor/` | Three.js r160(MIT) |
-| `tools/` | モンスター追加ツール、`measure_layout.mjs`(画面の寸法測定・持ち方での文字サイズ差)、`hud_check.mjs`(試合中の画面の重なり・はみ出し)、`layout_test.mjs`(全画面の見切れ/押しやすさ/文字/重なり/スクロールを10端末で検査。画面ごとの方針の表 `PANELS` を持つ)、`audio_measure.mjs`(合成した音の大きさを数字で出す)、`changelog_check.mjs`(更新履歴の形・日付・重複)、`undef_check.mjs`(未定義の識別子)、`ops_check.mjs`(シーズン・レイドの期限切れと用意忘れ。`--date`で未来の日を試せる)、`economy_sim.mjs`(ダイヤ・ゴールドの収支を実際の試合記録で見積もる)、`make_variant_skins.py`/`make_promo_art.py`(ゲーム内の絵から報酬スキンと告知絵を作る)、`hooks/`(下の絶対ルールを自動で止めるフック。`.claude/settings.json`から呼ばれる)。開発用でゲームには読み込まない |
+| `tools/` | モンスター追加ツール、`measure_layout.mjs`(画面の寸法測定・持ち方での文字サイズ差)、`hud_check.mjs`(試合中の画面の重なり・はみ出し)、`layout_test.mjs`(全画面の見切れ/押しやすさ/文字/重なり/スクロールを10端末で検査。画面ごとの方針の表 `PANELS` を持つ)、`audio_measure.mjs`(合成した音の大きさを数字で出す)、`playtest.mjs`(自動で遊んでエラーや止まりを探す)、`changelog_check.mjs`(更新履歴の形・日付・重複)、`undef_check.mjs`(未定義の識別子)、`ops_check.mjs`(シーズン・レイドの期限切れと用意忘れ。`--date`で未来の日を試せる)、`economy_sim.mjs`(ダイヤ・ゴールドの収支を実際の試合記録で見積もる)、`make_variant_skins.py`/`make_promo_art.py`(ゲーム内の絵から報酬スキンと告知絵を作る)、`hooks/`(下の絶対ルールを自動で止めるフック。`.claude/settings.json`から呼ばれる)。開発用でゲームには読み込まない |
 | `guide/` | 遊び方ガイドの写真(撮り直し方は `guide/README.md`) |
 
 ## 全画面に効く決まり(詳細は aramon-layout)

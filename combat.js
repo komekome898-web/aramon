@@ -2229,6 +2229,7 @@ const PROJ_TRAIL_COLORS = {
 function updateProjectiles(dt){
   for(let i=projectiles.length-1;i>=0;i--){
     const p = projectiles[i];
+    if(!p) continue;   // 同上(updateAreaEffects と同じ理由)
     if(p.lobbed){
       p.flightT += dt;
       const t = clamp(p.flightT / p.flightTime, 0, 1);
@@ -2818,6 +2819,7 @@ function applySelfSpeedBuffOnHit(ownerId){
 function updateAreaEffects(dt){
   for(let i=areaEffects.length-1;i>=0;i--){
     const ae = areaEffects[i];
+    if(!ae) continue;   // 直前の1発で決着がつくと、レイドの幕引き(raid_cine.js)がこの配列を空にする
     const elapsed = matchTime - ae.spawnAt;
     if(elapsed > ae.life){ areaEffects.splice(i,1); continue; }
     if(ae.resolved || !ae.hitIds) continue; // ゲスト側の同期エントリはダメージ計算しない(見た目のみ)

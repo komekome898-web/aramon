@@ -394,6 +394,7 @@ iPhone版はコミット時に自動で上げます。
 | コマンド | 見るもの |
 |---|---|
 | `node tools/undef_check.mjs` | **どのスコープからも解決できない識別子**(引数の渡し忘れ・打ち間違い) |
+| `node tools/playtest.mjs` | **自動で遊ぶ**。ロビーの出撃から結果の画面まで、歩く・狙う・撃つ・拾うを代わりに行い、エラー・止まり・数でない値・画面の「undefined」を見つける。`--only br30,explore` `--element <属性>` `--date <日付>` `--out <dir>`(30秒ごとの絵) |
 | `node tools/layout_test.mjs` | **全画面**の 見切れ・押しやすさ・文字切れ・重なり・スクロール・横への広がり・操作の貼り付き |
 | `node tools/result_shot.mjs` | リザルト画面の**スクリーンショット**(8場面 × 端末3種)。批評エージェントが目で見て採点するための絵を撮る。`--out <dir>` `--only <場面>` `--delay <ms>`(演出が終わった状態を撮るための待ち)。`#resultInner` の縮小(`fitResultScreen`)が発火した場面も一覧で出す |
 | `pick_art.mjs` | マップ・モードの選択画面の絵を焼く(`images/map_*.jpg`/`mode_*.jpg`)。景色は `real3d_shot.mjs`、モンスターは本物の3Dモデル |
