@@ -15,12 +15,12 @@ PALETTE = {
     'steel': (136, 135, 130), 'rim': (72, 70, 68), 'black': (35, 29, 34),
     'claw': (248, 238, 206), 'horn': (108, 71, 43),
     'mouth': (80, 10, 10), 'tongue': (228, 65, 42),
-    'wing': (100, 66, 129), 'orca': (43, 41, 47),
+    'wing': (100, 66, 129), 'missile': (43, 41, 47),
 }
 TEXEL = {'mask': 1.84, 'eyes': 3.20, 'face': 1.22, 'jaw': 1.26, 'fangs': .88, 'jawfangs': .88,
          'horns': 1.05, 'chestplate': 1.38, 'spineplate': 1.68, 'pipes': 1.12,
          'collar': 1.35, 'gauntlet': 1.22, 'pauldron': 1.29, 'knives': 1.05,
-         'body': 1.06, 'tail': .92, 'wing': .86, 'orca': 1.45, 'talons': .9}
+         'body': 1.06, 'tail': .92, 'wing': .86, 'missile': 1.45, 'talons': .9}
 
 # 共通の二足竜と同じ親子関係。太い尾の付け根は腰側に残す。
 BONES = {
@@ -43,11 +43,12 @@ BONES = {
     'tail5': ('tail4', (.601, .714, .242), (.830, .737, .131)),
     'wingAL': ('chest', (.493, .321, 1.306), (.711, .358, 1.53)),
     'wingBL': ('wingAL', (.711, .358, 1.53), (1.16, .330, 1.853)),
+    'podL': ('hips', (1.052, -0.051, 0.612), (1.102, -0.071, 0.512)),
     'wing1L': ('wingBL', (.836, .375, 1.38), (1.071, .368, 1.119)),
     'wing2L': ('wingBL', (.728, .373, 1.361), (.762, .387, .591)),
     'wing3L': ('wingBL', (.538, .391, 1.321), (.516, .432, 1.030)),
 }
-BONE_R = {**FIRE_RADII, 'head': .157, 'jaw': .115, 'neck': .172, 'arm': .105,
+BONE_R = {**FIRE_RADII, 'pod': .12, 'head': .157, 'jaw': .115, 'neck': .172, 'arm': .105,
           'wingA': .123, 'wingB': .133, 'wing1': .135, 'wing2': .155, 'wing3': .114,
           'tail1': .158, 'tail2': .139, 'tail3': .096, 'tail4': .076, 'tail5': .065}
 WING = ['chest', 'wingA', 'wingB', 'wing1', 'wing2', 'wing3']
@@ -410,28 +411,29 @@ class Wing(Part):
 
 
 FIN_ROOT = np.array(wing_xyz(.758, .538))
-FISH = FIN_ROOT + [.064, -.014, -.112]
+FISH = FIN_ROOT + [.360, -.230, .150]            # 翼端から離して宙に浮かべる
 FISH_ROT = rot(0, 15, -65)
 
 
 def wing_tips():
-    # 黒い頭とヒレの軸を翼端に通す。左右とも外下方に口を向ける。
-    p = piece('orca', 464, WING, .0044)
+    # シャチの形の浮遊ミサイル。翼とは骨も網も分かれ、独りで漂う(動きは mon3d_motion.js の pod)。
+    p = piece('missile', 520, 'pod', .0044)
 
     def at(x, y, z):
         return FISH + FISH_ROT @ [x, y, z]
 
-    p.ball(at(.043, 0, .003), (.165, .103, .105), FISH_ROT, k=.010, mat='orca')
-    p.ball(at(.135, 0, -.027), (.093, .093, .067), FISH_ROT, k=.016, mat='orca')
-    p.ball(at(.083, 0, -.067), (.121, .083, .040), FISH_ROT, k=.006, mat='orca')
-    p.cone(at(-.039, 0, .010), at(-.206, .007, .054), .075, .013, k=.012, mat='orca')
-    p.cone(at(-.053, 0, .030), FIN_ROOT + [-.006, .013, .071], .049, .018, k=.012, mat='orca')
-    p.cone(at(-.042, .014, .052), at(-.174, .037, .135), .041, .005, k=.004, mat='orca')
+    p.ball(at(.043, 0, .003), (.165, .103, .105), FISH_ROT, k=.010, mat='missile')
+    p.ball(at(.135, 0, -.027), (.093, .093, .067), FISH_ROT, k=.016, mat='missile')
+    p.ball(at(.083, 0, -.067), (.121, .083, .040), FISH_ROT, k=.006, mat='missile')
+    p.cone(at(-.039, 0, .010), at(-.206, .007, .054), .075, .013, k=.012, mat='missile')
+    p.cone(at(-.030, 0, .075), at(-.120, .004, .205), .040, .004, k=.010, mat='missile')     # 背びれ
+    p.add(Sleeve(at(-.150, .005, .040), at(-.245, .008, .063), .050, .060, .006), k=.004, mat='steel')     # 噴射口
+    p.cone(at(-.042, .014, .052), at(-.174, .037, .135), .041, .005, k=.004, mat='missile')
     for sign in (-1, 1):
         p.cone(at(-.026, .052 * sign, -.010), at(-.147, .149 * sign, -.047),
-               .037, .0025, k=.006, mat='orca')
+               .037, .0025, k=.006, mat='missile')
         p.cone(at(-.085, .034 * sign, .015), at(-.227, .083 * sign, .088),
-               .031, .003, k=.005, mat='orca')
+               .031, .003, k=.005, mat='missile')
     return p
 
 
@@ -479,8 +481,12 @@ def paint(part, P, N, C, noise):
         return organic(part, P, N, C)
     if part == 'wing':
         return plumes(P, N, C)
-    if part == 'orca':
-        return tip_paint(P, N, C)
+    if part == 'missile':
+        c = tip_paint(P, N, C)
+        h = ((P - FISH) @ FISH_ROT)[:, 0]
+        c = mix(c, steel(np.tile(rgb(136, 135, 130), (len(P), 1)), N), ss(-.146, -.150, h) * (np.linalg.norm(((P - FISH) @ FISH_ROT)[:, 1:] - [.006, .05], axis=1) < .075))
+        r = np.linalg.norm(P - (FISH + FISH_ROT @ [-.245, .008, .063]), axis=1)
+        return mix(c, rgb(236, 92, 16), ss(.040, .026, r))       # 噴射口の奥の火
     return plating(part, P, N, steel(C, N))
 
 
@@ -519,7 +525,7 @@ def pipe_joint(x, y):
 
 def detail(part, HP, HN, Scales, noise):
     rough = .48 if part in ('mask', 'knives', 'gauntlet', 'pauldron', 'chestplate',
-                            'spineplate', 'pipes', 'collar', 'orca') else .79
+                            'spineplate', 'pipes', 'collar', 'missile') else .79
 
     def surface(q):
         return seams(part, q), np.ones(len(q)), np.full(len(q), .5), np.full(len(q), rough)

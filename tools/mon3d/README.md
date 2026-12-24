@@ -42,6 +42,13 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 今ある型: `biped_wing`(二本足+翼。`flap` が羽ばたき)/ `golem`(重い巨人)/ `chubby`(ずんぐり。長い耳 `ear1` `ear2` も揺れる)/ `bird`(飛び続ける。足は地面に置かない)/ `quad`(四つ足。前脚は `fthigh` `fshin` `ffoot`、胸に付ける)/ `biped`(人の体つき)/ `naga`(腰から下が蛇)/ `hopper`(1本足ではねる)/ `crawler`(はう虫)/ `plant`(根で歩く草花)/ `chubby_wing` / `knight` `reaper`(右手に武器)/ `cloak`(浮く外套)/ `centaur`。
 新しい体つき(四つ足・浮遊・蛇など)が要るときだけ型を足す。
 
+## 質感
+部位ごとの質感は `surface.py` の `TABLE`。1体1行で `部品名の正規表現=質感` を上から並べ、最初に当てはまったものを使う。
+- 毛は `fur:.04`(毛の長さ)、うろこは `scale:.03`(1枚の大きさ)。`@red` などを付けると、その色の画素だけに効く。
+- 目や口が毛で隠れるときは、部品名に nose/eye/jaw/teeth/beak を含めるか、`FACE` に場所を足す。
+- 変えたら `build.py <id>` で焼き直す。見え方は `check.mjs <id> --close`。毛なしと比べるときは viewer.html に `&fur=0`。
+- 体から離れて浮かぶ物は骨 `podL`(左右は自動)に付ける。漂う動きと技での飛び出しは `mon3d_motion.js` の `floatPods`。
+
 ## 落とし穴
 - **左右対称で作って半分だけ画像に焼く**(画像の細かさが2倍になる)。片手の武器など左右で違う物は `Part(..., only=True)`(膜は `only=True` を足す)にすると、置いた側だけに出る。右手の武器は `only='R'`(+X側に彫ると右側だけに出る)で、骨は `tool`。
 - 隣り合う部品は `bones` をそろえる。違うと曲げたときに離れる(かかとの爪で発生)。

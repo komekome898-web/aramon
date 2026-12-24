@@ -954,7 +954,23 @@ export class MonsterRig {
     }
     const hips = this.bones.hips, hr = this.rest.hips;
     hips.position.set(hr.x + this.off[0], hr.y + this.off[1], hr.z + this.off[2]);
+    this.floatPods(run, turn, downed);
     this.solveLegs(run, downed);
+  }
+
+  /* 体から離れて浮かぶ物(骨 podL / podR)。左右で時間をずらして漂い、走ると少し遅れて付いてきて、
+     技では前へ飛び出して戻る */
+  floatPods(run, turn, downed){
+    if(!this.bones.podL) return;
+    const t = this.t, a = this.act, name = a && a.name, u = a ? a.t/a.dur : 0;
+    const shoot = name === 'shot' || name === 'burst' || name === 'sp' || name === 'melee';
+    const go = shoot ? (u < .22 ? -.12*Math.sin(Math.PI*u/.22) : Math.sin(Math.PI*Math.pow((u - .22)/.78, .55))*(name === 'sp' ? 1.1 : .6)) : 0;
+    this.podLag = (this.podLag || 0) + (run*.20 + (name === 'dash' ? .25 : 0) - (this.podLag || 0))*.12;
+    for(const s of ['L', 'R']){
+      const b = this.bones['pod'+s], r = this.rest['pod'+s], m = s === 'L' ? 1 : -1, q = t + (m < 0 ? 1.4 : 0), aim = Math.min(1, Math.abs(go)*1.6);
+      b.position.set(r.x + m*(.030*Math.sin(q*.9) - go*.18), r.y + .055*Math.sin(q*1.9) + aim*.22 - (downed ? .22 : 0), r.z - this.podLag + go);
+      b.quaternion.setFromEuler(e0.set((5*Math.sin(q*1.9 - .7) - 22 - 10*run - aim*16)*D, (m*(6*Math.sin(q*.7) - 22 - aim*40) - clamp(turn, -6, 6)*3)*D, m*4*Math.sin(q*1.3)*D, 'YXZ'));
+    }
   }
 
   /* 足を地面に置く。接地している間は体の動きと同じ速さで後ろへ流れ、離れたら前へ振り出す */

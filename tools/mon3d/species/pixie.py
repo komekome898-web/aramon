@@ -370,33 +370,24 @@ def suit(P, N):
     c = mix(col['fluff'], rgb(246, 152, 144), .63*ss(.52, .92, abs(N[:, 0])))
     c = mix(c, rgb(231, 128, 126), .56*ss(-.50, -.93, N[:, 0])*ss(1.01, .82, z))
     # ハイネックから腰まで前後とも赤。胸元の山形は赤の濃淡、ハートは上着に白で印刷する。
+    # 首から太ももの半ばまでを包む、赤い体毛。縁は布の裾ではなく、長短の毛先が白い毛へ混ざる
     side = ss(.42, .92, abs(N[:, 0]))
-    top = mix(rgb(165, 27, 47), rgb(126, 23, 44), .55*side + .16*ss(1.202, 1.127, z))
-    bib = np.interp(x, [0, .026, .035, .096], [1.366, 1.342, 1.360, 1.304])
-    bib = bib*front + (1.291+.032*H.zig(a*2.1))*(1-front)
-    yoke = mix(rgb(190, 44, 62), col['dark'], .40*ss(.045, .090, x) + .20*(1-front))
-    yoke = mix(yoke, col['dark'], .82*ss(.000, .004, x-.042-1.38*abs(z-1.377))*front)
-    top = mix(top, yoke, ss(-.002, .002, z-bib))
-    top = mix(top, rgb(122, 42, 64), ss(1.449, 1.453, z+.22*x))
-    top = mix(top, col['light'], .65*ss(.002, -.002, x-.005-.8*(z-1.470))*ss(1.479, 1.477, z)*front)
-    top = mix(top, rgb(213, 96, 99), ss(1.503, 1.507, z))
-    u = x/.045
-    ht = u*u + ((z-1.407)/.029 - .73*np.sqrt(u))**2
-    top = mix(top, rgb(127, 28, 52), .85*ss(1.25, 1.13, ht)*front)
-    top = mix(top, col['white'], ss(1.04, .94, ht)*front)
-
-    # 腰の切り替えにも赤い生地を通し、裾の山が最も高い位置でも太ももの半ばまで覆う。
+    coat = mix(rgb(186, 38, 58), rgb(132, 26, 46), .60*side + .20*ss(.95, .78, z))
+    for k, (level, tufts) in enumerate(((1.455, 7), (1.375, 9), (1.290, 8), (1.205, 10), (1.115, 9), (1.030, 11), (.945, 10), (.870, 12))):
+        u = a*tufts/np.pi + .37*k + .55*np.sin(3*a + 1.7*k)
+        d = z - level + .040*np.clip(H.zig(u), 0, 1)**1.3 + .010*np.sin(7*a + 2*k)
+        coat = mix(coat, rgb(112, 20, 42), .34*ss(-.034, -.002, d)*ss(.006, -.002, d))      # 房の下の陰
+        coat = mix(coat, rgb(226, 72, 84), .28*ss(.034, .004, d)*ss(-.002, .006, d))        # 房の先の明るさ
+    # 胸の白い毛はハート形にのぞく
+    u = np.abs(x + .003*np.sin(z*160)*ss(.0, .02, abs(x)))/.047
+    ht = u*u + ((z-1.407)/.031 - .73*np.sqrt(u))**2
+    coat = mix(coat, rgb(120, 24, 46), .60*ss(1.30, 1.06, ht)*front)
+    coat = mix(coat, col['white'], ss(1.05, .86, ht)*front)
     leg = np.arctan2(x-.102, .002-y)
-    hem = (HIP[2]+KNEE[2])*.5 - .022*H.zig(leg*10/(2*np.pi))
-    waist = 1.113 + .024*H.zig(a*6/np.pi)
-    shorts = mix(rgb(161, 29, 47), rgb(122, 22, 44), .53*side + .29*ss(.863, .777, z))
-    shorts = mix(shorts, rgb(187, 39, 55), .58*ss(.002, -.002, z-hem-.034))
-    shorts = mix(shorts, rgb(119, 23, 43), ss(1.080, 1.085, z))
-    cloth = mix(shorts, top, ss(-.002, .002, z-waist))
-    shoulder = .140 - .097*ss(1.394, 1.475, z)
-    armhole = (z > 1.394)*ss(-.002, .002, x-shoulder)
-    cover = ss(-.002, .002, z-hem)*(1-armhole)
-    c = mix(c, cloth, cover)
+    hem = (HIP[2]+KNEE[2])*.5 - .046*np.clip(H.zig(leg*7/(2*np.pi)+.2), 0, 1)**1.2 + .020
+    shoulder = .146 - .097*ss(1.394, 1.475, z) + .010*np.sin(z*150)
+    armhole = (z > 1.394)*ss(-.003, .003, x-shoulder)
+    c = mix(c, coat, ss(-.004, .004, z-hem)*(1-armhole))
     # 膝のわきの薄い桜色の折り返し
     f = (z-.568)/.045
     k = np.abs(x-.104)-(.018+.016*f)

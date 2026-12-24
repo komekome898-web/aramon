@@ -39,8 +39,10 @@ export function dressBoss(it, key){
   it.bossDoze = D.doze;
   const m = it.mat;
   m.side = THREE.DoubleSide;                        // 欠けた断面から中が抜けて見えないように、裏の面も描く
-  m.customProgramCacheKey = ()=> 'aramon-boss';
-  m.onBeforeCompile = (s)=>{
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();      // 質感(mon3d_surface.js)の上に重ねる
+  m.customProgramCacheKey = ()=> prevKey + 'aramon-boss';
+  m.onBeforeCompile = (s, r)=>{
+    prev.call(m, s, r);
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBind; varying float vWorldY;')
