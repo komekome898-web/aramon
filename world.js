@@ -381,7 +381,7 @@ const SCROLL_LOCK_EXEMPT_IDS = [
   "textInputOverlay", "rebirthOverlay", "awakenOverlay",
   "hidenOverlay", "rebirthAnimOverlay", "awakenAnimOverlay", "hidenAnimOverlay", "raidOverlay",
   "raidRankOverlay", "shareOverlay", "mastermonDeleteConfirm", "tutorialLayer",
-  "ghostNewsOverlay", "rankInfoOverlay", "rankUpStage", "rankCarryPopup",
+  "ghostNewsOverlay", "rankInfoOverlay", "challengeOverlay", "challengeResult", "comebackPopup", "rankUpStage", "rankCarryPopup",
   "exploreResultOverlay",   // 探検モードの結果(持ち帰った素材の一覧がスクロールする)
   "exploreForgeOverlay",    // 探検モードの工房(装備の一覧と詳細の本文がスクロールする)
   "expMapOverlay",          // 探検モードの全体地図(試合中に開く。押すと閉じる)

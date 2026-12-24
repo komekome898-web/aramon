@@ -603,14 +603,19 @@ function _shareDrawCard(cx, spec){
     cx.fillStyle = SHARE_INK;
     _shareFitText(cx, spec.player, RX + 46, TOP + 16, RW - 46, 25, 15, 600);
   }
-  _shareFoilText(cx, spec.headline || '', RX, TOP + 104, RW, 88, 40, accent, isSsr);
+  if(spec.score){                                // 毎週の挑戦: 点数そのものを主役の大きさで
+    const px = _shareFoilText(cx, spec.score, RX, TOP + 116, RW - 74, 132, 60, accent, isSsr);
+    cx.font = _shareFont(px, 700); const w = Math.min(RW - 74, cx.measureText(spec.score).width);
+    cx.fillStyle = SHARE_INK; cx.font = _shareFont(44, 700); cx.fillText('点', RX + w + 16, TOP + 114);
+  } else
+    _shareFoilText(cx, spec.headline || '', RX, TOP + 104, RW, 88, 40, accent, isSsr);
   if(spec.sub){
     cx.fillStyle = SHARE_INK;
     /* サブの位置は**固定**。見出しの実サイズに連動させると、見出しが縮んだときに
        サブがせり上がって重なる(レイドの「レイドボスを討伐！」で実際に起きた)。 */
-    _shareFitText(cx, spec.sub, RX, TOP + 152, RW, 30, 18, 600);
+    _shareFitText(cx, spec.sub, RX, TOP + (spec.score ? 166 : 152), RW, 30, 18, 600);
   }
-  _shareDrawChips(cx, spec.chips, RX, TOP + 174, RW, spec.pics);
+  _shareDrawChips(cx, spec.chips, RX, TOP + (spec.score ? 184 : 174), RW, spec.pics);
 
   /* ---- 右下: 数字。バーは6本(マスモンの全ステータス)入る間隔にする ---- */
   const PY = TOP + (useBars ? 226 : 248), PH = useBars ? 312 : 170;

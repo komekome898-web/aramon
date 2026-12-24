@@ -124,6 +124,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <div id="titleLoadingText"><span id="titleTip"></span><b id="titleLoadingPct">0</b></div>
   </div>
   <div id="titleTapStart" class="hidden"><b>TAP START</b><i>タップしてはじめる</i></div>
+  <!-- 毎週の挑戦のリンクから来た人には、TAP START の代わりにこれを出す(challenge_ui.js) -->
+  <div id="titleChallenge" class="hidden">
+    <div id="tchLead"></div><div id="tchTarget"></div><div id="tchNote"></div>
+    <button id="tchGoBtn"></button>
+    <div class="tch-skip">ほかの場所をタップするとロビーへ</div>
+  </div>
   <div id="titleVersion"><span id="versionTag"></span></div>
 </div>
 
@@ -192,9 +198,10 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
      </button>
      <!-- ガチャとレイドで最後の行。レイドは非開催中 display:none で、
           そのときガチャが行の左に1つだけ残る(組の数は見えているものだけで数える) -->
-     <button id="openGachaBtn" class="lobby-side-btn">
+     <button id="openGachaBtn" class="lobby-side-btn has-dot">
        <span class="lobby-side-icon">🎰</span><span class="lobby-side-label">ガチャ</span>
        <span id="raidGachaPop" class="raid-gacha-pop hidden">🐉レイドガチャ</span>
+       <span id="gachaFreeDot" class="notif-dot hidden"></span>
      </button>
      <button id="openRaidBtn" class="lobby-side-btn has-dot hidden">
        <span class="lobby-side-icon">🐉</span><span class="lobby-side-label">レイド</span>
@@ -208,6 +215,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
           ガチャの右の空き升へ入るので行数も増えない。 -->
      <button id="openMastermonBtn" class="lobby-side-btn">
        <span class="lobby-side-icon">🐾</span><span class="lobby-side-label">マスモン</span>
+     </button>
+     <!-- 毎週の挑戦。開いている週があるときだけ出す(challenge_ui.js の updateChallengeEntry)。
+          レイド開催中はマスモンの右の空き升に入るので行は増えない -->
+     <button id="openChallengeBtn" class="lobby-side-btn side-btn-challenge hidden">
+       <span class="lobby-side-icon">🏁</span><span class="lobby-side-label">挑戦</span>
+       <span id="challengePop" class="raid-gacha-pop challenge-pop"></span>
      </button>
      <!-- ⚒️ 工房(探検モードの装備を作る)。**プレイモードが探検のときだけ出す**(ui.js の updateModePickPanels)。
           探検を選んでいない人のロビーは今までと同じ並びのまま。末尾なので既存の組はずれない -->
@@ -1548,6 +1561,51 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 </div>
 
 <!-- 段位の説明と報酬。左=今の自分 / 右=8つの段位(必要RP・参加RP・報酬)。中身は ui.js の renderRankInfo() -->
+<!-- 毎週の挑戦(中身は challenge_ui.js) -->
+<div id="challengeOverlay" class="mastermon-confirm-overlay page-full chg-page hidden">
+  <div class="mastermon-confirm-box">
+    <button id="closeChallengeBtn" class="overlay-close-btn">✕</button>
+    <div class="page-head"><div class="page-head-title">毎週の挑戦</div><div id="chgTitle" class="page-head-note"></div><div id="chgLeft" class="chg-left"></div></div>
+    <div class="chg-body">
+      <div id="chgStage" class="chg-stage"><div id="chgPlate" class="chg-plate"></div></div>
+      <div class="chg-side">
+        <div class="chg-top"><div id="chgMine" class="chg-mine"></div><div id="chgGoals" class="chg-goals"></div></div>
+        <div class="chg-mid">
+          <div class="chg-rules"><h4>点の決まり</h4>
+            <div><span>撃破</span><b>1体 300</b></div><div><span>与ダメージ</span><b>そのまま点</b></div><div><span>勝利</span><b>1,000</b></div>
+            <div><span>残り体力</span><b>最大 500</b></div><div><span>速さ</span><b>勝てば早いほど高い</b></div></div>
+          <div class="chg-rank"><h4>今週の順位<span id="chgRankMe"></span></h4><div id="chgRankList" class="chg-rank-list"></div></div>
+        </div>
+        <div class="chg-foot"><div id="chgFoes" class="chg-foes"></div><button id="chgGoBtn" class="chg-go">挑戦する</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 毎週の挑戦の結果。通常の結果画面の上に重ねる -->
+<div id="challengeResult" class="mastermon-confirm-overlay page-full chg-page hidden">
+  <div class="mastermon-confirm-box">
+    <div class="chr-body">
+      <div id="chrStage" class="chg-stage"></div>
+      <div class="chr-main">
+        <div class="chr-headline"><span id="chrHead"></span><small id="chrBest"></small></div>
+        <div class="chr-total"><b id="chrScore">0</b><em>点</em><div id="chrTarget" class="chr-target"></div></div>
+        <div id="chrRows" class="chr-rows"></div>
+        <div id="chrGained" class="chr-gained"></div>
+        <div id="chrNext" class="chr-next"></div>
+        <div class="chr-foot"><button id="chrLobbyBtn" class="chr-sub">ロビーへ</button><button id="chrFreeBtn" class="chr-sub hidden">無料ガチャ</button>
+          <button id="chrShareBtn" class="chr-sub"><span class="share-ico"></span>シェア</button><button id="chrAgainBtn" class="chg-go">もう一度</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="comebackPopup" class="mastermon-confirm-overlay hidden">
+  <div class="mastermon-confirm-box rkc-box">
+    <div class="rkc-title">おかえりなさい</div>
+    <div id="comebackLead" class="rkc-note"></div>
+    <div id="comebackReward" class="loginbonus-reward"></div>
+    <div class="rkc-btns"><button id="comebackOkBtn" class="rebirth-confirm-btn">OK</button></div>
+  </div>
+</div>
 <div id="rankInfoOverlay" class="mastermon-confirm-overlay page-full hidden">
   <div class="mastermon-confirm-box">
     <button id="closeRankInfoBtn" class="overlay-close-btn">✕</button>
@@ -1734,6 +1792,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <div id="gachaCatalogRow" class="gacha-catalog-row"></div>
       <div id="gachaResult" class="gacha-result hidden"></div>
       <div id="gachaButtons" class="gacha-btn-row">
+        <button id="gachaFreeBtn" class="gacha-btn is-free hidden"><span class="gacha-btn-label">今日の1回</span><span class="gacha-cost">無料</span></button>
         <button id="gachaSingleBtn" class="gacha-btn"><span class="gacha-btn-label">1回ガチャ</span><span class="gacha-cost" id="gachaSingleCost">💎 25</span></button>
         <button id="gachaTenBtn" class="gacha-btn premium"><span class="gacha-btn-label">10連ガチャ</span><span class="gacha-cost" id="gachaTenCost">💎 250</span></button>
       </div>
@@ -2132,6 +2191,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script src="ui.js"></script>
 <!-- 毎週の挑戦(決まり・記録・報酬)・無料ガチャ・おかえりボーナス。ui.js の関数を使う。画面は challenge_ui.js -->
 <script src="challenge.js"></script>
+<!-- 毎週の挑戦の画面(入口・結果・リンクから来た人) -->
+<script src="challenge_ui.js"></script>
 <!-- 初回チュートリアル。ui.jsの関数を呼ぶので必ずその後ろ -->
 <script src="tutorial.js"></script>
 <!-- リアルマップ(テスト)のWebGL描画。ESモジュールなので window.__aramonReal3D 経由で使う -->

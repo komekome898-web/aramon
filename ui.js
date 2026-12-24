@@ -2039,6 +2039,7 @@ function rankView(rp){
 /* ロビー右上の段位パネル。**RPが動く経路は updateAccountBar しかない**
    (rankOnMatchEnd が必ず呼ぶ)ので、ここへぶら下げれば更新漏れが起きない。 */
 function updateLobbyRankPanel(){
+  if(typeof updateChallengeEntry === 'function') updateChallengeEntry();   // 挑戦のタイルと無料ガチャの印
   const panel = document.getElementById('lobbyRankPanel');
   if(!panel || typeof rankProgress!=='function') return;
   const rp = loadRank().rp;
@@ -2054,14 +2055,17 @@ function updateLobbyRankPanel(){
 }
 /* 新しいシーズンで最初にロビーへ来たとき、前の段位からどこへ下がって始まるかを1回だけ見せる */
 const RANK_CARRY_SEEN_KEY = 'aramon_rank_carry_seen_v1';
+// ロビーの札は1枚ずつ: 引き継ぎの段位 → おかえり
+function showLobbyCards(){ if(!showRankCarry()) showComebackCard(); }
 function showRankCarry(){
   const r = loadRank();
-  if(!r.from || r.from === RANKS[0].id || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return;
-  try{ if(localStorage.getItem(RANK_CARRY_SEEN_KEY) === SEASON_ID) return; localStorage.setItem(RANK_CARRY_SEEN_KEY, SEASON_ID); }catch(err){ return; }
+  if(!r.from || r.from === RANKS[0].id || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return false;
+  try{ if(localStorage.getItem(RANK_CARRY_SEEN_KEY) === SEASON_ID) return false; localStorage.setItem(RANK_CARRY_SEEN_KEY, SEASON_ID); }catch(err){ return false; }
   const from = RANKS.find(x=> x.id === r.from), v = rankView(r.rp);
   const one = (cap, id, div, name, color, frame)=> `<div class="rkc-one"><small>${cap}</small>${rankEmblemHtml(id, { div, size:'var(--rkc-emb)', small:false, frame })}<b style="color:${color}">${name}</b></div>`;
   document.getElementById('rankCarryBody').innerHTML = one('前のシーズン', from.id, 0, from.name, from.color, false) + '<i class="rkc-arrow"></i>' + one('ここから始まる', v.cur.id, v.div, v.label, v.cur.color);
   lobbyOpenOverlay('rankCarryPopup');
+  return true;
 }
 /* 段位の説明と報酬の画面。数字はすべて data.js の表と計算から読む(ここに数字を書かない)。
    新しい規則の前(RANK_V2=false)も、参加RPと報酬は予告として出す */
@@ -2087,7 +2091,7 @@ function renderRankInfo(){
   }).join('');
 }
 document.getElementById('lobbyRankPanel').addEventListener('click', openRankInfo);
-document.getElementById('rankCarryOkBtn').addEventListener('click', ()=> lobbyCloseOverlay('rankCarryPopup'));
+document.getElementById('rankCarryOkBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('rankCarryPopup'); showComebackCard(); });
 document.getElementById('rankCarryInfoBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('rankCarryPopup'); openRankInfo(); });
 document.getElementById('closeRankInfoBtn').addEventListener('click', ()=> lobbyCloseOverlay('rankInfoOverlay'));
 // アカウント名をランキング表示名として反映する(入力欄は非表示でも値は参照される)
@@ -3721,12 +3725,12 @@ function buildGachaOrbs(w,h,cx,cy,diskR){
 function ssrShouldPromote(alreadyOwned){
   return alreadyOwned ? (Math.random()<0.5) : true;
 }
-function doGacha(count){
+function doGacha(count, opts){
   if(gachaAnim.phase!=='idle') return; // 演出中は無効
   if(gachaMode==='raid' && !raidGachaOpenNow()){ pushToast('レイドガチャは近日公開です'); return; }
   // チュートリアルの初回10連だけ無料(この判定は1回読むと消える)
   const tutFree = (typeof tutorialGachaIsFree==='function') && tutorialGachaIsFree(count);
-  const cost = tutFree ? 0 : (count===10 ? GACHA_COST_DIA_TEN : GACHA_COST_DIA_SINGLE);
+  const cost = tutFree || (opts && opts.free) ? 0 : (count===10 ? GACHA_COST_DIA_TEN : GACHA_COST_DIA_SINGLE);
   const w = loadWallet();
   if(w.dia < cost){ pushToast('ダイヤが足りません'); return; }
   w.dia -= cost; saveWallet(w);
@@ -4718,6 +4722,16 @@ function renderDifficultyTabs(show){
   // 説明文は表(MATCH_DIFFICULTIES の note)が正。ここで書き足さない
   if(note) note.textContent = matchDifficulty().note;
 }
+/* 工房のタイル。探検を選んでいるときだけ出す。レイドと毎週の挑戦が両方出ている間は出さない
+   (13個目になると縦に入りきらず左メニューが倍幅になり、中央のモンスターが潰れる。
+   工房へは右上の装備の欄を押しても行ける) */
+function updateForgeTile(){
+  const shown = id=> !document.getElementById(id).classList.contains('hidden');
+  const btn = document.getElementById('openForgeBtn'), on = lobbyMode === 'explore' && !(shown('openRaidBtn') && shown('openChallengeBtn'));
+  if(btn.classList.contains('hidden') !== on) return;
+  btn.classList.toggle('hidden', !on);
+  try{ updateLobbyMenuRows(); }catch(err){}
+}
 function updateModePickPanels(){
   const isRaid = lobbyMode==='raid';
   const isTeam = lobbyMode==='team';
@@ -4735,11 +4749,7 @@ function updateModePickPanels(){
   /* ロビー左の「工房」は探検を選んでいるときだけ出す(探検を遊ばない人のロビーは今までの並びのまま)。
      タイルの数が変わるので、升目の割り当て(updateLobbyMenuRows)を組み直す。
      起動直後の初期化順で升目の側がまだ用意できていないことがあるので、失敗しても止めない */
-  const forgeBtn = document.getElementById('openForgeBtn');
-  if(forgeBtn && forgeBtn.classList.contains('hidden') === isExplore){
-    forgeBtn.classList.toggle('hidden', !isExplore);
-    try{ if(typeof updateLobbyMenuRows==='function') updateLobbyMenuRows(); }catch(err){}
-  }
+  updateForgeTile();
   // ロビーの言葉と右列の段位の欄を探検向けへ差し替える(探検以外では元へ戻す)
   try{ applyLobbyExploreLook(isExplore); }catch(err){}
   // 人数タブ(2〜4人)はシングル>マルチPvPのときだけ
@@ -6028,6 +6038,7 @@ function updateRaidEntryButton(){
   if(!btn) return;
   // 開催中だけ出す(準備中は開発アカウントだけ)
   btn.classList.toggle('hidden', !raidPlayable(raidMyAccountName()));
+  updateForgeTile();
   // 未受け取りの報酬があるときだけ通知の点を出す(準備中は記録が残らないので出さない)
   const dot = document.getElementById('raidDot');
   if(dot) dot.classList.toggle('hidden', raidRecordsDisabled() || !raidHasClaimable());
@@ -8977,12 +8988,12 @@ function shareTextUnits(s){
   for(const ch of String(s||'')) n += (ch.charCodeAt(0) < 0x80) ? 1 : 2;
   return n;
 }
-function buildShareText(lines, tags){
+function buildShareText(lines, tags, url){
   const body = (lines||[]).filter(Boolean).map(String);
   const tagLine = [SHARE_TAG].concat(tags||[]).join(' ');
   /* 末尾は【空行 → タグ → PWAの案内 → URL】で全カード共通。**この並びを画面ごとに変えない。**
      URLは必ず最後の行に単独で置く(Xのプレビューが安定する)。 */
-  const tail = ['', tagLine, SHARE_PWA_HINT, SHARE_URL];
+  const tail = ['', tagLine, SHARE_PWA_HINT, url || SHARE_URL];
   // URLはXが一律23文字で数えるので、実文字ぶんは足さず23として見積もる
   const fixed = shareTextUnits(tail.slice(0, -1).join('\n')) + 23 + 2;
   while(body.length > 1 && shareTextUnits(body.join('\n')) + fixed > SHARE_TEXT_MAX_UNITS) body.pop();
@@ -9663,7 +9674,7 @@ function dailyCheckLogin(){
 // ロビー画面が表示されたときに呼ぶ。タイトル画面ではなくロビーでポップアップを出すための入口。
 function flushPendingLoginBonusPopup(){
   if(typeof tutorialBlocksPopups==='function' && tutorialBlocksPopups()) return; // チュートリアル中は後回し(保留は消さない)
-  if(!pendingLoginBonusPopup){ showRankCarry(); return; }
+  if(!pendingLoginBonusPopup){ showLobbyCards(); return; }
   const g = pendingLoginBonusPopup;
   pendingLoginBonusPopup = null;
   showLoginBonusPopup(g);
@@ -10057,7 +10068,7 @@ document.getElementById('closeMissionBtn').addEventListener('click', ()=>{
 });
 document.getElementById('loginBonusOkBtn').addEventListener('click', ()=>{
   document.getElementById('loginBonusPopup').classList.add('hidden');
-  showRankCarry();   // 新しいシーズンの最初だけ
+  showLobbyCards();
   updateAccountBar();
 });
 
@@ -14730,6 +14741,13 @@ document.getElementById('closeAdminBtn').addEventListener('click', ()=>{
 ===================================================================== */
 const TITLE_TIPS = ['赤は緑に、緑は黄に、黄は青に、青は赤に強い', '上へ2回はじくと、指を離しても走り続ける', '点線の円が、次の安全圏', '修行チケットを拾うと、上の段階の技が使える', '試合に出すほど、マスモンは強くなる', '遠征に出すと、遊んでいない間も育つ'];   // 読み込みの間に出すひとこと
 const TITLE_MIN_MS = 1900;   // ロゴのスライドイン+光沢を見せる最低時間
+/* ロビーへ初めて入ったときに出す物。挑戦のリンクから来た人は、試合のあとでここを通る */
+function titleLobbyPopups(){
+  // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
+  if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
+  if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
+  if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
+}
 function initTitleScreen(){
   const scr = document.getElementById('titleScreen');
   if(!scr) return;
@@ -14774,7 +14792,7 @@ function initTitleScreen(){
       ready = true;
       setTimeout(()=>{
         if(loading) loading.classList.add('hidden');
-        if(tap) tap.classList.remove('hidden');
+        if(tap && !challengeTitleInvite()) tap.classList.remove('hidden');   // 挑戦のリンクから来た人には別の入口
       }, 220);
     });
 
@@ -14788,10 +14806,7 @@ function initTitleScreen(){
     if(window.__aramonTitleGo) window.__aramonTitleGo();
     scr.classList.add('fading');
     document.getElementById('startScreen').classList.remove('hidden');
-    // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
-    if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
-    if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
-    if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
+    titleLobbyPopups();
     setTimeout(()=>{ scr.classList.add('hidden'); }, 660);
   }
   scr.addEventListener('click', enterLobby);

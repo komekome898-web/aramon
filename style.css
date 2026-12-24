@@ -7388,3 +7388,69 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .rkc-arrow{ width:26px; height:26px; background:var(--amber); clip-path:polygon(0 36%, 52% 36%, 52% 8%, 100% 50%, 52% 92%, 52% 64%, 0 64%); }
 .rkc-note{ font-size:12px; line-height:1.5; color:var(--ink-dim); }
 .rkc-btns{ display:flex; gap:10px; margin-top:10px; } .rkc-btns button{ flex:1 1 0; min-height:var(--tap-main); margin:0; }
+
+/* ===== 毎週の挑戦(challenge_ui.js) =====
+   戦うマップの絵を画面いっぱいに敷き、左にその週の1体、右に数字。
+   縦が足りないときに削る順: 点の決まり → 順位の行 → 目標の札の余白。「挑戦する」は常に下端 */
+.lobby-side-btn.side-btn-challenge{ border-top-color:#4fd6c4; background:linear-gradient(168deg, rgba(28,92,96,0.92), rgba(12,32,42,0.94)); }
+#lobbyLeft .challenge-pop{ background:linear-gradient(90deg,#1c9c8f,#3fd0b8); color:#04201d; text-shadow:none; }
+.chg-page > .mastermon-confirm-box{ background:
+  linear-gradient(90deg, rgba(6,10,18,.30) 0%, rgba(6,10,18,.55) 30%, rgba(6,10,18,.90) 52%, rgba(6,10,18,.95) 100%),
+  linear-gradient(180deg, rgba(6,10,18,.72) 0%, rgba(6,10,18,0) 26%, rgba(6,10,18,0) 62%, rgba(6,10,18,.72) 100%), var(--chg-bg) 50% 60% / cover no-repeat; }
+.chg-left{ margin-left:auto; flex:0 0 auto; font-weight:700; font-size:14px; line-height:1.3; color:var(--ink); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.chg-body, .chr-body{ flex:1 1 0; min-height:0; display:flex; gap:14px; }
+.chg-stage{ position:relative; flex:0 0 36%; min-width:0; min-height:0; }
+[data-tone="good"]:not(.is-done) .chr-headline{ visibility:hidden; }
+#chgStage > #lobbyMonster3d{ height:calc(100% - 46px); }
+.chg-stage > #lobbyMonster3d{ position:absolute; inset:0; width:100%; height:100%; }
+.chg-plate{ position:absolute; left:0; right:0; bottom:0; padding:7px 12px; background:linear-gradient(90deg, rgba(5,8,15,.86), rgba(5,8,15,.5) 70%, rgba(5,8,15,0)); border-left:3px solid var(--amber); pointer-events:none; z-index:2; }
+.chg-plate b{ font-size:19px; line-height:1.2; color:var(--ink); margin-right:8px; } .chg-plate span{ font-size:13px; line-height:1.2; color:var(--ink-dim); white-space:nowrap; } .chg-plate small{ display:block; font-size:11px; line-height:1.4; color:var(--ink-dim); }
+.chg-side{ flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column; gap:9px; }
+.chg-top{ flex:0 0 auto; display:flex; gap:9px; }
+.chg-mine{ flex:0 0 27%; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+.chg-mine small, .chg-mine i{ font-style:normal; font-size:11px; line-height:1.4; color:var(--ink-dim); white-space:nowrap; }
+.chg-mine b{ font-family:'Russo One',sans-serif; font-weight:400; font-size:30px; line-height:1.1; color:var(--ink); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.chg-page em{ font-style:normal; font-size:.5em; margin-left:2px; color:var(--ink-dim); }
+.chg-goals{ flex:1 1 0; min-width:0; display:flex; gap:6px; }
+.chg-goal{ position:relative; flex:1 1 0; min-width:0; padding:6px 8px 9px; border-radius:4px; background:var(--surf-row); overflow-wrap:anywhere; }
+.chg-goal small{ display:block; font-size:10px; line-height:1.3; color:var(--ink-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .chg-goal b{ display:block; font-size:17px; line-height:1.2; color:var(--ink); white-space:nowrap; } .chg-goal > span{ display:block; font-size:11px; line-height:1.35; color:var(--ink-dim); }
+.chg-goal .chg-bar{ position:absolute; left:0; right:0; bottom:0; }
+.chg-bar{ height:4px; background:rgba(150,180,225,.16); } .chg-bar i{ display:block; height:100%; background:#4fd6c4; }
+.chg-goal.is-next{ background:rgba(79,214,196,.16); } .chg-goal.is-done b, .chg-goal.is-done > span{ opacity:.55; } .chg-goal.is-done small{ color:#4fd6c4; }
+.chg-mid{ flex:1 1 0; min-height:0; display:flex; gap:14px; }
+.chg-mid h4{ margin:0 0 3px; font-size:12px; line-height:1.4; font-weight:700; color:var(--ink-dim); }
+#chgRankMe{ float:right; color:#4fd6c4; }
+.chg-rules{ flex:0 0 38%; min-width:0; overflow-y:auto; } .chg-rules > div{ display:flex; justify-content:space-between; gap:6px; padding:2px 0; font-size:12px; line-height:1.45; white-space:nowrap; } .chg-rules span{ color:var(--ink-dim); } .chg-rules b{ color:var(--ink); }
+.chg-rank{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; } .chg-rank-list{ position:relative; flex:1 1 0; min-height:0; overflow-y:auto; touch-action:pan-y; scrollbar-width:thin; }
+.chg-rank-row{ display:flex; align-items:center; gap:8px; padding:3px 8px; font-size:13px; line-height:1.45; border-bottom:1px solid rgba(170,196,235,.10); }
+.chg-rank-row i{ flex:0 0 22px; font-style:normal; font-weight:800; color:var(--ink-dim); } .chg-rank-row span{ flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); } .chg-rank-row b{ font-variant-numeric:tabular-nums; color:var(--ink); }
+.chg-rank-row.is-top1 i{ color:#ffd84a; } .chg-rank-row.is-top2 i{ color:#dfe7f2; } .chg-rank-row.is-top3 i{ color:#e0914f; } .chg-rank-row.is-me{ background:rgba(79,214,196,.18); }
+.chg-rank-msg{ font-size:12px; line-height:1.5; color:var(--ink-dim); }
+.chg-foot{ flex:0 0 auto; display:flex; align-items:center; gap:12px; }
+.chg-foes{ flex:1 1 0; min-width:0; display:flex; align-items:center; } .chg-foes small{ flex:0 0 auto; font-size:11px; line-height:1.4; color:var(--ink-dim); margin-right:4px; } .chg-foes img{ flex:0 1 34px; min-width:0; height:38px; object-fit:contain; }
+.chg-go{ flex:0 0 auto; min-width:34%; min-height:50px; border:0; border-radius:6px; background:var(--cta); color:#1a1306; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:20px; line-height:1.2; letter-spacing:1px; cursor:pointer; box-shadow:0 6px 18px -6px rgba(244,196,48,.7); } .chg-go:disabled{ opacity:.45; }
+/* 結果。縦が足りないときに削る順: 目標の報酬 → 行の余白。数字とボタンは残す */
+#challengeResult{ z-index:640; } #challengeResult > .mastermon-confirm-box{ padding-top:calc(12px + var(--safe-t, 0px)); }
+.chr-main{ flex:1 1 0; min-width:0; min-height:0; display:flex; flex-direction:column; }
+.chr-headline{ flex:0 0 auto; display:flex; align-items:baseline; justify-content:space-between; gap:10px; } .chr-headline span{ font-weight:800; font-size:20px; line-height:1.25; color:var(--ink); white-space:nowrap; } .chr-headline small{ font-size:12px; line-height:1.4; color:var(--ink-dim); white-space:nowrap; } .chr-headline small b{ color:var(--ink); }
+[data-tone="good"] .chr-headline span{ color:var(--amber); }
+.chr-total{ position:relative; flex:0 0 auto; display:flex; align-items:baseline; } .chr-total > b{ font-family:'Russo One',sans-serif; font-weight:400; font-size:clamp(42px, calc(16.5 * var(--vh)), 84px); line-height:1.05; color:var(--ink); font-variant-numeric:tabular-nums; } .chr-total > em{ font-size:22px; }
+#challengeResult.is-done[data-tone="good"] .chr-total > b{ color:#ffe07a; animation:chrPop .42s cubic-bezier(.2,1.5,.4,1); } @keyframes chrPop{ 0%{ transform:scale(1.12); } 100%{ transform:none; } }
+.chr-total > b{ transform-origin:0 80%; }
+.chr-target{ position:absolute; right:0; bottom:8px; text-align:right; opacity:0; transition:opacity .25s; } #challengeResult.is-done .chr-target{ opacity:1; } .chr-target:empty{ display:none; } .chr-target span{ display:block; font-size:12px; line-height:1.4; color:var(--ink-dim); } .chr-target b{ font-size:17px; line-height:1.25; color:var(--ink); }
+.chr-rows{ flex:1 1 0; min-height:0; display:flex; flex-direction:column; overflow-y:auto; } .chr-rows::before, .chr-rows::after{ content:''; margin:auto; }
+.chr-row{ display:flex; align-items:baseline; gap:10px; padding:1px 0; font-size:clamp(11px, calc(3.7 * var(--vh)), 15px); line-height:1.3; border-bottom:1px solid rgba(170,196,235,.12); opacity:0; transform:translateX(18px); transition:opacity .22s, transform .22s; } .chr-row.is-in{ opacity:1; transform:none; }
+.chr-row span{ flex:0 0 100px; white-space:nowrap; color:var(--ink-dim); } .chr-row small{ flex:1 1 0; font-size:.93em; color:var(--ink); } .chr-row b{ font-size:1.12em; color:var(--ink); font-variant-numeric:tabular-nums; }
+.chr-gained, .chr-next{ flex:0 0 auto; opacity:0; transition:opacity .25s; } .is-done .chr-gained, .is-done .chr-next{ opacity:1; }
+.chr-gained{ display:flex; gap:10px; align-items:baseline; font-size:15px; line-height:1.4; font-weight:700; color:var(--ink); } .chr-gained:empty{ display:none; } .chr-gained small{ font-size:12px; color:#4fd6c4; }
+.chr-next{ display:grid; grid-template-columns:1fr auto; align-items:center; column-gap:10px; margin:4px 0 8px; font-size:12px; line-height:1.4; color:var(--ink-dim); } .chr-next > div:first-child{ grid-column:1 / -1; display:flex; justify-content:space-between; } .chr-next b{ color:var(--ink); } .chr-next em{ font-size:12px; }
+.chr-foot{ flex:0 0 auto; display:flex; gap:8px; } .chr-sub{ flex:1 1 0; min-width:0; min-height:50px; border:1px solid var(--surf-line); border-radius:6px; background:var(--surf); color:var(--ink); font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px; line-height:1.2; white-space:nowrap; cursor:pointer; } .chr-sub .share-ico{ margin-right:5px; }
+.chr-foot .chg-go{ flex:1.6 1 0; min-width:0; }
+/* リンクから来た人の入口(タイトル画面) */
+#titleChallenge{ position:absolute; right:calc(4 * var(--vw)); bottom:calc(6 * var(--vh)); z-index:3; width:min(calc(42 * var(--vw)), 360px); padding:12px 16px 10px; text-align:center; background:linear-gradient(180deg, rgba(8,13,23,.55), rgba(8,13,23,.88)); border-top:3px solid #4fd6c4; animation:titleTapIn .5s cubic-bezier(.16,.9,.24,1) both; } #titleChallenge.hidden{ display:none; }
+#tchLead{ font-weight:700; font-size:15px; line-height:1.4; color:#fff; } #tchTarget{ font-family:'Russo One',sans-serif; font-size:clamp(34px, calc(13 * var(--vh)), 56px); line-height:1.1; color:#ffe07a; text-shadow:0 3px 14px rgba(0,0,0,.8); } #tchTarget em{ font-style:normal; font-size:.42em; margin-left:3px; }
+#tchNote{ font-size:12px; line-height:1.5; color:rgba(238,242,248,.88); }
+#tchGoBtn{ width:100%; min-height:52px; margin-top:7px; border:0; border-radius:6px; background:var(--cta); color:#1a1306; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:21px; line-height:1.2; cursor:pointer; } .tch-skip{ margin-top:5px; font-size:11px; line-height:1.4; color:rgba(238,242,248,.7); }
+#titleScreen.has-challenge #titleLogoWrap{ width:calc(46 * var(--vw)); }
+#titleScreen.fading #titleChallenge{ transform:scale(1.08); opacity:0; animation:none; transition:transform .4s ease-in, opacity .3s ease-in; }
+.gacha-btn.is-free{ color:#04201d; background:linear-gradient(180deg,#a8fff0,#4fd6c4 60%,#25ab9b); } .gacha-btn.is-free.hidden, #gachaSingleBtn.hidden{ display:none; }

@@ -133,6 +133,10 @@ const PANELS = [
   { id:'loginBonusPopup',   name:'ログインボーナス', open:[{call:['showLoginBonusPopup',{ day:7, reward:{ gold:500, dia:30 } }]}], noScroll:['loginBonusPopup'] },
   { id:'rankInfoOverlay',   name:'段位の説明',     open:[{call:['openRankInfo']}], noScroll:['rankInfoOverlay'] },
   { id:'rankCarryPopup',    name:'段位の引き継ぎ', open:[{call:['__rankCarryTestOpen']}], noScroll:['rankCarryPopup'] },
+  /* 毎週の挑戦は12/28から。--date 2026-12-29 を付けて測る */
+  { id:'challengeOverlay',  name:'毎週の挑戦',     open:[{call:['__challengeTestOpen']}], noScroll:['challengeOverlay'] },
+  { id:'challengeResult',   name:'毎週の挑戦(結果)', open:[{call:['__challengeTestResult']}], noScroll:['challengeResult','chrRows'] },
+  { id:'comebackPopup',     name:'おかえり',       open:[{call:['__comebackTestOpen']}], noScroll:['comebackPopup'] },
   { id:'shopOverlay',       name:'ショップ',       open:[{btn:'openShopBtn'}], noScroll:['shopOverlay'] },
   { id:'shopOverlay',       name:'ショップ(交換)', open:[{btn:'openShopBtn'},{sel:'.shop-tab',idx:2}], noScroll:['shopOverlay'] },
   { id:'bagOverlay',        name:'バッグ',         open:[{btn:'openBagBtn'}], noScroll:['bagOverlay'] },
@@ -728,6 +732,19 @@ for(const dev of DEVICES){
       showRankCarry();
       loadRank = real;
     };
+    // 毎週の挑戦: 順位は通信できないので長い名前で作り、結果は行と報酬がいちばん多い形にする
+    window.__challengeTestOpen = ()=>{
+      challengeRanking = async ()=> Array.from({ length:30 }, (_, i)=> ({ name:'とても長い名前のひと' + i, score:19999 - i*321, element:'suezo', me:i === 4 }));
+      challengeMine = ()=> ({ best:12345, runs:128 });
+      openChallengeScreen();
+    };
+    window.__challengeTestResult = ()=>{
+      openChallengeResult({ week:challengeWeekNow(), score:12345, best:12345, isBest:true, runs:12, target:11000, beat:true,
+        rows:challengeScore({ isWin:true, kills:10, damage:7654, hp:0.93, sec:134 }).rows, gained:CHALLENGE_GOALS.map(g=> ({ label:g.label, reward:g.reward })),
+        nextGoal:{ label:'20,000点', need:20000, left:7655, reward:{ dia:25, gold:1000 } } });
+      chgResultFinish();
+    };
+    window.__comebackTestOpen = ()=>{ comebackBonus = ()=> ({ days:128, reward:COMEBACK_REWARD }); showComebackCard(); };
     window.__expeditionTestOpen = (pickSlot)=>{
       const mms = loadMastermons(), base = mms.suezo || Object.values(mms)[0], now = Date.now();
       Object.keys(ELEMENTS).slice(0,6).forEach(k=>{ if(!mms[k]) mms[k] = { ...base, element:k, name:'なまえのながいこ' }; });
@@ -794,7 +811,10 @@ for(const dev of DEVICES){
       }
       if(kind==='future'){
         const grid = document.getElementById('lobbyMenuGrid');
-        for(let i=0;i<9;i++){
+        /* 9個足す。ただし合計は20個まで(2026-12-24 に毎週の挑戦が本物のタイルになり、「将来」のうち1個を使った)。
+           **21個目からは左メニューが3組に割れて中央の幅が無くなる** */
+        const now = [...grid.children].filter(c=> getComputedStyle(c).display !== 'none').length;
+        for(let i=0;i<Math.min(9, 20 - now);i++){
           const b = document.createElement('button');
           b.className = 'lobby-side-btn'; b.dataset.stress = '1';
           b.innerHTML = `<span class="lobby-side-icon">🆕</span><span class="lobby-side-label">新機能${i+1}</span>`;
