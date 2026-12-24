@@ -4,10 +4,11 @@ from sculpt import Part, rot
 from sculpt import smoothstep as ss
 
 NAME = 'gorota'
-MOTION = 'chubby'
+MOTION = 'roller'
 CRISP = True
 EXTRA = {'glow': .55, 'dim': .60, 'bound': 1.6}
 SHADE = (.62, .64, .92)
+LOOSE = 'ball'
 PALETTE = {
     'skin': (150, 172, 226), 'skind': (98, 116, 186), 'belly': (252, 244, 232), 'pink': (250, 164, 176), 'nose': (92, 82, 140), 'claw': (232, 248, 255), 'eye': (30, 34, 92), 'iris': (70, 150, 246), 'white': (255, 255, 255),
     'ice': (64, 154, 246), 'iced': (28, 82, 206), 'icel': (176, 230, 255), 'frost': (240, 252, 255), 'groove': (20, 48, 146),
@@ -22,6 +23,7 @@ BONES = {
     'clavL':  ('chest', (.20, -.10, .92), (.32, -.14, .90)), 'armL':   ('clavL', (.32, -.14, .90), (.45, -.22, .76)), 'foreL':  ('armL',  (.45, -.22, .76), (.49, -.34, .62)), 'handL':  ('foreL', (.49, -.34, .62), (.48, -.46, .53)),
     'ear1L':  ('head',  (.17, -.20, 1.33), (.31, -.13, 1.66)), 'tail1': ('hips', (0, .52, .34), (0, .74, .20)), 'tail2': ('tail1', (0, .74, .20), (0, 1.02, .16)),
 }
+BONES['ball'] = (None, (0, 0, .64), (0, 0, .8))      # 丸まった姿の中心
 BONE_R = {'hips': .34, 'spine': .36, 'chest': .34, 'neck': .20, 'head': .30, 'jaw': .10, 'thigh': .16, 'shin': .14, 'foot': .15, 'clav': .14, 'arm': .12, 'fore': .11, 'hand': .12, 'ear1': .10, 'tail1': .13, 'tail2': .11}
 TEXEL = {'head': 1.7, 'shell': 1.25, 'eyes': 2.0, 'crystal': 1.1}
 mix = lambda c, color, t: c + ((COL[color] if isinstance(color, str) else color) - c) * np.clip(t, 0, 1)[:, None]
@@ -67,6 +69,17 @@ class Crystal:
         return np.maximum(m, -h - .06)
 
 
+class Orb:
+    """丸まった姿: 切り子の氷の玉。甲羅と同じ帯が一周する"""
+    def bounds(self): return np.array([-.70, -.70, -.06]), np.array([.70, .70, 1.34])
+
+    def dist(self, x, y, z):
+        w = z - .64; r = np.full(np.broadcast(x, y, w).shape, -9.)
+        for n in FACES:
+            if n[0] > -.2: r = np.maximum(r, n[0] * np.abs(x) + n[1] * y + n[2] * w)
+        t = (np.degrees(np.arctan2(w, y)) % 40) / 40; return (r - .585 * (1 + .055 * t)) * .9
+
+
 def on(a, x):
     """甲羅の上の点と外向き。a=横から見た角度、x=横の位置"""
     t = np.radians(a); c = np.sqrt(max(1 - (x / R[0]) ** 2, 0)); n = np.array([x / R[0], np.cos(t) * c, np.sin(t) * c]); p = C + n * R; o = n / R; return p, o / np.linalg.norm(o)
@@ -99,8 +112,12 @@ def parts():
     t = Part('tail', voxel=.0060, tris=900); t.bones = ['hips', 'tail1', 'tail2']; q = [(.44, .36, .150), (.58, .27, .125), (.70, .205, .105), (.81, .170, .086), (.91, .155, .068), (1.0, .160, .050)]
     for j in range(5): (y0, z0, r0), (y1, z1, r1) = q[j], q[j + 1]; t.cone((0, y0, z0), (0, y1, z1), r0 * 1.0, r1 * 1.12, k=.004, mat='ice' if j % 2 == 0 else 'icel')
     t.add(Crystal((0, .99, .165), (0, 1, .25), .17, .052, 8), k=.004, mat='ice')
+    o = Part('ball', voxel=.0095, tris=1300, bone='ball'); o.add(Orb(), mat='ice')
+    for i, a0 in enumerate(range(0, 360, 40)):
+        t0 = np.radians(a0 + 20); d = np.array([0, np.cos(t0), np.sin(t0)]); o.add(Crystal(np.array([0, 0, .64]) + d * .55, d, .17, .070, i), k=.004, mat='ice')
+        for x0 in (.30,): d2 = np.array([.50, np.cos(t0 + .35) * .86, np.sin(t0 + .35) * .86]); o.add(Crystal(np.array([0, 0, .64]) + d2 * .55, d2, .14, .058, i + 9), k=.004, mat='ice', mirror=True)
     for p in (h, e, f, y): p.xf = ((0, -.16, 1.05), 1.13)
-    return [s, k, b, a, c, h, e, f, y, t]
+    return [s, k, b, a, c, h, e, f, y, t, o]
 
 
 def sheets(): return []
@@ -119,6 +136,8 @@ def paint(part, P, N, C_, noise):
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; q = np.c_[x, y, z]
     if part == 'shell':
         r, k, t, a = polar(P[:, 0], y, z); c = frozen(P, N, noise, C_); c = mix(c, 'iced', .55 * ss(.35, 1., t)); c = mix(c, 'frost', .9 * ss(.17, .09, t) * (a > -64) * (a < 120)); near = np.min(np.abs(a[:, None] - np.array(EDGES)[1:-1]), 1); c = mix(c, 'iced', ss(1.6, .9, near)); return mix(c, 'groove', .8 * ss(.94, .91, r))
+    if part == 'ball':
+        w = z - .64; t = (np.degrees(np.arctan2(w, y)) % 40) / 40; r = np.sqrt(x * x + y * y + w * w); c = frozen(P, N, noise, C_); c = mix(c, 'iced', .45 * ss(.6, .1, t) * ss(.66, .60, r)); c = mix(c, 'frost', .9 * ss(.86, .95, t) * ss(.68, .62, r)); return mix(c, 'frost', .8 * ss(.66, .75, r))
     if part == 'crystal':
         d = np.linalg.norm((q - C) / R, axis=1); c = frozen(P, N, noise, C_); c = mix(c, 'iced', .65 * ss(1.18, 1.0, d)); return mix(c, 'frost', .80 * ss(1.28, 1.62, d))
     if part in ('helm', 'tail') or part == 'arm': i = ss(.35, .15, np.minimum(np.abs(C_ - COL['ice']).sum(1), np.abs(C_ - COL['icel']).sum(1))); c = mix(C_, frozen(P, N, noise, C_), i)
@@ -143,6 +162,6 @@ def paint(part, P, N, C_, noise):
 def detail(part, HP, HN, Scales, noise):
     def f(q):
         n = len(q); r = np.full(n, .7); h = np.zeros(n)
-        if part in ('shell', 'crystal', 'helm'): r[:] = .14; h = .0012 * noise(np.c_[np.abs(q[:, 0]), q[:, 1:]] * 22)
+        if part in ('shell', 'crystal', 'helm', 'ball'): r[:] = .14; h = .0012 * noise(np.c_[np.abs(q[:, 0]), q[:, 1:]] * 22)
         return h, np.ones(n), np.full(n, .5), r
     return f

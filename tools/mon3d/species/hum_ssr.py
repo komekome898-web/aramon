@@ -9,6 +9,8 @@ MOTION = 'pestle'
 CRISP = True
 EXTRA = {'glow': .55, 'dim': .43}
 SHADE = (.80, .82, .92)
+CLEAR = {'floor': 1.}      # 技のとき足元に浮かぶ満月
+LOOSE = 'floor'
 PALETTE = {
     **base.PALETTE,
     # ハムの塗りをそのまま使い、色だけ月の白へ替える
@@ -35,6 +37,7 @@ BONES = {
     **base.BONES,
     'armR': ('clavR', SH * REV, EL * REV), 'foreR': ('armR', EL * REV, WR * REV), 'handR': ('foreR', WR * REV, GRIP * REV),
     # 左を先に書く(左の骨は右へ鏡写しされるので、後に書いた右が残る)
+    'floor': (None, (0, 0, 0), (0, 0, .1)),
     'toolL': ('handL', (.480, -.048, .498), (.480, -.248, .498)), 'toolR': ('handR', GRIP * REV, (GRIP + AX * .9) * REV),
 }
 BONE_R = {**base.BONE_R, 'tool': .06}
@@ -191,10 +194,14 @@ def parts():
     k.add(Disc(CRES, CN, .014, .092), mat='gold', k=.004)
     k.add(Disc(CRES + CU * .036, CN, .06, .070), cut=True, k=.003, mat='gold')
     out.append(k)
+    f = Part('floor', voxel=.014, tris=90, only=True, bone='floor'); f.add(Disc((0, 0, -.015), (0, 0, 1), .03, 1.15), mat='moon'); out.append(f)
     return out
 
 
 def sheets(): return []
+
+
+def shed(part, P, N): return N[:, 2] < .5 if part == 'floor' else None
 
 
 displace = base.displace
@@ -234,6 +241,9 @@ def paint(part, P, N, C, noise):
         c = mix(c, 'dusk', .7 * ss(-.085, -.055, s)); c = mix(c, 'moon', ss(.007, .003, np.abs(s + .085))); c = mix(c, 'gold', ss(-.040, -.034, s))
         q = P - a - np.outer((P - a) @ d, d); inner = np.sum(q * N, 1) < -.15 * np.linalg.norm(q, axis=1)
         return np.where(inner[:, None], COL['lining'], c)
+    if part == 'floor':      # 満月: うすい海の模様と、外へ消えるかさ、細い金の輪
+        r = np.hypot(x, y) / 1.15; sea = ss(.50, .68, noise(np.c_[x * 2.6, y * 2.6, 0 * z] + 3)) * ss(.60, .40, r); c = COL['moon'] * (.92 - .42 * sea)[:, None]
+        c = np.where((r > .66)[:, None], COL['gold'] * (.55 * ss(1., .68, r) ** 1.6)[:, None], c); return mix(c, 'milk', ss(.014, .006, np.abs(r - .66))) * (1 - .8 * ss(.010, .004, np.abs(r - .80)) * 0)[:, None]
     if part == 'collar': return C
     if part in ('paw', 'pawR'): return mix(COL['skin'], 'milk', .6 * ss(-.3, .6, N[:, 2]))
     if part == 'mallet':

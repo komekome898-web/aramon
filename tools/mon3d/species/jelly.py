@@ -4,9 +4,9 @@ from sculpt import Part, rot
 from sculpt import smoothstep as ss
 
 NAME = 'jelly'
-MOTION = 'cloak'
+MOTION = 'jelly'
 CRISP = True
-EXTRA = {'glow': .55, 'dim': .55, 'bound': 1.9}
+EXTRA = {'glow': .55, 'dim': .55, 'bound': 1.9, 'open': 1, 'rage': (.66, .03, .36)}
 SHADE = (.45, .50, .85)
 CLEAR = {'bell': .34, 'veil': .34}
 PALETTE = {
@@ -96,6 +96,10 @@ def parts():
 
 
 def sheets(): return []
+
+
+def shed(part, P, N):
+    return ((P - C) * [1, 1, .8] * N).sum(1) < 0 if part == 'bell' else None      # 傘は外側の1枚だけ(重なりの順番が乱れてまだらになるのを防ぐ)
 
 
 def displace(part, P, N): return np.zeros(len(P))

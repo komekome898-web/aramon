@@ -175,6 +175,8 @@ export function makeInstance(model, seed){
 function wear(it, map, light){
   for(const m of [it.mat, it.fur && it.fur.material, it.clear]) if(m){ m.map = map; m.emissive.setScalar(light); if(it.glow && m.emissiveMap !== map){ m.emissiveMap = map; m.needsUpdate = true; } }
 }
+/* 怒りの色の強さを材質へ渡す(ユラギ) */
+function glowRage(it){ if(it.rig.heat != null) for(const m of [it.mat, it.clear]) if(m && m.userData.rage) m.userData.rage.value = it.rig.heat; }
 /* 種類が多い試合で画像のメモリが積み上がらないよう、しばらく出ていないモデルの画像を下ろす(次に出るとき自動で載せ直される) */
 const TEX_KEEP = 14;
 function trimTextures(now){
@@ -300,6 +302,7 @@ function frame(list, view){
     if(it.fur) it.fur.visible = !useLow && !view.heavy && !it.boss && J.px > FUR_PX;
     const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*(it.boss ? it.boss.flash : .75) : 0; wear(it, J.look.map, it.glow + (it.glow ? fl*2.5 : fl) + (view.summonGlow || 0)*1.6);   // 召喚の間は光の中の白い影
     it.root.position.set(e.x, e.z || 0, e.y); it.root.rotation.y = Math.PI/2 - it.yaw; it.root.scale.setScalar(J.unit);
+    glowRage(it);
     it.root.visible = true;
     renderer.render(scene, cam);
     if(it.boss){      // 頭の場所(ワールド)。狙撃の「弱点」の印と、当たりの高さの検査が読む
@@ -413,7 +416,7 @@ class Stage {
     const a = w/h, z = this.it.bound/BOUND.r, head = this.fit ? 1.06 : STAGE_HEAD, tall = this.fit && !this.it.rig.def.flap ? Math.min(z, Math.max(.9, (this.it.top + .30)/2.45)) : z;
     const H0 = Math.max(2.45*tall, 2.75*z/(a*head)), up = H0*(head - 1)/2, d = H0*head/2/Math.tan(11*Math.PI/180);
     this.cam.aspect = a; this.cam.position.set(0, 1.35 + up, d); this.cam.lookAt(0, 1.10 + up, 0); this.cam.updateProjectionMatrix();
-    this.r.render(this.s, this.cam);
+    glowRage(this.it); this.r.render(this.s, this.cam);
   }
 }
 

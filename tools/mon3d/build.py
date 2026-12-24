@@ -146,6 +146,9 @@ def sculpt(sp, log):
         # 正中線(x=0)の縁は動かさない = 左右を合わせたときにすき間が出ない
         seam = (v[:, 0] < p.voxel * .5) & (not p.only)
         hv[seam, 0] = 0
+        if hasattr(sp, 'shed'):      # 見せない面(膜の内側・床の光の裏)を捨てて1枚にする
+            off = sp.shed(p.name, v, n)
+            if off is not None: t = t[~off[t].any(1)]
         lv, lt = simplify(hv, t, (p.tris if p.only else p.tris // 2) + (FACE_TRIS if fc and p.only else FACE_TRIS // 2 if fc else 0))
         if seam.any():
             near = lv[:, 0] < p.voxel * 1.2
@@ -351,8 +354,9 @@ def build(name, tex=1024, out=None, log=print):
 
     # 4) くぼみの陰(AO)。鏡写しにした全身で計る。膜は薄いので陰を作る側から外す
     pose_v, pose_t, o = [], [], 0
+    loose = lambda p: bool(re.fullmatch(getattr(sp, 'LOOSE', '-'), p['name']))      # 体と離れた物(床の光・丸まった姿)は陰を作らず、受けない
     for p in parts:
-        if p['kind'] == 'sheet': continue
+        if p['kind'] == 'sheet' or loose(p): continue
         for s in {True: (1,), 'R': (-1,)}.get(p['only'], (1, -1)):
             pose_v.append(apply_xf(p['hv'], p['xf']) * [s, 1, 1]); pose_t.append(p['ht'] + o); o += len(p['hv'])
     Pw = P.copy()
@@ -363,6 +367,7 @@ def build(name, tex=1024, out=None, log=print):
     d, k = cKDTree(np.c_[Pw[s], Nl[s] * .05]).query(np.c_[Pw, Nl * .05], k=6, workers=-1); w = 1 / (d + 1e-4)
     ao = (ao_s[k] * w).sum(1) / w.sum(1)
     ao = np.clip(.15 + 1.0 * ao, 0, 1)
+    ao[np.isin(tp, [i for i, p in enumerate(parts) if loose(p)])] = 1
     lin = np.clip(col, 0, 1) ** 2.2
     shade = np.array(getattr(sp, 'SHADE', (.55, .22, .30)))       # 陰は黒でなく、体の色へ寄せて沈める
     lin *= shade + (1 - shade) * ao[:, None]
