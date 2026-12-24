@@ -288,8 +288,9 @@ MOTIONS.biped = {
   },
 };
 /* 右手の武器(tool)。b=立ち姿の武器を正面へ倒すのに要る角度(縦持ちなら80、前へ構えるなら0)。武器の向き p は 0=正面 / -80=上 */
-const wield = (b, acts = MOTIONS.biped.acts)=>{
-  const h = (p, arm, fore, z = 0)=> ({ armR: [arm, 0, z], foreR: [fore, 0, 0], toolR: [b + p - arm - fore, 0, 0] });
+/* f0=素の立ち姿でひじが曲がっている角度(ひじを伸ばして振るぶんを足し戻す) */
+const wield = (b, acts = MOTIONS.biped.acts, f0 = 0)=>{
+  const h = (p, arm, fore, z = 0)=> ({ armR: [arm, 0, z], foreR: [fore + f0, 0, 0], toolR: [b + p - arm - fore - f0, 0, 0] });
   return { ...acts,
     shot: { dur: .52, keys: [
       [.09, { root: [0, -.02, -.07], hips: [0, -10, 0], spine: [-3, -12, 0], chest: [-4, -12, 0], head: [2, 22, 0], ...h(-110, -70, -80, -10), armL: [-20, 0, 12] }, 'out'],
@@ -503,6 +504,32 @@ MOTIONS.ninja = { ...MOTIONS.biped,
 MOTIONS.brawler = { ...MOTIONS.knight,
   stance: { root: [0, -.03, 0], hips: [2, 6, 0], spine: [3, -4, 0], chest: [2, -2, 0], arm: [-6, 0, 10], fore: [-20, 0, 0], toolR: [24, 0, 0] },
   run: { ...MOTIONS.biped.run, arm: [16, 0, 12], fore: [-30, 0, 0], toolR: [30, 0, 0] }, gait: { ...MOTIONS.biped.gait, armSwing: 26 } };
+
+/* 臼月: 体より大きい杵を右肩に担ぐ。走っても担いだまま、技のときだけ肩から振りぬく */
+MOTIONS.pestle = { ...MOTIONS.chubby,
+  stance: { ...MOTIONS.chubby.stance, arm: [0, 0, 0], fore: [0, 0, 0], armL: [-10, 0, 4], foreL: [-14, 0, 0] },
+  run: { ...MOTIONS.chubby.run, arm: [0, 0, 0], fore: [0, 0, 0], armL: [20, 0, 22], foreL: [-20, 0, 0], armR: [-6, 0, 0], toolR: [-6, 0, 0] },
+  gait: { ...MOTIONS.chubby.gait, armSwing: 9 },
+  acts: (()=>{
+    const w = wield(124, MOTIONS.chubby.acts, 62), h = (p, arm, fore, z = 0)=> ({ armR: [arm, 0, z], foreR: [fore, 0, 0], toolR: [124 + p - arm - fore, 0, 0] });
+    // 杵の向き p は体の前かがみぶんが足されるので、地面を搗くときは水平より少し上を指す
+    return { ...w,
+      melee: { ...w.melee, keys: [w.melee.keys[0], [.32, { ...w.melee.keys[1][1], ...h(-2, -56, 60, 6) }, 'out'], [.56, { ...w.melee.keys[2][1], ...h(2, -48, 52) }, 's']] },
+      // 満月搗き: 真上まで振りかぶって跳び、地面を搗く。弾んでからもう一度搗く
+      sp: { dur: 1.20, hold: true, keys: [
+        [.16, { root: [0, .16, -.08], spine: [-10, -6, 0], chest: [-10, -6, 0], head: [2, 10, 0], ...h(-112, -140, 40, -8), armL: [-120, 0, 10], foreL: [-20, 0, 0], jaw: [18, 0, 0], ear1: [20, 0, 0] }, 'out'],
+        [.31, { root: [0, -.14, .20], spine: [18, 8, 0], chest: [16, 6, 0], head: [-24, -14, 0], ...h(-10, -52, 62, 4), armL: [-40, 0, -6], jaw: [38, 0, 0], ear1: [-38, 0, 8], ear2: [-26, 0, 0] }, 'in'],
+        [.46, { root: [0, .05, .10], spine: [0, 0, 0], chest: [-2, 0, 0], head: [-8, -4, 0], ...h(-64, -96, 56, 0), armL: [-84, 0, 4], jaw: [22, 0, 0], ear1: [10, 0, 0] }, 'out'],
+        [.58, { root: [0, -.15, .20], spine: [18, 8, 0], chest: [16, 6, 0], head: [-24, -14, 0], ...h(-9, -50, 62, 4), armL: [-40, 0, -6], jaw: [38, 0, 0], ear1: [-36, 0, 8], ear2: [-24, 0, 0] }, 'in'],
+        [.80, { root: [0, -.10, .15], spine: [13, 6, 0], chest: [11, 4, 0], head: [-18, -10, 0], ...h(-1, -50, 60, 4), armL: [-30, 0, 0], jaw: [20, 0, 0], ear1: [-16, 0, 4] }, 's'],
+      ] },
+      dash: { dur: .44, keys: [
+        [.22, { root: [0, -.10, .16], hips: [12, 0, 0], spine: [8, 0, 0], head: [-16, 0, 0], armL: [50, 0, 24], toolR: [-10, 0, 0], ear1: [-34, 0, 0], ear2: [-22, 0, 0] }, 'out'],
+        [.61, { root: [0, -.06, .09], hips: [8, 0, 0], spine: [5, 0, 0], head: [-10, 0, 0], armL: [34, 0, 18], toolR: [-6, 0, 0], ear1: [-20, 0, 0] }, 's'],
+      ] },
+      sad: { ...MOTIONS.chubby.acts.sad, keys: MOTIONS.chubby.acts.sad.keys.map(([t, { arm, ...p }, e])=> [t, arm ? { ...p, armL: arm, toolR: [-6, 0, 0] } : p, e]) },
+    };
+  })() };
 
 const c2w = (p)=> Math.cos(p*2);
 

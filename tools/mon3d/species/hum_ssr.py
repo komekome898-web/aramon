@@ -5,7 +5,7 @@ from sculpt import Blade, Cone, Part, _Mirror, rot
 from sculpt import smoothstep as ss
 
 NAME = 'hum_ssr'
-MOTION = 'chubby'
+MOTION = 'pestle'
 CRISP = True
 EXTRA = {'glow': .55, 'dim': .43}
 SHADE = (.80, .82, .92)
@@ -34,7 +34,8 @@ U = np.array([.93, 0, .42]); U -= AX * (U @ AX); U /= np.linalg.norm(U)      # �
 BONES = {
     **base.BONES,
     'armR': ('clavR', SH * REV, EL * REV), 'foreR': ('armR', EL * REV, WR * REV), 'handR': ('foreR', WR * REV, GRIP * REV),
-    'toolR': ('handR', GRIP * REV, (GRIP + AX * .9) * REV), 'toolL': ('handL', (.480, -.048, .498), (.480, -.248, .498)),
+    # 左を先に書く(左の骨は右へ鏡写しされるので、後に書いた右が残る)
+    'toolL': ('handL', (.480, -.048, .498), (.480, -.248, .498)), 'toolR': ('handR', GRIP * REV, (GRIP + AX * .9) * REV),
 }
 BONE_R = {**base.BONE_R, 'tool': .06}
 TEXEL = {**base.TEXEL, 'coat': 1.05, 'crest': 1.6, 'moon': 1.8}
@@ -97,7 +98,7 @@ class Sleeve:
             k = .05; g = np.maximum(k - np.abs(up - lo), 0) / k
             return np.minimum(up, lo) - g * g * k * .25
         f = body(0); s = (x - self.c[0]) * self.d[0] + (y - self.c[1]) * self.d[1] + (z - self.c[2]) * self.d[2]
-        hollow = np.maximum(body(.017), -s - .10)
+        hollow = np.maximum(body(.026), -s - .10)
         return np.maximum(np.maximum(f, s + .012), -hollow)
 
 
@@ -121,15 +122,15 @@ def pestle():
     h = Part('shaft', voxel=.0050, tris=260, only='R', bone='tool')
     h.cone(GRIP - AX * .34, HEAD + AX * .275, .032, .040, mat='wood')
     h.ball(GRIP - AX * .34, .040, mat='gold', k=.004); h.ball(HEAD + AX * .280, .054, mat='gold', k=.004)
-    m = Part('mallet', voxel=.0080, tris=900, only='R', bone='tool')
+    m = Part('mallet', voxel=.0070, tris=820, only='R', bone='tool')
     # 真ん中がわずかにくびれた太い胴
     for s in (-1, 1):
         m.cone(HEAD, HEAD + U * s * .37, .182, .212, mat='wood', k=.02)
     for s in (-1, 1):
         m.add(Disc(HEAD + U * s * .495, U * s, .10, .34), cut=True, k=.012, mat='pale')
-    b = Part('band', voxel=.0050, tris=760, only='R', bone='tool')
+    b = Part('band', voxel=.0050, tris=640, only='R', bone='tool')
     for s in (-1, 1): b.add(Ring(HEAD + U * s * .322, U, .208, .019, .027), mat='gold', k=.004)
-    r = Part('rope', voxel=.0050, tris=900, only='R', bone='tool')
+    r = Part('rope', voxel=.0050, tris=560, only='R', bone='tool')
     V, W = AX, np.cross(U, AX)
     for off in (-.060, .0, .060):
         t = np.linspace(0, 2 * np.pi, 25); rr = .200
@@ -159,13 +160,14 @@ class Ring(Disc):
 
 
 CRES = np.array([.150, -.172, 1.318]); CN = np.array([.45, -.80, .32]); CN /= np.linalg.norm(CN)      # 耳の付け根の三日月
+CU = np.array([-.55, 0, .84]); CU -= CN * (CU @ CN); CU /= np.linalg.norm(CU)      # 三日月の口が開く向き
 
 
 def parts():
     own = {p.name: p for p in base.parts()}
     body = own['body']; out = [p for k, p in own.items() if k != 'arms']
     torso = [i for i in body.items if not (i[3] and i[1] == .015)]
-    c = Part('coat', voxel=.0062, tris=2300); c.bones = ['hips', 'spine', 'chest', 'clav', 'thigh']
+    c = Part('coat', voxel=.0062, tris=1900); c.bones = ['hips', 'spine', 'chest', 'clav', 'thigh']
     c.add(Coat(torso), mat='indigo', k=.004)
     # えり: 首のうしろから前の開きに沿う帯
     e = Part('collar', voxel=.0050, tris=560); e.bones = ['spine', 'chest', 'hips']
@@ -185,10 +187,9 @@ def parts():
     side = AX; palm = np.array([-.25, -.55, -.10]) * 0 + np.cross(AX, np.array([1., 0, 0])); palm /= np.linalg.norm(palm)
     out.append(paw('pawR', 'R', GRIP + np.array([.058, .0, -.012]), (-.25, -.90, .30), side, np.array([-1., .0, .1])))
     out += pestle()
-    k = Part('crest', voxel=.0032, tris=420, bone='head', only=True)
-    k.add(Disc(CRES, CN, .013, .085), mat='gold', k=.004)
-    k.add(Disc(CRES + np.array([-.030, .0, .040]), CN, .06, .066), cut=True, k=.006, mat='gold')
-    k.ball(CRES + np.array([-.012, -.006, .018]), .020, mat='cord', k=.004)
+    k = Part('crest', voxel=.0028, tris=520, bone='head', only=True)
+    k.add(Disc(CRES, CN, .014, .092), mat='gold', k=.004)
+    k.add(Disc(CRES + CU * .036, CN, .06, .070), cut=True, k=.003, mat='gold')
     out.append(k)
     return out
 
@@ -231,7 +232,7 @@ def paint(part, P, N, C, noise):
         a, b = np.array((LB, LC) if part == 'sleeve' else (RB, RC)); d = (b - a) / np.linalg.norm(b - a); s = (P - b) @ d
         c = cloth(mix(COL['indigo'], 'night', .35 * ss(.75, .90, z)), None, noise, P)
         c = mix(c, 'dusk', .7 * ss(-.085, -.055, s)); c = mix(c, 'moon', ss(.007, .003, np.abs(s + .085))); c = mix(c, 'gold', ss(-.040, -.034, s))
-        q = P - a - np.outer((P - a) @ d, d); inner = (np.sum(q * N, 1) < 0) & (s > -.115)
+        q = P - a - np.outer((P - a) @ d, d); inner = np.sum(q * N, 1) < -.15 * np.linalg.norm(q, axis=1)
         return np.where(inner[:, None], COL['lining'], c)
     if part == 'collar': return C
     if part in ('paw', 'pawR'): return mix(COL['skin'], 'milk', .6 * ss(-.3, .6, N[:, 2]))
