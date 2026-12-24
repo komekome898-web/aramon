@@ -130,3 +130,28 @@ vec2 furHash(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031, .1030, .0973)); q +
   const f = new THREE.SkinnedMesh(g, m); f.name = 'fur'; f.frustumCulled = false; f.bind(mesh.skeleton, mesh.bindMatrix); f.renderOrder = 1; mesh.parent.add(f);
   return f;
 }
+
+/* ---- 透ける部品(クラゲの傘・ガラス)。設計図の CLEAR にある部品だけを別の網に分け、後から重ねて描く ----
+   正面から見ると薄く、縁へ回り込むほど濃い。奥にある物(灯り・骨組み)はそのまま透けて見える。無い体は null */
+export function splitClear(meshes, mat, info){
+  if(!meshes[0] || !meshes[0].geometry.attributes._clear) return null;
+  const m = mat.clone(); dressSurface(m, info);
+  chain(m, '|clear', (s)=>{
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float _clear; varying float vClear;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvClear = _clear;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vClear;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ float edge = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); diffuseColor.a = mix(vClear, .96, pow(edge, 1.7)); totalEmissiveRadiance *= 1. + .8*edge; }`);
+  });
+  m.transparent = true; m.depthWrite = false;
+  for(const o of meshes) if(o){
+    const g = o.geometry; let c = g.userData.clear;
+    if(!c){      // 三角形を、透ける物と透けない物へ分ける(モデルごとに1回)
+      const F = g.attributes._clear, a = g.index.array, on = [], off = [];
+      for(let i = 0; i < a.length; i += 3) (F.getX(a[i]) > 0 ? on : off).push(a[i], a[i + 1], a[i + 2]);
+      c = g.userData.clear = new THREE.BufferGeometry(); for(const k in g.attributes) c.setAttribute(k, g.attributes[k]);
+      c.setIndex(new THREE.BufferAttribute(new a.constructor(on), 1)); g.setIndex(new THREE.BufferAttribute(new a.constructor(off), 1));
+    }
+    const q = new THREE.SkinnedMesh(c, m); q.name = 'clear'; q.frustumCulled = false; q.renderOrder = 2; q.bind(o.skeleton, o.bindMatrix); o.add(q);
+  }
+  return m;
+}
