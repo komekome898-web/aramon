@@ -604,6 +604,7 @@ function applyDamage(target, dmg, source, opts){
   if(matchAura && source && getMonsterAura(source)===matchAura) finalDmg *= AURA_MATCH_MULT; // オーラ一致
   // 探検モード: 弱点(opts.weakPoint)・転倒・眠りの倍率(explore.js。弱点の倍率を掛けるのはここ1か所)
   if(game.explore) finalDmg *= exploreDmgTakenMult(target, source, opts);
+  if(game.challenge && target === player && source && source !== player) finalDmg *= challengeHurtMult();   // 毎週の挑戦(challenge.js)
   target.hp -= finalDmg; target.hitFlash = 0.18;
   // 探検モード: 撃たれた野生が気づく・群れが怒る・ボスが起きる・部位破壊の蓄積(explore.js)
   if(game.explore) exploreOnDamaged(target, finalDmg, source, opts);

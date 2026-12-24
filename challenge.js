@@ -13,7 +13,9 @@ const CHALLENGE_START = '2026-12-28';   // 最初の週(月曜)。これより�
 const CHALLENGE_RULE = {
   bots: 10, mapScale: 0.5, zoneTimeMult: 0.5,   // 広さと安全圏の速さは練習試合と同じ(2〜3分で決着)
   level: 60,            // 自分と相手の育ち具合。全員同じ
-  botPowerMult: 0.8,    // 相手の力の合計(自分に対する割合)
+  botPowerMult: 0.7,    // 相手の力の合計(自分に対する割合)
+  toughHp: 400,         // 自分は、どのモンスターでも体力この値ぶん耐える(受けるダメージを減らす)。
+                        // 通常の試合の撃ち合いは2〜3秒で決まり、初めての人が何もできずに終わるため
   spawnClear: 1000,     // 開始時に敵がいない半径
   loot: 260,            // 落とし物の数
   calmSec: 12,          // 始まってからこの秒数は、自分から当てるまで狙われない(リンクで初めて来た人が操作を確かめる間)
@@ -72,10 +74,11 @@ function challengeInfo(week){
   const row = SCHEDULE.challenge[week] || {};
   const element = ELEMENTS[row.element] ? row.element : challengePick(Object.keys(CHALLENGE_POOL()), week, 'e');
   const mapKey = maps.includes(row.mapKey) ? row.mapKey : challengePick(maps, week, 'm');
-  // 相手は自分と違うモンスターだけ
-  const rnd = challengeRng(week + 'foes'), pool = Object.keys(CHALLENGE_POOL()).filter(k=> k !== element);
+  // 相手は自分と違うモンスターだけ。自分に有利な属性は外す(最初に会うと何もできずに負ける)
+  const rnd = challengeRng(week + 'foes'), aura = k=> getMonsterAura({ element:k });
+  const pool = Object.keys(CHALLENGE_POOL()).filter(k=> k !== element && auraAdvantage(aura(k), aura(element)) !== 'adv');
   const foes = [];
-  while(foes.length < CHALLENGE_RULE.bots) foes.push({ element: pool.splice(Math.floor(rnd() * pool.length), 1)[0] });
+  while(foes.length < CHALLENGE_RULE.bots && pool.length) foes.push({ element: pool.splice(Math.floor(rnd() * pool.length), 1)[0] });
   return { week, element, mapKey, foes, title: row.title || `${ELEMENTS[element].label}の${MAPS[mapKey].label}`,
            endsAt: challengeWeekStart(week) + 7 * CH_DAY, isCurrent: week === challengeWeekNow(), open: challengeOpen() };
 }
@@ -142,6 +145,12 @@ function challengeBotMastermon(element){
 }
 
 function challengeCalm(target){ return target === player && matchTime < CHALLENGE_RULE.calmSec && !(player.damageDealt > 0); }
+
+// 自分が受けるダメージの倍率。開始時の体力から決めるので、試合中に体力が伸びたぶんはそのまま得になる
+function challengeHurtMult(){
+  if(!player.challengeHp0) player.challengeHp0 = player.maxHp;
+  return Math.min(1, player.challengeHp0 / CHALLENGE_RULE.toughHp);
+}
 
 /* ===== 点数 ===== */
 function challengeScore(o){
