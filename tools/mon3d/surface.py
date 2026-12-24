@@ -91,6 +91,7 @@ TABLE = {
     'guts_ssr': 'blade|knife|spikes|sprites|chain=metal; breast|shin|knees|pad|brace|swordbrace|boots?|fist=metal@grey; breast|pad|knees=gold@gold; hair=hair; head=skin; cape|collar|ties|grip|padding|sleeve|legs|swordarm=cloth; .*=leather',
     'guts_ssr_awake': 'cape|cowl|collar|ties|grip|mantle=cloth; mask|fangs|horns=metal; padding|neck|joint=leather; .*=metal',
     'garurumon_ssr': 'nose|gums=wet; claws|fangs=horn; plate=fur:.034; mane|fan|bib|ruff=fur:.055; tail=fur:.040; head|jaws|lower=fur:.014; .*=fur:.030',
+    'hum_ssr': 'band|crest=gold; coat|sleeve=gold@gold; coat|sleeve|tassel=silk; collar=silk; rope=cloth; mallet|shaft=wood; nose=wet; hair=hair; ears|body|tail|paw|head=fur:.024; .*=skin',
     'choco_ssr': 'star|clasp|bell|charm=gold; horn=horn; hair|fringe|cap|side|curl|wisp=hair; wing|cover|plume=feather; ruff|cuff=fur:.034; dress|skirt|ribbon|wrist=silk; legs=leather@red; .*=skin',
     'satsuki_ssr': 'horn=horn; mane|pony|fringe|cap=hair; ribbon|tie=silk; tunic|collar|pleats|left|right|cuff|legs=cloth; legs=skin@warm; loafers=wet; rock|plates=rock; talon=horn; amber=gem; .*=skin',
     'satsuki_ssr_awake': 'horn=horn; mane|pony|fringe|cap=hair; ribbon|knot|trim=silk; tunic|pleats=cloth; rock|plates=rock; talon=horn; amber=gem; .*=skin',
