@@ -76,6 +76,7 @@ TABLE = {
     'glacies_ssr': 'claw|teeth|spur=ice; web|fin=ice; .*=ice',
     'zod_ssr': 'eyes=gem; horn|stump|talons|toenails|teeth|winghook|scutes=horn; web=leather; tail=hide; head|jaw=fur:.014; .*=fur:.028',
     'iblees_ssr': 'face=silk; wool=fur:.050; horns=horn; plate|halo|moon=gold@gold; clown|moon|halo=gem; wing=feather; leg|arm=fur:.016; .*=fur:.016',
+    'vitra_ssr': 'frame|halo|stalk=gold; spine=gold@gold; gem=gem; head=skin@pale; .*=gem',
     'zeus_ssr': 'mask|eyes|rays=gold; beard=hair; collar=gold; .*=silk',
     'leaf_ssr': 'eye|reactor|laser=gem; sail=leather; port|exhaust|wire=dull; .*=gold@gold; .*=metal',
     'zan_ssr': 'plate|swords=metal@grey; swords=leather; fringe|locks=hair; face=skin; band|mask|coat|scarf|tails|obi|tie|hakama|gaiter|tabi=cloth; .*=skin',
