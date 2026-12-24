@@ -78,6 +78,10 @@ const VIEW = opt('view', 'front');
 const SKIN = opt('skin', '');
 // --variant <番号>: 確率で見た目と効果が変わる技(真瞳術)の、どの当たりを撮るか
 const VARIANT = opt('variant', '');
+/* まだ登録していない技を撮る。--patch は選んだ技へ重ねる数字、--area は範囲技を1つ直接置く(どちらもJSON)
+     --moves hum:3 --patch '{"color":"#ffe9a8","blast":{"style":"fullMoon"}}'
+     --area '{"kind":"rect","style":"iceRoad","range":900,"width":120,"life":5,"dist":120}' */
+const PATCH = opt('patch', ''), AREA = opt('area', '');
 /* --dist / --pitch: カメラの引きと見下ろし角。**批評のときは既定のまま**にする
    (技どうしを同じ条件で比べられなくなる)。トレーラー用に技を画面いっぱいへ
    寄せたいときだけ使う。dist を小さくすると近づき、pitch を大きくすると見下ろす。 */
@@ -200,6 +204,7 @@ for(const [el, tiers] of byElement){
       // 3Dモデルのあるモンスターは、読み終わるまで待つ(待たないと従来の絵で写る)。--sprite で従来の絵のまま撮る
       if(flag('sprite')) await page.evaluate(()=>{ window.__aramonMon3D = null; });
       else await page.waitForFunction((e)=>{ const m = window.__aramonMon3D; if(!m || !m.has(e)) return true; m.preload(e); return m.ready(e); }, el, { timeout:20000 }).catch(()=> errors.push(el + ' の3Dモデルを読めない'));
+      if(PATCH) await page.evaluate(([e, t, p])=> window.__fx.patch(e, t, p), [el, tier, JSON.parse(PATCH)]);
       report.setups = report.setups || {};
       report.setups[`${el}_t${tier}`] = setup;
       await page.evaluate(()=> window.__fx.hideHud());
@@ -242,7 +247,7 @@ for(const [el, tiers] of byElement){
         console.log(`  ${el} t${tier}: ${n}コマ (${(n/FPS).toFixed(2)}秒) → ${path.relative(ROOT, dir)}`);
         continue;
       }
-      const info = await page.evaluate((a)=> window.__fx.fire(a.t, a.v), { t: tier, v: VARIANT!=='' ? +VARIANT : null });
+      const info = AREA ? await page.evaluate((a)=> window.__fx.area(a), JSON.parse(AREA)) : await page.evaluate((a)=> window.__fx.fire(a.t, a.v), { t: tier, v: VARIANT!=='' ? +VARIANT : null });
       let prev = 0;
       for(const at of FRAMES){
         /* 1回の evaluate が長いと Playwright のタイムアウト(30秒)に当たるので、

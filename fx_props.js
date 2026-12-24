@@ -82,6 +82,9 @@ const SHAPES = {
   // 節のある触手: X=根元0〜先1、太さ1。曲げは描くときに付ける(fx_solid.js の bend)
   limb(){ const N = 90, ring = (t)=> (t*18) % 1, pr = Array.from({ length:N + 1 }, (_, i)=>{ const t = i/N, k = ring(t); return new THREE.Vector2(Math.max(.001, Math.pow(1 - t, .8)*(.90 + .16*Math.sin(k*Math.PI))), t); });
     const g = UPX(new THREE.LatheGeometry(pr, 12)).toNonIndexed(), p = g.attributes.position, sh = []; for(let i = 0; i < p.count; i++) sh.push(.28 + .85*Math.pow(Math.sin(ring(Math.min(.999, p.getX(i) + 1e-4))*Math.PI), .6)); return [[g, null, '#ffffff', 1, sh]]; },
+  /* 先に丸い玉の付いた、なめらかな触手(クラゲ)。limb と同じく X の0〜1に伸びる */
+  feeler(){ const N = 60, pr = Array.from({ length:N + 1 }, (_, i)=>{ const t = i/N, b = Math.max(0, 1 - Math.pow((t - .965)/.035, 2)); return new THREE.Vector2(Math.max(.001, i === N ? 0 : .92*Math.pow(1 - t, .7) + .10 + .75*Math.sqrt(b)), t); });
+    const g = new THREE.LatheGeometry(pr, 12); g.rotateZ(-Math.PI/2); return [[g, null, '#ffffff', 1]]; },
   // 新幹線: 半幅1、先頭が x=0、後ろへ 13.75
   train(){
     const L = [], RED = '#e8232a', sec = (w, h0, h1)=>{ const s = new THREE.Shape(), r = .34*w; s.moveTo(-w + r*.4, h0); s.lineTo(w - r*.4, h0); s.quadraticCurveTo(w, h0, w, h0 + r*.4); s.lineTo(w*.94, h1 - r); s.quadraticCurveTo(w*.90, h1, w*.90 - r, h1); s.lineTo(-w*.90 + r, h1); s.quadraticCurveTo(-w*.90, h1, -w*.94, h1 - r); s.lineTo(-w, h0 + r*.4); s.quadraticCurveTo(-w, h0, -w + r*.4, h0); return s; };

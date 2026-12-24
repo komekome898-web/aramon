@@ -1,18 +1,20 @@
 /* =====================================================================
    技の立体エフェクトの部品(形のある物)
 
-   fx_vol.js の「煙や炎のかたまり」と組み合わせて使う、4種類の部品。
+   fx_vol.js の「煙や炎のかたまり」と組み合わせて使う、5種類の部品。
    ・殻(shell)  … 筒・じょうご・球・ドーム・弧の壁。ふちが光り、表面をノイズの筋が流れる
    ・かけら(shard)… 結晶・岩・花びら。面ごとに陰影が付き、互いに重なりを隠し合う
    ・物(prop)    … こぶし・いちご・門など、光らない素材の形(形は fx_props.js)
+   ・敷く光(floor)… 地面の起伏に沿う満月・ガラス・氷の道など(絵は fx_ground.js)
    ・光の筋(ray)  … 稲妻・光の芯・光の玉。始点と終点が同じなら丸い光になる
    どの技に何を置くかは fx_vol.js の BUILD が決める。ここは置き方を知らない。
    座標はゲームの座標(x, y, 高さz)で受け取り、three の座標(x, z, y)へ直して渡す。
    ===================================================================== */
 import * as THREE from './vendor/three.module.min.js';
 import { propGeometry } from './fx_props.js';
+import { FxGround } from './fx_ground.js';
 
-const MAX_SHARD = 260, MAX_RAY = 900, MAX_SHELL = 14, MAX_PROP = 7;   // 1コマに置ける数
+const MAX_SHARD = 260, MAX_RAY = 900, MAX_SHELL = 26, MAX_PROP = 7;   // 1コマに置ける数
 
 /* 色: 技の色から作った4段(沈んだ色→技の色→明るい色→白)を h=0〜1.4 で引く。全部品で共通 */
 const RAMP = `
@@ -162,6 +164,7 @@ export class FxSolid {
         uniforms:{ uTint:{ value:new THREE.Color() }, uEdge:{ value:new THREE.Color() }, uM:{ value:new THREE.Vector4() }, uCutO:{ value:new THREE.Vector3() }, uCutD:{ value:new THREE.Vector3() }, uA:{ value:1 }, uBend:{ value:0 }, uB:{ value:[0, 1, 2, 3].map(()=> new THREE.Vector3()) } } }));
       m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; this.group.add(m); return m;
     });
+    this.ground = new FxGround(noise, cu, ut, blend, RAMP); this.group.add(...this.ground.meshes);
     const attr = (g, name, n, size)=>{ const a = new THREE.BufferAttribute(new Float32Array(n*size), size).setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
     let g = new THREE.BufferGeometry(); const pos = new Float32Array(MAX_SHARD*SV*3); for(let i = 0; i < MAX_SHARD; i++) pos.set(tpl, i*SV*3);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const n = MAX_SHARD*SV;
@@ -176,14 +179,19 @@ export class FxSolid {
   }
   begin(){ this.nS = 0; this.nR = 0; }
   /* 技1つぶんの置き場を作る。返した物の shell / shard / prop / ray を BUILD が呼ぶ */
-  open(){
-    const J = this.job = { shells:[], props:[], s0:this.nS, r0:this.nR, mat:0, pts:[] }, self = this;
+  open(groundZ){
+    const J = this.job = { floors:[], shells:[], props:[], s0:this.nS, r0:this.nR, mat:0, pts:[] }, self = this;
     J.pen = {
       /* o=中心や根元, x/y=半径の向き(長さで縦横比), z=軸の向き。kind 'tube'|'ball'。残りは下の既定値を参照 */
       shell(s){ if(J.shells.length < MAX_SHELL) J.shells.push(s); },
       /* 形 name を o に置く。x/y/z=前・横・上の向き(長さは無視)、size=大きさ(数か [前,横,上])、tint=染まる部分の色(省けば技の色)、
          gloss=つや、edge=ふちの光、glow=自分で光る強さ、groove=ふちを暗く沈める強さ。bend=[4点] と r で触手のように曲げる。cut=[点, 向き] でその手前を切り落とす */
       prop(name, s){ if(J.props.length < MAX_PROP){ J.props.push({ name, ...s }); if(s.bend) for(const p of s.bend) J.pts.push([p[0], p[1], p[2], s.r*2]); else { const k = s.reach || Math.max(...[].concat(s.size)); J.pts.push([s.o[0], s.o[1], s.o[2], k*1.6]); } } },
+      /* 地面に敷く光。o=中心[x,y]、x/y=中心から端までの向きと長さ、look=絵の種類(fx_ground.js の FLOOR)、r=広がり0〜1、key=技ごとに違う名前 */
+      floor(s){
+        if(J.floors.length >= self.ground.meshes.length) return; s.h = self.ground.heightsOf(s, groundZ); J.floors.push(s);
+        const n = Math.sqrt(s.h.length), z = (u, v)=> s.h[Math.round((v*.5 + .5)*(n - 1))*n + Math.round((u*.5 + .5)*(n - 1))]; for(const u of [-1, -.5, 0, .5, 1]) for(const v of [-1, 0, 1]) J.pts.push([s.o[0] + s.x[0]*u + s.y[0]*v, s.o[1] + s.x[1]*u + s.y[1]*v, z(u, v) + (s.up ? s.o[2] + s.y[2]*v : 0), 6]);
+      },
       shard(p, d, w, len, spin = 0, flat = 1, heat = 0, alpha = 1){
         if(self.nS >= MAX_SHARD || alpha < .02 || len < .5) return; const k = self.nS++*self.sv, [P, D, S, H] = self.sA;
         for(let i = k; i < k + self.sv; i++){ P.array.set([p[0], p[2], p[1]], i*3); D.array.set([d[0], d[2], d[1]], i*3); S.array.set([w, len, spin, flat], i*4); H.array.set([heat, alpha], i*2); }
@@ -205,6 +213,7 @@ export class FxSolid {
     for(const a of this.sA) up(a, this.nS*this.sv); for(const a of this.rA) up(a, this.nR*4);
   }
   use(J, alpha){
+    this.ground.use(J.floors, alpha);
     this.shells.forEach((m, i)=>{
       const s = J.shells[i]; m.visible = !!s; if(!s) return; const u = m.material.uniforms, x = s.x || [1, 0, 0], y = s.y || [0, 1, 0], z = s.z || [0, 0, 1];
       u.uO.value.copy(sw(s.o)); u.uX.value.copy(sw(x)); u.uY.value.copy(sw(y)); u.uZ.value.copy(sw(z));
