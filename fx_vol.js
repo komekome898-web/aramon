@@ -34,6 +34,7 @@ export function volKindFor(o, ownerElement){
     if(o.projStyle) return STYLE_KIND[o.projStyle] || null;
     return o.shape ? null : o.icon ? ICON_KIND[o.icon.replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, '')] || null : 'fireball';
   }
+  if(AREA_STYLE[o.style]) return AREA_STYLE[o.style];
   if(FIRE_ELEMENTS.has(ownerElement)){
     if(o.kind === 'fan' && (o.style === 'inferno' || !o.style)) return 'breath';
     if(o.kind === 'circle' && !o.style) return 'boom';
@@ -45,13 +46,15 @@ export function volKindFor(o, ownerElement){
   return AREA_KIND[o.kind] || null;
 }
 // 弾の見た目 → 立体の種類。ここに無い弾は従来の描き方
-const STYLE_KIND = { crescent:'crescent', crescentWhite:'crescent', scythe:'crescent', seaSpear:'lance', tornado:'tornado', tornadoAura:'tornado', voidOrb:'orb', strawberry:'berry', godorb:'orb', holy:'lance', requiem:'lance' };
+const STYLE_KIND = { crescent:'crescent', crescentWhite:'crescent', scythe:'crescent', seaSpear:'lance', tornado:'tornado', tornadoAura:'tornado', voidOrb:'orb', strawberry:'berry', godorb:'orb', holy:'lance', requiem:'lance', iceShot:'iceshot' };
 const ICON_KIND = { '🔥':'fireball', '💧':'water', '☠':'gas', '⚡':'spark', '🍃':'leaf', '🌸':'leaf', '🗡':'blade', '🏹':'blade', '🌱':'crescent', '👊':'fist', '🤚':'palm', '🖐':'palm', '💋':'heart' };
 const RECT_KIND = { '':'beam', sakura:'beam', galaxy:'beam', lava:'wall', crystal:'crystal', zangetsu:'slash', kagune:'tentacle', shinkansen:'train', rollingShell:'roller', ganonHellfire:'darkwall' };
 const AREA_KIND = { beams:'beam', zigzag:'bolt', fanZigzag:'psychic', gate:'gate' };
+// 範囲技の style → 種類(形 kind を問わない)。長く残る物(泡・灯・氷の道)は life の間そのまま見せ、終わりの0.5秒で消える
+const AREA_STYLE = { fullMoon:'moon', stainedGlass:'glass', spore:'spore', shockBubble:'bubble', tentacleRain:'rain', abyssLight:'lamp', iceRoll:'iceroll', iceRoad:'iceroad' };
 const FAN_KIND = { jokerPiston:'firearrow', jokerSword:'greatsword' };
 const BLAST_STYLES = new Set(['', 'heartBlast', 'jokerGear', 'jokerFeather']);   // 飾りの絵(ハート・歯車・羽根)は render.js がこの上に描く
-const BALL_KINDS = new Set(['fireball', 'tornado', 'orb', 'lance', 'water', 'gas', 'spark', 'leaf', 'blade', 'crescent', 'fist', 'palm', 'heart', 'berry']);   // 弾(時刻は試合の時計のまま渡す)
+const BALL_KINDS = new Set(['fireball', 'tornado', 'orb', 'lance', 'water', 'gas', 'spark', 'leaf', 'blade', 'crescent', 'fist', 'palm', 'heart', 'berry', 'iceshot']);   // 弾(時刻は試合の時計のまま渡す)
 
 /* 範囲技の消えぎわ(render.js の fadeAlpha と同じ式) */
 function areaFade(o, t){
@@ -455,6 +458,101 @@ const BUILD = {
   },
 };
 
+/* ---------- 地面に敷く光を主役にする技 ---------- */
+const linger = (o, t)=> clamp(((o.life || 1) - t)/.5, 0, 1);                 // 長く残る技の消えぎわ
+const disc = (o, look, r, a, F)=>{ const d = [F.cam.x - o.x, F.cam.y - o.y], m = Math.hypot(...d) || 1, R = o.range; F.floor({ key:o.id + look, o:[o.x, o.y], x:[-d[1]/m*R, d[0]/m*R], y:[-d[0]/m*R, -d[1]/m*R], look, r, a, seed:((o.id || 0) % 13)*.077 }); };
+const upright = (o, look, r, z, a, F)=>{ const d = [F.cam.x - o.x, F.cam.y - o.y], m = Math.hypot(...d) || 1; if(r > 2) F.floor({ up:true, o:[o.x, o.y, z], x:[-d[1]/m*r, d[0]/m*r, 0], y:[0, 0, r], look, a, seed:((o.id || 0) % 13)*.077 }); };   // カメラのほうを向けて宙に立てる
+const strip = (o, ang, len, look, r, a, F, k = 0)=>{ const ca = Math.cos(ang), sa = Math.sin(ang), w = (o.width || 100)/2; F.floor({ key:o.id + look + k, o:[o.x + ca*len/2, o.y + sa*len/2], x:[ca*len/2, sa*len/2], y:[-sa*w, ca*w], look, r, a, seed:((o.id || 0) % 13)*.077 + k*.31 }); };
+/* 爆風の時間割: u=広がり0〜1、al=濃さ、R=いまの半径(当たりと同じ速さで広がる) */
+const blastTime = (o, t)=>{ const run = t - (o.telegraphTime || 0), ex = o.range/(o.fillSpeed || 500), end = Math.max(.1, (o.life || 1) - (o.telegraphTime || 0)), u = clamp(run/ex, 0, 1), v = clamp((run - ex)/(end - ex), 0, 1); return { run, u, v, al:1 - v*v, R:o.range*u, sd:(o.id || 0) % 97 }; };
+Object.assign(BUILD, {
+  // 満月: 地面に月が満ち、月の光の殻と、立ちのぼる光のしずく
+  moon(o, t, put, g, F, view){
+    const { run, u, v, al, R, sd } = blastTime(o, t); if(run <= 0) return; const H = R*.60, c = [o.x, o.y, g], inside = clamp((Math.hypot(F.cam.x - o.x, F.cam.y - o.y) - R)/160, 0, 1), body = .12 + .88*inside, fl = 1 - clamp(run/.16, 0, 1);
+    disc(o, 'moon', u, al, F); F.bound(o.x, o.y, g + H*.4, R*1.02);
+    F.shell({ kind:'ball', o:c, r:R, h:H, arc:1.62, tile:[4, 1.3], flow:[.10, -.5], base:.10*body, rim:.85*body, rimPow:2.4, heat:.95, cut:[.12 + .5*v, .3], ends:[0, .03], a:al*.85, near:90 });
+    upright(o, 'moon', o.range*.47*(1 - Math.pow(1 - u, 3)), g + o.range*(.16 + .40*u), al*(.25 + .75*inside), F);          // 宙に満ちる月。手前からでも満月と読める
+    F.ray([o.x, o.y, g + o.range*.56*u], [o.x, o.y, g + o.range*.56*u], o.range*.52*u, .55*al*inside, .5);
+    if(fl > 0) F.ray([o.x, o.y, g + 40], [o.x, o.y, g + 40], o.range*.40*(.5 + run*4), fl*inside, 1.5);
+    for(let i = 0; i < 26; i++){                                             // 立ちのぼる月の光と、しずく
+      const a = h1(i*3.7 + sd), b = h1(i*6.1 + sd), th = i*2.39996, d = o.range*Math.sqrt((i + .5)/26)*.96, age = run - d/(o.fillSpeed || 500); if(age <= 0) continue; const x = o.x + Math.cos(th)*d, y = o.y + Math.sin(th)*d, z = view.groundZ(x, y), k = clamp(age/.5, 0, 1), h = (70 + 130*a)*(1 - Math.pow(1 - k, 3));
+      if(i % 2) F.ray([x, y, z + h*.25], [x, y, z + h], 2.2 + 2.4*b, .70*al*(1 - k*.6), 1.0); F.ray([x, y, z + h], [x, y, z + h], 6 + 7*b, .9*al, 1.35);
+    }
+    for(let i = 0; i < 20; i++){ const a = h1(i*2.9 + sd), th = i*2.39996 + a, d = R*(.88 + .10*a), s = o.range*(.05 + .05*a); put(o.x + Math.cos(th)*d, o.y + Math.sin(th)*d, g + s*.5 + v*18, s, i*.53 + sd, .95 - .4*v, .5*al, .2 + .7*v); }
+  },
+  // ステンドグラスの光: ばら窓の色が地面に落ち、上から光の柱がさす。割れたガラスが舞う
+  glass(o, t, put, g, F, view){
+    const { run, u, v, al, R, sd } = blastTime(o, t); if(run <= 0) return; const inside = clamp((Math.hypot(F.cam.x - o.x, F.cam.y - o.y) - R)/160, 0, 1), fl = 1 - clamp(run/.16, 0, 1), H = o.range*1.5;
+    disc(o, 'glass', u, al, F); F.bound(o.x, o.y, g + 100, R*1.02);
+    F.shell({ kind:'tube', o:[o.x, o.y, g + 2], r0:R, r1:R*.72, len:H, tile:[10, .5], flow:[.06, -.25], base:.16*(.2 + .8*inside), rim:.42*(.2 + .8*inside), rimPow:1.6, heat:.95, cut:[.30 + .4*v, .28], ends:[.0, .9], a:al*.9, near:120 });
+    upright(o, 'glass', o.range*.62*(1 - Math.pow(1 - u, 3)), g + o.range*(.72 + .22*u), al*(.25 + .75*inside), F);         // 光を落とすばら窓
+    if(fl > 0) F.ray([o.x, o.y, g + 40], [o.x, o.y, g + 40], o.range*.40*(.5 + run*4), fl*inside, 1.5);
+    for(let i = 0; i < 9; i++){ const th = i*.698 + sd, d = R*(i ? .70 : 0), x = o.x + Math.cos(th)*d, y = o.y + Math.sin(th)*d, z = view.groundZ(x, y); F.ray([x, y, z + 4], [x*.94 + o.x*.06, y*.94 + o.y*.06, z + H*(.6 + .4*h1(i + sd))], 6 + 6*h1(i*3 + sd), .34*al*(.3 + .7*inside), .9); }
+    for(let i = 0; i < 24; i++){ const a = h1(i*4.3 + sd), b = h1(i*8.9 + sd), th = i*2.39996 + a, d = R*(.35 + .60*b), z = g + 6 + (60 + 120*a)*Math.sin(Math.min(1, run/.8)*3.0); F.shard([o.x + Math.cos(th)*d, o.y + Math.sin(th)*d, z], [Math.cos(th + run*6*(a - .5)), Math.sin(th + run*4), .5 - u], 5 + 5*a, 12 + 14*b, i + run*7, .12, .5 + .6*a, al); }
+  },
+  // 千年胞子: 帯ごとに菌糸が地をはい、きのこが次々に生えて胞子を噴く
+  spore(o, t, put, g, F, view){
+    const run = t - (o.telegraphTime || 0); if(run <= 0) return; const n = o.kind === 'beams' ? (o.beamCount || 3) : 1, sp = o.fillSpeed || 900, al = areaFade(o, t), W = (o.width || 100)/2, id = (o.id || 0) % 83, M = Math.floor(25/n);
+    for(let b = 0; b < n; b++){
+      const ang = o.angle + (n > 1 ? (b/(n - 1) - .5)*(o.beamSpreadDeg || 40)*Math.PI/180 : 0), L = (o.beamRanges && o.beamRanges[b]) || o.range, D = Math.min(L, run*sp), ca = Math.cos(ang), sa = Math.sin(ang), at = (d, s, h)=>{ const x = o.x + ca*d - sa*s, y = o.y + sa*d + ca*s; return [x, y, view.groundZ(x, y) + h]; };
+      strip(o, ang, L, 'spore', D/L, al, F, b); if(D < L) F.ray(at(D, 0, 24), at(D, 0, 24), W*.8, .8*al, 1.3);
+      for(let i = 0; i < M; i++){                                            // きのこ
+        const a = h1(i*3.7 + b*17 + id), c = h1(i*6.3 + b*11 + id), d = L*(i + .4 + .4*a)/M, age = run - d/sp; if(age <= 0) continue; const k = clamp(age/.22, 0, 1), up = k < 1 ? 1 - Math.pow(1 - k, 3)*(1 - k*1.6) : 1, s = (i % 2 ? 1 : -1)*W*(.18 + .40*c), h = (26 + 34*a)*up, r = (18 + 13*a)*up, p = at(d, s, 0);
+        F.shell({ kind:'ball', o:[p[0], p[1], p[2] + h - r*.1], r, h:r*.82, arc:1.65, tile:[3, 1], flow:[.05, 0], base:.88, rim:.5, rimPow:2, heat:.62, cut:[-.1, .1], a:al, near:60 }); F.shard([p[0], p[1], p[2] - 4], [0, 0, 1], r*.34, h + r*.30, a*3, 1, .75, al);
+        if(i % 2 === 0) for(let j = 0; j < 3; j++){ const q = age*1.3 - j*.14; if(q > 0 && q < 1) put(p[0] + (h1(j + i) - .5)*r*2, p[1] + (h1(j*3 + i) - .5)*r*2, p[2] + h + 14 + 74*q, 13 + 26*q, j*.7 + i, .62 - .2*q, .50*al*(1 - q), .2 + .6*q); }
+      }
+      for(let i = 0; i < 26; i++){ const a = h1(i*5.1 + b*9 + id), c = h1(i*2.3 + b*5 + id), d = L*a, age = run - d/sp; if(age <= 0) continue; const p = at(d, (c*2 - 1)*W*.9 + Math.sin(t*3 + i)*5, 10 + 90*((age*.7 + c) % 1)); F.ray(p, p, 3.2 + 3*c, al*.85, 1.25); }
+    }
+  },
+  // しびれ泡: ぷるんとふるえる泡。中で小さな稲妻が走る。範囲は足元の輪で見せる
+  bubble(o, t, put, g, F){
+    const run = t - (o.telegraphTime || 0); if(run <= 0) return; const al = linger(o, t), k = clamp(run/.25, 0, 1), R = o.range*(1 - Math.pow(1 - k, 3)), wb = Math.sin(run*5)*.05, c = [o.x, o.y, g + R*.82], tick = Math.floor(run*12), id = (o.id || 0) % 89, on = (a, b, q)=> [c[0] + Math.cos(a)*Math.cos(b)*R*q, c[1] + Math.sin(a)*Math.cos(b)*R*q, c[2] + Math.sin(b)*R*q*(1 - wb)];
+    disc(o, 'sea', R/o.range, al, F); F.bound(...c, R*1.1);
+    F.shell({ kind:'ball', o:c, r:R*(1 + wb)*.98, h:R*(1 - wb), tile:[2, 1], flow:[.12, .15], base:.16, rim:.95, rimPow:2.2, heat:.85, cut:[-.1, .15], a:al, near:50 }); F.shell({ kind:'ball', o:c, r:R*.60, h:R*.56, tile:[3, 1.4], flow:[-.3, .4], base:.20, rim:.35, heat:.75, cut:[.36, .22], a:al, order:1.5, near:50 });
+    const hl = on(Math.atan2(F.cam.y - o.y, F.cam.x - o.x) + .7, .75, .86); F.ray(hl, hl, R*.10, .95*al, 1.6);
+    for(let i = 0; i < 4; i++) if(h1(tick + i*7 + id) > .3){ const a = h1(tick*3.1 + i*5 + id)*6.28, b = (h1(tick*1.7 + i*3 + id) - .5)*2; lightning(F, on(a, b, .15), on(a + .5, b*.6, .95), 5, R*.30, 2.4, .95*al, tick*7 + i*13 + id); }
+    for(let i = 0; i < 8; i++){ const a = h1(i*3.3 + id), q = (run*.35 + a) % 1, th = i*.785 + run*.6, p = [o.x + Math.cos(th)*R*.7*a, o.y + Math.sin(th)*R*.7*a, g + 6 + R*1.6*q]; F.ray(p, p, 3 + 2.5*a, .7*al*Math.sin(q*3.14), 1.2); }
+  },
+  // 触手しぐれ: 帯いっぱいに、上から触手が降ってしぶきを上げる。1波ぶん
+  rain(o, t, put, g, F, view){
+    const run = t - (o.telegraphTime || 0); if(run <= 0) return; const ca = Math.cos(o.angle), sa = Math.sin(o.angle), W = (o.width || 240)/2, sp = o.fillSpeed || 900, al = areaFade(o, t), id = (o.id || 0) % 83, n = 7;
+    strip(o, o.angle, o.range, 'wave', Math.min(1, run*sp/o.range), al, F);
+    for(let i = 0; i < n; i++){
+      const a = h1(i*3.1 + id), b = h1(i*5.9 + id), d = o.range*(i + .55)/n, s = ((i % 2 ? 1 : -1)*.46 + (b - .5)*.4)*W, x = o.x + ca*d - sa*s, y = o.y + sa*d + ca*s, z = view.groundZ(x, y), age = run - d/sp + .16; if(age <= 0) continue; const k = clamp(age/.16, 0, 1), back = clamp((age - .30)/.35, 0, 1), top = 420 + 60*a, tipZ = z + top*(1 - k*k)*(1 - back) + top*back*back, sw = Math.sin(t*9 + i*2)*26;
+      if(back < 1) F.prop('feeler', { bend:[[x - ca*190, y - sa*190, z + top + 60], [x - ca*230 - sa*sw*2, y - sa*230 + ca*sw*2, z + top*.70], [x - ca*30 + sa*sw*2, y - sa*30 - ca*sw*2, tipZ + 170], [x, y, tipZ]], r:13 + 5*a, gloss:.8, edge:.8, glow:.45, a:al*(1 - back*back), order:2.3 });
+      const hit = age - .16; if(hit <= 0) continue; if(hit < .22) F.ray([x, y, z + 16], [x, y, z + 16], 46*(1 - hit*2.5), al*(1 - hit/.22), 1.4);
+      F.shell({ kind:'tube', o:[x, y, z + 2], r0:20 + 130*Math.min(1, hit/.3)*.62, r1:26 + 130*Math.min(1, hit/.3)*.68, len:26*(1 - clamp(hit/.45, 0, 1)) + 3, tile:[5, .4], flow:[.3, .8], base:.6, rim:.4, heat:1, cut:[.15 + hit, .3], ends:[.05, .7], a:al*clamp(1 - hit/.45, 0, 1), near:50 });
+      for(let j = 0; j < 7; j++){ const q = hit/(.35 + .25*h1(j + i*5)); if(q >= 1) continue; const th = j*.9 + a*6, e = 12 + 62*q, p = [x + Math.cos(th)*e, y + Math.sin(th)*e, z + 6 + (70 + 60*h1(j*3 + i))*4*q*(1 - q)]; F.shard(p, [Math.cos(th), Math.sin(th), 1.4 - 2.8*q], 4, 13, j, 1, .8, al*(1 - q*q)); }
+    }
+  },
+  // 深海の灯: 足元に海の光がゆらめき、小さな灯と泡がのぼる。中から戦うので、目の高さには何も置かない
+  lamp(o, t, put, g, F, view){
+    const run = t - (o.telegraphTime || 0); if(run <= 0) return; const al = linger(o, t), R = Math.min(o.range, run*(o.fillSpeed || 900)), id = (o.id || 0) % 89; disc(o, 'sea', R/o.range, al, F);
+    F.shell({ kind:'tube', o:[o.x, o.y, g + 3], r0:R*.985, r1:R, len:26, tile:[14, .4], flow:[.05, .25], base:.40, rim:.25, heat:.95, cut:[.22, .3], ends:[.02, .9], a:al, near:80 }); F.bound(o.x, o.y, g, R*1.02);
+    for(let i = 0; i < 34; i++){ const a = h1(i*3.3 + id), b = h1(i*7.9 + id), th = i*2.39996 + run*.12, d = R*Math.sqrt((i + .5)/34)*.97, q = (run*(.22 + .2*a) + b) % 1, x = o.x + Math.cos(th)*d, y = o.y + Math.sin(th)*d, p = [x, y, view.groundZ(x, y) + 5 + (i % 4 ? 46 : 100)*q]; F.ray(p, p, (i % 4 ? 2.6 : 5) + 2*a, .8*al*Math.sin(q*3.14), 1.25); }
+  },
+  // 氷つぶて: 六角の氷のかたまりが回りながら飛び、粉雪の尾を引く
+  iceshot(o, t, put, g, F){
+    if(o.delay > 0) return; const { d, s, u } = flying(o), r = Math.max(9, (o.hitR || 10)*1.3), c = [o.x, o.y, (o.z || 0) + 20], id = (o.id || 0)*1.9, far = Math.min(1, (o.traveled || 0)/80); F.ray(c, c, r*1.3, .55, .9);
+    for(let i = 0; i < 9; i++){ const q = i*2.4 + t*9, e = i ? .75 : 0, v = [0, 1, 2].map(m=> d[m]*(i ? .35 : 1) + (s[m]*Math.cos(q) + u[m]*Math.sin(q))*e), m = Math.hypot(...v); F.shard([0, 1, 2].map(k=> c[k] - v[k]/m*r*(i ? .2 : .9)), v.map(k=> k/m), r*(i ? .34 : .62), r*(i ? 1.25 : 2.3), q, 1, .35, 1); }
+    for(let i = 1; i <= 12; i++){ const k = i/12, a = h1(i*4.7 + id), q = i*2.4 + t*7, w = r*(.3 + .8*k)*a, p = [0, 1, 2].map(m=> c[m] - d[m]*r*6*k*far + (s[m]*Math.cos(q) + u[m]*Math.sin(q))*w); if(i % 2) put(...p, r*(.75 + .3*k), i*.6 + id, .95, .55*(1 - k), .3 + .5*k); else F.ray(p, p, 2.6*(1 - k*.5), .9*(1 - k), 1.4); }
+  },
+  // 転がる氷の玉のまわり: 玉の本体はモンスターの体。前を押しのける雪と、飛び散る氷だけを足す
+  iceroll(o, t, put, g, F, view){
+    const run = t - (o.telegraphTime || 0); if(run <= 0) return; const L = run*(o.fillSpeed || 900), D = Math.min(o.range, L), ca = Math.cos(o.angle), sa = Math.sin(o.angle), W = (o.width || 60)/2, al = areaFade(o, t), id = (o.id || 0) % 83, x = o.x + ca*D, y = o.y + sa*D, z = view.groundZ(x, y), over = clamp((L - o.range)/160, 0, 1);
+    strip(o, o.angle, o.range, 'ice', D/o.range, al*.75, F);
+    for(let i = 0; i < 30; i++){ const a = h1(i*3.9 + id), b = h1(i*7.1 + id), p = D - 300*a; if(p < 0) continue; const s = (b*2 - 1)*W, X = o.x + ca*p - sa*s, Y = o.y + sa*p + ca*s; put(X, Y, view.groundZ(X, Y) + 6 + 46*a*b, W*(.45 + .6*a)*(.7 + .5*b), i*.6 + id, .95, al*.6*(1 - a), .15 + .7*a); }
+    for(let i = 0; i < 20; i++){ const a = h1(i*5.3 + id), w = (a + run*2.6) % 1, sd = i % 2 ? 1 : -1, e = sd*W*(.6 + .4*a), p = [x - ca*w*90 - sa*e, y - sa*w*90 + ca*e, z + 5 + Math.sin(w*3.1)*(26 + 44*a)]; F.shard(p, [-ca*.6 - sa*sd*.6, -sa*.6 + ca*sd*.6, .8 - 1.4*w], 3 + 3*a, 11 + 13*a, i + t*7, 1, .5, al*(1 - w)*(1 - over)); }
+    for(const sd of [1, -1]) F.shell({ kind:'tube', o:[x - ca*40, y - sa*40, z + 4], x:[ca, sa, 0], y:[-sa*sd, ca*sd, 0], r0:W*1.0, r1:W*1.35, len:46, phi0:.1, phi:1.5, tile:[4, .5], flow:[-1.6, .6], base:.5, rim:.4, heat:1.1, cut:[.25, .3], ends:[.05, .7], a:al*(1 - over), near:50 });
+  },
+  // 氷の道: 通った跡に残る、すべる帯。ところどころに小さな氷柱と、きらめき
+  iceroad(o, t, put, g, F, view){
+    const run = t - (o.telegraphTime || 0); if(run <= 0) return; const al = linger(o, t), sp = o.fillSpeed || 900, ca = Math.cos(o.angle), sa = Math.sin(o.angle), W = (o.width || 120)/2, id = (o.id || 0) % 83; strip(o, o.angle, o.range, 'ice', Math.min(1, run*sp/o.range), al, F);
+    for(let i = 0; i < 30; i++){ const a = h1(i*3.1 + id), b = h1(i*5.9 + id), d = o.range*(i + a)/30, age = run - d/sp; if(age <= 0) continue; const s = (i % 2 ? 1 : -1)*W*(.84 + .10*b), x = o.x + ca*d - sa*s, y = o.y + sa*d + ca*s, z = view.groundZ(x, y), k = clamp(age/.15, 0, 1), h = (9 + 17*b)*k; F.shard([x, y, z - 2], [(a - .5)*.5, (b - .5)*.5, .9], 5 + 3*a, h, i, 1, .4, al); if(i % 2 === 0) F.shard([x + 7, y + 4, z - 2], [.35, .2, .9], 4, h*.6, i, 1, .3, al);
+      const q = (run*.5 + a) % 1, e = (b*2 - 1)*W*.8, X = o.x + ca*d - sa*e, Y = o.y + sa*d + ca*e; if(i % 3 === 0) F.ray([X, Y, view.groundZ(X, Y) + 5 + 24*q], [X, Y, view.groundZ(X, Y) + 5 + 24*q], 3.4, al*Math.sin(q*3.14)*.9, 1.4); }
+  },
+});
+
 // 魔神炎: 形は炎の壁・爆発と同じ。白く焼けないように温度の上を抑える
 const dim = (put)=> (x, y, z, size, seed, heat, a, w)=> put(x, y, z, size, seed, Math.min(.78, heat*.8), a, w);
 BUILD.gale = (o, t, put)=> BUILD.breath(o, t, put);         // 炎でない吐息(吹雪・極光)。色だけが違う
@@ -536,7 +634,7 @@ export class FxVolume {
     const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), room = MAX - this.n;
     const put = (x, y, z, size, seed, heat, alpha, wear)=>{ if(alpha > .01 && list.length < room) list.push([x, z, y, size, seed, heat, alpha, wear, (x - view.cam.x)*cy + (y - view.cam.y)*sy]); };
     const g = view.groundZ(o.x, o.y);
-    const shot = BALL_KINDS.has(kind), S = this.solid.open(); S.pen.cam = view.cam;
+    const shot = BALL_KINDS.has(kind), S = this.solid.open(view.groundZ); S.pen.cam = view.cam;
     BUILD[kind](shot || o.z ? o : Object.assign(Object.create(o), { z:g }), shot ? time : time - o.spawnAt, put, g, S.pen, view); this.solid.close();
     if(!list.length && !S.pts.length) return null;
     list.sort((a, b)=> b[8] - a[8]);                             // 奥から
