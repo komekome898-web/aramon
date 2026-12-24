@@ -55,6 +55,7 @@ TABLE = {
     'leaf': 'tongue=wet; root|stalk=wood; .*=leaf',
     'zan': 'visor|blade|sickle|talon|claw=metal; joint|hinge=dull; .*=paint',
     'ark': 'halo|sprout|stalk|flower|wing|petal|tail=leaf; .*=fur:.022',
+    'gorota': 'shell|crystal|helm|tail=ice; claw=ice; eyes=wet; arm=ice@blue; body|ear=skin; head=skin; .*=skin',
     'god': 'mask|rays=gold; collar=gold@gold; .*=cloth',
     'jelly': 'lamp|bead=glow; eyes=wet; .*=wet',
     'joker': 'blade|shaft=metal; jewel=gem; mask|nose=horn; collar|mantle|coat|cuff=gold@gold; .*=cloth',
