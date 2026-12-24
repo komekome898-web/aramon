@@ -49,6 +49,14 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 - 変えたら `build.py <id>` で焼き直す。見え方は `check.mjs <id> --close`。毛なしと比べるときは viewer.html に `&fur=0`。
 - 体から離れて浮かぶ物は骨 `podL`(左右は自動)に付ける。漂う動きと技での飛び出しは `mon3d_motion.js` の `floatPods`。
 
+## 人型の顔
+目・鼻・口の場所は `face3d.py` の `FACE`(1体1行)。ここに書くと、目のくぼみ・まぶた・鼻・くちびるが彫られ、まばたき・視線・まゆ・口が動くようになる。
+1. `FACE` に `part`(顔の部品名)と `eye` `lash` `brow` `nose` `mouth` を書く。項目の意味は `face3d.py` の先頭。
+2. `eyemap.py <id>` で目を大きく描き、まぶたの縁が弧に乗らない目は `lid` に9か所の高さを書く。**ずれると、閉じた目に白や瞳のふちが残る。**
+3. `build.py <id>` → `check.mjs <id> --close --faces rest,sp,hurt,joy,sad,downed --y <顔の高さ> --d <近さ>`。斜めは `--deg -38`。
+- 閉じた目にまつ毛の色がにじむときは `lash` を太く、まぶたの色が合わないときは `skin` を深くする。
+- 表情の種類と強さは `mon3d_face.js` の `FACES`。名前は体の動き(`shot` `sp` `hurt` `joy` など)と同じで、全員に効く。
+
 ## 落とし穴
 - **左右対称で作って半分だけ画像に焼く**(画像の細かさが2倍になる)。片手の武器など左右で違う物は `Part(..., only=True)`(膜は `only=True` を足す)にすると、置いた側だけに出る。右手の武器は `only='R'`(+X側に彫ると右側だけに出る)で、骨は `tool`。
 - 隣り合う部品は `bones` をそろえる。違うと曲げたときに離れる(かかとの爪で発生)。

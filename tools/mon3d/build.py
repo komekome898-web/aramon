@@ -19,10 +19,13 @@ from scipy.spatial import cKDTree
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE), str(HERE / 'species'), str(HERE / 'species/v1')]   # v1 = 磨く前の素体の設計図。それを土台にしたSSRスキンが使う
+import face3d  # noqa: E402
 import surface  # noqa: E402
 from sculpt import Part, normals, spline, smoothstep as ss  # noqa: E402
 
 BONE_SOFT = 0.16      # 関節のなじみ幅(骨の太さに対する割合)
+FACE_TRIS = 360           # 顔の彫りのために足す面の数
+FACE_TEXEL = 1.35         # 顔の正面の絵の細かさ(その部品の細かさに対する倍率)
 LOD1_RATIO = 0.30     # 遠く用の網の割合
 FUR_MAX = .08             # 毛の長さの入れ物の上限(モデル単位)。mon3d_surface.js と同じ値
 
@@ -138,11 +141,12 @@ def sculpt(sp, log):
         v, t = p.mesh(half=not p.only)
         n = normals(v, t)
         C = sp.paint(p.name, v, n, p.material_weights(v, names) @ pal, noise)
-        hv = v + n * sp.displace(p.name, v, n)[:, None]
+        fc = face3d.of(sp.__name__, p.name)
+        hv = v + n * (sp.displace(p.name, v, n) + (face3d.relief(fc, v, n) if fc else 0))[:, None]
         # 正中線(x=0)の縁は動かさない = 左右を合わせたときにすき間が出ない
         seam = (v[:, 0] < p.voxel * .5) & (not p.only)
         hv[seam, 0] = 0
-        lv, lt = simplify(hv, t, p.tris if p.only else p.tris // 2)
+        lv, lt = simplify(hv, t, (p.tris if p.only else p.tris // 2) + (FACE_TRIS if fc and p.only else FACE_TRIS // 2 if fc else 0))
         if seam.any():
             near = lv[:, 0] < p.voxel * 1.2
             lv[near, 0] = 0
@@ -255,6 +259,13 @@ def build(name, tex=1024, out=None, log=print):
         LV.append(p['lv']); LT.append(p['lt'] + off); PID.append(np.full(len(p['lv']), i)); off += len(p['lv'])
         SUV.append(p['suv'] if p['kind'] == 'sheet' else np.zeros((len(p['lv']), 2)))
     LV, LT, PID, SUV = np.vstack(LV), np.vstack(LT), np.concatenate(PID), np.vstack(SUV)
+    # 人型の顔の正面は、まっすぐ写した四角として展開図に置く(目や口を動かすときに、絵の上の場所が分かるように)
+    fi = next((i for i, p in enumerate(parts) if face3d.of(name, p['name'])), None); fc = fi is not None and face3d.of(name, parts[fi]['name'])
+    if fc:
+        one = bool(parts[fi]['only']); bx = face3d.box(fc, one); fx, fz = face3d.local(fc, LV); q = LV[LT]; nf = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); nf /= np.linalg.norm(nf, axis=1, keepdims=True) + 1e-12
+        cx, cz = fx[LT], fz[LT]; pad = .002
+        flat = (PID[LT[:, 0]] == fi) & (nf[:, 1] < -.04) & (cx.min(1) > bx[0] - pad) & (cx.max(1) < bx[1] + pad) & (cz.min(1) > bx[2] - pad) & (cz.max(1) < bx[3] + pad)
+        FT, LT = LT[flat], LT[~flat]
     dens = np.array([getattr(sp, 'TEXEL', {}).get(p['name'], 1.0) for p in parts])
     co, po = xatlas.ChartOptions(), xatlas.PackOptions()
     co.max_iterations = 2
@@ -262,7 +273,9 @@ def build(name, tex=1024, out=None, log=print):
 
     def pack(d, brute):
         po.texels_per_unit, po.bruteForce = d, brute
-        a = xatlas.Atlas(); a.add_mesh((LV * dens[PID][:, None]).astype(np.float32), LT.astype(np.uint32)); a.generate(co, po)
+        a = xatlas.Atlas(); a.add_mesh((LV * dens[PID][:, None]).astype(np.float32), LT.astype(np.uint32))
+        if fc: a.add_mesh((np.array([[bx[i], 9, bx[j]] for i, j in ((0, 2), (1, 2), (1, 3), (0, 3))]) * dens[fi] * FACE_TEXEL).astype(np.float32), np.array([[0, 1, 2], [0, 2, 3]], np.uint32))
+        a.generate(co, po)
         return a, a.atlas_count == 1 and a.width <= tex and a.height <= tex
     # 1枚に収まる最大の密度を探す(荒い詰め方で当たりを付け、最後だけ丁寧に詰める)
     lo, hi = tex * .1, tex * .8
@@ -274,7 +287,13 @@ def build(name, tex=1024, out=None, log=print):
         at, ok = pack(d, True)
         if ok: lo = d; break
     vm, T, uv = at[0]; T = T.astype(int); uv = uv * [at.width / tex, at.height / tex]
-    V, pid, suv = LV[vm], PID[vm], SUV[vm]
+    V, pid, suv = LV[vm], PID[vm], SUV[vm]; face = np.zeros(len(V)); finfo = {}
+    if fc:
+        v4, _, u4 = at[1]; cr = np.array([[bx[i], bx[j], 1] for i, j in ((0, 2), (1, 2), (1, 3), (0, 3))])[v4]
+        A = np.linalg.lstsq(cr, u4 * [at.width / tex, at.height / tex], rcond=None)[0]      # 顔の座標 → 展開図
+        k, inv = np.unique(FT, return_inverse=True); T = np.r_[T, inv.reshape(-1, 3) + len(V)]
+        V, pid, suv = np.r_[V, LV[k]], np.r_[pid, PID[k]], np.r_[suv, SUV[k]]; uv = np.r_[uv, np.c_[fx[k], fz[k], np.ones(len(k))] @ A]; face = np.r_[face, np.ones(len(k))]
+        M2 = np.linalg.inv(A[:2]); finfo = dict(face=face3d.info(fc, [*M2.T.ravel(), *(-A[2] @ M2)], one)); log(f'  顔 {len(FT)}面')
     log(f'  展開 {len(LT)}面 密度{lo:.0f}px/単位 使用率{at.utilization:.0%} ({time.time() - t0:.0f}s)')
 
     # 2) 軽い網の法線は、細かい網からもらう
@@ -325,6 +344,9 @@ def build(name, tex=1024, out=None, log=print):
             _, e, tn = sc(Ph)
             col[m] *= np.where(on, (.86 + .14 * e) * (.95 + .10 * tn), 1)[:, None]
             surf[m] += np.c_[0 * e, np.where(on, .22 * (1 - e) + .14 * (tn - .5), 0), 0 * e]
+        if fc and i == fi:
+            on = face[T[ti[m], 0]] > 0; col[m] = np.where(on[:, None], face3d.shade(fc, Ph, n, col[m]), col[m])
+            q = surf[m]; q[on & (q[:, 0] > .5)] = [.41, .60, 0]; q[on & face3d.wet(fc, Ph)] = [.45, .46, 0]; surf[m] = q      # 顔の正面に毛は生やさない。眼球はぬれたつや
     log(f'  細部 ({time.time() - t0:.0f}s)')
 
     # 4) くぼみの陰(AO)。鏡写しにした全身で計る。膜は薄いので陰を作る側から外す
@@ -371,10 +393,11 @@ def build(name, tex=1024, out=None, log=print):
         Vw[m] = apply_xf(V[m], p['xf']); J[m], W[m] = skin_weights(sp, p, Vw[m], B, order)
     fur = np.array([surface.fur_len(name, p['name']) for p in parts])[pid]          # 毛の長さ
     fur = fur * surface.near_face(name, V, [p['lv'] for p in parts if re.search('nose|eye|jaw|teeth|gums|tongue|beak', p['name'])])
+    fur = fur * (1 - face)
     swap = np.array([order.index(k[:-1] + ('R' if k[-1] == 'L' else 'L')) if k[-1] in 'LR' and k[:-1] + 'L' in B else i for i, k in enumerate(order)])
     n = len(V)
     V2 = np.vstack([Vw, Vw * [-1, 1, 1]]); N2 = np.vstack([N, N * [-1, 1, 1]]); U2 = np.vstack([uv, uv])
-    J2, W2 = np.vstack([J, swap[J]]), np.vstack([W, W]); F2 = np.r_[fur, fur]
+    J2, W2 = np.vstack([J, swap[J]]), np.vstack([W, W]); F2 = np.r_[fur, fur]; G2 = np.r_[face, face * .5]
     keep = lambda t, no: t[np.array([p['only'] != no for p in parts])[pid[t[:, 0]]]]
     both = lambda t: np.vstack([keep(t, 'R'), keep(t, True)[:, ::-1] + n])
     T2 = both(T)
@@ -395,7 +418,7 @@ def build(name, tex=1024, out=None, log=print):
     write_glb(out, zup(V2), zup(N2), U2, J2, W2, [T2, L1], order,
               {k: (B[k][0], zup(B[k][1][None])[0]) for k in order}, I_col, I_nrm, I_orm,
               dict(motion=sp.MOTION, surf=1, tpu=round(float(lo / tex), 4), height=float(V2[:, 2].max()), tips={k: zup(B[k][2][None])[0].round(4).tolist() for k in order},
-                   **getattr(sp, 'EXTRA', {})), F2 if fur.any() else None)
+                   **finfo, **getattr(sp, 'EXTRA', {})), F2 if fur.any() else None, G2 if fc else None)
     log(f'[{name}] 完成 {len(T2)}面/遠景{len(L1)}面 骨{len(order)} {out.stat().st_size / 1024:.0f}KB ({time.time() - t0:.0f}s)')
     return out
 
@@ -412,7 +435,7 @@ def perturb(P, N, height, eps=.0016):
 
 
 # ---------------------------------------------------------------- GLB
-def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, extras, fur=None):
+def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, extras, fur=None, face=None):
     buf, views, acc = bytearray(), [], []
 
     def view(data, target=None, stride=None):
@@ -436,6 +459,7 @@ def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, ext
               TEXCOORD_0=accessor(np.round(np.clip(UV, 0, 1) * 65535).astype(np.uint16), 5123, 'VEC2', norm=True),
               JOINTS_0=accessor(J.astype(np.uint8), 5121, 'VEC4'), WEIGHTS_0=accessor(w.astype(np.uint8), 5121, 'VEC4', norm=True))
     if fur is not None: at['_FUR'] = accessor(pad4(np.round(fur / FUR_MAX * 255).astype(np.uint8)), 5121, 'SCALAR', norm=True, stride=4)
+    if face is not None: at['_FACE'] = accessor(pad4(np.round(face * 255).astype(np.uint8)), 5121, 'SCALAR', norm=True, stride=4)      # 1=左半分(と左右別の顔) / 0.5=鏡写しの右半分
     idx = [accessor(t.astype(np.uint16 if len(V) < 65536 else np.uint32).ravel(), 5123 if len(V) < 65536 else 5125, 'SCALAR', 34963) for t in lods]
     ibm = np.tile(np.eye(4), (len(order), 1, 1)); ibm[:, 3, :3] = [-bones[k][1] for k in order]
     ib = accessor(ibm.astype(np.float32).reshape(-1, 16), 5126, 'MAT4', None)

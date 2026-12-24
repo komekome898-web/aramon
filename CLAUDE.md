@@ -79,6 +79,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `loot3d.js` | 落ちているアイテムと円盤石の立体(`window.__aramonLoot`)。10種×20方向を1枚の絵に焼いてから貼る(焼き終えたら裏のWebGLは捨てる)。焼けるまでは従来の絵 |
 | `mon3d.js` | 3Dモンスターの描画(`window.__aramonMon3D`)。`models/<属性>.glb` があるモンスターを裏のWebGLへ描き、`render.js`の`drawMonster`が絵の代わりに貼る。**出す/出さないは`MODELS`の表だけ**(無ければ従来の絵) |
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
+| `mon3d_face.js` | 人型モンスターの表情(まばたき・視線・まゆ・口)。**表情の表`FACES`が正**で、体の動きと同じ名前で選ばれる。**顔のどこが目と口かは`tools/mon3d/face3d.py`の`FACE`が正**(焼き直しで効く) |
 | `mon3d_surface.js` | 3Dモンスターの質感(毛足・髪・布・うろこ・金属の光り方)。**どの部位が何でできているかの表は`tools/mon3d/surface.py`の`TABLE`が正**(焼き直しで効く)。ここは見せ方だけ。毛足は大きく映るときだけ生やす |
 | `mon3d_boss.js` | 探検とレイドのボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`/`raid_cine.js`の`raidBoss3d()`が渡す |
 | `fx_vol.js` | 技の立体エフェクト。技の種類ごとの組み立て(`BUILD`)と、炎・煙のかたまり。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
