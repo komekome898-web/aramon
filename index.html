@@ -242,11 +242,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
          横へ逃がせないので、増やすと縦が足りなくなる唯一の場所になる。 -->
     <div id="lobbyRightTop">
      <!-- 段位。右列の上に空きがあるのでここへ置く(中身はui.jsのupdateLobbyRankPanel) -->
-     <div id="lobbyRankPanel" class="lobby-rank-panel">
-       <div class="lrp-top"><span id="lobbyRankIcon" class="lrp-icon">🌱</span><span id="lobbyRankName" class="lrp-name">見習い</span><span id="lobbyRankRp" class="lrp-rp">0<em>RP</em></span></div>
+     <button id="lobbyRankPanel" class="lobby-rank-panel lrp-btn" type="button" aria-label="段位の説明と報酬">
+       <span id="lobbyRankIcon" class="lrp-icon"></span>
+       <div class="lrp-top"><span id="lobbyRankName" class="lrp-name">見習い</span><span id="lobbyRankRp" class="lrp-rp">0<em>RP</em></span></div>
        <div class="lrp-track"><div id="lobbyRankFill" class="lrp-fill"></div></div>
        <div id="lobbyRankNext" class="lrp-next">次の段位まで あと100</div>
-     </div>
+     </button>
      <!-- 探検を選んでいるあいだだけ、段位の欄と入れ替えて出す(同じ場所・項目は増やさない)。
           中身は ui.js の renderLobbyExplorePanel(着けている装備・探検での効果・前回の持ち帰り)。押すと工房 -->
      <button id="lobbyExplorePanel" class="lobby-rank-panel exp-lobby-panel hidden"></button>
@@ -1534,6 +1535,15 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
+<!-- 段位の説明と報酬。左=今の自分 / 右=8つの段位(必要RP・参加RP・報酬)。中身は ui.js の renderRankInfo() -->
+<div id="rankInfoOverlay" class="mastermon-confirm-overlay page-full hidden">
+  <div class="mastermon-confirm-box">
+    <button id="closeRankInfoBtn" class="overlay-close-btn">✕</button>
+    <div class="page-head"><div class="page-head-title">段位</div><div id="rankInfoNote" class="page-head-note"></div></div>
+    <div class="rki-body"><div id="rankInfoMe" class="rki-me"></div><div id="rankInfoList" class="rki-list"></div></div>
+  </div>
+</div>
+
 <!-- 遠征 (マスモンを送り出して、遊んでいない時間に報酬を持ち帰らせる) -->
 <div id="expeditionOverlay" class="mastermon-confirm-overlay page-full hidden">
   <div class="mastermon-confirm-box expedition-box">
@@ -1594,8 +1604,20 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
+<!-- 新しいシーズンの始まり: 前の段位から、どこから始まるか。1シーズンに1回だけ。中身は ui.js の showRankCarry() -->
+<div id="rankCarryPopup" class="mastermon-confirm-overlay hidden">
+  <div class="mastermon-confirm-box rkc-box">
+    <div class="rkc-title">新しいシーズンの段位</div>
+    <div id="rankCarryBody" class="rkc-body"></div>
+    <div class="rkc-note">前のシーズンの段位から2つ下で始まります。届いた段位の報酬も、もう一度もらえます。</div>
+    <div class="rkc-btns"><button id="rankCarryInfoBtn" class="mastermon-confirm-cancel">段位と報酬を見る</button><button id="rankCarryOkBtn" class="rebirth-confirm-btn">OK</button></div>
+  </div>
+</div>
+
 <!-- 段位アップ・レベルアップの帯。リザルトの上に1つずつ出て自分で消える(押すものは無い)。中身は ui.js の showMilestones() -->
 <div id="milestoneBand" class="hidden"></div>
+<!-- 昇格の演出。今の紋章が割れて次の紋章に変わる。どこを押しても飛ばせる。中身と時間割は cine.js の rankUpPlay() -->
+<div id="rankUpStage" class="hidden"><canvas id="rankUpCanvas"></canvas><div class="rku-text"><div class="rku-label"></div><div class="rku-name"></div><div class="rku-reward"></div></div><div class="rku-skip">タップで飛ばす</div></div>
 
 <!-- SHOP -->
 <div id="shopOverlay" class="mastermon-confirm-overlay page-full hidden">

@@ -417,19 +417,21 @@ function _shareLogo(){
 /* チップは1行だけ(下はステータス欄なので2行目の場所が無い)。
    横に入りきらないぶんは**描かずに止める**ので、specが何個渡してもはみ出さない。
    マスモンのカードは 転生・種族・戦歴2つ で最大4個になる(2026-08-28)。 */
-function _shareDrawChips(cx, chips, x, y, maxW){
+// 札。{ text, imgs } を渡すと先頭に絵(段位の紋章の層)を重ねて描く
+function _shareDrawChips(cx, chips, x, y, maxW, pics){
   let cur = x;
   for(const raw of (chips || []).slice(0, 5)){
-    const t = String(raw || ''); if(!t) continue;
+    const im = (raw && raw.imgs || []).map(u=> pics && pics[u]).filter(Boolean), t = String((raw && raw.text) || (typeof raw === 'string' ? raw : '') || ''); if(!t) continue;
     cx.font = _shareFont(19, 600);
-    const w = cx.measureText(t).width + 26;
+    const lead = im.length ? 38 : 0, w = cx.measureText(t).width + 26 + lead;
     if(cur + w > x + maxW) break;
     cx.fillStyle = 'rgba(255,255,255,0.09)';
     _shareRoundRect(cx, cur, y, w, 32, 16); cx.fill();
     cx.strokeStyle = 'rgba(255,255,255,0.22)'; cx.lineWidth = 1; cx.stroke();
     cx.fillStyle = SHARE_INK;
     cx.textAlign = 'left'; cx.textBaseline = 'middle';
-    cx.fillText(t, cur + 13, y + 17);
+    cx.fillText(t, cur + 13 + lead, y + 17);
+    im.forEach(i=> cx.drawImage(i, cur + 4, y - 5, 42, 42));
     cur += w + 10;
   }
 }
@@ -608,7 +610,7 @@ function _shareDrawCard(cx, spec){
        サブがせり上がって重なる(レイドの「レイドボスを討伐！」で実際に起きた)。 */
     _shareFitText(cx, spec.sub, RX, TOP + 152, RW, 30, 18, 600);
   }
-  _shareDrawChips(cx, spec.chips, RX, TOP + 174, RW);
+  _shareDrawChips(cx, spec.chips, RX, TOP + 174, RW, spec.pics);
 
   /* ---- 右下: 数字。バーは6本(マスモンの全ステータス)入る間隔にする ---- */
   const PY = TOP + (useBars ? 226 : 248), PH = useBars ? 312 : 170;

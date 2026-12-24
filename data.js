@@ -4522,7 +4522,7 @@ const TITLES_BY_ID = {}; TITLES.forEach(t=>{ TITLES_BY_ID[t.id]=t; });
 // 称号の記章。大きさは使う側の font-size(1em)に乗る
 function titleIconHtml(def){
   if(!def) return '';
-  if(def.type==='rankSeason') return `<span class="ttl-ico">${rankEmblemHtml(def.rank)}</span>`;
+  if(def.type==='rankSeason') return `<span class="ttl-ico">${rankEmblemHtml(def.rank, { size:'100%' })}</span>`;
   return def.element
     ? `<span class="ttl-ico"><img src="images/titles/lord.webp" alt="" draggable="false"><img class="ttl-face" src="${imgSrcFor('monsters/' + def.element)}" alt="" draggable="false"></span>`
     : `<span class="ttl-ico"><img src="images/titles/${def.id}.webp" alt="" draggable="false"></span>`;
@@ -5199,10 +5199,25 @@ function rankDivFloor(cur, div){   // その区分に入るRP
   return !next || !div ? cur.rp : cur.rp + Math.ceil((next.rp - cur.rp) * (RANK_DIVS - div) / RANK_DIVS);
 }
 function rankLabel(rp){ const d = rankDivOf(rp); return rankOf(rp).name + (d ? ' ' + RANK_DIV_NAMES[d] : ''); }
-/* 紋章。**画面に段位の印を出すときは必ずここを通す。** o = { div, size } */
+/* 段位の紋章。**画面に段位の絵を出すのは全部この関数。** 絵は tools/rank_bake.mjs が焼いた同じ画角の層を重ねる
+   (飾り枠 → 紋章 → 区分の札)。size は CSS の長さか px の数。小さく出す場所は軽い絵(_s)を使う。
+   o.div=区分(3/2/1。0や無しは札なし) / o.frame=false で飾り枠なし */
+const RANK_FRAME_SEASONS = { s3:'gold' };   // このシーズンの間、この段位から上に飾り枠が付く
+function rankEmblemLayers(id, o){
+  o = o || {};
+  const out = [], from = RANK_FRAME_SEASONS[SEASON_ID], idx = RANKS.findIndex(r=> r.id === id);
+  if(idx < 0) return out;
+  if(o.frame !== false && from && idx >= RANKS.findIndex(r=> r.id === from)) out.push('frame_' + SEASON_ID);
+  out.push(id);
+  if(o.div >= 1 && o.div <= 3) out.push('div' + o.div);
+  return out;
+}
+const rankEmblemSrc = (name, small)=> `images/ranks/${name}${small ? '_s' : ''}.webp`;
 function rankEmblemHtml(id, o){
-  const r = RANKS.find(x=>x.id===id) || RANKS[0];
-  return `<span class="rk-emblem">${r.icon}</span>`;
+  o = o || {}; if(!RANKS.some(r=> r.id === id)) id = RANKS[0].id;
+  const px = typeof o.size === 'number' ? o.size : 0, small = o.small !== undefined ? o.small : (px ? px <= 44 : !o.size);
+  const size = px ? px + 'px' : (o.size || '1.6em'), layers = rankEmblemLayers(id, o);
+  return layers.length ? `<span class="rk-emb${o.cls ? ' ' + o.cls : ''}" style="--rk-size:${size}">${layers.map(n=> `<img src="${rankEmblemSrc(n, small)}" alt="" draggable="false">`).join('')}</span>` : '';
 }
 
 /* 順位のぶん。上から順に「上位◯以内なら」で判定する(ratio=順位÷参加数)。

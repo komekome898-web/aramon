@@ -195,3 +195,94 @@ function evoStop(host){
   const st = h.parentNode; stageReturn(h);
   if(st){ st.querySelectorAll('.evo-layer, .evo-host').forEach(e=> e.remove()); const ov = st.closest('.is-cine'); if(ov) ov.classList.remove('is-cine'); }
 }
+
+/* =====================================================================
+   昇格の演出(リザルト): 今の紋章に金のひびが走り、割れて、次の紋章が落ちてくる
+   ・段位が上がったとき(big)は紋章ごと、区分だけのときは区分の札だけが割れる(短い)
+   ・絵はキャンバス1枚。**時刻 t だけから描く**ので、途中で止めても・飛ばしても壊れない
+   ・どこを押しても飛ばせる。1回目は新しい紋章まで進み、2回目で閉じる
+   ===================================================================== */
+const RANKUP_T = { big:{ crack:.55, burst:1.35, slam:1.62, end:4.3 }, div:{ crack:.20, burst:.55, slam:.72, end:2.1 } };
+let rankUpRun = null;
+function rankUpStop(){
+  const r = rankUpRun; rankUpRun = null; if(!r) return;
+  cancelAnimationFrame(r.raf);
+  const st = document.getElementById('rankUpStage'); if(st){ st.className = 'hidden'; st.onclick = null; }
+}
+/* 割れ方: 当たった点(cx,cy)から広がる輪×放射の区切り。絵の1辺を1とした座標 */
+function rankUpPieces(cx, cy){
+  const N = 11, R = [0, .17, .36, .78], rnd = i=>{ const s = Math.sin(i*127.1 + 311.7)*43758.5453; return s - Math.floor(s); };
+  const P = R.map((r, k)=> Array.from({ length:N }, (_, j)=>{ const a = (j + (k%2)*.5 + (rnd(k*31 + j) - .5)*.5)/N*Math.PI*2, q = r*(1 + (rnd(k*17 + j*3) - .5)*.35*(k < 3)); return [cx + Math.cos(a)*q, cy + Math.sin(a)*q]; }));
+  const out = [], lines = [];
+  for(let k=0;k<3;k++) for(let j=0;j<N;j++){
+    const n = (j + 1)%N, q = k ? [P[k][j], P[k][n], P[k+1][n], P[k+1][j]] : [P[0][0], P[1][n], P[1][j]], c = q.reduce((s, p)=> [s[0] + p[0]/q.length, s[1] + p[1]/q.length], [0, 0]);
+    out.push({ q, c, seed:rnd(k*97 + j*7), spin:(rnd(k*13 + j*29) - .5)*9, flip:3 + rnd(j*41 + k)*8 }); lines.push({ a:P[k][j], b:P[k+1][j], from:R[k], to:R[k+1] }); if(k && rnd(k*5 + j*11) > .35) lines.push({ a:P[k][j], b:P[k][n], from:R[k], to:R[k] + .12 });
+  }
+  return { out, lines };
+}
+/* r=addRankRp の返り値(before / after / promoted)。done=終わったら呼ぶ。絵が読めなければ false(呼んだ側が帯を続ける) */
+function rankUpPlay(r, done){
+  rankUpStop();
+  const st = document.getElementById('rankUpStage'), cv = document.getElementById('rankUpCanvas'); if(!st || !cv) return false;
+  const big = !!r.promoted, T = RANKUP_T[big ? 'big' : 'div'], layer = names=> names.map(n=>{ const im = new Image(); im.src = rankEmblemSrc(n); return im; });
+  const la = rankEmblemLayers(r.before.id, { div:r.before.div }), lb = rankEmblemLayers(r.after.id, { div:r.after.div }), isDiv = n=> /^div/.test(n);
+  // big: 全部が割れて全部が替わる / div: 札だけ
+  const oldIm = layer(big ? la : la.filter(isDiv)), newIm = layer(big ? lb : lb.filter(isDiv)), stay = big ? [] : layer(lb.filter(n=> !isDiv(n)));
+  const color = r.after.color, hit = big ? [.52, .46] : [.5, .865], pcs = rankUpPieces(hit[0], hit[1]), run = rankUpRun = { raf:0 }, g = cv.getContext('2d'), cx2 = document.createElement('canvas').getContext('2d');
+  st.className = big ? 'is-big' : 'is-div'; st.style.setProperty('--rku-c', color);
+  st.querySelector('.rku-label').textContent = big ? '段位アップ' : '昇格'; st.querySelector('.rku-name').textContent = r.after.label || r.after.name;
+  const rew = (r.rewards || []).flatMap(x=> x.reward.flatMap(rewardParts)); st.querySelector('.rku-reward').innerHTML = rew.length ? `<b>段位の報酬</b>${rew.map(x=> `<span>${x}</span>`).join('')}` : '';
+  let t0 = performance.now(), named = false, seCrack = false, seSlam = false, late = 0;
+  const close = ()=>{ if(rankUpRun !== run) return; rankUpStop(); if(done) done(); };
+  st.onclick = ()=>{ const t = (performance.now() - t0)/1000; if(t < T.slam) t0 = performance.now() - T.slam*1000; else if(t > T.slam + .35) close(); };
+  const all = [...oldIm, ...newIm, ...stay], se = n=>{ if(typeof playSe === 'function') playSe(n); };
+  const frame = ()=>{
+    if(rankUpRun !== run) return;
+    if(typeof rsScreenHidden === 'function' && rsScreenHidden()){ rankUpStop(); return; }
+    run.raf = requestAnimationFrame(frame);
+    // 絵がそろうまで時計を進めない(1.5秒でそろわなければ、あるぶんで見せる)
+    if(late < 90 && !all.every(i=> i.complete)){ late++; t0 = performance.now(); return; }
+    const t = run.at !== undefined ? run.at : (performance.now() - t0)/1000, ok = i=> i.complete && i.naturalWidth;
+    if(t > T.end){ close(); return; }
+    if(!seCrack && t >= T.crack){ seCrack = true; se('iceCrack'); }
+    if(!seSlam && t >= T.slam){ seSlam = true; se('jakiin'); if(big) se('fanfare'); }
+    if(!named && t >= T.slam + .12){ named = true; st.classList.add('is-named'); }
+    const q = Math.min(1.75, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, W = Math.round(w*q), H = Math.round(h*q);
+    if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(q, 0, 0, q, 0, 0);
+    const out = cineSeg(t, T.end - .3, T.end), inn = cineSeg(t, 0, .22), X = w/2, Y = h*(big ? .40 : .40), S = h*(big ? .66 : .58), a = t - T.slam, b = t - T.burst;
+    g.globalAlpha = inn*(1 - out);
+    const bg = g.createRadialGradient(X, Y, 0, X, Y, w*.6); bg.addColorStop(0, 'rgba(12,18,32,.90)'); bg.addColorStop(1, 'rgba(3,5,10,.97)'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    const add = f=>{ g.save(); g.globalCompositeOperation = 'lighter'; f(); g.restore(); };
+    const glow = (r, c, al)=> add(()=>{ const k = g.createRadialGradient(X, Y, 0, X, Y, r); k.addColorStop(0, c); k.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha *= al; g.fillStyle = k; g.fillRect(X - r, Y - r, r*2, r*2); });
+    // 後ろの光の筋(新しい紋章が来てから)
+    if(a > 0) add(()=>{ g.translate(X, Y); g.rotate(t*.22); const n = big ? 18 : 10, L = h*(big ? 1.05 : .7)*Math.min(1, a*5), k = g.createRadialGradient(0, 0, S*.2, 0, 0, L); k.addColorStop(0, color); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.globalAlpha *= big ? .42 : .26;
+      for(let i=0;i<n;i++){ const z = i/n*Math.PI*2, d = .045 + .035*Math.sin(i*2.4 + t*1.3); g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(z - d)*L, Math.sin(z - d)*L); g.lineTo(Math.cos(z + d)*L, Math.sin(z + d)*L); g.fill(); } });
+    const put = (ims, k = 1, dx = 0, dy = 0)=> ims.forEach(i=> ok(i) && g.drawImage(i, X - S*k/2 + dx, Y - S*k/2 + dy, S*k, S*k));
+    const p = cineSeg(t, T.crack, T.burst), shake = p > 0 && b < 0 ? p*p*S*.022 : 0, sx = Math.sin(t*91)*shake, sy = Math.cos(t*77)*shake;
+    if(stay.length){ const e = a > 0 ? Math.exp(-a*9)*.05 : 0; put(stay, 1 - e, sx*.5, sy*.5); }
+    // 割れる前
+    if(b < 0){
+      const e = big ? 1 - Math.pow(1 - cineSeg(t, 0, .35), 3) : 1; put(oldIm, .8 + .2*e + p*.03, sx, sy);
+      if(p > 0){ glow(S*.55, '#ffd27a', p*.5); add(()=>{ g.lineCap = 'round'; const m = big ? 1 : .62;
+        for(const pass of [[S*.022, 'rgba(255,170,50,.35)'], [S*.007, '#fff1c4']]){ g.lineWidth = pass[0]*m; g.strokeStyle = pass[1]; g.beginPath(); for(const l of pcs.lines){ const f = clamp((p*(big ? .72 : .34) - l.from)/Math.max(.05, l.to - l.from), 0, 1); if(f <= 0) continue; const o = v=> [X - S/2 + v[0]*S + sx, Y - S/2 + v[1]*S + sy], A = o(l.a), B = o(l.b); g.moveTo(A[0], A[1]); g.lineTo(A[0] + (B[0] - A[0])*f, A[1] + (B[1] - A[1])*f); } g.stroke(); } }); }
+    } else {
+      // 破片。まわりながら(横幅をつぶして裏返りに見せる)飛び、落ちて消える
+      const life = big ? 1.5 : .9, fade = 1 - cineSeg(b, life*.45, life);
+      if(fade > 0) for(const s of pcs.out){ const v = [s.c[0] - hit[0], s.c[1] - hit[1]], d = Math.hypot(v[0], v[1]) || .01, sp = (1.1 + s.seed*1.6)*S*(big ? 1 : .55), k = 1 - Math.exp(-b*2.6), px = v[0]/d*sp*k*.62, py = v[1]/d*sp*k*.55 + b*b*S*.75 - b*S*.18, z = 1 + b*(s.seed*1.3);
+        g.save(); g.globalAlpha *= fade; g.translate(X - S/2 + s.c[0]*S + px, Y - S/2 + s.c[1]*S + py); g.rotate(s.spin*b*.6); g.scale(z*Math.cos(b*s.flip), z); g.beginPath(); s.q.forEach((c, i)=> g[i ? 'lineTo' : 'moveTo']((c[0] - s.c[0])*S*1.01, (c[1] - s.c[1])*S*1.01)); g.closePath(); g.clip(); oldIm.forEach(i=> ok(i) && g.drawImage(i, -s.c[0]*S, -s.c[1]*S, S, S)); g.restore(); }
+      glow(S*(big ? 1.5 : .8), '#fff2cf', Math.exp(-b*7)*.95);
+    }
+    // 次の紋章: 大きく奥から落ちてきて止まる。着いた瞬間は白く光る
+    if(t >= T.slam - .16){ const f = cineSeg(t, T.slam - .16, T.slam), k = a < 0 ? 2.5 - 1.5*f*f : 1 + Math.exp(-a*8)*Math.sin(a*26)*.07; g.save(); if(a < 0) g.globalAlpha *= f; if(big) put(newIm, k); else { g.translate(X, Y + S*.365); g.scale(k, k); g.translate(-X, -Y - S*.365); put(newIm); } g.restore();
+      if(a >= 0){ // 照り返しが左から右へ走る
+        const u = cineSeg(a, .25, .95), c = cx2.canvas, z = Math.round(S*q); if(c.width !== z){ c.width = c.height = z; }
+        const white = Math.exp(-a*6); if(white > .02 || (u > 0 && u < 1)){ cx2.globalCompositeOperation = 'source-over'; cx2.clearRect(0, 0, z, z); newIm.forEach(i=> ok(i) && cx2.drawImage(i, 0, 0, z, z)); cx2.globalCompositeOperation = 'source-in';
+          if(white > .02) cx2.fillStyle = `rgba(255,250,235,${white.toFixed(3)})`; else { const o = (u*1.7 - .35)*z, k = cx2.createLinearGradient(o - z*.16, 0, o + z*.16, z*.18); k.addColorStop(0, 'rgba(255,255,255,0)'); k.addColorStop(.5, 'rgba(255,255,255,.75)'); k.addColorStop(1, 'rgba(255,255,255,0)'); cx2.fillStyle = k; } cx2.fillRect(0, 0, z, z); add(()=> g.drawImage(c, X - S/2, Y - S/2, S, S)); } } }
+    if(a > 0) add(()=>{ // 衝撃の輪と火の粉
+      for(let i=0;i<(big ? 2 : 1);i++){ const u = cineSeg(a, i*.09, .55 + i*.12); if(u > 0 && u < 1){ g.save(); g.globalAlpha *= (1 - u)*.9; g.strokeStyle = i ? '#fff' : color; g.lineWidth = S*.05*(1 - u) + 1; g.beginPath(); g.arc(X, Y, S*(.3 + (big ? 1.1 : .55)*(1 - Math.pow(1 - u, 3))), 0, 7); g.stroke(); g.restore(); } }
+      const n = big ? 64 : 22; for(let i=0;i<n;i++){ const s = Math.sin(i*78.233)*43758.5453, r1 = s - Math.floor(s), r2 = (r1*97.3)%1, L = .8 + r2*(big ? 1.9 : .5), u = a/L; if(u >= 1) continue; const z = i*2.39996, d = S*(.35 + (.35 + r1*.9)*(1 - Math.exp(-a*3))*(big ? 1 : .55)), y = Y + Math.sin(z)*d*.8 + a*a*S*.12 - a*S*.1; g.globalAlpha = (1 - u)*(1 - out)*(.6 + .4*Math.sin(t*20 + i)); g.fillStyle = i%3 ? color : '#fff3cf'; const e = S*.011*(1 + r2); g.beginPath(); g.moveTo(X + Math.cos(z)*d, y - e*1.9); g.lineTo(X + Math.cos(z)*d + e, y); g.lineTo(X + Math.cos(z)*d, y + e*1.9); g.lineTo(X + Math.cos(z)*d - e, y); g.fill(); } });
+  };
+  run.raf = requestAnimationFrame(frame);
+  return true;
+}
