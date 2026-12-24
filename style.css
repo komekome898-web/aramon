@@ -976,6 +976,9 @@
     position:relative; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; cursor:pointer;
     background:rgba(255,255,255,0.05); border:1px solid var(--panel-line); border-radius:10px;
   }
+  /* 荒モンの絵文字(fonts/aramon_icons)は字体の指定が無いと出ず、端末の絵文字に戻ってしまう */
+  .bag-icon-emoji, .exp-recall-btn, .myp-act-ico, .lobby-emote-btn, #lobbyFacingToggleBtn{ font-family:'Rajdhani',sans-serif; }
+  .bag-icon-cell{ color:var(--ink); }   /* 1色で描く絵(剣・本)は文字色で塗られる */
   .bag-icon-cell.active{ border-color:var(--amber); background:rgba(244,196,48,0.14); box-shadow:0 0 0 1px var(--amber) inset; }
   /* SSRアイテム(レイド限定の基礎値アイテム)は一目で貴重と分かるよう虹枠+金の光を出す */
   .bag-icon-cell.is-ssr{
@@ -3902,7 +3905,7 @@
      回転ボタンとの重なりは許容、照準との重なりは不可(発注者指定)。 */
   #killFeed{ position:absolute; top:140px; right:14px;
     width:240px; max-width:calc(50% - 14px - 22px);
-    pointer-events:none;
+    pointer-events:none; z-index:10;   /* 重なった回転ボタン(9)の下に潜って字が読めないのを防ぐ。指は下へ通る */
     display:flex; flex-direction:column; gap:3px; align-items:flex-end; }
   /* 【1件は2行まで】以前は行数の上限が無く、名前が長い試合では1件が3行になって
      フィード全体が171pxまで伸び、技パネルとDASHに重なっていた(812x375で実測)。
