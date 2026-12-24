@@ -954,6 +954,7 @@ export class MonsterRig {
     }
     const hips = this.bones.hips, hr = this.rest.hips;
     hips.position.set(hr.x + this.off[0], hr.y + this.off[1], hr.z + this.off[2]);
+    if(this.face) this.face.tick(this, dt, downed);      // 表情(mon3d_face.js)
     this.floatPods(run, turn, downed);
     this.solveLegs(run, downed);
   }

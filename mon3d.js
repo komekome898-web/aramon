@@ -20,6 +20,7 @@ import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
 import { bossDefOf, dressBoss, poseBoss } from './mon3d_boss.js';
 import { dressSurface, growFur } from './mon3d_surface.js';
+import { dressFace } from './mon3d_face.js';
 import { dressGear, tickGear, undress } from './gear3d.js';
 import { poseCrate } from './crate3d.js';
 
@@ -166,8 +167,9 @@ export function makeInstance(model, seed){
   if(model.info.dim) mat.color.setScalar(model.info.dim);      // 影を浅くして絵の塗りに寄せる(glow と組で使う)
   dressSurface(mat, model.info);
   const fur = growFur(lod[0], mat, model.info);
+  const rig = new MonsterRig(root, model.info.motion, seed); rig.face = dressFace(mat, model.info);
   const holder = new THREE.Group(); holder.add(root); holder.visible = false;
-  return { root:holder, mat, fur, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig:new MonsterRig(root, model.info.motion, seed) };
+  return { root:holder, mat, fur, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig };
 }
 /* 色の画像を着せる。glow(設計図の EXTRA)のあるモンスターは、同じ画像で自分から光る */
 function wear(it, map, light){
