@@ -81,6 +81,7 @@ const VARIANT = opt('variant', '');
 /* まだ登録していない技を撮る。--patch は選んだ技へ重ねる数字、--area は範囲技を1つ直接置く(どちらもJSON)
      --moves hum:3 --patch '{"color":"#ffe9a8","blast":{"style":"fullMoon"}}'
      --area '{"kind":"rect","style":"iceRoad","range":900,"width":120,"life":5,"dist":120}' */
+const DATE = opt('date', '');      // その日のつもりで撮る(release の日まで出ないモンスター用)
 const PATCH = opt('patch', ''), AREA = opt('area', '');
 /* --dist / --pitch: カメラの引きと見下ろし角。**批評のときは既定のまま**にする
    (技どうしを同じ条件で比べられなくなる)。トレーラー用に技を画面いっぱいへ
@@ -166,8 +167,9 @@ async function freshPage(){
   /* ソフトウェアGPUでは1枚の screenshot に30秒以上かかることがある(実際に0.85sの
      コマで TimeoutError が出て、その技の残りのコマが丸ごと欠けた)。長めに取る。 */
   page.setDefaultTimeout(90000);
+  if(DATE) await page.addInitScript(d=>{ const off = new Date(d + 'T12:00').getTime() - Date.now(), D = Date; window.Date = class extends D{ constructor(...a){ if(a.length) super(...a); else super(D.now() + off); } static now(){ return D.now() + off; } }; }, DATE);
   page.on('pageerror', e=> errors.push('PAGEERR '+String(e).split('\n')[0]));
-  page.on('console', m=>{ if(m.type()==='error') errors.push('CONSOLE '+m.text().slice(0,160)); });
+  page.on('console', m=>{ if(m.type()==='error' && !/ERR_FAILED/.test(m.text())) errors.push('CONSOLE '+m.text().slice(0,160)); });
   // 外部(フォント・Firebase)はヘッドレスでは繋がらない。待ち時間を作らないよう即座に切る
   await page.route('**://fonts.googleapis.com/**', r=> r.abort());
   await page.route('**://fonts.gstatic.com/**',   r=> r.abort());
@@ -317,7 +319,7 @@ if(flag('sheet') && report.shots.length){
       img{width:100%;display:block;border:1px solid rgba(255,255,255,.12)}
       figcaption{font-size:10px;color:#8d97a8;margin-top:3px;text-align:center}
       #wrap{display:inline-block}
-      </style><div id="wrap"><h2>${key} — ${shots[0].move}${shots[0].style?' ('+shots[0].style+')':''}</h2>
+      </style><div id="wrap"><h2>${key} — ${shots[0].skinName||shots[0].move}${shots[0].style?' ('+shots[0].style+')':''}</h2>
       <div class="row">${cells}</div></div>`;
     await sheetPage.setContent(html);
     /* decode() まで待つ。complete だけを見ると**貼る前に撮ってしまい、1コマ目が

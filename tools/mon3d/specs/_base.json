@@ -1,0 +1,81 @@
+{
+  "name": "TODO",
+  "release": "TODO",
+  "color": "#7fb236",
+  "dark": "#4f6f1f",
+  "accent": "#d8ff9a",
+  "speed": 190,
+  "hp": 120,
+  "trait": "TODO",
+  "traitDesc": "TODO",
+  "aura": "TODO red/blue/yellow/green/white/black",
+  "aptitude": {
+    "life": "C",
+    "power": "C",
+    "wisdom": "C",
+    "accuracy": "C",
+    "evasion": "C",
+    "vitality": "C"
+  },
+  "stateChange": {
+    "name": "TODO",
+    "duration": 20,
+    "cooldown": 90,
+    "trigger": "hpBelow",
+    "triggerValue": 0.4,
+    "effects": {
+      "dmgMult": 1.2
+    }
+  },
+  "skin": {
+    "colors": [
+      "TODO",
+      "TODO",
+      "TODO",
+      "TODO",
+      "TODO"
+    ],
+    "source": {
+      "type": "chroma",
+      "hue": 0,
+      "window": 60
+    }
+  },
+  "moves": [
+    {
+      "name": "TODO",
+      "icon": "💧"
+    },
+    {
+      "name": "TODO",
+      "icon": "💧"
+    },
+    {
+      "name": "TODO",
+      "template": "orb"
+    }
+  ],
+  "model": {
+    "scale": 1
+  },
+  "banner": {
+    "tag": "新モンスター",
+    "open": "gacha",
+    "to": "TODO"
+  },
+  "promo": {
+    "bg": "wild",
+    "color": "#8fd8ff",
+    "foot": "TODO",
+    "note": "",
+    "tease": "TODO",
+    "teaseText": "TODO",
+    "text": "TODO"
+  },
+  "explore": {
+    "region": "TODO meadow/frost/volcano/jungle",
+    "temper": "docile",
+    "style": "kite",
+    "fleeHp": 0.3
+  }
+}

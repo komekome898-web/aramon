@@ -5,6 +5,12 @@ description: 荒野モン動のモンスター追加チェックリスト・SSR/
 
 # モンスター・スキン
 
+## いまの作り方(2026-12-25〜)
+
+**新しいモンスターとSSRスキンは `python3 tools/newmon.py` で作る。** 設定1枚(`tools/mon3d/specs/<id>.json`)から、
+3D → アイコンと歩き → 登録 → 技のコマ → 点検 → 告知の絵 → 見せる1枚まで順に進む。手順と項目は `tools/mon3d/specs/README.md`。
+手で彫るのは設計図 `tools/mon3d/species/<id>.py` だけ。下のチェックリストは、登録で何が書かれるかを知るために読む。
+
 ## 新モンスター追加チェックリスト(1つでも欠けると不具合)
 
 1. `ELEMENTS` 2. `TRAIT_DESC`(ui.js) 3. `SIGNATURE_MOVES` 4. `MOVE_AURA` 5. `MONSTER_AURA` 6. `SKIN_CONFIG`(`source.hue`は実画像からサンプリング) 7. `STATE_CHANGES` 8. `APTITUDE` 9. `WALK_ANIM`(歩行動画があれば) 10. `monsters/<key>.png`・`<key>_player.png`(正方形・被写体が高さの9割・足元が下端付近に正規化)

@@ -1,0 +1,34 @@
+{
+  "name": "茸冠の森王モルドレア",
+  "of": "leaf",
+  "release": "2027-02-01",
+  "aura": "black",
+  "route": "raidClearOnly",
+  "tier3": {
+    "name": "千年胞子",
+    "dmgMult": 1.15,
+    "move": {
+      "aoeStyle": "spore",
+      "color": "#a98cff",
+      "keepBaseColor": true,
+      "keepArcColor": true
+    }
+  },
+  "model": {
+    "scale": 1
+  },
+  "banner": {
+    "tag": "レイド",
+    "open": "raid",
+    "to": "2027-02-14"
+  },
+  "promo": {
+    "bg": "palepale",
+    "color": "#a98cff",
+    "kicker": "レイド第5回",
+    "foot": "討伐すると手に入る",
+    "tease": "森の王が、目を覚ます",
+    "teaseText": "千年ねむっていた巨木が動き出します。",
+    "text": "きのこの冠をかぶった森の王。みんなで倒すと、その姿が手に入ります。"
+  }
+}
