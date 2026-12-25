@@ -115,5 +115,5 @@ export function titleText(g,W,H,end,f){const tall=W<H,u=tall?W/1150:W/1920;g.sav
 const MOOD={warm:AM,cool:CO,green:GR};
 /* ひな形の光。p=設定(col/mood/exp/at)。at のコマで光が走る */
 export const tplLook=(p,d)=>(f,m,n)=>{const c=d.rgb.map(x=>.6+2.4*x),at=p.at??d.at,e=f>=at;return{exp:(p.exp||d.exp)*(p.fi?ss(-1,p.fi,f):1)+.35*ex(f,at,3),fade:p.fi?ss(-1,p.fi,f):1,bloom:.10,streak:.09,stC:c.map(x=>x/3),con:1.12,sat:1.10,vig:.75,ca:.004+.014*ex(f,at,4),
-  flash:(p.fl??.3)*ex(f,0,1.4)*(p.fi?0:1)+(d.pop??.22)*ex(f,at,1.2),flashC:c,rad:e&&f<at+8?[.5,.45,.07*(1-(f-at)/8)]:f<4&&!p.fi?[.5,.5,.10*(1-f/4)]:null,shock:d.shock?shock(m.c,f,at,.06,.05):null,rays:d.rays||0,rayC:m.c,...MOOD[p.mood||d.mood]};};
+  flash:(p.fl??.3)*ex(f,0,1.4)*(p.fi?0:1)+(p.pop??d.pop??.22)*ex(f,at,1.2),flashC:c,rad:e&&f<at+8?[.5,.45,.07*(1-(f-at)/8)]:f<4&&!p.fi?[.5,.5,.10*(1-f/4)]:null,shock:d.shock?shock(m.c,f,at,.06,.05):null,rays:d.rays||0,rayC:m.c,...MOOD[p.mood||d.mood]};};
 export const titleLook=(f,m)=>LOOK.s11(f,m);

@@ -36,9 +36,11 @@ const only = opt('only') ? opt('only').split(',') : null;
 
 /* ---- 素材の置き場所。設定やひな形が変わると名前が変わり、古い素材を使い回さない */
 const LIB = { h:hash(read('templates.js') + read('core.js')), c:hash(read('scenes.mjs')) };
+/* 光の仕上げだけの項目は、変えても撮り直さない */
+const LIGHT = ['fl', 'pop', 'exp', 'mood', 'fi'], split = (p)=>{ const a = {}, b = {}; for(const k in p) (LIGHT.includes(k) ? b : a)[k] = p[k]; return [a, b]; };
 const native = (c)=> c.k === 'h' && (film.shots?.[c.src]?.tpl === 'title');
 const dirOf = (c, tate)=>{ const n = tate && native(c);
-  if(c.k === 'h'){ const p = film.shots?.[c.src]; return `hdr/${n ? TATE.W + 'x' + TATE.H : Z.W + 'x' + Z.H}n${Z.N}/${c.src}-${p ? hash({ p, v:LIB.h }) : 'lib'}`; }
+  if(c.k === 'h'){ const p = film.shots?.[c.src]; return `hdr/${n ? TATE.W + 'x' + TATE.H : Z.W + 'x' + Z.H}n${Z.N}/${c.src}-${p ? hash({ p:split(p)[0], v:LIB.h }) : 'lib'}`; }
   return `cap/${Z.W}/${c.src}-${hash({ s:sceneOf(film, c.src), d:film.post })}`; };
 const srcF = (c, f, tate)=> c.s + Math.round(f*(((tate && c.tate?.sp) || c.sp) || 1));
 const STEP = full ? 1 : 6;                               // 下見は6コマに1枚
@@ -67,7 +69,7 @@ async function shoot(tate){
   if(await pool(jobs, '撮影')){ log('❌ 撮れなかった素材があります。上の表示を見て直し、同じ命令で続けてください'); process.exit(1); }
 }
 const LOOKV = hash(read('comp.js') + read('look.js') + read('ldr.js') + read('compose.html'));
-const cutKey = (c, f, tate)=> `${Z.cut}${tate ? '-tate' : ''}/${c.src}_${hash({ c:{ ...c, mu:0, se:0, tate:tate ? c.tate : 0 }, d:dirOf(c, tate), end:native(c) || c.src === 't1' ? film.end : 0, v:LOOKV })}_${pad(f, 3)}`;
+const cutKey = (c, f, tate)=> `${Z.cut}${tate ? '-tate' : ''}/${c.src}_${hash({ c:{ ...c, mu:0, se:0, tate:tate ? c.tate : 0 }, d:dirOf(c, tate), lk:split(film.shots?.[c.src])[1], end:native(c) || c.src === 't1' ? film.end : 0, v:LOOKV })}_${pad(f, 3)}`;
 async function compose(tate){
   const seen = new Set(), list = [];
   for(const c of film.cuts) for(const f of frames(c)){ const out = cutKey(c, f, tate) + '.jpg'; if(seen.has(out) || fs.existsSync(path.join(WORK, out))) continue; seen.add(out); list.push({ cut:c, f, src:`${dirOf(c, tate)}/${pad(srcF(c, f, tate), 4)}`, out }); }
@@ -87,7 +89,7 @@ const loud = (f)=>{ const s = execFileSync('bash', ['-c', `ffmpeg -hide_banner -
 
 /* 一覧の絵: カットごとに2枚(始めと終わり寄り)。左上の数字は カット番号 と 素材の名前 */
 function sheet(tate){
-  const L = []; film.cuts.forEach((c, i)=>{ const F = frames(c), pick = c.n <= 8 ? [F[0]] : [F[Math.floor(F.length*.3)], F[F.length-1]]; for(const f of pick) L.push([path.join(WORK, cutKey(c, f, tate) + '.jpg'), `${i+1} ${c.src} ${f}`]); });
+  const L = []; film.cuts.forEach((c, i)=>{ const F = frames(c), pick = c.n <= 8 ? [F[0]] : [F[Math.floor(F.length*.3)], F[Math.floor((F.length-1)*(c === film.cuts[film.cuts.length-1] ? 1 : .8))]]; for(const f of pick) L.push([path.join(WORK, cutKey(c, f, tate) + '.jpg'), `${i+1} ${c.src} ${f}`]); });
   const out = path.join(OUT, `${id}_${full ? 'full' : 'draft'}${tate ? '_tate' : ''}.jpg`), j = path.join(WORK, 'sheet.json'); fs.writeFileSync(j, JSON.stringify(L));
   execFileSync('python3', ['-c', `
 import json,sys

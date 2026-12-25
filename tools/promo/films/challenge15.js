@@ -8,7 +8,7 @@ export default {
     dragon:{ tpl:'hero', mon:'fire', spot:'wild', move:'low', act:'angry', at:26, n:48, col:'#ff9a40', fi:12 },
     face:  { tpl:'hero', mon:'fire', spot:'wild', move:'face', act:'sp', at:4, n:24, col:'#ff7a20', fx:'fire' },
     ten:   { tpl:'lineup', mons:['suezo','leaf','aqua','spark','rock','dullahan','fox','centaur','joker','zan'], spot:'wild', n:36, at:4 },
-    turn:  { tpl:'hero', mon:'fire', spot:'wild', move:'orbit', act:'angry', at:4, n:24, col:'#ffb040' },
+    turn:  { tpl:'hero', mon:'fire', spot:'wild', move:'orbit', act:'angry', at:4, n:24, col:'#ffb040', fl:.10, pop:.06 },
     title: { tpl:'title', n:72, guards:['fire','spark'] },
   },
   scenes:{

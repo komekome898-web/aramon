@@ -1,4 +1,5 @@
-/* 探検モード 正式オープンの60秒(2026-12-26)。おり3「いい出来です」。カメラは作り置き(engine/shots*.js)、曲は専用(audio/explore60.py) */
+/* 探検モード 正式オープンの60秒(2026-12-26)。おり3「いい出来です」。カメラは作り置き(engine/shots*.js)、曲は専用(audio/explore60.py)。
+   曲は渡した動画と完全に同じ。絵はこの道具では撮り直していない(r_m2 / r_v2 / r_j2 は近い場所での代わり)。渡した動画は /mnt/project-files/promo/ にある */
 export default {
   title:'探検モード 正式オープン', post:'2026-12-26', sec:60, score:'explore60.py',
   shots:{ t1:{ tpl:'title', n:132 } },
