@@ -3379,6 +3379,7 @@
   .pf-opts .team-size-note, .pf-opts .raid-mode-note{ font-size:11.5px; line-height:1.4; color:var(--ink-dim); text-align:left; margin:5px 0 0; }
   .pf-opts #raidModeOptions:not(.hidden), .pf-opts #exploreModeOptions:not(.hidden){ display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:16px; align-items:center; }
   .pf-opts #raidModeOptions .raid-go-btn, .pf-opts #exploreModeOptions .raid-go-btn{ grid-column:2; grid-row:1 / 3; margin:0; width:auto; }
+  .pf-opts #exploreModeOptions:not(.hidden){ row-gap:6px; } .pf-opts #exploreModeOptions #exploreHuntOpenBtn{ grid-row:1; } .pf-opts #exploreModeOptions #exploreForgeOpenBtn{ grid-row:2; align-self:start; }
 
   /* 視点設定の中のON/OFFの行(上下反転・FIREを滑らせて視点を動かす)。
      **2行で共通のクラスにする** ── 片方だけ #id で整えると、項目を増やしたときに
