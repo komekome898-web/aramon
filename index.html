@@ -550,8 +550,10 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="pick-label"><span id="exploreModeHead">広いフィールドを探検して素材を集める(1人用)</span></div>
         <div class="team-size-note" id="exploreModeNote">4つの地域で野生モンスターを倒して素材を集め、ベースキャンプの帰還ビーコンで持ち帰ります。力尽きるのは3回まで。制限時間があります。<br>いまはプレオープン中です。遊んだ感想をもとに調整していきます</div>
         <!-- 工房(持ち帰ったボス素材で探検用の装備を作る)。ロビー左の「工房」と同じ入口 -->
-        <button id="exploreHuntOpenBtn" class="raid-go-btn exf-open-btn">依頼を選ぶ</button>
-        <button id="exploreForgeOpenBtn" class="raid-go-btn exf-open-btn">⚒️ 工房で装備を作る</button>
+        <div class="exf-open-row">
+          <button id="exploreHuntOpenBtn" class="raid-go-btn exf-open-btn">依頼を選ぶ</button>
+          <button id="exploreForgeOpenBtn" class="raid-go-btn exf-open-btn">⚒️ 工房</button>
+        </div>
       </div>
       <div id="multiOptions" class="hidden">
         <div class="pick-label">人数(2〜4人、残りはBot・マスモンで補完)</div>

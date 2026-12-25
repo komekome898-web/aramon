@@ -605,7 +605,7 @@ function _shareDrawCard(cx, spec){
     _shareFitText(cx, spec.player, RX + 46, TOP + 16, RW - 46, 25, 15, 600);
   }
   if(spec.score){                                // 毎週の挑戦: 点数そのものを主役の大きさで
-    const px = _shareFoilText(cx, spec.score, RX, TOP + 116, RW - 74, 132, 60, accent, isSsr);
+    const px = _shareFoilText(cx, spec.score, RX, TOP + 116, RW - 74, spec.unit ? 98 : 132, 60, accent, isSsr);
     cx.font = _shareFont(px, 700); const w = Math.min(RW - 74, cx.measureText(spec.score).width);
     cx.fillStyle = SHARE_INK; cx.font = _shareFont(44, 700); cx.fillText(spec.unit || '点', RX + w + 16, TOP + 114);
   } else
