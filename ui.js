@@ -5084,6 +5084,7 @@ function lobbyWaitTitle(){
   return '対戦相手を探しています…';
 }
 function updateLobbyWaitState(){
+  document.getElementById('lobbyInviteBtn').classList.toggle('hidden', !(netState.explore && netState.isHost && netState.roomId));   // 探検の部屋を作った人だけ、仲間を呼べる
   const titleEl = document.getElementById('lobbyTitleText');
   if(titleEl) titleEl.textContent = lobbyWaitTitle();
   const humans = Object.keys(netState.humanPlayers||{}).length;
@@ -6612,6 +6613,7 @@ function exploreBossIconTag(def){
 }
 // 横に持ったスマホの高さ(480px未満)か。工房と結果画面が、入りきらない物を小さな形に替えるのに使う
 function exploreLowScreen(){ return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) * 100 < 480; }
+let exploreResultShare = null;   // シェアに使う結果の材料(依頼を達成したときだけ)
 function exploreShowResult(res){
   const ov = document.getElementById('exploreResultOverlay');
   if(!ov || !res) return;
@@ -6631,6 +6633,12 @@ function exploreShowResult(res){
   ov.classList.toggle('has-hunt', !!hq);
   document.getElementById('exploreResultNextBtn').classList.toggle('hidden', !hq);
   document.getElementById('exploreResultNextBtn').textContent = res.hunt && res.hunt.done ? '次の依頼へ' : 'もう一度挑む';
+  // シェア: 達成したときだけ。絵に使う大型の立ち姿は、押す前に裏で1枚描いておく(buildExploreShare が読む)
+  const shareBoss = hq && res.hunt.done && exploreState.quest ? huntBossDef((exploreState.quest.q.bosses || []).slice(-1)[0]) : null;
+  exploreResultShare = hq && res.hunt.done && exploreState.quest ? res : null;
+  document.getElementById('exploreResultShareBtn').classList.toggle('hidden', !exploreResultShare);
+  document.getElementById('exploreResultShareArt').innerHTML = shareBoss ? monShotImgTag(shareBoss.element, shareBoss.skinId) : '';
+  if(shareBoss) setTimeout(fillMonShots, 1500);
   // ---- 左: 自分のモンスターと記録 ----
   const el = ELEMENTS[res.element] || {};
   const best = res.best && EXPLORE_RARITY[res.best];
@@ -6801,6 +6809,7 @@ function exploreSnapListRows(list){
 }
 /* 結果画面からロビーへ戻る(raidExit / exitShootingRange と同じ後始末) */
 function exploreExit(){
+  exploreResultShare = null;
   game.started = false; game.over = false;
   exploreResetState();       // HUD・結果画面も閉じる
   joinInProgress = false;
@@ -6817,6 +6826,11 @@ function exploreExit(){
   renderLobbyExplorePanel();   // 前回の持ち帰りを右列へ
 }
 document.getElementById('exploreResultBackBtn').addEventListener('click', exploreExit);
+document.getElementById('exploreResultShareBtn').addEventListener('click', ()=>{
+  const s = exploreResultShare && buildExploreShare(exploreResultShare);
+  if(s) openShareOverlay(s.spec, s.text);
+});
+document.getElementById('lobbyInviteBtn').addEventListener('click', ()=> exploreInviteFriends());   // 共有の画面はタップの中で同期に開く
 // 次の依頼へ: 達成したら薦める依頼を選び直して受付を開く。失敗なら同じ依頼を選んだまま
 document.getElementById('exploreResultNextBtn').addEventListener('click', (e)=>{
   const done = document.getElementById('exploreResultOverlay').dataset.tone === 'win';

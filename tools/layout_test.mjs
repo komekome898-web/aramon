@@ -699,8 +699,9 @@ for(const dev of DEVICES){
       const items = Object.keys(EXPLORE_MATERIALS).map((k, i)=>({ key:k, got:3+i, kept:i%3 ? 3+i : 0, lost:i%3 ? 0 : 3+i,
                                                                   toBag: EXPLORE_MATERIALS[k].toBag || null }));
       // 依頼の結果は、報酬の札が全部出るいちばん混む形で見る
-      if(quest) saveExploreGoal('apex_body');
-      const hunt = quest ? { quest:'up1', star:3, done:true, first:true, dia:30, gold:600, pts:2000, tokens:12, from:{ ar:29, have:700, need:800, gate:null }, to:{ ar:30, have:300, need:825, gate:'up2' }, best:['galvark'], opened:['h4a','h4b','h4c'] } : null;
+      if(quest){ saveExploreGoal('apex_body'); exploreQuestBegin('n9a'); }
+      const hunt = quest ? { quest:'up1', star:3, done:true, first:true, dia:30, gold:600, pts:2000, tokens:12, from:{ ar:29, have:700, need:800, gate:null }, to:{ ar:30, have:300, need:825, gate:'up2' }, best:['galvark'], opened:['h4a','h4b','h4c'],
+        daily:true, jewels:['life','life','power','aim','eye','roar'], survey:{ i:7, b:'doromag', s:4, v:1, l:8, f:1, r:4, u:3 } } : null;
       exploreShowResult({ reason: quest ? 'quest' : 'faint', hunt, full:false, ratio:0.5, items, gold:1234, goldRows:[],
                           timeSec:754, kills:23, faints:3 });
     };

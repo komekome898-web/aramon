@@ -7664,3 +7664,7 @@ button.eh-quest, button.eh-goal{ cursor:pointer; }
 .exf-jw-row{ --rc:#fff; border-left:3px solid var(--rc); } .exf-jw-row .ex-pic{ flex:0 0 auto; width:32px; height:32px; } .exf-jw-row em{ flex:0 0 auto; font-style:normal; font-family:'Share Tech Mono',monospace; font-size:16px; } .exf-jw-row:disabled{ opacity:0.5; } .exf-jw-row.is-off{ --rc:#ff8fa2; }
 .exf-jw-note{ flex:0 0 auto; font-size:12px; line-height:18px; color:#c3ccc8; }
 .exf-jw-pow{ flex:0 0 auto; padding:4px 8px; font-size:12px; line-height:17px; color:#c3ccc8; background:rgba(255,255,255,0.05); border-left:3px solid rgba(255,255,255,0.25); } .exf-jw-pow b{ margin-right:8px; } .exf-jw-pow span{ display:block; } .exf-jw-pow.is-on{ color:#fff; border-left-color:var(--sc); } .exf-jw-pow.is-on b{ color:var(--sc); }
+.wr-side{ flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+#lobbyInviteBtn{ min-height:var(--tap-pick); flex-shrink:0; display:flex; align-items:center; gap:7px; padding:0 14px; border:0; border-radius:7px; background:linear-gradient(180deg,#b6ffd4,#3fdc8a); color:#062e18; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:15px; white-space:nowrap; cursor:pointer; }
+#lobbyInviteBtn.hidden{ display:none; }
+.has-hunt .exr-actions button.exr-share{ flex:0 0 auto; width:var(--tap-main); min-height:var(--tap-main); padding:0; }

@@ -302,7 +302,7 @@ function buildExploreShare(res){
   const time = q.kind !== 'gather' && sec > 0 ? fmtTime(sec) : null, band = EXPLORE_BANDS[Q.S.band];
   const art = main ? exploreShareArt(main) : null;
   const spec = {
-    accent:main ? main.color : '#7dffb0', accent2:'#14261e', player:sharePlayerName(), score:`★${q.star}`, headline:`★${q.star} 達成！`, sub:q.name,
+    accent:main ? main.color : '#7dffb0', accent2:'#14261e', player:sharePlayerName(), score:`★${q.star}`, unit:'達成', headline:`★${q.star} 達成！`, sub:q.name,
     bg:`images/explore/region_${main ? main.region : 'meadow'}.webp`, image:art || shareArtImage(game.selectedElement || 'fire', null), imageLabel:main ? main.name : '探検',
     rows:[...(time ? [{ label:'狩りの時間', value:time }] : []), { label:'AR', value:String(H.to.ar) }, { label:'力尽き', value:`${exploreState.faints || 0}回` }].slice(0, 4),
     chips:['探検', band ? band.name : '', ...(H.best.length ? ['🏆 最短記録'] : []), ...(q.crystal ? [EXPLORE_CRYSTAL.name] : [])].filter(Boolean),
@@ -312,6 +312,8 @@ function buildExploreShare(res){
 }
 // シェアの絵に出す大型の顔。結果画面に出ている絵をそのまま使う(読み終わっていなければ null)
 function exploreShareArt(def){
+  const full = document.querySelector('#exploreResultShareArt img:not([data-shot-el])');   // 立体の立ち姿(描き終わっていれば)
+  if(full && full.complete && full.naturalWidth) return full;
   const im = [...document.querySelectorAll('#exploreResultOverlay img, #exploreHuntOverlay img')].find(i=> i.alt === def.name && i.complete && i.naturalWidth);
   return im || (def.img ? null : shareArtImage(def.element, def.skinId));
 }
