@@ -25,7 +25,7 @@ const frames = (n, ms = 33)=> page.evaluate(([n, ms])=>{ let c = 0; for(let i=0;
 const got = await page.evaluate(()=> ({ bosses:exploreState.bosses.map(b=> b.bossId), loop:!!game.explore })); console.log(JSON.stringify(got));
 if(!await frames(1)) await page.evaluate(()=>{ if(typeof loop === 'function') loop(performance.now()); });
 const id = opt('boss', got.bosses[0]), shots = [], at = opt('at', '.25,.8,1.06').split(',').map(Number);
-await page.waitForFunction((id)=> window.__aramonMon3D.ready(id) && window.__aramonMon3D.ready(player.element), id);
+await page.waitForFunction((id)=> window.__aramonMon3D.ready(EXPLORE_BOSSES.find(d=> d.id === id).skinId) && window.__aramonMon3D.ready(player.element), id);
 for(const key of opt('moves', 'sweep').split(',')){
   await page.evaluate(([id, key, dist, cry])=>{ const B = getEntity(exploreState.bosses.find(r=> r.bossId === id).id), a = Math.atan2(exploreState.camp.y - B.y, exploreState.camp.x - B.x); window.__B = B;
     const p = clearObstaclePoint(B.x + Math.cos(a)*(B.radius + dist), B.y + Math.sin(a)*(B.radius + dist), 60); player.x = p.x; player.y = p.y; player.hp = player.maxHp; player.invulnUntil = matchTime + 99; camState.yaw = Math.atan2(B.y - p.y, B.x - p.x); camState.pitch = .16;
@@ -35,7 +35,7 @@ for(const key of opt('moves', 'sweep').split(',')){
   if(!d){ errs.push(key + ': 技が始まらない'); continue; }
   for(const k of at){ await page.evaluate((t)=>{ let n = 0; while(matchTime < t && n++ < 240) __step(33); }, d.s + (d.f - d.s)*k); shots.push(await page.screenshot({ type:'jpeg', quality:88 })); }
 }
-if(has('bench')){ const ms = await page.evaluate(()=>{ const t0 = Date.now(); for(let i=0;i<30;i++) __step(33); return (Date.now() - t0)/30; }); console.log('1コマ', ms.toFixed(1), 'ms(ソフトウェア描画)'); }
+if(has('bench')){ await frames(12); const ms = await page.evaluate(()=>{ const t0 = Date.now(); for(let i=0;i<40;i++) __step(33); return (Date.now() - t0)/40; }); console.log('1コマ', ms.toFixed(1), 'ms(ソフトウェア描画)'); }
 const sheet = await br.newPage(), w = has('port') ? H : W, h = has('port') ? W : H; await sheet.setViewportSize({ width:Math.round(w*.62)*at.length, height:Math.round(h*.62)*Math.ceil(shots.length/at.length) });
 await sheet.setContent(`<body style="margin:0;font-size:0">${shots.map(b=> `<img style="width:${100/at.length}%" src="data:image/jpeg;base64,${b.toString('base64')}">`).join('')}`); await sheet.waitForTimeout(300);
 fs.writeFileSync(opt('out', '/tmp/hunt.jpg'), await sheet.screenshot({ type:'jpeg', quality:88 })); console.log(errs.length ? 'エラー\n' + [...new Set(errs)].join('\n') : 'エラーなし', opt('out', '/tmp/hunt.jpg')); await br.close(); srv.close();

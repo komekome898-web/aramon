@@ -386,7 +386,8 @@ class Stage {
     const mk = modelKey(element, skinOf({ element, skinId })), m = mk && modelFor(mk);
     if(!m) return mk && models[mk].state === 'loading' ? 'loading' : false;
     const look = lookOf(element, skinOf({ element, skinId }), m); if(!look) return false;
-    if(this.mk !== mk){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; this.it.top = topOf(this.it); if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
+    const v = this.variant && bossDefOf(mk) ? this.variant : '';          // 'crystal'=強化個体の姿(探検の大型だけ)
+    if(this.mk !== mk || (this.it.variant || '') !== v){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); if(v){ dressBoss(this.it, mk); this.it.variant = v; } this.it.root.visible = true; this.it.top = topOf(this.it); if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
     wear(this.it, look.map, this.it.glow);
     if(!this.on){ this.on = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
     return true;
@@ -405,9 +406,9 @@ class Stage {
      描く先は同じキャンバスだが、同じ処理の中で元の1体を描き戻すので画面には出ない */
   snap(element, skinId, w, h, yaw){
     if(!MODELS[element]) return false;
-    const k = { want:this.want, it:this.it, mk:this.mk, gearWant:this.gearWant, yaw:this.yaw, spin:this.spin, fit:this.fit, on:this.on };
+    const k = { want:this.want, it:this.it, mk:this.mk, gearWant:this.gearWant, variant:this.variant, yaw:this.yaw, spin:this.spin, fit:this.fit, on:this.on };
     const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight;
-    this.it = null; this.mk = null; this.gearWant = null; this.on = true;      // on を立てておくと show() がループを増やさない
+    this.it = null; this.mk = null; this.gearWant = null; this.variant = ''; this.on = true;      // on を立てておくと show() がループを増やさない
     if(k.it) k.it.root.visible = false;
     let out = this.show(element, skinId);
     if(out === true){
@@ -425,6 +426,7 @@ class Stage {
     const px = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w*px), H = Math.round(h*px);
     if(this.canvas.width !== W || this.canvas.height !== H) this.r.setSize(W, H, false);
     dressGear(this.it, this.mk, this.gearWant || null, this.r); tickGear(this.it, performance.now()/1000, 1, 0);
+    if(this.it.variant) poseBoss(this.it, { state:'', t:0, k:0, w:0, side:1, rage:0, weak:0, grey:0, pulse:0, variant:this.it.variant }, performance.now()/1000);
     this.yaw += this.spin*dt; this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
     // 余白を除いた高さに体が収まる距離を決め、余白のぶんだけ引いて上を向く(体の大きさと足の位置は変わらない)
     const a = w/h, z = this.it.bound/BOUND.r, head = this.fit ? 1.06 : STAGE_HEAD, tall = this.fit && !this.it.rig.def.flap ? Math.min(z, Math.max(.9, (this.it.top + .30)/2.45)) : z;

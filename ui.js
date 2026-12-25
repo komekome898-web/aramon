@@ -190,6 +190,7 @@ function stageApply(){
     if(!lobbyStage3D) lobbyStage3D = m3.stage(cv);
     if(lobbyStage3D){
       if(cv.parentNode !== top.host) top.host.appendChild(cv);
+      lobbyStage3D.variant = top.opts.variant || '';   // 'crystal'=探検の強化個体の姿
       r = lobbyStage3D.show(top.key, top.skinId);
     }
   }

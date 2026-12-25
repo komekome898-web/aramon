@@ -83,7 +83,8 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
 | `mon3d_face.js` | 人型モンスターの表情(まばたき・視線・まゆ・口)。**表情の表`FACES`が正**で、体の動きと同じ名前で選ばれる。**顔のどこが目と口かは`tools/mon3d/face3d.py`の`FACE`が正**(焼き直しで効く) |
 | `mon3d_surface.js` | 3Dモンスターの質感(毛足・髪・布・うろこ・金属の光り方)。**どの部位が何でできているかの表は`tools/mon3d/surface.py`の`TABLE`が正**(焼き直しで効く)。ここは見せ方だけ。毛足は大きく映るときだけ生やす |
-| `mon3d_boss.js` | 探検とレイドのボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`/`raid_cine.js`の`raidBoss3d()`が渡す |
+| `mon3d_boss.js` | 探検とレイドのボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`/`raid_cine.js`の`raidBoss3d()`が渡す。技ごとの姿勢は`MOVES3D`(キー=技のid)。試合の中で見るのは`node tools/hunt_run.mjs` |
+| `mon3d_crystal.js` | 強化個体(晶殻個体)の結晶。生える場所と色の表`CRYSTAL`が正(表に無い体は自動で場所を選ぶ)。付けるのは`mon3d_boss.js`の`poseBoss`(`variant:'crystal'`)、メニューの立体は`stageLend`の`variant` |
 | `fx_vol.js` | 技の立体エフェクト。技の種類ごとの組み立て(`BUILD`)と、炎・煙のかたまり。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
 | `fx_solid.js` | 立体エフェクトの部品(殻=竜巻・筒・ドーム / かけら=結晶・岩・葉 / 物=こぶし・門・列車 / 光の筋=稲妻・光)。置き方は知らない |
 | `fx_ground.js` | 技の立体エフェクトのうち、地面の起伏に沿って敷く光(満月・ステンドグラス・海の灯・氷の道・胞子)。絵は式で描く。`up:true`で宙に立てる |
@@ -97,7 +98,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `images/ranks/` | 段位の紋章(8段位・区分の札・シーズンの飾り枠)。**手で直さない。** 形は`tools/rank_emblems.js`、焼くのは`node tools/rank_bake.mjs`。出すときは必ず`rankEmblemHtml(段位id, {div, size})`(data.js)。新しいシーズンの飾り枠は`FRAMES`へ形を、`RANK_FRAME_SEASONS`へ1行 |
 | `images/training/` | トレーニング10種の絵と育てる画面の背景。**手で直さない。** 形は`tools/training_items.js`、焼くのは`node tools/explore_bake.mjs --only training`(`TRAINING_MENU`へ足したら絵も焼く) |
 | `images/expedition/` | 遠征の行き先6つの景色。**手で直さない。** 形は`tools/expedition_scenes.js`、焼くのは`node tools/explore_bake.mjs --only expedition`(`EXPEDITIONS`へ行き先を足したら絵も焼く) |
-| `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く |
+| `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く(足した物だけなら`--new`) |
 | `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |
 | `vendor/` | Three.js r160(MIT) |
