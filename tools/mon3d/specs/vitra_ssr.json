@@ -1,0 +1,34 @@
+{
+  "name": "ヴィトラ",
+  "of": "ark",
+  "release": "2027-02-01",
+  "aura": "white",
+  "route": "seasonExclusive",
+  "tier3": {
+    "name": "聖窓の裁き",
+    "dmgMult": 1.15,
+    "move": {
+      "color": "#ffe9a8",
+      "blast": {
+        "style": "stainedGlass",
+        "color": "#ffe9a8"
+      }
+    }
+  },
+  "model": {
+    "scale": 1
+  },
+  "banner": {
+    "tag": "シーズン4",
+    "open": "season",
+    "to": "2027-02-28"
+  },
+  "promo": {
+    "bg": "wild",
+    "color": "#ffe9a8",
+    "foot": "シーズン4の最終報酬",
+    "tease": "光でできた天使",
+    "teaseText": "シーズン4の最終報酬は、光を通す体を持っています。",
+    "text": "全身がステンドグラスの天使。シーズン4の最終報酬です。"
+  }
+}

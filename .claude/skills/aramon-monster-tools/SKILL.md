@@ -5,6 +5,12 @@ description: 荒野モン動のモンスター追加ツール(tools/)。studio_w
 
 # モンスター追加ツール(tools/)
 
+**3Dのモンスターを新しく作るときは `tools/newmon.py`(下の3つは2Dの絵や動画から作る道具)。**
+- 登録の行は `monster_code.py` の `render_rows` を使い回し、SSR・`MODELS`・`SCHEDULE.release`・ロビーの札は `newmon.py` の `rows()` が足す。表を1つ増やしたら `rows()` と `place()` の両方へ書く。
+- 取り消しは行の目印 `/*@id*/` を見て3ファイル(data.js / ui.js / mon3d.js)から消す。登録の行を手で直しても目印は消さない。
+- `release` があるのに `SCHEDULE.release` が data.js に無いときは、登録せずに止まる(日付まで隠せないため)。
+- `newmon_check.mjs` は出す前の日と当日の両方で本物の画面を開く。設定は `tools/mon3d/specs/`(`monsters/specs/` はスタジオと検査の正解が読むので混ぜない)。
+
 **新しいモンスターは手作業で表に書かず、ツールで追加する。** 詳細は`tools/README.md`。
 
 - **iPhone完結版(主役)**: `tools/studio_web.html` = GitHub Pagesに置いた静的HTML1枚(`.../aramon/tools/studio_web.html`)。**依存ゼロ・端末内で完結**し、動画→8コマ・静止画整形・9表への登録・**GitHubへの1コミット送信**まで行う。認証はfine-grained PAT(Contents: Read and write、対象リポジトリのみ)をlocalStorage(`aramon_gh_token`)に保存。**コミット先はmain直接**で`sw.js`の`CACHE_NAME`も自動で+1する。取り消しボタンは`/*@key*/`の行を消してコミットし直す(CLIの`--revert`相当)。
