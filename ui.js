@@ -1187,6 +1187,7 @@ function buildLobbyBanner(){
       else if(to==='season'){ document.getElementById('openMissionBtn').click(); missionShowTab('season'); }
       else if(to==='shop') document.getElementById('openShopBtn').click();
       else if(to==='raid') document.getElementById('openRaidBtn').click();
+      else if(to==='gallery') document.getElementById('openGalleryBtn').click();
     });
   });
   lobbyBannerIdx = 0;

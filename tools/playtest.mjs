@@ -8,6 +8,7 @@
      node tools/playtest.mjs --date 2026-12-27        その日付で遊ぶ(催しの開幕前の確認)
      node tools/playtest.mjs --element dullahan --seed 5
      node tools/playtest.mjs --date 2026-12-27 --rp 3000   段位のRPを決めて遊ぶ(相手の鋭さの確認)
+     node tools/playtest.mjs --only raid --god --every 5 --out <dir>   倒れずに、5秒ごとに撮る(ボスの技を全部見る)
 
    見る物(1つでもあれば最後に「問題あり」と出して終了コード1):
      ・ページのエラー / ループの中で握りつぶされたエラー
@@ -28,7 +29,7 @@ const opt = (n, d)=>{ const i = argv.indexOf('--'+n); return i>=0 ? argv[i+1] : 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = opt('out', null), ONLY = opt('only', null), ELEMENT = opt('element', 'fire');
 const RANK_RP = opt('rp', null);   // 段位のRP(相手の鋭さの確認用。--date と一緒に使う)
-const DATE = opt('date', null), SEED = +opt('seed', 7), PORT = argv.includes('--port'), FRESH = argv.includes('--fresh');
+const DATE = opt('date', null), SEED = +opt('seed', 7), PORT = argv.includes('--port'), FRESH = argv.includes('--fresh'), GOD = argv.includes('--god'), EVERY = +opt('every', 30);
 const WALL = +opt('wall', 55) * 1000;   // 1つの遊び方に使ってよい実時間
 
 /* 遊び方の表。1行足せば1つ増える。map はロビーのマップ選択、limit はゲーム内の秒数の上限 */
@@ -175,18 +176,18 @@ async function play(run){
     }, { run, ELEMENT, FRESH, RANK_RP });
     const t0 = Date.now(); let lastShot = -99, st = null;
     while(Date.now()-t0 < WALL){
-      st = await page.evaluate(()=>{
+      st = await page.evaluate(GOD=>{
         const RD = Object.getPrototypeOf(Date), t = RD.now();
         // 始まるまでは素材の読み込み(実時間)を待つので、時計だけを何日も進めてしまわないよう小刻みにする
-        for(let n = 0; RD.now()-t < 700 && (game.started || n < 10) && !game.over; n++){ __botStep(0.05); __adv(50); }
+        for(let n = 0; RD.now()-t < 700 && (game.started || n < 10) && !game.over; n++){ if(GOD && player) player.hp = player.maxHp; __botStep(0.05); __adv(50); }
         if(game.over) for(let n = 0; n < 30; n++) __adv(33);
         __scanText();
         const vis = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); };
         const p = player || {};
         return { t:matchTime, started:game.started, over:game.over, result:vis('resultScreen') || vis('exploreResultOverlay'), alive:p.alive, hp:p.hp,
           kills:p.kills, dmg:Math.round(p.damageDealt||0), left:entities.filter(e => e.alive && !e.isRaidBoss).length, place:p.placement || null };
-      });
-      if(OUT && st.t - lastShot >= 30){ lastShot = st.t; await shot(page, run.name + '_' + String(Math.round(st.t)).padStart(3, '0')); }
+      }, GOD);
+      if(OUT && st.t - lastShot >= EVERY){ lastShot = st.t; await shot(page, run.name + '_' + String(Math.round(st.t)).padStart(3, '0')); }
       if(st.result) break;
       if(!st.started) await page.waitForTimeout(60);
     }
