@@ -616,17 +616,17 @@ function exploreCrates3d(drawables){
   }
   return out.sort((a, b)=> a.depth - b.depth).slice(0, EXPLORE_CRATE3D_MAX);
 }
-/* 装備の一式を、立体に着せるための形で返す(gear3d.js の dressGear)。weapon=手に入れている狙撃銃の種類 */
-function exploreGearLook(equip, weapon){
+/* 装備の一式を、立体に着せるための形で返す(gear3d.js の dressGear)。weapon=手に入れている狙撃銃の種類、lv={装備キー:強化の段}(4と8で光り方が変わる) */
+function exploreGearLook(equip, weapon, lv){
   const E = equip || {}, set = (k)=> (EXPLORE_GEAR[k] ? EXPLORE_GEAR[k].set : null), w = weapon || (EXPLORE_GEAR[E.weapon] || {}).sniper || null;
   const wk = w && Object.keys(EXPLORE_GEAR).find(k=> EXPLORE_GEAR[k].sniper === w);
-  return { head:set(E.head), body:set(E.body), arms:set(E.arms), weapon:w, weaponSet:set(wk) };
+  return { head:set(E.head), body:set(E.body), arms:set(E.arms), weapon:w, weaponSet:set(wk), lv:lv ? { head:lv[E.head], body:lv[E.body], arms:lv[E.arms], weapon:lv[wk] } : null };
 }
 // 探検の試合中の1体(自分と仲間)。敵や野生は null
 function exploreGear3dOf(e){
   if(!exploreIsHunter(e)) return null;
   const g = e.exploreGear, w = (e.sniper && e.sniper.weapon) || (g && g.weapon) || null;
-  return g || w ? exploreGearLook(g && g.equip, w) : null;
+  return g || w ? exploreGearLook(g && g.equip, w, g && g.lv) : null;
 }
 
 /* 補給箱。胴(4面)+蓋(厚みのある板)を立体で描く。蓋は奥の辺を軸に開く。
