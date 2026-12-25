@@ -146,6 +146,9 @@ def sculpt(sp, log):
         # 正中線(x=0)の縁は動かさない = 左右を合わせたときにすき間が出ない
         seam = (v[:, 0] < p.voxel * .5) & (not p.only)
         hv[seam, 0] = 0
+        if hasattr(sp, 'shed'):      # 見せない面(膜の内側・床の光の裏)を捨てて1枚にする
+            off = sp.shed(p.name, v, n)
+            if off is not None: t = t[~off[t].any(1)]
         lv, lt = simplify(hv, t, (p.tris if p.only else p.tris // 2) + (FACE_TRIS if fc and p.only else FACE_TRIS // 2 if fc else 0))
         if seam.any():
             near = lv[:, 0] < p.voxel * 1.2
@@ -351,8 +354,9 @@ def build(name, tex=1024, out=None, log=print):
 
     # 4) くぼみの陰(AO)。鏡写しにした全身で計る。膜は薄いので陰を作る側から外す
     pose_v, pose_t, o = [], [], 0
+    loose = lambda p: bool(re.fullmatch(getattr(sp, 'LOOSE', '-'), p['name']))      # 体と離れた物(床の光・丸まった姿)は陰を作らず、受けない
     for p in parts:
-        if p['kind'] == 'sheet': continue
+        if p['kind'] == 'sheet' or loose(p): continue
         for s in {True: (1,), 'R': (-1,)}.get(p['only'], (1, -1)):
             pose_v.append(apply_xf(p['hv'], p['xf']) * [s, 1, 1]); pose_t.append(p['ht'] + o); o += len(p['hv'])
     Pw = P.copy()
@@ -363,6 +367,7 @@ def build(name, tex=1024, out=None, log=print):
     d, k = cKDTree(np.c_[Pw[s], Nl[s] * .05]).query(np.c_[Pw, Nl * .05], k=6, workers=-1); w = 1 / (d + 1e-4)
     ao = (ao_s[k] * w).sum(1) / w.sum(1)
     ao = np.clip(.15 + 1.0 * ao, 0, 1)
+    ao[np.isin(tp, [i for i, p in enumerate(parts) if loose(p)])] = 1
     lin = np.clip(col, 0, 1) ** 2.2
     shade = np.array(getattr(sp, 'SHADE', (.55, .22, .30)))       # 陰は黒でなく、体の色へ寄せて沈める
     lin *= shade + (1 - shade) * ao[:, None]
@@ -394,6 +399,9 @@ def build(name, tex=1024, out=None, log=print):
     fur = np.array([surface.fur_len(name, p['name']) for p in parts])[pid]          # 毛の長さ
     fur = fur * surface.near_face(name, V, [p['lv'] for p in parts if re.search('nose|eye|jaw|teeth|gums|tongue|beak', p['name'])])
     fur = fur * (1 - face)
+    clear = np.zeros(len(V)); rules = getattr(sp, 'CLEAR', {})      # 透ける部品 {部品名の正規表現: 正面から見たときの濃さ}
+    for i, p in enumerate(parts):
+        clear[pid == i] = next((v for k, v in rules.items() if re.fullmatch(k, p['name'])), 0)
     swap = np.array([order.index(k[:-1] + ('R' if k[-1] == 'L' else 'L')) if k[-1] in 'LR' and k[:-1] + 'L' in B else i for i, k in enumerate(order)])
     n = len(V)
     V2 = np.vstack([Vw, Vw * [-1, 1, 1]]); N2 = np.vstack([N, N * [-1, 1, 1]]); U2 = np.vstack([uv, uv])
@@ -418,7 +426,7 @@ def build(name, tex=1024, out=None, log=print):
     write_glb(out, zup(V2), zup(N2), U2, J2, W2, [T2, L1], order,
               {k: (B[k][0], zup(B[k][1][None])[0]) for k in order}, I_col, I_nrm, I_orm,
               dict(motion=sp.MOTION, surf=1, tpu=round(float(lo / tex), 4), height=float(V2[:, 2].max()), tips={k: zup(B[k][2][None])[0].round(4).tolist() for k in order},
-                   **finfo, **getattr(sp, 'EXTRA', {})), F2 if fur.any() else None, G2 if fc else None)
+                   **finfo, **getattr(sp, 'EXTRA', {})), F2 if fur.any() else None, G2 if fc else None, np.r_[clear, clear] if clear.any() else None)
     log(f'[{name}] 完成 {len(T2)}面/遠景{len(L1)}面 骨{len(order)} {out.stat().st_size / 1024:.0f}KB ({time.time() - t0:.0f}s)')
     return out
 
@@ -435,7 +443,7 @@ def perturb(P, N, height, eps=.0016):
 
 
 # ---------------------------------------------------------------- GLB
-def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, extras, fur=None, face=None):
+def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, extras, fur=None, face=None, clear=None):
     buf, views, acc = bytearray(), [], []
 
     def view(data, target=None, stride=None):
@@ -460,6 +468,7 @@ def write_glb(path, V, N, UV, J, W, lods, order, bones, I_col, I_nrm, I_orm, ext
               JOINTS_0=accessor(J.astype(np.uint8), 5121, 'VEC4'), WEIGHTS_0=accessor(w.astype(np.uint8), 5121, 'VEC4', norm=True))
     if fur is not None: at['_FUR'] = accessor(pad4(np.round(fur / FUR_MAX * 255).astype(np.uint8)), 5121, 'SCALAR', norm=True, stride=4)
     if face is not None: at['_FACE'] = accessor(pad4(np.round(face * 255).astype(np.uint8)), 5121, 'SCALAR', norm=True, stride=4)      # 1=左半分(と左右別の顔) / 0.5=鏡写しの右半分
+    if clear is not None: at['_CLEAR'] = accessor(pad4(np.round(clear * 255).astype(np.uint8)), 5121, 'SCALAR', norm=True, stride=4)
     idx = [accessor(t.astype(np.uint16 if len(V) < 65536 else np.uint32).ravel(), 5123 if len(V) < 65536 else 5125, 'SCALAR', 34963) for t in lods]
     ibm = np.tile(np.eye(4), (len(order), 1, 1)); ibm[:, 3, :3] = [-bones[k][1] for k in order]
     ib = accessor(ibm.astype(np.float32).reshape(-1, 16), 5126, 'MAT4', None)
