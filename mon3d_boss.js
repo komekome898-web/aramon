@@ -31,6 +31,24 @@ Object.assign(BOSS3D, {
   doromag: { top:1.92, eye:[.170, .985, 1.300], eyeR:.060, lid:[.14, .10, .10], doze:{ root:[0, -.30, 0], neck:[22, 8, 0], head:[4, 0, 6], tail1:[-8, 14, 0] }, cut:{ c:[0, 1.86, -.02], r:.44, o:[0, 1.66, .10], n:[.12, 1, .22] } },
   shidara: { top:2.10, eye:[.215, 1.935, .550], eyeR:.115, lid:[.06, .16, .10], doze:{ root:[0, -.42, 0], chest:[28, 6, 0], neck:[14, 0, 0], head:[10, 0, 6], arm:[-20, 0, 6], fore:[20, 0, 0], hand:[34, 0, 0] }, cut:{ c:[-.48, 1.12, 1.36], r:.52, o:[-.48, 1.42, 1.40], n:[0, -1, .10] } },
 });
+/* 技ごとの体の使い方(キーは data.js の技の id。末尾の2は怒りの版で同じ)。
+     wind(c, f) = 予告の間の姿勢。c=溜め0〜1、f=放つ直前の振り0〜1 / act = 放った瞬間に始める動作(mon3d_motion.js) */
+const MOVES3D = {
+  burrow:{ act:'sp' },
+  sweep:{ act:'melee', wind:(c, f)=> ({ spine:[4*c, 26*c - 40*f, 0], chest:[2*c, 30*c - 48*f, 0], neck:[0, 12*c - 20*f, 0], claw:[0, 26*c, 0], tail1:[0, -16*c + 26*f, 0], tail2:[0, -12*c + 18*f, 0] }) },
+  quake:{ act:'sp', wind:(c, f)=> ({ spine:[-12*c + 26*f, 0, 0], chest:[-18*c + 36*f, 0, 0], neck:[-8*c, 0, 0], claw:[0, 30*c, 0], jaw:[24*c, 0, 0] }) },
+  glide:{ act:'dash', wind:(c, f)=> ({ root:[0, .34*c - .10*f, -.16*c], hips:[-10*c + 40*f, 0, 0], neck:[4*c - 20*f, 0, 0], thigh:[-30*c, 0, 0], shin:[-10*c, 0, 0], wingA:[0, 20*c - 6*f, 26*c - 20*f], wingB:[0, 14*c, 10*c], crest1:[-20*f, 0, 8*c], crest2:[-16*f, 0, 10*c] }) },
+  plume:{ act:'sp', wind:(c, f)=> ({ root:[0, .44*c, -.10*c], hips:[-18*c + 20*f, 0, 0], wingA:[0, 26*c - 50*f, 36*c - 40*f], wingB:[0, 16*c - 26*f, 18*c - 16*f], crest1:[12*c, 0, 14*c], crest2:[10*c, 0, 18*c] }) },
+  gust:{ act:'burst', wind:(c, f)=> ({ root:[0, .14*c, -.14*c], hips:[-12*c + 16*f, 0, 0], wingA:[0, 34*c - 66*f, 10*c - 12*f], wingB:[0, 20*c - 34*f, 6*c] }) },
+  whiteout:{ act:'sp', wind:(c, f)=> ({ root:[0, .54*c, 0], hips:[-8*c, 0, 0], neck:[-14*c, 0, 0], head:[-10*c, 0, 0], jaw:[26*c, 0, 0], wingA:[0, -10*c, 40*c - 50*f], wingB:[0, 0, 20*c - 20*f], crest1:[14*c, 0, 18*c], crest2:[12*c, 0, 22*c] }) },
+  erupt:{ act:'sp', wind:(c, f)=> ({ root:[0, -.10*c, .06*c], hips:[14*c - 6*f, 0, 0], neck:[-16*c, 0, 0], head:[-6*c, 0, 0], jaw:[10*c + 24*f, 0, 0] }) },
+  scythe:{ act:'melee', wind:(c, f)=> ({ chest:[-10*c, -16*c, 0], armR:[-24*c, 0, -12*c], foreR:[-26*c, 0, 0], handR:[-50*c + 20*f, 0, 0], armL:[-10*c, 0, 6*c], handL:[-20*c, 0, 0], head:[4*c, 12*c, 0] }) },
+  reap:{ act:'sp', wind:(c, f)=> ({ root:[0, .05*c, -.10*c], hips:[-6*c, 0, 0], chest:[-20*c, 0, 0], arm:[-34*c, 0, 40*c], fore:[-26*c, 0, 14*c], hand:[-60*c, 0, 0], jaw:[24*c, 0, 0], wingA:[0, 0, 30*c], tail1:[16*c, 0, 0] }) },
+  leap:{ act:'dash', wind:(c, f)=> ({ root:[0, -.30*c + .20*f, -.12*c], hips:[8*c - 12*f, 0, 0], chest:[6*c, 0, 0], arm:[-16*c, 0, 10*c], hand:[-30*c, 0, 0], wingA:[0, 0, 24*c] }) },
+  spores:{ act:'roar', wind:(c, f)=> ({ root:[0, -.06*c, 0], chest:[10*c - 14*f, 0, 0], tail1:[26*c, 0, 0], tail2:[14*c, 0, 0], wingA:[0, 0, 34*c], arm:[0, 0, 12*c] }) },
+};
+const move3d = (m)=> m ? MOVES3D[m] || MOVES3D[m.replace(/2$/, '')] : null;
+const isRoll = (m)=> m === 'roll' || m === 'roll2';
 // 骨の名前が違う体(きのこの冠・根の足)の、弱った姿。crest=冠のきのこ、ear=横の大きいきのこ
 BOSS3D.mordrea_ssr = { top:2.02, eye:[.128, .785, .318], eyeR:.075, lid:[.085, .050, .030],
   doze:{ root:[0, -.10, 0], spine:[12, 0, 0], crest1:[10, 0, 8], ear1:[14, 0, -10], arm:[-26, 0, -20], fore:[-10, 0, 0] },
@@ -119,7 +137,9 @@ function bonesFor(it, b, t){
              arm:[14*w, 0, 26*w], wingA:[0, -14*w, 22*w], wing1:[0, 0, 10*w], tail1:[10*w, 0, 0] };
   }
   if(b.state === 'windup'){
-    const c = b.k < .75 ? b.k/.75 : 1 - (b.k - .75)/.25, f = b.k < .75 ? 0 : (b.k - .75)/.25;
+    const c = b.k < .75 ? b.k/.75 : 1 - (b.k - .75)/.25, f = b.k < .75 ? 0 : (b.k - .75)/.25, M = move3d(b.move);
+    if(M && M.wind) return M.wind(smooth(Math.min(1, b.k/.55)), smooth(f));
+    if(b.dive || isRoll(b.move)) return null;
     return { chest:[-4*c + 12*f, 0, 0], neck:[8*c + 4*f, 0, 0], head:[8*c, 0, 0], jaw:[10*c + 22*f, 0, 0], arm:[22*c - 34*f, 0, 12*c], wingA:[0, -10*c, 16*c] };
   }
   if(b.state === 'stagger'){
@@ -153,7 +173,22 @@ export function poseBoss(it, b, t){
     roll = b.side*(1.36*f - bounce); up = .30*f;
   } else if(b.state === 'sleep'){ sy = 1 + .02*Math.sin(t*1.6); sx = 1 - .01*Math.sin(t*1.6); }
   else if(b.state === 'flee'){ const p = t*3.4; roll = .07 + .08*Math.sin(p); pitch = .08; up = .03*Math.abs(Math.sin(p)); }
-  g.rotation.set(pitch, 0, roll, 'YXZ'); g.position.set(side, up, 0); g.scale.set(sx, sy, sx);
+  const dt = Math.min(.1, Math.max(0, t - (it.poseT == null ? t : it.poseT))); it.poseT = t;
+  const go = (k, to, sp)=> (it[k] = (it[k] || 0) + (to - (it[k] || 0))*(1 - Math.exp(-dt*sp)));
+  // 予告が終わった瞬間に、その技の動作を始める(弾や範囲の側から始まる共通の動きは、その間は使わない)
+  if(b.state === 'windup'){ it.lastMove = b.move; }
+  else { const M = b.state ? null : move3d(it.lastMove); if(M && M.act){ it.rig.play(M.act, 0); it.actLock = t + .7; } it.lastMove = null; }
+  // 潜る(ウネビ): 頭から地面へもぐり、下になった所は描かない。出るときは突き上げる
+  const dv = go('diveV', b.dive ? 1 : 0, b.dive ? 11 : 15);
+  if(dv > .004){ const q = smooth(dv); up -= 2.5*q; pitch += (b.dive ? .75 : -.55)*Math.sin(Math.PI*Math.min(1, dv*1.02)); sx = 1; sy = 1; side += Math.sin(t*46)*.02*(1 - q); }
+  // 転がる(ドロマグ): 首と脚を甲羅へしまい、甲羅の真ん中を軸に前へ回る
+  const rolling = isRoll(b.move) || b.charging && it.bossKey === 'doromag', rv = go('rollV', rolling ? 1 : 0, rolling ? 9 : 7);
+  if(rv > .01 || it.rolled){
+    it.rolled = rv > .01; const k = Math.max(.05, 1 - rv*.95), B = it.rig.bones; for(const n of ['neck', 'thighL', 'thighR', 'fthighL', 'fthighR', 'tail1']) if(B[n]) B[n].scale.setScalar(it.rolled ? k : 1);
+    if(b.charging) it.rollA = (it.rollA || 0) + dt*11; else { const full = Math.round((it.rollA || 0)/(Math.PI*2))*Math.PI*2; it.rollA = rolling ? (it.rollA || 0) - dt*.5*(b.k || 0) : (it.rollA || 0) + (full - (it.rollA || 0))*(1 - Math.exp(-dt*7)); }
+    const a = it.rollA*smooth(rv), py = .95, pz = -.05; pitch += a; up += py - (py*Math.cos(a) - pz*Math.sin(a)) + (b.charging ? .06*Math.abs(Math.sin(a*2)) : -.18*rv); it.rollZ = pz - (py*Math.sin(a) + pz*Math.cos(a)); if(b.state === 'windup'){ sy = 1; sx = 1; }
+  } else it.rollZ = 0;
+  g.rotation.set(pitch, 0, roll, 'YXZ'); g.position.set(side, up, it.rollZ || 0); g.scale.set(sx, sy, sx);
   // 強化個体: 初めて出たときに結晶を生やす。弱って倒れると光が消える
   const cry = b.variant === 'crystal';
   if(cry){ const c = growCrystal(it, it.bossKey), w = b.state === 'sleep' ? .35 : 1 - (b.grey || 0)*1.2; c.mesh.visible = true; u.uCryAt.value = c.spots; u.uCry.value = 1 - (b.grey || 0)*.4; tickCrystal(c, t, Math.max(0, w)*(b.rage ? 1.35 : 1)); }
@@ -161,5 +196,6 @@ export function poseBoss(it, b, t){
   u.uTime.value = t; u.uRage.value = b.rage*(.75 + .25*Math.sin(t*7)); u.uWeak.value = b.weak; u.uGrey.value = b.grey; u.uCut.value = b.broken || (b.raidBroken && it.bossDef.raidCut) ? 1 : 0;
   u.uPulse.value.set(b.color || '#ffffff').multiplyScalar(b.pulse);
   u.uShut.value = b.state === 'sleep' || (b.state === 'dying' && b.t > .8) ? 1 : 0;
-  u.uFloor.value = b.state === 'dying' ? b.floor : -1e6;
+  u.uFloor.value = b.state === 'dying' ? b.floor : dv > .004 ? it.root.position.y - .02*it.root.scale.y : -1e6;
+  if(it.cry) it.cry.mesh.visible = dv < .35;
 }

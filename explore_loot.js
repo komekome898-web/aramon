@@ -41,7 +41,7 @@ function exploreItemInfo(key){
 }
 /* 素材・拾い物の立体の絵(tools/explore_bake.mjs が焼いた images/explore/items.webp)。縦=この並び、横=向き。
    並び・枚数・1マスの画素を変えたら必ず焼き直す(ツールもここを読む) */
-const EXPLORE_ITEM_ROWS = ['meadow_fiber','meadow_honey','meadow_plume','frost_shard','frost_dew','frost_hide','volcano_ore','volcano_heart','jungle_vine','jungle_relic','boss_horn','boss_scale','boss_fang','apex_core','life_crystal','boss_horn_hi','boss_fang_hi','boss_scale_hi','apex_core_hi','boss_horn_ap','boss_fang_ap','boss_scale_ap','apex_core_ap','gem_gandrock','gem_galvark','gem_volgreim','gem_gidravers','heal_s','heal_m','heal_l','guts','longbow','scope2x','scope4x','scope8x'];
+const EXPLORE_ITEM_ROWS = ['meadow_fiber','meadow_honey','meadow_plume','frost_shard','frost_dew','frost_hide','volcano_ore','volcano_heart','jungle_vine','jungle_relic','boss_horn','boss_scale','boss_fang','apex_core','life_crystal','boss_horn_hi','boss_fang_hi','boss_scale_hi','apex_core_hi','boss_horn_ap','boss_fang_ap','boss_scale_ap','apex_core_ap','gem_gandrock','gem_galvark','gem_volgreim','gem_gidravers','uneb_plate','yuki_plume','doro_shell','shida_blade','uneb_plate_hi','yuki_plume_hi','doro_shell_hi','shida_blade_hi','uneb_plate_ap','yuki_plume_ap','doro_shell_ap','shida_blade_ap','gem_uneb','gem_yukizna','gem_doromag','gem_shidara','heal_s','heal_m','heal_l','guts','longbow','scope2x','scope4x','scope8x'];
 const EXPLORE_ITEM_FRAMES = 16, EXPLORE_ITEM_PX = 112;
 let _exploreItemSheet = null;
 /* キャンバスへ立体の品を貼る。turn=向き(0〜1で1周)。まだ読めていなければ絵文字 */
@@ -616,17 +616,17 @@ function exploreCrates3d(drawables){
   }
   return out.sort((a, b)=> a.depth - b.depth).slice(0, EXPLORE_CRATE3D_MAX);
 }
-/* 装備の一式を、立体に着せるための形で返す(gear3d.js の dressGear)。weapon=手に入れている狙撃銃の種類 */
-function exploreGearLook(equip, weapon){
+/* 装備の一式を、立体に着せるための形で返す(gear3d.js の dressGear)。weapon=手に入れている狙撃銃の種類、lv={装備キー:強化の段}(4と8で光り方が変わる) */
+function exploreGearLook(equip, weapon, lv){
   const E = equip || {}, set = (k)=> (EXPLORE_GEAR[k] ? EXPLORE_GEAR[k].set : null), w = weapon || (EXPLORE_GEAR[E.weapon] || {}).sniper || null;
   const wk = w && Object.keys(EXPLORE_GEAR).find(k=> EXPLORE_GEAR[k].sniper === w);
-  return { head:set(E.head), body:set(E.body), arms:set(E.arms), weapon:w, weaponSet:set(wk) };
+  return { head:set(E.head), body:set(E.body), arms:set(E.arms), weapon:w, weaponSet:set(wk), lv:lv ? { head:lv[E.head], body:lv[E.body], arms:lv[E.arms], weapon:lv[wk] } : null };
 }
 // 探検の試合中の1体(自分と仲間)。敵や野生は null
 function exploreGear3dOf(e){
   if(!exploreIsHunter(e)) return null;
   const g = e.exploreGear, w = (e.sniper && e.sniper.weapon) || (g && g.weapon) || null;
-  return g || w ? exploreGearLook(g && g.equip, w) : null;
+  return g || w ? exploreGearLook(g && g.equip, w, g && g.lv) : null;
 }
 
 /* 補給箱。胴(4面)+蓋(厚みのある板)を立体で描く。蓋は奥の辺を軸に開く。
