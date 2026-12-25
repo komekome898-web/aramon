@@ -6623,7 +6623,13 @@ function exploreShowResult(res){
   document.getElementById('exploreResultTitle').textContent = t.title;
   document.getElementById('exploreResultSub').textContent = t.sub(res.ratio);
   document.getElementById('exploreResultGold').innerHTML = `<span class="exr-gold-label">獲得ゴールド</span><span class="exr-gold-val">+${(res.gold||0).toLocaleString()}</span>`;
+  // 依頼で出たとき: 見出しの下に依頼の名前、右列の頭に AR の伸びと報酬、主役のボタンは「次の依頼へ」
+  const hq = res.hunt && res.hunt.quest;
+  if(hq) document.getElementById('exploreResultSub').textContent = exploreQuestName(hq);
   document.getElementById('exploreResultHunt').innerHTML = exploreHuntResultHtml(res.hunt);
+  ov.classList.toggle('has-hunt', !!hq);
+  document.getElementById('exploreResultNextBtn').classList.toggle('hidden', !hq);
+  document.getElementById('exploreResultNextBtn').textContent = res.hunt && res.hunt.done ? '次の依頼へ' : 'もう一度挑む';
   // ---- 左: 自分のモンスターと記録 ----
   const el = ELEMENTS[res.element] || {};
   const best = res.best && EXPLORE_RARITY[res.best];
@@ -6689,13 +6695,13 @@ function exploreShowResult(res){
     // 縦持ち(狭い画面)は右列に大きな札の場所が無いので、同じ中身を見出しの行の小さな札で出す(情報は消さない=R3)
     const chip = document.getElementById('exploreResultTopChip');
     if(chip){
-      chip.classList.toggle('hidden', !(tm && tr && tr.order >= 1));
+      chip.classList.toggle('hidden', !(tm && tr && tr.order >= 1) || ov.classList.contains('has-hunt'));   // 依頼のときは報酬の行に場所を譲る(同じ物が一覧の先頭にある)
       if(tm && tr) chip.style.setProperty('--rc', tr.color);
       chip.innerHTML = (tm && tr) ? `<span class="exr-tc-label">いちばんの収穫</span><span class="exr-tc-main">${exploreItemPic(topIt.key)} ${tm.name} ×${topIt.kept}</span>` : '';
     }
   }
   // ゴールドの内訳(exploreFinish の goldRows。0の行も出す=何で稼げるかが分かる)
-  document.getElementById('exploreResultGoldRows').innerHTML = (res.goldRows || []).map(r=>
+  document.getElementById('exploreResultGoldRows').innerHTML = (res.goldRows || []).filter(r=> r.gold || !hq).map(r=>
     `<div class="exr-grow"><span>${r.label}</span><b>+${(r.gold||0).toLocaleString()}</b></div>`).join('');
   // 工房への導線: 持ち帰った素材で作れるようになった装備を並べ、ボタンにも数を添える(素材→装備の流れを見せる)
   const forgeBtn = document.getElementById('exploreResultForgeBtn');
@@ -6724,7 +6730,7 @@ function exploreShowResult(res){
          作れない物まで並べて、見出しの「3」に札が11枚並んでいた(批評指摘=横持ちのリザルト)。
          今すぐ作れる物が1つも無いときだけ、今回の素材を使う物を「あと少しで作れる」として並べる */
       const shown = n > 0 ? cands.filter(c=> c.ok) : cands;
-      craftEl.classList.toggle('hidden', !shown.length);
+      craftEl.classList.toggle('hidden', !shown.length || (!!hq && exploreLowScreen()));   // 低い画面の依頼の結果は、素材の一覧に縦を譲る(作れる数はボタンに出る)
       craftEl.innerHTML = shown.length ? `<span class="exr-craft-label">${n ? `⚒️ 作れる装備<em>${n}</em>` : '⚒️ あと少しで作れる'}</span>`
         + `<span class="exr-craft-list" id="exploreResultCraftList">${shown.map(c=>
             `<button class="exr-craft-card${c.ok ? ' is-ok' : ''}" data-key="${c.k}">${exploreGearIconHtml(c.k, 'is-mini')}`
@@ -6732,7 +6738,7 @@ function exploreShowResult(res){
           ).join('')}</span>` : '';
     }
     if(forgeBtn){
-      forgeBtn.textContent = n > 0 ? `⚒️ 工房へ(作れる装備 ${n})` : '⚒️ 工房へ';
+      forgeBtn.textContent = n > 0 ? hq ? `⚒️ 工房へ(${n})` : `⚒️ 工房へ(作れる装備 ${n})` : '⚒️ 工房へ';
       forgeBtn.classList.toggle('is-ready', n > 0);
     }
   }
@@ -6809,6 +6815,13 @@ function exploreExit(){
   renderLobbyExplorePanel();   // 前回の持ち帰りを右列へ
 }
 document.getElementById('exploreResultBackBtn').addEventListener('click', exploreExit);
+// 次の依頼へ: 達成したら薦める依頼を選び直して受付を開く。失敗なら同じ依頼を選んだまま
+document.getElementById('exploreResultNextBtn').addEventListener('click', (e)=>{
+  const done = document.getElementById('exploreResultOverlay').dataset.tone === 'win';
+  exploreExit();
+  if(done) exploreHuntView.sel = undefined;
+  openExploreHunt('quest');
+});
 // 結果画面から工房へ(持ち帰った素材をその場で装備に換える流れ。ロビーへ戻ってから開く)
 document.getElementById('exploreResultForgeBtn').addEventListener('click', ()=>{ exploreExit(); openExploreForge(); });
 document.getElementById('exploreResultCraftable').addEventListener('click', (e)=>{
@@ -6984,6 +6997,19 @@ function _exfKeepMatRows(need, avail){
 }
 /* セット効果は下段のいちばん下に1行だけ(統括の指定)。効いている段があればそれを、
    無ければ次の段(あと何個で届くか)を出す。複数段の内訳は出さない */
+// 段の目盛り(1つ=1段。色は要る素材の段=下位・上位・極位)
+function exploreGearPips(key, gear){
+  const max = exploreGearLvMax(key), lv = gear.owned.includes(key) ? gear.lv[key] || 1 : 0;
+  if(max < 2 || !lv) return '';
+  const col = (n)=>{ const c = EXPLORE_GEAR_LV_COST[n]; return EXPLORE_BANDS[c && c.apex ? 'apex' : c && c.high ? 'high' : 'low'].color; };
+  return `<span class="exf-pips">${Array.from({ length:max }, (_, i)=> `<i class="${i < lv ? 'is-on' : ''}" style="--pc:${col(i + 1)}"></i>`).join('')}</span>`;
+}
+// 足りないボスの素材が出る依頼(いま受けられる物)。工房のボタンから受付へ飛ぶ
+function exploreForgeQuestFor(rows){
+  const h = loadExploreHunt();
+  for(const r of rows) if(r.have < r.need){ const q = exploreQuestFor(r.key, h); if(q) return q; }
+  return null;
+}
 function _exfSkillText(b){ const s = b.skill && EXPLORE_SKILLS[b.skill]; return s ? ` 「${s.name}」${s.text}` : ''; }
 function _exfSetLineHtml(set, nIf){
   if(!set || !set.bonus || !set.bonus.length) return '';
@@ -7163,7 +7189,7 @@ function renderExploreForgeDetail(gear, stash){
     + `<span class="exf-stage-text"><span class="exf-d-name">${g.name}${exploreGearLvText(key, gear) ? `<em class="exf-d-lv">${exploreGearLvText(key, gear)}</em>` : ''}</span>`
     + `<span class="exf-d-meta"><span class="exf-d-rar">${rar.label}</span><span class="exf-d-meta-to">${set.name}セット・${slot ? slot.label : ''}${g.shape ? (g.shape==='bow' ? '・弓' : '・銃') : ''}</span></span>`
     + (from.length ? `<span class="exf-d-from">派生元 ${from.map(f=> EXPLORE_GEAR[f].name).join(' / ')}</span>` : '')
-    + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span></span>`;
+    + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span>${exploreGearPips(key, gear)}</span>`;
   if(game && game.selectedElement) exploreRenderWornFigure(document.getElementById('exploreForgeFig'), game.selectedElement, { ...gear.equip, [g.slot]: key }, { padX:0.02, top:0.145, bottom:0.10, stage:{ yaw: g.slot === 'weapon' ? 2.55 : -0.42, turn: g.slot === 'weapon' ? 0.2 : 0.35 } });   // 武器は背中に背負うので後ろから見せる
   const needEl = document.getElementById('exploreForgeDNeed');
   const setLineEl = document.getElementById('exploreForgeDSet');
@@ -7172,6 +7198,7 @@ function renderExploreForgeDetail(gear, stash){
     if(needEl) needEl.innerHTML = '';
     if(setLineEl) setLineEl.innerHTML = '';
     document.getElementById('exploreForgeUpBtn').classList.add('hidden');
+    document.getElementById('exploreForgeGoalBtn').classList.add('hidden');
     btn.className = 'exf-act-btn is-root'; btn.disabled = true; btn.textContent = '補給箱で拾う';
     exploreForgeSnapBody();
     return;
@@ -7227,11 +7254,19 @@ function renderExploreForgeDetail(gear, stash){
   btn.className = 'exf-act-btn is-' + st;
   btn.disabled = (st==='lack') || exploreForgeState.busy;
   btn.textContent = st==='craft' ? '⚒️ 作る' : st==='lack' ? (chk.fromOk ? '素材が足りません' : '派生元の武器が必要') : st==='owned' ? '装着する' : '外す';
-  const ub = document.getElementById('exploreForgeUpBtn');
-  ub.classList.toggle('hidden', !(has && up.cost));
-  ub.disabled = !up.ok || exploreForgeState.busy;
-  ub.textContent = up.ok ? `Lv${up.lv + 1}へ強化` : up.goldOk ? '強化の素材不足' : 'ゴールド不足';
-  btn.classList.toggle('is-sub', has && !!up.cost);
+  /* もう1つのボタン: 強化できる→強化 / 素材が足りず、出る依頼を受けられる→その依頼へ(作る前の装備も同じ) */
+  const ub = document.getElementById('exploreForgeUpBtn'), gb = document.getElementById('exploreForgeGoalBtn');
+  const wantUp = has && !!up.cost, qGo = wantUp && !up.ok ? exploreForgeQuestFor(up.rows) : st==='lack' ? exploreForgeQuestFor(chk.rows) : null;
+  ub.classList.toggle('hidden', !(wantUp || qGo));
+  ub.classList.toggle('is-go', !!qGo);
+  ub.dataset.q = qGo ? qGo.id : '';
+  ub.disabled = !qGo && !up.ok || exploreForgeState.busy;
+  ub.textContent = qGo ? `★${qGo.star}の依頼へ` : up.ok ? `Lv${up.lv + 1}へ強化` : up.goldOk ? '強化の素材不足' : 'ゴールド不足';
+  btn.classList.toggle('is-sub', wantUp);
+  btn.classList.toggle('hidden', st==='lack' && !!qGo);
+  const isGoal = loadExploreGoal() === key;
+  gb.classList.toggle('hidden', has && !up.cost);
+  gb.classList.toggle('is-on', isGoal);
   exploreForgeSnapBody();
 }
 // 作る → 演出 → 「装備する / あとで」を選ぶ(保存は演出の前に済ませる。途中で閉じても作った物は消えない)
@@ -7347,17 +7382,41 @@ document.getElementById('exploreForgeList').addEventListener('click', (e)=>{
   const d = document.getElementById('exploreForgeDBody');
   if(d) d.scrollTop = 0;
 });
-document.getElementById('exploreForgeUpBtn').addEventListener('click', ()=>{
-  const key = exploreForgeState.sel;
-  if(exploreForgeState.busy || !exploreUpgradeGear(key)) return;
-  const gear = loadExploreGear(), top = gear.lv[key] === exploreGearLvMax(key);
-  playSe('expForgeHit'); setTimeout(()=> playSe(top ? 'expLootLegend' : 'expForgeDone'), 260);
-  pushToast(`${EXPLORE_GEAR[key].name}が Lv${gear.lv[key]} になりました`);
-  if(typeof updateAccountBar==='function') updateAccountBar();
+document.getElementById('exploreForgeGoalBtn').addEventListener('click', ()=>{
+  const key = exploreForgeState.sel, on = loadExploreGoal() !== key;
+  saveExploreGoal(on ? key : null);
+  pushToast(on ? `目標: ${EXPLORE_GEAR[key].name}。素材が出る依頼に◎が付きます` : '目標を外しました');
   renderExploreForge();
-  const c = document.querySelector('#exploreForgeList .exf-card.is-sel');
-  if(c){ c.classList.remove('is-leveled'); void c.offsetWidth; c.classList.add('is-leveled'); }
 });
+document.getElementById('exploreForgeUpBtn').addEventListener('click', (e)=>{
+  const key = exploreForgeState.sel, q = e.currentTarget.dataset.q;
+  if(exploreForgeState.busy) return;
+  if(q){ closeExploreForge(); exploreHuntView.sel = q; openExploreHunt('quest'); return; }
+  const lv0 = loadExploreGear().lv[key] || 1;
+  if(!exploreUpgradeGear(key)) return;
+  exploreForgeState.busy = true;
+  if(typeof updateAccountBar==='function') updateAccountBar();
+  playExploreUpFx(key, lv0, ()=>{ exploreForgeState.busy = false; renderExploreForge(); });
+});
+/* 強化の演出(詳細の欄に重ねる・約1.5秒): 槌で2回 → 光って「Lv n」と伸びた数字。押せばすぐ終わる */
+const EXPLORE_UP_FX_MS = 1700, EXPLORE_UP_FX_REVEAL = 0.62;   // 秒は style.css の .exf-up-* の delay と同じ
+function playExploreUpFx(key, lv0, onEnd){
+  const box = document.getElementById('exploreForgeDetail'), a = exploreGearFxAt(key, lv0), b = exploreGearFxAt(key, lv0 + 1), top = lv0 + 1 === exploreGearLvMax(key);
+  const el = document.createElement('div');
+  el.className = 'exf-up-fx' + (top ? ' is-top' : '');
+  const sparks = Array.from({ length:26 }, (_, i)=>{ const r = -Math.PI*(0.05 + 0.9*Math.random()), d = 40 + Math.random()*110;
+    return `<i class="exf-spark" style="--dx:${(Math.cos(r)*d).toFixed(0)}px;--dy:${(Math.sin(r)*d).toFixed(0)}px;--sd:${(i % 2 ? 0.12 : 0.42).toFixed(2)}s;--ss:${(0.7 + Math.random()).toFixed(2)}"></i>`; }).join('');
+  el.innerHTML = `<div class="exf-up-anvil"><span class="exf-up-art">${exploreGearIconHtml(key, 'is-stage')}</span>${sparks}</div>`
+    + `<div class="exf-up-text"><b><small>Lv</small>${lv0 + 1}</b>${top ? '<em>最高の段に到達</em>' : ''}`
+    + Object.keys(EXPLORE_GEAR_STATS).filter(s=> Math.round((a[s] || 0)*1000) !== Math.round((b[s] || 0)*1000))
+        .map(s=> `<span>${EXPLORE_GEAR_STATS[s].label} ${exploreFmtPct(a[s] || 0)} → <i>${exploreFmtPct(b[s])}</i></span>`).join('') + `</div>`;
+  box.appendChild(el);
+  const T = [setTimeout(()=> playSe('expForgeHit'), 120), setTimeout(()=> playSe('expForgeHit'), 420),
+             setTimeout(()=> playSe(top ? 'expLootLegend' : 'expForgeDone'), EXPLORE_UP_FX_REVEAL*1000)];
+  const end = ()=>{ if(!el.isConnected) return; T.forEach(clearTimeout); el.remove(); onEnd(); };
+  T.push(setTimeout(end, top ? EXPLORE_UP_FX_MS + 900 : EXPLORE_UP_FX_MS));
+  el.addEventListener('click', end);
+}
 document.getElementById('exploreForgeActBtn').addEventListener('click', ()=>{
   const key = exploreForgeState.sel;
   const g = EXPLORE_GEAR[key];

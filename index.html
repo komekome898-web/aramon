@@ -577,7 +577,6 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-sub" id="exploreResultSub"></div>
       </div>
       <div class="exr-topchip hidden" id="exploreResultTopChip"></div>
-      <div class="exr-hunt" id="exploreResultHunt"></div>
       <div class="exr-gold-total" id="exploreResultGold"></div>
     </div>
     <div class="exr-body">
@@ -586,6 +585,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-records" id="exploreResultStats"></div>
       </div>
       <div class="exr-right">
+        <div class="exr-hunt" id="exploreResultHunt"></div>
         <div class="exr-topfind hidden" id="exploreResultTop"></div>
         <div class="exr-list-label">持ち帰った素材 <span id="exploreResultCount"></span></div>
         <div class="exr-list" id="exploreResultList"></div>
@@ -594,6 +594,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-actions">
           <button id="exploreResultForgeBtn" class="exr-forge-btn">⚒️ 工房へ</button>
           <button id="exploreResultBackBtn" class="exr-back-btn">ロビーへ戻る</button>
+          <button id="exploreResultNextBtn" class="exr-back-btn is-next hidden">次の依頼へ</button>
         </div>
       </div>
     </div>
@@ -606,6 +607,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <!-- 探検の受付(依頼・素材の交換・図鑑)。中身は explore_hunt_ui.js -->
 <div id="exploreHuntOverlay" class="mastermon-confirm-overlay hidden">
   <div class="mastermon-confirm-box eh-box" id="exploreHuntBox">
+    <div class="eh-bg" id="exploreHuntBg"></div>
     <button id="exploreHuntCloseBtn" class="overlay-close-btn" aria-label="閉じる">✕</button>
     <div class="eh-head">
       <div class="eh-title">狩りの受付</div>
@@ -613,13 +615,24 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <div class="eh-token" id="exploreHuntToken"></div>
       <div class="eh-tabs" id="exploreHuntTabs"><button data-tab="quest">依頼</button><button data-tab="trade">交換</button><button data-tab="book">図鑑</button><button id="exploreHuntForgeBtn">工房</button></div>
     </div>
+    <!-- 依頼: 上=★の段(1列で全部見える) / 左=依頼の一覧と目標の装備 / 中央=相手の立体と舞台 / 右=内容・報酬・出発 -->
     <div class="eh-body eh-quests" id="exploreHunt_quest">
       <div class="eh-stars" id="exploreHuntStars"></div>
-      <div class="eh-list" id="exploreHuntList"></div>
+      <div class="eh-left"><div class="eh-list" id="exploreHuntList"></div><button class="eh-goal" id="exploreHuntGoal"></button></div>
+      <div class="eh-stage" id="exploreHuntStage"></div>
       <div class="eh-right"><div class="eh-detail" id="exploreHuntDetail"></div><button id="exploreHuntGoBtn" class="eh-go">出発</button></div>
     </div>
-    <div class="eh-body eh-trade hidden" id="exploreHunt_trade"></div>
-    <div class="eh-body eh-books hidden" id="exploreHunt_book"></div>
+    <!-- 交換: 左=主ごとの素材の表 / 右=選んだ素材の説明と交換 -->
+    <div class="eh-body eh-trade hidden" id="exploreHunt_trade">
+      <div class="eh-tgrid" id="exploreHuntTGrid"></div>
+      <div class="eh-right"><div class="eh-detail" id="exploreHuntTDetail"></div><button id="exploreHuntTradeBtn" class="eh-go is-trade">交換する</button></div>
+    </div>
+    <!-- 図鑑: 左=主の一覧 / 中央=立体 / 右=記録・部位・段ごとの落とし物 -->
+    <div class="eh-body eh-book hidden" id="exploreHunt_book">
+      <div class="eh-list" id="exploreHuntBList"></div>
+      <div class="eh-stage" id="exploreHuntBStage"></div>
+      <div class="eh-right"><div class="eh-detail" id="exploreHuntBDetail"></div><button id="exploreHuntBGoBtn" class="eh-go">依頼へ</button></div>
+    </div>
   </div>
 </div>
 <div id="exploreForgeOverlay" class="mastermon-confirm-overlay hidden">
@@ -645,7 +658,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         </div>
         <!-- セット効果は下段の一番下に1行だけ(統括の指定)。入らなければ丸ごと省く -->
         <div class="exf-d-set" id="exploreForgeDSet"></div>
-        <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button><button id="exploreForgeUpBtn" class="exf-act-btn is-up hidden">強化</button></div>
+        <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button><button id="exploreForgeGoalBtn" class="exf-goal-btn hidden" >◎目標</button><button id="exploreForgeUpBtn" class="exf-act-btn is-up hidden">強化</button></div>
       </div>
     </div>
     <!-- 作ったときの演出(槌→火花→完成の光→「装備する/あとで」)。箱の中に重ねて出す -->
