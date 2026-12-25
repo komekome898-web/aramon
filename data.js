@@ -7292,6 +7292,23 @@ const EXPLORE_BOSSES = [
     element:'fire', skinId:'zod_ssr', color:'#c86bff', hp:5200, radius:250, speed:150, dmg:1.5,
     gap:[2.0, 3.2], moves:['swipe','breath','stomp','charge','meteor','rain','nova'], partName:'双角', breakRatio:0.13,
     drops:'boss_gidravers', breakDrops:'break_gidravers', roar:{ pitch:0.5, len:2.6, grit:1.0, heads:2 } },
+  /* 依頼だけに出る4体(questOnly。自由な探検の巣は上の4体のまま)。姿は models/<skinId>.glb、element は素体(技の色と、立体が出るまでの絵) */
+  { id:'uneb', region:'meadow', questOnly:true, name:'ウネビ', title:'大地を泳ぐ千の足',
+    element:'rock', skinId:'uneb', color:'#d8a860', hp:2600, radius:185, speed:165, dmg:1.05,
+    gap:[2.4, 3.6], moves:['burrow','sweep','stomp','charge','quake'], partName:'背の岩板', breakRatio:0.15,
+    drops:'boss_uneb', breakDrops:'break_uneb', roar:{ pitch:0.8, len:1.6, grit:1.0 } },
+  { id:'yukizna', region:'frost', questOnly:true, name:'ユキズナ', title:'音を忘れた白夜の翼',
+    element:'phoenix', skinId:'yukizna', color:'#bfe4ff', hp:2700, radius:180, speed:190, dmg:1.1,
+    gap:[2.2, 3.4], moves:['glide','plume','gust','breath','whiteout'], partName:'冠羽', breakRatio:0.13,
+    drops:'boss_yukizna', breakDrops:'break_yukizna', roar:{ pitch:1.7, len:1.3, grit:0.15 } },
+  { id:'doromag', region:'volcano', questOnly:true, name:'ドロマグ', title:'火の山を負う者',
+    element:'fire', skinId:'doromag', color:'#ff7a2a', hp:4200, radius:230, speed:90, dmg:1.25,
+    gap:[2.8, 4.0], moves:['erupt','stomp','roll','swipe','nova'], partName:'背の火口', breakRatio:0.16,
+    drops:'boss_doromag', breakDrops:'break_doromag', roar:{ pitch:0.45, len:2.3, grit:0.8 } },
+  { id:'shidara', region:'jungle', questOnly:true, name:'シダラ', title:'蔦の奥の二つの刃',
+    element:'leaf', skinId:'shidara', color:'#8be05a', hp:3300, radius:175, speed:185, dmg:1.2,
+    gap:[2.0, 3.0], moves:['scythe','leap','spores','swipe','reap'], partName:'右の鎌', breakRatio:0.13,
+    drops:'boss_shidara', breakDrops:'break_shidara', roar:{ pitch:1.5, len:1.1, grit:0.6 } },
 ];
 /* ボスの大技。予告(地面の印)→発動の2段。形は4つ:
      fan    = 正面の扇(range=奥行き / fanAngleDeg=開き)
@@ -7309,6 +7326,24 @@ const EXPLORE_BOSS_MOVES = {
   rain:   { name:'流星群',     shape:'meteor', count:6, spread:560, range:90, dmg:32, telegraph:1.40, stagger:0.18, w:2, rageOnly:true },
   charge: { name:'突進',       shape:'charge', length:1250, speed:1500, dmg:44, telegraph:1.05, minDist:320, maxDist:1500, knock:320, w:3, color:'#c8101c', pattern:'arrows' },
   nova:   { name:'大爆発',     shape:'circle', range:950,  dmg:58, telegraph:2.00, maxDist:900, knock:420, w:1, rageOnly:true },
+  /* then = 続けて出す技(間を置かずに予告が出る)。only = ほかの技からつながったときだけ出る。
+     burrow = 地面に潜って相手の足元へ動き、突き上げる(range=突き上げの半径。潜っている間は攻撃が当たらない) */
+  burrow:  { name:'地中からの突き上げ', shape:'burrow', range:300, dmg:42, telegraph:1.55, minDist:200, maxDist:1700, knock:300, w:3, then:'burrow2' },
+  burrow2: { name:'地中からの突き上げ', shape:'burrow', range:270, dmg:38, telegraph:1.20, knock:260, only:true },
+  sweep:   { name:'胴の薙ぎ払い', shape:'fan',    range:640,  fanAngleDeg:150, dmg:32, telegraph:0.95, maxDist:760, w:3 },
+  quake:   { name:'地鳴り',       shape:'meteor', count:7, spread:620, range:120, dmg:34, telegraph:1.35, stagger:0.14, w:2, rageOnly:true },
+  glide:   { name:'無音の滑空',   shape:'charge', length:1700, speed:2100, dmg:40, telegraph:0.90, minDist:350, maxDist:1700, knock:280, w:3, color:'#4fa8e8', pattern:'arrows', then:'gust' },
+  plume:   { name:'羽の雨',       shape:'meteor', count:6, spread:420, range:85, dmg:26, telegraph:1.10, stagger:0.12, w:3 },
+  gust:    { name:'羽ばたき',     shape:'fan',    range:760,  fanAngleDeg:80, dmg:28, telegraph:0.85, maxDist:900, knock:260, w:2 },
+  whiteout:{ name:'白夜の吹雪',   shape:'circle', range:820,  dmg:48, telegraph:1.80, maxDist:850, knock:320, w:1, rageOnly:true },
+  erupt:   { name:'噴火',         shape:'meteor', count:5, spread:480, range:130, dmg:38, telegraph:1.45, stagger:0.20, w:3, color:'#ff5a1a' },
+  roll:    { name:'甲羅転がり',   shape:'charge', length:1300, speed:1300, dmg:46, telegraph:1.20, minDist:300, maxDist:1500, knock:340, w:3, color:'#c8101c', pattern:'arrows', then:'roll2' },
+  roll2:   { name:'甲羅転がり',   shape:'charge', length:1300, speed:1450, dmg:42, telegraph:0.80, knock:320, color:'#c8101c', pattern:'arrows', only:true },
+  scythe:  { name:'鎌の二連撃',   shape:'fan',    range:520,  fanAngleDeg:90, dmg:28, telegraph:0.70, maxDist:640, w:4, then:'scythe2' },
+  scythe2: { name:'鎌の二連撃',   shape:'fan',    range:620,  fanAngleDeg:120, dmg:36, telegraph:0.65, only:true },
+  leap:    { name:'跳びかかり',   shape:'charge', length:1000, speed:1900, dmg:40, telegraph:0.75, minDist:300, maxDist:1100, knock:240, w:3, color:'#3f9a2a', pattern:'arrows' },
+  spores:  { name:'眠りの胞子',   shape:'meteor', count:4, spread:300, range:140, dmg:24, telegraph:1.20, stagger:0.10, w:2, color:'#b8e04a' },
+  reap:    { name:'双鎌の大振り', shape:'fan',    range:900,  fanAngleDeg:170, dmg:52, telegraph:1.50, maxDist:900, knock:260, w:1, rageOnly:true, then:'leap' },
 };
 const EXPLORE_BOSS_NEST_RADIUS    = 650;   // 巣の広さ(岩を空ける・眠って回復する範囲)
 const EXPLORE_BOSS_NEST_OFFSET    = 0.5;   // 巣の既定の位置: 地域の中心からキャンプと反対側へ、地域の半径×この比
@@ -7407,6 +7442,14 @@ const EXPLORE_DROP_TABLES = {
   break_volgreim: { rolls:1, always:[ { key:'boss_scale', n:[1,1] } ], items:[ { key:'volcano_heart', w:1 } ] },
   boss_gidravers: { rolls:4, always:[ { key:'apex_core', n:[1,1] } ],
                     items:[ { key:'life_crystal', w:18 }, { key:'boss_horn', w:22 }, { key:'boss_fang', w:22 }, { key:'boss_scale', w:22 }, { key:'jungle_relic', w:16, n:[2,3] } ] },
+  boss_uneb:  { rolls:3, always:[ { key:'uneb_plate', n:[2,3] } ], items:[ { key:'meadow_fiber', w:45, n:[2,4] }, { key:'meadow_honey', w:35, n:[1,2] }, { key:'uneb_plate', w:20 } ] },
+  break_uneb: { rolls:1, always:[ { key:'uneb_plate', n:[1,1] } ], items:[ { key:'meadow_honey', w:1 } ] },
+  boss_yukizna:  { rolls:3, always:[ { key:'yuki_plume', n:[2,3] } ], items:[ { key:'frost_shard', w:45, n:[2,4] }, { key:'frost_dew', w:35, n:[1,2] }, { key:'yuki_plume', w:20 } ] },
+  break_yukizna: { rolls:1, always:[ { key:'yuki_plume', n:[1,1] } ], items:[ { key:'frost_dew', w:1 } ] },
+  boss_doromag:  { rolls:3, always:[ { key:'doro_shell', n:[2,3] } ], items:[ { key:'volcano_ore', w:45, n:[2,4] }, { key:'volcano_heart', w:35, n:[1,2] }, { key:'doro_shell', w:20 } ] },
+  break_doromag: { rolls:1, always:[ { key:'doro_shell', n:[1,1] } ], items:[ { key:'volcano_heart', w:1 } ] },
+  boss_shidara:  { rolls:3, always:[ { key:'shida_blade', n:[2,3] } ], items:[ { key:'jungle_vine', w:45, n:[2,4] }, { key:'jungle_relic', w:35, n:[1,2] }, { key:'shida_blade', w:20 } ] },
+  break_shidara: { rolls:1, always:[ { key:'shida_blade', n:[1,1] } ], items:[ { key:'jungle_relic', w:1 } ] },
   break_gidravers:{ rolls:1, items:[ { key:'life_crystal', w:35 }, { key:'apex_core', w:15 }, { key:'jungle_relic', w:50, n:[2,3] } ] },
 };
 const EXPLORE_DROP_LEADER_ROLLS   = 1;     // 群れのリーダーは抽選が1回多い
@@ -7507,6 +7550,22 @@ const EXPLORE_MATERIALS = {
   gem_galvark:   { name:'氷牙の宝珠',   icon:'🔷', rarity:'mythic',    region:'boss', desc:'ガルヴァルクの体の奥で、長い時をかけて育つ珠' },
   gem_volgreim:  { name:'炎翼の宝珠',   icon:'🔴', rarity:'mythic',    region:'boss', desc:'ヴォルガルーダの体の奥で、長い時をかけて育つ珠' },
   gem_gidravers: { name:'黒獣の宝珠',   icon:'🟣', rarity:'mythic',    region:'boss', desc:'ゾルディオスの体の奥で、長い時をかけて育つ珠' },
+  uneb_plate:   { name:'岩百足の板', icon:'🪨', rarity:'epic', region:'boss', desc:'ウネビの背を覆う岩の板' },
+  uneb_plate_hi: { name:'重ね岩板', icon:'🪨', rarity:'epic', region:'boss', desc:'上位のウネビの背を覆う岩の板' },
+  uneb_plate_ap: { name:'千足の大板', icon:'🪨', rarity:'legendary', region:'boss', desc:'極位のウネビだけが持つ、背を覆う岩の板' },
+  gem_uneb: { name:'地脈の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'ウネビの体の奥で、長い時をかけて育つ珠' },
+  yuki_plume:   { name:'白夜の羽', icon:'🪶', rarity:'epic', region:'boss', desc:'ユキズナの落ちても音のしない羽' },
+  yuki_plume_hi: { name:'無音の羽', icon:'🪶', rarity:'epic', region:'boss', desc:'上位のユキズナの落ちても音のしない羽' },
+  yuki_plume_ap: { name:'極夜の風切羽', icon:'🪶', rarity:'legendary', region:'boss', desc:'極位のユキズナだけが持つ、落ちても音のしない羽' },
+  gem_yukizna: { name:'白夜の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'ユキズナの体の奥で、長い時をかけて育つ珠' },
+  doro_shell:   { name:'火山甲', icon:'🌋', rarity:'epic', region:'boss', desc:'ドロマグのまだ熱い甲羅のかけら' },
+  doro_shell_hi: { name:'溶岩甲', icon:'🌋', rarity:'epic', region:'boss', desc:'上位のドロマグのまだ熱い甲羅のかけら' },
+  doro_shell_ap: { name:'地核の甲', icon:'🌋', rarity:'legendary', region:'boss', desc:'極位のドロマグだけが持つ、まだ熱い甲羅のかけら' },
+  gem_doromag: { name:'火山の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'ドロマグの体の奥で、長い時をかけて育つ珠' },
+  shida_blade:  { name:'蔦の刃', icon:'🗡️', rarity:'epic', region:'boss', desc:'シダラの蔦をひと振りで断つ刃' },
+  shida_blade_hi: { name:'双刃の鎌', icon:'🗡️', rarity:'epic', region:'boss', desc:'上位のシダラの蔦をひと振りで断つ刃' },
+  shida_blade_ap: { name:'幽緑の鎌', icon:'🗡️', rarity:'legendary', region:'boss', desc:'極位のシダラだけが持つ、蔦をひと振りで断つ刃' },
+  gem_shidara: { name:'幽緑の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'シダラの体の奥で、長い時をかけて育つ珠' },
   life_crystal:  { name:'生命の結晶',   icon:'💎', rarity:'legendary', region:'boss', toBag:'fruit_life', desc:'持ち帰ると生命の果実になる' },
 };
 /* 倒した(部位を壊した)相手から、落とし物の表を1つ選ぶ。**何を落とすかの正は EXPLORE_DROP_TABLES。**
@@ -7745,6 +7804,9 @@ const EXPLORE_GEAR_STATS = {
   gutsRegenPct: { label:'ガッツ回復',     short:'ガッツ' },
   dmgPct:       { label:'技の威力',       short:'技' },
   snipePct:     { label:'狙撃の威力',     short:'狙撃' },
+  weakPct:      { label:'弱点への威力',   short:'弱点' },
+  breakPct:     { label:'部位の壊しやすさ', short:'破壊' },
+  findPct:      { label:'素材が増える確率', short:'拾い' },
 };
 // セット(同じセットの装備を n 個以上着けると bonus の効果が上乗せされる)。color = アイコンの地色
 const EXPLORE_GEAR_SETS = {
@@ -7753,6 +7815,10 @@ const EXPLORE_GEAR_SETS = {
   frost: { name:'氷河',   emblem:'❄️', color:'#8fe6ff', boss:'galvark', bonus:[ { n:2, fx:{ gutsRegenPct:0.10 } }, { n:4, fx:{ snipePct:0.10 }, skill:'keen' } ] },
   blaze: { name:'紅蓮',   emblem:'🔥', color:'#ff7a3c', boss:'volgreim', bonus:[ { n:2, fx:{ dmgPct:0.05 } }, { n:3, fx:{ dmgTakenPct:-0.05 }, skill:'ember' } ] },
   apex:  { name:'頂点',   emblem:'💠', color:'#ffd84a', boss:'gidravers', bonus:[ { n:2, fx:{ hpPct:0.06, dmgPct:0.04 } }, { n:4, fx:{ snipePct:0.15, dmgTakenPct:-0.08 }, skill:'slayer' } ] },
+  quake:   { name:'地脈', emblem:'🪨', color:'#d8a860', boss:'uneb',    bonus:[ { n:2, fx:{ breakPct:0.15 } }, { n:4, fx:{ hpPct:0.08 }, skill:'breaker' } ] },
+  hush:    { name:'白夜', emblem:'🪶', color:'#bfe4ff', boss:'yukizna', bonus:[ { n:2, fx:{ speedPct:0.04 } }, { n:4, fx:{ snipePct:0.12 }, skill:'silent' } ] },
+  magma:   { name:'火山', emblem:'🌋', color:'#ff7a2a', boss:'doromag', bonus:[ { n:2, fx:{ dmgTakenPct:-0.05 } }, { n:4, fx:{ dmgPct:0.06 }, skill:'fury' } ] },
+  verdant: { name:'幽緑', emblem:'🌿', color:'#8be05a', boss:'shidara', bonus:[ { n:2, fx:{ dmgPct:0.05 } }, { n:4, fx:{ gutsRegenPct:0.10 }, skill:'regrow' } ] },
 };
 const EXPLORE_GEAR = {
   /* 武器の派生の根(補給箱で拾う標準の狙撃銃)。root:true = 工房では作らない・着けない(表の起点として並ぶだけ)。
@@ -7783,11 +7849,31 @@ const EXPLORE_GEAR = {
   apex_head:   { slot:'head',   set:'apex',  rarity:'legendary', name:'頂点の冠',   mats:{ apex_core:1, boss_horn:2, frost_shard:6 },   fx:{ hpPct:0.10, gutsRegenPct:0.08 } },
   apex_body:   { slot:'body',   set:'apex',  rarity:'legendary', name:'頂点の聖鎧', mats:{ apex_core:2, boss_scale:2, volcano_ore:6 },  fx:{ hpPct:0.12, dmgTakenPct:-0.06 } },
   apex_arms:   { slot:'arms',   set:'apex',  rarity:'legendary', name:'頂点の籠手', mats:{ apex_core:1, boss_fang:2, jungle_vine:6 },   fx:{ dmgPct:0.08, speedPct:0.04 } },
+  // 地脈
+  quake_weapon: { slot:'weapon', set:'quake', rarity:'epic', name:'地脈の岩砲', sniper:'quakegun', shape:'rifle', from:'frost_rifle', mats:{ uneb_plate:4, meadow_fiber:6, volcano_ore:3 }, fx:{ snipePct:0.15, breakPct:0.10 } },
+  quake_head:   { slot:'head',   set:'quake', rarity:'epic', name:'地脈の岩兜', mats:{ uneb_plate:2, meadow_fiber:6 }, fx:{ hpPct:0.10 } },
+  quake_body:   { slot:'body',   set:'quake', rarity:'epic', name:'地脈の岩鎧', mats:{ uneb_plate:4, meadow_fiber:6 }, fx:{ hpPct:0.12, dmgTakenPct:-0.03 } },
+  quake_arms:   { slot:'arms',   set:'quake', rarity:'epic', name:'地脈の岩籠手', mats:{ uneb_plate:2, meadow_fiber:4 }, fx:{ breakPct:0.12, dmgPct:0.03 } },
+  // 白夜
+  hush_weapon: { slot:'weapon', set:'hush', rarity:'epic', name:'白夜の翼弓', sniper:'hushbow', shape:'bow', from:'horn_bow', mats:{ yuki_plume:4, frost_shard:6, jungle_vine:3 }, fx:{ snipePct:0.22 } },
+  hush_head:   { slot:'head',   set:'hush', rarity:'epic', name:'白夜の羽冠', mats:{ yuki_plume:2, frost_shard:6 }, fx:{ speedPct:0.03, gutsRegenPct:0.06 } },
+  hush_body:   { slot:'body',   set:'hush', rarity:'epic', name:'白夜の羽衣', mats:{ yuki_plume:4, frost_shard:6 }, fx:{ speedPct:0.05, hpPct:0.05 } },
+  hush_arms:   { slot:'arms',   set:'hush', rarity:'epic', name:'白夜の羽籠手', mats:{ yuki_plume:2, frost_shard:4 }, fx:{ weakPct:0.05, speedPct:0.02 } },
+  // 火山
+  magma_weapon: { slot:'weapon', set:'magma', rarity:'epic', name:'火山の火口砲', sniper:'magmagun', shape:'rifle', from:'longbow', mats:{ doro_shell:4, volcano_ore:6, meadow_fiber:3 }, fx:{ snipePct:0.15, dmgPct:0.04 } },
+  magma_head:   { slot:'head',   set:'magma', rarity:'epic', name:'火山の甲兜', mats:{ doro_shell:2, volcano_ore:6 }, fx:{ hpPct:0.08, dmgTakenPct:-0.02 } },
+  magma_body:   { slot:'body',   set:'magma', rarity:'epic', name:'火山の甲羅鎧', mats:{ doro_shell:4, volcano_ore:6 }, fx:{ hpPct:0.08, dmgTakenPct:-0.07 } },
+  magma_arms:   { slot:'arms',   set:'magma', rarity:'epic', name:'火山の甲籠手', mats:{ doro_shell:2, volcano_ore:4 }, fx:{ dmgPct:0.06 } },
+  // 幽緑
+  verdant_weapon: { slot:'weapon', set:'verdant', rarity:'epic', name:'幽緑の双刃弓', sniper:'verdantbow', shape:'bow', from:'longbow', mats:{ shida_blade:4, jungle_vine:6, frost_shard:3 }, fx:{ snipePct:0.16, weakPct:0.04 } },
+  verdant_head:   { slot:'head',   set:'verdant', rarity:'epic', name:'幽緑の蔦冠', mats:{ shida_blade:2, jungle_vine:6 }, fx:{ gutsRegenPct:0.08, dmgPct:0.03 } },
+  verdant_body:   { slot:'body',   set:'verdant', rarity:'epic', name:'幽緑の蔦鎧', mats:{ shida_blade:4, jungle_vine:6 }, fx:{ hpPct:0.08, gutsRegenPct:0.06 } },
+  verdant_arms:   { slot:'arms',   set:'verdant', rarity:'epic', name:'幽緑の鎌籠手', mats:{ shida_blade:2, jungle_vine:4 }, fx:{ dmgPct:0.07 } },
 };
 
 /* 装備の保管。知らないキー・壊れた値は読み捨てる(表から消した装備を持っていても落ちない) */
 function loadExploreGear(){
-  const out = { owned:[], equip:{}, lv:{} };
+  const out = { owned:[], equip:{}, lv:{}, jw:{} };
   try{
     const d = JSON.parse(localStorage.getItem(EXPLORE_GEAR_STORAGE_KEY)) || {};
     if(Array.isArray(d.owned)) out.owned = d.owned.filter((k, i, a)=> EXPLORE_GEAR[k] && !EXPLORE_GEAR[k].root && a.indexOf(k) === i);
@@ -7796,12 +7882,13 @@ function loadExploreGear(){
       const k = eq[s.id];
       if(k && EXPLORE_GEAR[k] && EXPLORE_GEAR[k].slot === s.id && out.owned.includes(k)) out.equip[s.id] = k;
     }
-    for(const k of out.owned){ const n = Math.floor(Number(d.lv && d.lv[k]) || 1); if(n > 1) out.lv[k] = Math.min(EXPLORE_GEAR_LV_MAX, n); }
+    for(const k of out.owned){ const n = Math.floor(Number(d.lv && d.lv[k]) || 1); if(n > 1) out.lv[k] = Math.min(EXPLORE_GEAR_LV_MAX, n);
+      const j = (d.jw && Array.isArray(d.jw[k]) ? d.jw[k] : []).filter(x=> EXPLORE_JEWELS[x]).slice(0, exploreGearSlotsOf(k, n)); if(j.length) out.jw[k] = j; }   // 穴に入れた珠
   }catch(err){}
   return out;
 }
 function saveExploreGear(g){
-  try{ localStorage.setItem(EXPLORE_GEAR_STORAGE_KEY, JSON.stringify({ owned:(g && g.owned) || [], equip:(g && g.equip) || {}, lv:(g && g.lv) || {} })); }catch(err){}
+  try{ localStorage.setItem(EXPLORE_GEAR_STORAGE_KEY, JSON.stringify({ owned:(g && g.owned) || [], equip:(g && g.equip) || {}, lv:(g && g.lv) || {}, jw:(g && g.jw) || {} })); }catch(err){}
   if(typeof accountMarkDirty==='function') accountMarkDirty();
 }
 // 作れるか(足りない素材の一覧も返す)。stash を渡さなければ今の保管を読む
@@ -7914,17 +8001,19 @@ function exploreUnequipSlot(slotId){
   saveExploreGear(gear);
 }
 /* 着けている装備の効果の合計(セット効果込み)。**効果の足し算はここ1か所**(工房の表示と試合の適用が同じ数字を読む)。
-   lv = 強化の段 { 装備キー: 段 }。省略すると自分の段を読む(協力の仲間のぶんは必ず渡す)
+   lv = 強化の段 { 装備キー: 段 } / jw = 入れた珠 { 装備キー: [珠] }。省略すると自分の段を読む(協力の仲間のぶんは必ず渡す)
    返り値: { fx:{ 効果キー: 合計 }, sets:[{ set, n, active:[bonus…], next:bonus|null }], skills:[セットの力] } */
-function exploreGearTotals(equip, lv){
+function exploreGearTotals(equip, lv, jw){
   const fx = {}, skills = [];
-  if(!lv) lv = loadExploreGear().lv;
+  if(!lv){ const own = loadExploreGear(); lv = own.lv; jw = own.jw; }
   const add = (src)=>{ for(const k of Object.keys(src || {})) fx[k] = (fx[k] || 0) + src[k]; };
   const count = {};
   for(const s of EXPLORE_GEAR_SLOTS){
     const g = EXPLORE_GEAR[(equip || {})[s.id]];
     if(!g) continue;
-    add(exploreGearFxAt((equip || {})[s.id], lv[(equip || {})[s.id]]));
+    const key = equip[s.id];
+    add(exploreGearFxAt(key, lv[key]));
+    for(const j of ((jw && jw[key]) || [])) if(EXPLORE_JEWELS[j]){ add(EXPLORE_JEWELS[j].fx); if(EXPLORE_JEWELS[j].skill) skills.push(EXPLORE_JEWELS[j].skill); }
     count[g.set] = (count[g.set] || 0) + 1;
   }
   const sets = [];
@@ -7974,6 +8063,18 @@ const EXPLORE_QUEST_FIRST_DIA = { low:10, high:20, apex:30 };   // はじめて�
 /* 依頼。kind: hunt=討伐 / gather=採集(region の素材を n 個) / up=昇格(達成すると AR の上限が外れる)
    bosses = 相手(この相手だけが出る)/ limit = 制限時間(秒)/ by = 頼んだ人(村の人の役) */
 const EXPLORE_QUESTS = [
+  { id:'n2a', star:2, kind:'hunt', bosses:['uneb'], limit:660, name:'畑の下の足音', by:'農夫', text:'畑のうねが、毎朝場所を変えとる。土の中に何かおるぞ。' },
+  { id:'n3a', star:3, kind:'hunt', bosses:['yukizna'], limit:660, name:'音のない夜', by:'狩人', text:'狩りに出た仲間が、何も聞こえなかったと言っている。それが一番おそろしい。' },
+  { id:'n3b', star:3, kind:'hunt', bosses:['shidara'], limit:720, name:'蔦を刈る者', by:'薬師', text:'薬草の道が、きれいに刈られていたの。人の仕事ではないわ。' },
+  { id:'n4a', star:4, kind:'hunt', bosses:['doromag'], limit:780, name:'歩く火の山', by:'鍛冶屋', text:'山がひとつ増えて、次の日には無くなっていた。あれは山じゃない。' },
+  { id:'n5a', star:5, kind:'hunt', bosses:['uneb'], limit:720, name:'岩板を剥がせ', by:'鍛冶屋', text:'背の板が欲しい。腹を狙うな、背だ。' },
+  { id:'n5b', star:5, kind:'hunt', bosses:['shidara'], limit:780, name:'二つの刃', by:'学者', text:'右の鎌が折れれば、間合いが変わるはずだ。確かめてきてくれないか。' },
+  { id:'n6a', star:6, kind:'hunt', bosses:['yukizna','galvark'], limit:900, name:'白い高地の争い', by:'狩人', text:'狼と梟が、同じ谷を取り合っている。' },
+  { id:'n6b', star:6, kind:'hunt', bosses:['doromag'], limit:840, name:'溶岩の海を渡る', by:'旅商人', text:'火山の道が通れないと商売にならない。山ごと、どけてくれ。' },
+  { id:'n7a', star:7, kind:'hunt', bosses:['uneb'], limit:840, name:'千足の主', by:'農夫', text:'村が沈む前に、頼む。' },
+  { id:'n7b', star:7, kind:'hunt', bosses:['yukizna'], limit:840, name:'極夜', by:'狩人', text:'今夜は風の音すらしない。いるぞ。' },
+  { id:'n8a', star:8, kind:'hunt', bosses:['doromag','shidara'], limit:1020, name:'火と緑', by:'学者', text:'森が燃えている。燃やした者と、守る者。どちらも止めねばならない。' },
+  { id:'n9a', star:9, kind:'hunt', bosses:['uneb','yukizna','doromag','shidara'], limit:1200, name:'もう一つの王座', by:'村長', text:'四頭の王には、対になる四頭がいた。言い伝えは、本当だったのだ。' },
   { id:'g1a', star:1, kind:'gather', region:'meadow', n:10, limit:480, name:'はじめての採集', by:'薬師', text:'薬を切らしてしまった。草原の盆地で、素材を集めてきてほしい。' },
   { id:'h1a', star:1, kind:'hunt', bosses:['gandrock'], limit:600, name:'草原の地響き', by:'村長', text:'家が揺れて眠れん。草原で足を踏み鳴らしているやつを、静かにさせてくれ。' },
   { id:'h1b', star:1, kind:'hunt', bosses:['galvark'], limit:600, name:'凍てつく遠吠え', by:'狩人', text:'高地のほうから、毎晩遠吠えが近づいてくる。村に来る前に頼む。' },
@@ -7999,7 +8100,7 @@ const EXPLORE_QUESTS = [
   { id:'h8b', star:8, kind:'hunt', bosses:['volgreim','gandrock'], limit:900, name:'大地と空の果て', by:'旅商人', text:'これを運べたら一生遊んで暮らせる。……君がね。' },
   { id:'h9a', star:9, kind:'hunt', bosses:['gidravers'], limit:900, name:'頂点のさらに上', by:'村長', text:'もう頼むことは何もない。ただ、おぬしがどこまで行くのかを見たい。' },
   { id:'h9b', star:9, kind:'hunt', bosses:['gandrock','galvark','volgreim','gidravers'], limit:1200, name:'荒野の王たち', by:'村長', text:'四頭すべてが目を覚ました。これが最後の依頼だ。' },
-];
+].sort((a, b)=> a.star - b.star || (a.kind === 'up') - (b.kind === 'up'));
 function exploreQuest(id){ return EXPLORE_QUESTS.find(q=> q.id === id) || null; }
 /* ボスごとの素材(段ごと)と宝珠。上位・極位の依頼では、落とす物がこの表に替わる(exploreHuntTable) */
 const EXPLORE_BOSS_MATS = {
@@ -8007,6 +8108,10 @@ const EXPLORE_BOSS_MATS = {
   galvark:   { low:'boss_fang',  high:'boss_fang_hi',  apex:'boss_fang_ap',  gem:'gem_galvark' },
   volgreim:  { low:'boss_scale', high:'boss_scale_hi', apex:'boss_scale_ap', gem:'gem_volgreim' },
   gidravers: { low:'apex_core',  high:'apex_core_hi',  apex:'apex_core_ap',  gem:'gem_gidravers' },
+  uneb: { low:'uneb_plate', high:'uneb_plate_hi', apex:'uneb_plate_ap', gem:'gem_uneb' },
+  yukizna: { low:'yuki_plume', high:'yuki_plume_hi', apex:'yuki_plume_ap', gem:'gem_yukizna' },
+  doromag: { low:'doro_shell', high:'doro_shell_hi', apex:'doro_shell_ap', gem:'gem_doromag' },
+  shidara: { low:'shida_blade', high:'shida_blade_hi', apex:'shida_blade_ap', gem:'gem_shidara' },
 };
 // 狩りの証との交換(個数)。運が悪くても必ず届くようにする。段の交換は、その段の依頼を受けられるようになってから
 const EXPLORE_TOKEN_COST  = { low:2, high:4, apex:8, gem:36 };
@@ -8032,7 +8137,7 @@ const EXPLORE_GEAR_LV_FX = {
 const EXPLORE_GEAR_LV_COST = { 2:{ low:2, zako:4, gold:100 }, 3:{ low:3, zako:6, gold:200 },
   4:{ high:2, low:2, gold:300 }, 5:{ high:3, zako:6, gold:400 }, 6:{ high:4, zako:8, gold:500 }, 7:{ high:5, gold:700 },
   8:{ apex:3, high:3, gold:1000 }, 9:{ apex:5, zako:10, gold:1300 }, 10:{ apex:6, gem:1, gold:2000 } };
-const EXPLORE_GEAR_ZAKO = { gandrock:'meadow_fiber', galvark:'frost_shard', volgreim:'volcano_ore', gidravers:'jungle_vine' };
+const EXPLORE_GEAR_ZAKO = { gandrock:'meadow_fiber', galvark:'frost_shard', volgreim:'volcano_ore', gidravers:'jungle_vine', uneb:'meadow_fiber', yukizna:'frost_shard', doromag:'volcano_ore', shidara:'jungle_vine' };
 function exploreGearLvMax(key){ const g = EXPLORE_GEAR[key], s = g && EXPLORE_GEAR_SETS[g.set]; return !g || g.root ? 1 : s && s.boss ? EXPLORE_GEAR_LV_MAX : 3; }   // 探検者は入門の一式なので3まで
 function exploreGearFxAt(key, lv){
   const g = EXPLORE_GEAR[key]; if(!g) return {};
@@ -8052,12 +8157,59 @@ function exploreGearLvCost(key, lv){
   if(c.zako) mats[EXPLORE_GEAR_ZAKO[boss]] = c.zako;
   return { mats, gold:c.gold };
 }
+/* ===== 晶殻(しょうかく)個体 — 体の一部が結晶に覆われた強い個体。b.exVariant='crystal' =====
+   殻(部位)を割るまでは受けるダメージが減り、割ると逆に増える。割れば「曇り珠」を落とす */
+const EXPLORE_CRYSTAL = { name:'晶殻', hp:1.3, dmg:1.1, shell:0.8, open:1.15, ap:1.3 };
+/* 調査依頼 — 上位から、依頼を達成すると見つかることがある自分だけの依頼。1つにつき use 回受けられる。
+   保存の形(短くする): { i:番号, b:主, s:★, v:晶殻か, l:分, f:力尽きてよい回数, r:報酬の枠, u:残り }。協力ではこの形のまま配る */
+const EXPLORE_SURVEY = { max:8, chance:0.65, crystal:0.45, use:3, mins:[8, 10, 12], faints:[1, 2, 3] };
+const EXPLORE_SURVEY_NOTES = ['地面に新しい足跡がある。', '折れた木に、見慣れない結晶が刺さっていた。', '夜のうちに岩の位置が変わっている。', '野生の姿が、どこにも見えない。', '遠くの空が、二度光った。', '水場の水が半分になっている。'];
+/* 宿し珠 — 装備の段が上がると開く穴(EXPLORE_JEWEL_SLOTS)に入れて、効果を自分で組む。付け外しは自由。
+   曇り珠は持ち帰ると磨かれて、下の珠のどれかになる(w = 出やすさ。割合は受付の図鑑に出す) */
+const EXPLORE_JEWEL_SLOTS = [4, 8];   // この段で穴が1つずつ開く
+const EXPLORE_JEWELS = {
+  life:  { name:'命の珠',   icon:'💚', color:'#58d68d', w:14, fx:{ hpPct:0.04 } },
+  guard: { name:'岩の珠',   icon:'🤎', color:'#b08d57', w:14, fx:{ dmgTakenPct:-0.025 } },
+  power: { name:'力の珠',   icon:'❤️', color:'#ff5a5a', w:12, fx:{ dmgPct:0.03 } },
+  aim:   { name:'射手の珠', icon:'🧡', color:'#ffa24a', w:12, fx:{ snipePct:0.06 } },
+  wind:  { name:'風の珠',   icon:'💙', color:'#5cc8ff', w:12, fx:{ speedPct:0.02 } },
+  guts:  { name:'闘志の珠', icon:'💛', color:'#ffd84a', w:12, fx:{ gutsRegenPct:0.06 } },
+  crack: { name:'砕きの珠', icon:'🩶', color:'#c0c8d0', w:10, fx:{ breakPct:0.15 } },
+  eye:   { name:'心眼の珠', icon:'💜', color:'#b86bff', w:7,  fx:{ weakPct:0.05 } },
+  luck:  { name:'拾いの珠', icon:'🤍', color:'#ffffff', w:4,  fx:{ findPct:0.08 } },
+  roar:  { name:'沈黙の珠', icon:'🖤', color:'#5a6472', w:3,  fx:{}, skill:'hushed' },
+};
+function exploreGearSlotsOf(key, lv){ return exploreGearLvMax(key) < EXPLORE_GEAR_LV_MAX ? 0 : EXPLORE_JEWEL_SLOTS.filter(n=> (lv || 1) >= n).length; }
+function exploreRollJewel(){ let r = Math.random()*Object.values(EXPLORE_JEWELS).reduce((s, j)=> s + j.w, 0); for(const k in EXPLORE_JEWELS){ r -= EXPLORE_JEWELS[k].w; if(r <= 0) return k; } return 'life'; }
+/* 週替わりの依頼 — 毎週月曜0時に替わる(表の順に回る)。★は自分が受けられるいちばん上に合わせる(cap まで)。
+   はじめて達成した週は報酬が多い(EXPLORE_WEEKLY_REWARD)。rule: crystal=全員が晶殻 / one=力尽きは1回まで / fast=時間が短い */
+const EXPLORE_WEEKLY = [
+  { name:'晶殻の群れ',     bosses:['gandrock','galvark'], rule:'crystal', limit:900, text:'結晶に覆われた主が、二頭そろって現れた。' },
+  { name:'一度きりの勝負', bosses:['gidravers'],          rule:'one',     limit:900, text:'倒れたら終わり。それでも行くなら、止めはせん。' },
+  { name:'速さくらべ',     bosses:['volgreim'],           rule:'fast',    limit:420, text:'七分で戻れたら、店の珠をやろう。' },
+  { name:'結晶の翼',       bosses:['volgreim','galvark'], rule:'crystal', limit:900, text:'空と雪原の両方で、青い光が見える。' },
+  { name:'地の底から',     bosses:['uneb'],               rule:'one',     limit:780, text:'足元から来る。立ち止まった者から、いなくなる。' },
+  { name:'静かな双翼',     bosses:['yukizna','volgreim'], rule:'crystal', limit:960, text:'音の無い翼と、燃える翼。両方に結晶が生えている。' },
+  { name:'甲羅割り',       bosses:['doromag'],            rule:'fast',    limit:480, text:'八分で火口を割れた者は、まだいない。' },
+  { name:'刃の密林',       bosses:['shidara','gidravers'], rule:'',       limit:1020, text:'密林に、王が二頭いる。' },
+  { name:'王の試し',       bosses:['gandrock','volgreim','gidravers'], rule:'', limit:1080, text:'三頭を続けて。休む間は、ないと思え。' },
+];
+const EXPLORE_WEEKLY_REWARD = { jewels:3, tokens:10, dia:15 };
+const EXPLORE_WEEKLY_START = Date.UTC(2026, 11, 20, 15);   // 2026-12-21(月)0時 JST。この週が表の1つ目
+function exploreWeekNo(t){ return Math.floor(((t == null ? Date.now() : t) - EXPLORE_WEEKLY_START)/6048e5); }
+// 1日のはじめての達成: AR経験と狩りの証が増える
+const EXPLORE_DAILY_K = 2;
 /* セットを揃えると付く力(遊び方が変わる物)。働く所は explore_hunt.js の exploreSkillDmgMult と explore.js */
 const EXPLORE_SKILLS = {
   forager: { name:'採集上手', text:'拾った素材が、ときどき1つ増える', p:0.2 },
+  hushed:  { name:'沈黙',     text:'咆哮でひるまない' },
   steady:  { name:'不動',     text:'咆哮でひるまない。体力が半分を切ると受けるダメージ15%減', low:0.5, taken:0.85 },
   keen:    { name:'見切り',   text:'弱点に当てたダメージが20%増える', weak:1.2 },
   ember:   { name:'逆襲',     text:'怒っている大型へのダメージが15%増える', rage:1.15 },
+  breaker: { name:'地割り',   text:'部位を壊すと、壊れた相手へのダメージが10%増える', broken:1.1 },
+  silent:  { name:'無音',     text:'野生に気づかれにくい。まだ気づいていない大型への最初の一撃が2倍', aware:0.45, first:2 },
+  fury:    { name:'噴火',     text:'大型の攻撃を受けると、6秒間ダメージが20%増える', sec:6, dmg:1.2 },
+  regrow:  { name:'再生',     text:'体力がゆっくり戻る(1秒に0.4%)', rate:0.004 },
   slayer:  { name:'覇者',     text:'大型へのダメージが10%増え、弱点ならさらに10%増える', boss:1.1, weak:1.1 },
 };
 /* 着けた装備を体に重ねる(explore_loot.js の exploreDrawWornGear)。位置と大きさは体の矩形(絵の不透明部分)に対する比。
@@ -8126,6 +8278,15 @@ const SNIPER_WEAPONS = {
              critMult:1.9, drop:1.8, sway:0.0026, recoil:0.38, hitR:5, tracer:'#9fe6ff', defaultScope:'iron' },
   apexbow: { name:'頂点の魔弾', icon:'🌟', dmg:170, speed:4000, range:4200, mag:4, reloadSec:2.6, cycleSec:1.1,
              critMult:2.1, drop:1.6, sway:0.0024, recoil:0.50, hitR:6, tracer:'#ffe36a', defaultScope:'iron' },
+  // 依頼の大型の素材で作る4つ。重い大筒(岩・火口)か、手数の弓(翼・双刃)か
+  quakegun:{ name:'地脈の岩砲', icon:'🪨', dmg:190, speed:2900, range:3300, mag:3, reloadSec:2.8, cycleSec:1.4,
+             critMult:1.8, drop:2.6, sway:0.0036, recoil:0.60, hitR:8, tracer:'#e8bd78', defaultScope:'iron' },
+  hushbow: { name:'白夜の翼弓', icon:'🪶', dmg:118, speed:3600, range:4000, mag:7, reloadSec:1.9, cycleSec:0.8,
+             critMult:2.1, drop:2.0, sway:0.0022, recoil:0.30, hitR:5, tracer:'#d8eeff', defaultScope:'iron' },
+  magmagun:{ name:'火山の火口砲', icon:'🌋', dmg:215, speed:2700, range:3000, mag:2, reloadSec:2.5, cycleSec:1.5,
+             critMult:1.7, drop:2.8, sway:0.0038, recoil:0.66, hitR:9, tracer:'#ff9a4a', defaultScope:'iron' },
+  verdantbow:{ name:'幽緑の双刃弓', icon:'🌿', dmg:105, speed:3400, range:3500, mag:8, reloadSec:2.0, cycleSec:0.66,
+             critMult:1.9, drop:2.2, sway:0.0028, recoil:0.28, hitR:5, tracer:'#b8f08a', defaultScope:'iron' },
 };
 const SNIPER_NOISE_RANGE        = 5200;  // 銃声が野生・ボスに届く距離(ワールド単位。exploreMakeNoise へ渡す)
 const SNIPER_SCOPES = {
