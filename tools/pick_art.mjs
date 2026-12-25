@@ -18,6 +18,9 @@ const [src, out = path.join(ROOT, 'images')] = process.argv.slice(2);
 if(!src){ console.error('使い方: node tools/pick_art.mjs <real3d_shot の出力フォルダ> [出力フォルダ]'); process.exit(1); }
 
 const MAPS = { wild:'wild_wide', kaurea:'kaurea_mount', papas:'papas_mount', palepale:'palepale_mount', toble:'toble_tree', mandy:'mandy_mount', explore:'explore_camp' };
+/* 探検の受付の背景(images/explore/region_<地域>.webp)。explore_<カット>.png があるときだけ焼く。これだけのときは他の絵を焼かない
+     node tools/real3d_shot.mjs --out shots/pick --w 1280 --h 720 --maps explore --poses arch,icespire,lava_river,ruins */
+const REGIONS = { meadow:'explore_arch', frost:'explore_icespire', volcano:'explore_lava_river', jungle:'explore_ruins' };
 /* モードの絵。mons: el=属性 skin=スキン x=足元の中心(0〜1) y=足元 h=高さ(画面の高さ比) yaw=向き。奥から順に並べる */
 const MODES = {
   single: { bg:'wild_wide', mons:[
@@ -43,6 +46,7 @@ await page.evaluate(()=>{
   const canvas = (w, h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; return [c, g]; };
   const out2 = c=>{ const [s, g] = canvas(480, 270); g.drawImage(c, 0, 0, 480, 270); return [c.toDataURL('image/jpeg', .76), s.toDataURL('image/jpeg', .84)]; };
   window.bakeMap = async n=>{ const [c, g] = canvas(1280, 720); g.drawImage(await shot(n), 0, 0, 1280, 720); return out2(c); };
+  window.bakeRegion = async n=>{ const [c, g] = canvas(1120, 630); g.drawImage(await shot(n), 0, 0, 1120, 630); return c.toDataURL('image/webp', .74); };
   window.bakeRandom = async names=>{ const [c, g] = canvas(1280, 720), n = names.length, w = 1280/n, sl = 150;
     for(let i=0;i<n;i++){ const im = await shot(names[i]), x = i*w; g.save(); g.beginPath(); g.moveTo(x + (i ? sl/2 : -sl), 0); g.lineTo(x + w + sl/2 + (i===n-1 ? sl : 0), 0); g.lineTo(x + w - sl/2 + (i===n-1 ? sl : 0), 720); g.lineTo(x - (i ? sl/2 : sl), 720); g.closePath(); g.clip();
       g.drawImage(im, 1280*.5 - (w + sl)/2, 0, w + sl, 720, x - sl/2, 0, w + sl, 720); g.restore();
@@ -58,6 +62,12 @@ await page.evaluate(()=>{
       g.drawImage(im, x - w/2, y - h, w, h); }
     return out2(c); };
 });
+const has = n=> fs.existsSync(path.join(src, n + '.png'));
+for(const [k, n] of Object.entries(REGIONS)) if(has(n)){
+  const b = Buffer.from((await page.evaluate(n=> bakeRegion(n), n)).split(',')[1], 'base64');
+  fs.writeFileSync(path.join(out, 'explore', `region_${k}.webp`), b); console.log('region_' + k, Math.round(b.length/1024) + 'KB');
+}
+if(!has(MAPS.wild)){ await browser.close(); server.close(); process.exit(0); }   // 探検の背景だけ焼くとき
 for(const [k, n] of Object.entries(MAPS)){ const [l, s] = await page.evaluate(n=> bakeMap(n), n); save(`map_${k}_l`, l); save(`map_${k}`, s); }
 { const [l, s] = await page.evaluate(n=> bakeRandom(n), Object.entries(MAPS).filter(([k])=> k !== 'explore').map(e=> e[1])); save('map_random_l', l); save('map_random', s); }
 for(const [k, d] of Object.entries(MODES)){ const [l, s] = await page.evaluate(d=> bakeMode(d), d); save(`mode_${k}_l`, l); save(`mode_${k}`, s); }

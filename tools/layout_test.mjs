@@ -188,6 +188,7 @@ const PANELS = [
   /* 探検の結果。素材の一覧(#exploreResultList)だけがスクロールしてよい。
      開き方は __exploreTestResult(下で定義。素材を多めに並べた集計を本物の exploreShowResult へ渡す) */
   { id:'exploreResultOverlay', name:'探検の結果', open:[{call:['__exploreTestResult']}], noScroll:['exploreResultOverlay','exploreResultBox'] },
+  { id:'exploreResultOverlay', name:'探検の結果(依頼)', open:[{call:['__exploreTestResult', true]}], noScroll:['exploreResultOverlay','exploreResultBox'] },
   /* 探検の工房。装備の一覧(#exploreForgeList)と詳細の本文(#exploreForgeDBody)だけがスクロールしてよい。
      開き方は __exploreTestForge(下で定義。素材と装備を決まった中身にしてから本物の openExploreForge を呼ぶ)。
      「すべて」(一覧が一番長い)と「武器・素材不足」(詳細に素材の行が並ぶ)の2つを見る */
@@ -692,11 +693,14 @@ for(const dev of DEVICES){
        (中身の組み立て自体は本物の renderRaidOverlay を通るので画面としては本物と同じ)。 */
     /* 探検の結果画面。試合を回さずに「持ち帰った後」の集計だけを作って本物の表示関数へ渡す。
        素材は全種類を並べる(一覧が一番長くなる姿 = スクロールの外に出した見出しとボタンが守られるかを見る) */
-    window.__exploreTestResult = ()=>{
+    window.__exploreTestResult = (quest)=>{
       if(typeof exploreShowResult!=='function' || typeof EXPLORE_MATERIALS==='undefined') return;
       const items = Object.keys(EXPLORE_MATERIALS).map((k, i)=>({ key:k, got:3+i, kept:i%3 ? 3+i : 0, lost:i%3 ? 0 : 3+i,
                                                                   toBag: EXPLORE_MATERIALS[k].toBag || null }));
-      exploreShowResult({ reason:'faint', full:false, ratio:0.5, items, gold:1234, goldRows:[],
+      // 依頼の結果は、報酬の札が全部出るいちばん混む形で見る
+      if(quest) saveExploreGoal('apex_body');
+      const hunt = quest ? { quest:'up1', star:3, done:true, first:true, dia:30, gold:600, pts:2000, tokens:12, from:{ ar:29, have:700, need:800, gate:null }, to:{ ar:30, have:300, need:825, gate:'up2' }, best:['galvark'], opened:['h4a','h4b','h4c'] } : null;
+      exploreShowResult({ reason: quest ? 'quest' : 'faint', hunt, full:false, ratio:0.5, items, gold:1234, goldRows:[],
                           timeSec:754, kills:23, faints:3 });
     };
     window.__exploreTestForge = (filter, sel)=>{
