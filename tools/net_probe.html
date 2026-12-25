@@ -535,7 +535,7 @@ async function bootExplore(){
     const cerr = w.console.error; w.console.error = (...a)=>{ if(/aramon/.test(String(a[0]))) busErrors.push(roles[i] + ': ' + a.map(x=> (x && x.stack) || x).join(' ')); cerr.apply(w.console, a); };
     installStubs(w, roles[i]);
     w.eval('window.__render = render; render = function(){}');   // 絵が要るときだけ呼ぶ側が戻す
-    w.eval(`game.selectedElement='${['fire','ice','wind'][i]}'; if(!ELEMENTS[game.selectedElement]) game.selectedElement='fire'; setLobbyMode('explore');
+    w.eval(`game.selectedElement='${['fire','ice','wind'][i]}'; if(!ELEMENTS[game.selectedElement]) game.selectedElement='fire'; setLobbyMode('explore'); exploreHuntPick=${JSON.stringify(qs.get('quest') || null)}; if(exploreHuntPick) saveExploreGear({ owned:['horn_head','horn_body','horn_arms','horn_bow'], equip:{ weapon:'horn_bow', head:'horn_head', body:'horn_body', arms:'horn_arms' }, lv:{ horn_body:7, horn_bow:5 } });
       document.getElementById('playerNameInput').value='${['ホスト','ゲスト','ゲスト2'][i]}';`);
   });
   const [host, ...guests] = wins;

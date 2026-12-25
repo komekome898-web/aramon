@@ -7945,15 +7945,15 @@ function exploreGearTotals(equip, lv){
 /* 難度。hp/dmg = ボスの体力と威力 / gap = 技の間隔 / tele = 予告の長さ / wild = 野生の体力と威力 / rageHp = 怒る体力の割合
    ar = 受けられる AR / ap = 1体ぶんの AR の経験 / token = 1体ぶんの狩りの証 / gem = 宝珠が出る確率(討伐。部位破壊はこの半分) */
 const EXPLORE_STARS = [ null,
-  { band:'low',  ar:1,  hp:1.00, dmg:1.00, gap:1.00, tele:1.00, wild:1.00, rageHp:0.50, ap:100, token:1, gem:0 },
-  { band:'low',  ar:3,  hp:1.15, dmg:1.10, gap:1.00, tele:1.00, wild:1.10, rageHp:0.50, ap:130, token:1, gem:0 },
-  { band:'low',  ar:6,  hp:1.30, dmg:1.20, gap:0.95, tele:0.97, wild:1.20, rageHp:0.50, ap:160, token:1, gem:0 },
-  { band:'high', ar:10, hp:1.65, dmg:1.40, gap:0.92, tele:0.94, wild:1.45, rageHp:0.60, ap:220, token:2, gem:0.03 },
-  { band:'high', ar:15, hp:1.90, dmg:1.55, gap:0.90, tele:0.92, wild:1.60, rageHp:0.60, ap:260, token:2, gem:0.035 },
-  { band:'high', ar:20, hp:2.15, dmg:1.70, gap:0.87, tele:0.90, wild:1.75, rageHp:0.60, ap:300, token:2, gem:0.04 },
-  { band:'apex', ar:30, hp:2.60, dmg:1.95, gap:0.84, tele:0.87, wild:2.00, rageHp:0.70, ap:380, token:3, gem:0.06 },
-  { band:'apex', ar:40, hp:2.95, dmg:2.15, gap:0.80, tele:0.85, wild:2.20, rageHp:0.70, ap:440, token:3, gem:0.07 },
-  { band:'apex', ar:50, hp:3.30, dmg:2.35, gap:0.77, tele:0.82, wild:2.40, rageHp:0.70, ap:500, token:3, gem:0.08 },
+  { band:'low',  ar:1,  hp:1.00, dmg:0.80, gap:1.00, tele:1.00, wild:1.00, rageHp:0.50, ap:100, token:1, gem:0 },
+  { band:'low',  ar:3,  hp:1.20, dmg:0.95, gap:1.00, tele:1.00, wild:1.10, rageHp:0.50, ap:130, token:1, gem:0 },
+  { band:'low',  ar:6,  hp:1.45, dmg:1.10, gap:0.95, tele:0.97, wild:1.20, rageHp:0.50, ap:160, token:1, gem:0 },
+  { band:'high', ar:10, hp:2.30, dmg:1.25, gap:0.92, tele:0.94, wild:1.45, rageHp:0.60, ap:220, token:2, gem:0.03 },
+  { band:'high', ar:15, hp:2.70, dmg:1.40, gap:0.90, tele:0.92, wild:1.60, rageHp:0.60, ap:260, token:2, gem:0.035 },
+  { band:'high', ar:20, hp:3.20, dmg:1.55, gap:0.87, tele:0.90, wild:1.75, rageHp:0.60, ap:300, token:2, gem:0.04 },
+  { band:'apex', ar:30, hp:4.50, dmg:1.80, gap:0.84, tele:0.87, wild:2.00, rageHp:0.70, ap:380, token:3, gem:0.06 },
+  { band:'apex', ar:40, hp:5.20, dmg:2.00, gap:0.80, tele:0.85, wild:2.20, rageHp:0.70, ap:440, token:3, gem:0.07 },
+  { band:'apex', ar:50, hp:6.20, dmg:2.20, gap:0.77, tele:0.82, wild:2.40, rageHp:0.70, ap:500, token:3, gem:0.08 },
 ];
 const EXPLORE_BANDS = {
   low:  { label:'下位', color:'#7dc8ff' },
