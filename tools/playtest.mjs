@@ -190,7 +190,7 @@ async function play(run){
       if(run.mode === 'explore'){   // 出発は狩りの受付から
         if(GEAR){ const [set, lv] = GEAR.split(':'), ks = Object.keys(EXPLORE_GEAR).filter(k => EXPLORE_GEAR[k].set === set && !EXPLORE_GEAR[k].root), equip = {}, l = {}; for(const k of ks){ equip[EXPLORE_GEAR[k].slot] = k; l[k] = +lv || 1; } saveExploreGear({ owned:ks, equip, lv:l }); }
         if(run.quest) saveExploreHunt({ pts:1e6, tokens:0, clr:{ up1:1, up2:1 }, book:{} });
-        exploreHuntView.sel = run.quest; openExploreHunt('quest'); document.getElementById('exploreHuntGoBtn').click();
+        if(/^(wk|sv)/.test(run.quest)){ const H = loadExploreHunt(); if(run.quest !== 'wk') H.sv = [{ id:1, b:run.quest.slice(2) || 'uneb', s:6, u:3, l:600, c:1 }]; saveExploreHunt(H); exploreHuntPick = run.quest === 'wk' ? 'wk' : 'sv1'; exploreStart(); } else { exploreHuntView.sel = run.quest; openExploreHunt('quest'); document.getElementById('exploreHuntGoBtn').click(); }
       }
     }, { run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR });
     const t0 = Date.now(); let lastShot = -99, st = null;

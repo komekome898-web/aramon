@@ -3481,7 +3481,7 @@ function exploreGroundMarks(){
       // 次に落ちる流星: 残り時間を示す、縁から中心へ縮む内側の輪
       if(next && m === next) out.push({ x:m.x, y:m.y, r:Math.max(12, m.r*(1 - prog)), color:'#ffffff', alpha:0.95, fillAlpha:0,
                                         solid:true, arc:null, inner:false });
-      const fanOrCircle = pend.mv.shape === 'fan' || pend.mv.shape === 'circle';
+      const fanOrCircle = ['fan','circle','burrow'].includes(pend.mv.shape);
       out.push({ x:m.x, y:m.y, r:m.r, color:col, alpha:blink, fillAlpha: pend.mv.pattern === 'arrows' ? 0.75 : (fanOrCircle ? EXPLORE_TELEGRAPH.fill : 0.45), nearFade: pend.mv.pattern === 'arrows' ? EXPLORE_TELEGRAPH_NEAR_BAND : EXPLORE_TELEGRAPH_NEAR,
                  outline:EXPLORE_TELEGRAPH.outline, solid:true, progress: pend.mv.pattern === 'arrows' ? null : prog, rect:m.rect || null,
                  arrows: pend.mv.pattern === 'arrows',
