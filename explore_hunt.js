@@ -242,3 +242,85 @@ function exploreHuntSettle(reason){
   return { quest:Q ? Q.q.id : null, star:Q ? Q.star : 0, done, first, daily, jewels, survey, dia, gold, pts, tokens, from:a0, to:a1, best,
            opened:EXPLORE_QUESTS.filter(q=> !open0.includes(q.id) && exploreQuestUsable(q, h)).map(q=> q.id) };
 }
+
+/* ===== 招待とシェア =====
+   リンクは q.html?q=<依頼>(部屋の仲間を呼ぶときは &r=<入口>~<部屋>)。開いた人は同じ依頼の画面か、その部屋へ直接入る。
+   調査・週替わりの依頼は人ごとに違うので、その★の相手だけが分かる決まった依頼へ読み替える */
+const EXPLORE_INVITE_URL = SHARE_URL.replace('index.html', 'q.html');
+function exploreInviteQuestId(q){
+  if(!q) return null;
+  if(exploreQuest(q.id)) return q.id;
+  const same = EXPLORE_QUESTS.filter(x=> (x.bosses || []).some(b=> (q.bosses || []).includes(b)));
+  return same.length ? same.sort((a, b)=> Math.abs(a.star - q.star) - Math.abs(b.star - q.star))[0].id : null;
+}
+function exploreInviteLink(questId, room){
+  const q = [questId ? 'q=' + encodeURIComponent(questId) : '', room ? 'r=' + encodeURIComponent(room) : ''].filter(Boolean).join('&');
+  return EXPLORE_INVITE_URL + (q ? '?' + q : '');
+}
+// リンクから来たか。{ q:依頼 or null, room:{ key, id } or null } / 普通に開いたときは null
+let exploreInvite = null;
+(()=>{
+  let p; try{ p = new URLSearchParams(location.search); }catch(err){ return; }
+  const q = exploreQuest(p.get('q') || ''), r = (p.get('r') || '').match(/^([\w-]{4,60})~([\w-]{4,60})$/);
+  if(q || r) exploreInvite = { q:q || null, room:r ? { key:r[1], id:r[2] } : null };
+})();
+/* ロビーに着いたら1回だけ開く(ui.js の titleLobbyPopups)。true を返したら、ほかの札は出さない */
+function exploreInviteOpen(){
+  const v = exploreInvite; if(!v) return false;
+  exploreInvite = null;
+  try{ history.replaceState(null, '', location.pathname); }catch(err){}   // 読み直しでもう一度入らないように
+  if(!game.selectedElement) game.selectedElement = 'fire';
+  setLobbyMode('explore');
+  const show = ()=>{
+    openExploreHunt('quest');
+    const q = v.q; if(!q) return;
+    if(exploreQuestUsable(q, loadExploreHunt())){ exploreHuntView.sel = exploreHuntPick = q.id; exploreHuntView.star = q.star; }
+    else { exploreHuntView.star = q.star; pushToast(`招待された依頼「${q.name}」は AR${exploreStarAr(q.star)} から受けられます`); }
+    renderExploreHunt();
+  };
+  if(!v.room){ show(); return true; }
+  (async()=>{
+    for(let i = 0; i < 40 && !window.__aramonJoinRoom; i++) await new Promise(r=> setTimeout(r, 250));   // 通信の準備を待つ(最大10秒)
+    pushToast('招待された部屋に入っています…');
+    if(!(await joinSelectedRoom(v.room.id, v.room.key, null, { quiet:true }))){ pushToast('その部屋はもう出発したか、満員でした'); show(); }
+  })();
+  return true;
+}
+/* 仲間を呼ぶ(部屋の待機画面のボタン)。端末の共有の画面を開き、無ければ文をコピーする。**押した直後に同期で呼ぶこと** */
+function exploreInviteFriends(){
+  const q = exploreHuntPick ? exploreFindQuest(exploreHuntPick) : null, key = window.__aramonLobbyEntryId, room = netState.isHost && key && netState.roomId ? `${key}~${netState.roomId}` : null;
+  const url = exploreInviteLink(exploreInviteQuestId(q), room);
+  const text = q ? `荒野モン動で「★${q.star} ${q.name}」に挑戦中！一緒に行こう(3人まで)` : '荒野モン動で一緒に探検しよう(3人まで)';
+  if(navigator.share){ navigator.share({ text, url }).catch(()=>{}); return; }
+  const done = ()=> pushToast('招待のリンクをコピーしました');
+  if(navigator.clipboard) navigator.clipboard.writeText(`${text}\n${url}`).then(done, ()=> pushToast('コピーできませんでした'));
+}
+/* 結果のシェア。openShareOverlay(s.spec, s.text) に渡す。res = 結果画面の材料(res.hunt がある依頼の結果だけ) */
+function buildExploreShare(res){
+  const H = res.hunt, Q = exploreState.quest, q = Q && Q.q; if(!H || !q) return null;
+  const names = (q.bosses || []).map(id=> EXPLORE_BOSSES.find(b=> b.id === id)), main = names[names.length - 1], sec = Math.round(matchTime - EXPLORE_QUEST_AFTER_SEC);
+  const time = q.kind !== 'gather' && sec > 0 ? fmtTime(sec) : null, band = EXPLORE_BANDS[Q.S.band];
+  const art = main ? exploreShareArt(main) : null;
+  const spec = {
+    accent:main ? main.color : '#7dffb0', accent2:'#14261e', player:sharePlayerName(), score:`★${q.star}`, headline:`★${q.star} 達成！`, sub:q.name,
+    bg:`images/explore/region_${main ? main.region : 'meadow'}.webp`, image:art || shareArtImage(game.selectedElement || 'fire', null), imageLabel:main ? main.name : '探検',
+    rows:[...(time ? [{ label:'狩りの時間', value:time }] : []), { label:'AR', value:String(H.to.ar) }, { label:'力尽き', value:`${exploreState.faints || 0}回` }].slice(0, 4),
+    chips:['探検', band ? band.name : '', ...(H.best.length ? ['🏆 最短記録'] : []), ...(q.crystal ? [EXPLORE_CRYSTAL.name] : [])].filter(Boolean),
+  };
+  const text = buildShareText([`${names.map(b=> b.name).join('と') || q.name}を${names.length ? '討伐' : '達成'}！${time ? `(${time})` : ''}`, `荒野モン動の探検「★${q.star} ${q.name}」`, 'リンクを開くと同じ依頼に挑めます'], null, exploreInviteLink(exploreInviteQuestId(q)));
+  return { spec, text };
+}
+// シェアの絵に出す大型の顔。結果画面に出ている絵をそのまま使う(読み終わっていなければ null)
+function exploreShareArt(def){
+  const im = [...document.querySelectorAll('#exploreResultOverlay img, #exploreHuntOverlay img')].find(i=> i.alt === def.name && i.complete && i.naturalWidth);
+  return im || (def.img ? null : shareArtImage(def.element, def.skinId));
+}
+// 称号の条件(ui.js の titleConditionMet から)
+function exploreTitleMet(t){
+  const h = loadExploreHunt();
+  if(t.ar) return exploreArOf(h).ar >= t.ar;
+  if(t.all) return EXPLORE_BOSSES.every(b=> h.book[b.id] && h.book[b.id].k > 0);
+  if(t.quest) return t.quest.every(id=> h.clr[id]);
+  if(t.lv){ const g = loadExploreGear(); return g.owned.some(k=> (g.lv[k] || 1) >= t.lv); }
+  return false;
+}

@@ -6745,6 +6745,7 @@ function exploreShowResult(res){
   ov.classList.remove('hidden');
   exploreSnapListRows(list);
   if(exploreFitCraftCards() === false) exploreSnapListRows(list);   // 欄を外したぶん一覧を伸ばし直す
+  if(typeof checkTitleUnlocks==='function') for(const t of checkTitleUnlocks()) pushToast(`称号「${t.name}」を手に入れました`);
   exploreListMoreHint(list);
   list.onscroll = ()=> exploreListMoreHint(list);
   // 竜に着けた装備を重ねる(フィールドと同じ exploreDrawWornGear)
@@ -9705,6 +9706,7 @@ function titleConditionMet(t, cum){
     case 'ssr':         return ownsAnySsr();
     case 'rankSeason':  return RANK_V2 && SEASON_ID === t.season && rankIdx(loadRank().top) >= rankIdx(t.rank);
     case 'challenge':   return typeof loadChallenge==='function' && !!loadChallenge().titles[t.id];
+    case 'explore':     return typeof exploreTitleMet==='function' && exploreTitleMet(t);
     case 'tutorial':    return (typeof tutorialIsDone==='function') && tutorialIsDone();
     case 'allElem':     return Object.keys(ELEMENTS).every(k=> cum.elemPlayed.has(k));
     case 'lifetimeLord': return (typeof lifetimeLordEarned==='function') && lifetimeLordEarned(t.element);
@@ -14843,6 +14845,7 @@ const TITLE_TIPS = ['赤は緑に、緑は黄に、黄は青に、青は赤に�
 const TITLE_MIN_MS = 1900;   // ロゴのスライドイン+光沢を見せる最低時間
 /* ロビーへ初めて入ったときに出す物。挑戦のリンクから来た人は、試合のあとでここを通る */
 function titleLobbyPopups(){
+  if(typeof exploreInviteOpen==='function' && exploreInviteOpen()){ if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); return; }   // 探検の招待のリンクから来た人は、まっすぐその依頼(部屋)へ
   // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
   if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
   if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();

@@ -62,6 +62,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `ui.js` | 画面遷移、リザルト、ランキング、マスモンUI、管理者画面、localStorage、アカウント、バッグ/ガチャ/ショップ、ロビー |
 | `network.js` | マルチ同期(ホスト権威型) |
 | `challenge.js` / `challenge_ui.js` / `c.html` | 毎週の挑戦。`challenge.js`=決まり・点数・記録・報酬・リンク・無料ガチャ・おかえり、`challenge_ui.js`=画面(挑戦 / 結果 / リンクから来た人の入口 / おかえりの札 / ロビーとガチャの印)、`c.html`=シェアの入口。12/28より前は入口が出ないので、見るときは`ui_shot`/`layout_test`に`--date 2026-12-29`。リンクの絵`images/ogp_challenge.jpg`は`node tools/ogp_challenge.mjs`で焼く |
+| `explore_hunt.js` / `explore_hunt_ui.js` / `q.html` | 探検のやり込み(依頼・AR・狩りの証・調査依頼・週替わり・宿し珠・称号・招待とシェア)。**数字と一覧は`data.js`の`EXPLORE_QUESTS`/`EXPLORE_STARS`/`EXPLORE_BOSS_MATS`/`EXPLORE_JEWELS`が正**、`_ui.js`=受付の画面、`q.html`=招待のリンクの入口(絵は`node tools/ogp_challenge.mjs --quest`)。進む速さは`node tools/explore_sim.mjs 5`、試し遊びは`playtest.mjs --quest` |
 | `tutorial.js` | 初回チュートリアル(進行役)。**順番・文言・完了条件は`data.js`の`TUTORIAL_STEPS`が正。** 押せるものを絞るのはcapture段のクリック濾過(座標を使わないので強制横向きでも効く) |
 | `title_fx.js` | タイトル画面の奥行きと光(稲光・火の粉・雲・押したときの寄り)。元の絵`images/title_bg.jpg`はそのまま使い、場所の情報だけ`images/title_map.png`(R=手前ほど明るい/G=稲光/B=空)から読む。**背景の絵を替えたら`title_map.png`も描き直す。** WebGLが使えなければ止まった絵のまま |
 | `explore.js` / `explore_loot.js` / `explore_hud.js` / `explore_coop.js` | 探検モード(進行と敵 / 箱・素材・装備 / HUD / 3人協力)。協力の決まりは aramon-multiplayer スキル |
