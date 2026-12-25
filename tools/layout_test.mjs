@@ -195,9 +195,10 @@ const PANELS = [
   { id:'exploreForgeOverlay', name:'工房', open:[{call:['__exploreTestForge','all','apex_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'exploreForgeOverlay', name:'工房(武器・素材不足)', open:[{call:['__exploreTestForge','weapon','apex_bow']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   /* 狩りの受付(探検の依頼・交換・図鑑)。開き方は __exploreTestHunt(下で定義。進み具合を決まった中身にしてから開く) */
-  ...[['quest','h9b','依頼'],['quest',null,'自由な探検'],['trade','h9b','交換'],['book','h9b','図鑑']].map(([t, q, n])=>
+  ...[['quest','h9b','依頼'],['quest',null,'自由な探検'],['trade','h9b','交換'],['book','h9b','図鑑'],['quest','sv7','特別'],['book','jewel','宿し珠']].map(([t, q, n])=>
     ({ id:'exploreHuntOverlay', name:`狩りの受付(${n})`, open:[{call:['__exploreTestHunt', t, q]}], noScroll:['exploreHuntOverlay','exploreHuntBox'] })),
   { id:'exploreForgeOverlay', name:'工房(強化)', open:[{call:['__exploreTestForge','all','horn_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
+  { id:'exploreForgeOverlay', name:'工房(珠と力)', open:[{call:['__exploreTestForge','all','horn_body',8]},{click:'#exploreForgeJewelBtn'}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'ganonPromoOverlay', name:'ガノン記念ポップ',    open:[{call:['showGanonPromoPopup']}], noScroll:['ganonPromoOverlay'] },
   /* レイド入口。「部屋を作る」の2行化(注釈付き)で .raid-actions が見切れないかを見る。
      開き方は __raidTestOpen(上で定義)。中身の一覧(#raidScroll)だけがスクロールしてよい。 */
@@ -703,17 +704,19 @@ for(const dev of DEVICES){
       exploreShowResult({ reason: quest ? 'quest' : 'faint', hunt, full:false, ratio:0.5, items, gold:1234, goldRows:[],
                           timeSec:754, kills:23, faints:3 });
     };
-    window.__exploreTestForge = (filter, sel)=>{
+    window.__exploreTestForge = (filter, sel, lv)=>{
       if(typeof openExploreForge!=='function' || typeof EXPLORE_GEAR==='undefined') return;
       saveExploreStash({ meadow_fiber:14, jungle_vine:9, frost_shard:12, volcano_ore:15, boss_horn:5, boss_fang:2, boss_scale:3, apex_core:1 });
-      saveExploreGear({ owned:['scout_head','horn_body','horn_arms'], equip:{ head:'scout_head', body:'horn_body', arms:'horn_arms' } });
+      saveExploreGear({ owned:['scout_head','horn_body','horn_arms'], equip:{ head:'scout_head', body:'horn_body', arms:'horn_arms' }, lv:lv ? { horn_body:lv } : {}, jw:lv ? { horn_body:['power'] } : {} });
+      if(lv) saveExploreHunt({ ...loadExploreHunt(), jw:{ life:2, guard:12, power:3, aim:1, roar:1, eye:1 } });
       exploreForgeState.filter = filter || 'all'; exploreForgeState.sel = sel || null;
       openExploreForge();
     };
     window.__exploreTestHunt = (tab, sel)=>{
       if(typeof openExploreHunt!=='function') return;
-      saveExploreHunt({ pts:60000, tokens:128, clr:{ up1:1, up2:1, h1a:3, h9a:1 }, book:{ gandrock:{ k:128, br:97, st:9, t:154 }, galvark:{ k:14, br:3, st:6, t:201 } } });
-      exploreHuntView.sel = sel;
+      saveExploreHunt({ pts:60000, tokens:128, clr:{ up1:1, up2:1, h1a:3, h9a:1 }, book:{ gandrock:{ k:128, br:97, st:9, t:154 }, galvark:{ k:14, br:3, st:6, t:201 } },
+        sn:9, jw:{ life:2, guard:12, power:3 }, sv:[{ i:7, b:'doromag', s:9, v:1, l:8, f:1, r:4, u:2 }, { i:8, b:'shidara', s:5, v:0, l:12, f:3, r:1, u:3 }] });
+      exploreHuntView.sel = tab === 'book' ? undefined : sel; exploreHuntView.book = sel === 'jewel' ? 'jewel' : null;
       openExploreHunt(tab);
     };
     window.__exploreTestMap = ()=>{

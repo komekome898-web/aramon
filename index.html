@@ -659,6 +659,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <!-- セット効果は下段の一番下に1行だけ(統括の指定)。入らなければ丸ごと省く -->
         <div class="exf-d-set" id="exploreForgeDSet"></div>
         <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button><button id="exploreForgeGoalBtn" class="exf-goal-btn hidden" >◎目標</button><button id="exploreForgeUpBtn" class="exf-act-btn is-up hidden">強化</button></div>
+        <!-- 宿し珠の付け替えと、シリーズの力の説明(詳細の欄に重ねて出す。explore_hunt_ui.js) -->
+        <div class="exf-jw hidden" id="exploreForgeJewel"></div>
       </div>
     </div>
     <!-- 作ったときの演出(槌→火花→完成の光→「装備する/あとで」)。箱の中に重ねて出す -->

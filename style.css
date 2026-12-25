@@ -6595,7 +6595,7 @@ html.narrow-screen #expLootFeed{ width:184px; }
   background:linear-gradient(180deg, rgba(30,26,26,0.82), rgba(10,11,16,0.86)); box-shadow:inset 0 0 22px -12px var(--rc); }
 /* 見た目の欄: 左に絵、右に名前・入り(R1 高さは画面の割合) */
 .exf-d-stage{ --stage-h:clamp(60px, min(calc(19 * var(--vh)), calc(9.5 * var(--vw))), 150px); flex:0 0 auto; display:grid; align-items:center;
-  grid-template-columns:var(--stage-h) minmax(0, 1fr); column-gap:10px; padding:4px; }
+  grid-template-columns:var(--stage-h) minmax(0, 1fr); column-gap:10px; padding:4px; position:relative; }
 .is-low .exf-d-meta{ white-space:nowrap; }
 .is-low .exf-d-meta-to, .is-low .exf-d-from{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 html.narrow-screen .exf-detail{ gap:3px; }
@@ -7631,3 +7631,36 @@ button.eh-quest, button.eh-goal{ cursor:pointer; }
 #titleScreen.has-challenge #titleLogoWrap{ width:calc(46 * var(--vw)); }
 #titleScreen.fading #titleChallenge{ transform:scale(1.08); opacity:0; animation:none; transition:transform .4s ease-in, opacity .3s ease-in; }
 .gacha-btn.is-free{ color:#04201d; background:linear-gradient(180deg,#a8fff0,#4fd6c4 60%,#25ab9b); } .gacha-btn.is-free.hidden, #gachaSingleBtn.hidden{ display:none; }
+
+/* ===== 狩りの受付の2段目: 特別の段・調査依頼・晶殻・宿し珠 ===== */
+.eh-stars{ grid-template-columns:repeat(11, minmax(0,1fr)); }
+.eh-star.is-new b::after{ content:''; display:inline-block; width:6px; height:6px; margin-left:3px; border-radius:50%; background:#ff5a5a; vertical-align:6px; }
+.eh-lsec{ flex:0 0 auto; display:flex; justify-content:space-between; font-size:12px; line-height:16px; font-weight:800; color:#fff; } .eh-lsec i{ font-style:normal; color:#c3ccc8; }
+.eh-lnote{ flex:0 0 auto; padding:8px 10px; font-size:12px; line-height:18px; color:#c3ccc8; background:rgba(8,11,14,0.72); border-radius:6px; }
+.eh-quest.is-week{ background:linear-gradient(90deg, rgba(150,104,20,0.78), rgba(8,11,14,0.74)); }
+.eh-quest.is-week.is-sel{ background:linear-gradient(90deg, rgba(190,136,34,0.92), rgba(50,42,30,0.85)); }
+.eh-quest.is-crystal .eh-face{ border-color:#6fe6ff; box-shadow:0 0 7px #6fe6ff; }
+.eh-qtag i.is-jw{ color:#8feaff; }
+.eh-crystal, .eh-daily{ font-size:12px; line-height:17px; padding:3px 8px; color:#dff8ff; background:rgba(40,150,180,0.30); border-left:3px solid #6fe6ff; }
+.eh-crystal b{ margin-right:8px; color:#8feaff; } .eh-daily{ color:#ffe9b0; background:rgba(180,130,20,0.26); border-left-color:#ffd35a; }
+.eh-stage.is-crystal > #lobbyMonster3d, .eh-stage.is-crystal .eh-st-img img, .eh-stage.is-crystal .eh-st-one img{ filter:drop-shadow(0 0 5px #8feaff) drop-shadow(0 0 16px rgba(60,190,230,0.8)); }
+.eh-stage.is-jewel{ display:flex; align-items:center; justify-content:center; } .eh-stage.is-jewel > .ex-pic{ width:min(78%, 190px); height:auto; margin-bottom:14%; filter:drop-shadow(0 0 22px rgba(111,230,255,0.55)); }
+.eh-rtags .is-jw{ display:inline-flex; align-items:center; gap:3px; color:#8feaff; } .eh-rtags .is-jw .ex-pic{ width:17px; height:17px; }
+/* 名前は幅いっぱい、その下の行だけボタンのぶん空ける */
+.exf-stage-text > :not(.exf-d-name){ margin-right:64px; } .exf-stage-text > .exf-d-state{ margin-right:auto; }
+.exf-jw-btn{ position:absolute; right:2px; bottom:2px; width:58px; min-height:var(--tap-pick); flex-shrink:0; padding:3px 6px; border:1px solid rgba(255,255,255,0.22); border-radius:8px; background:rgba(0,0,0,0.40); color:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+.exf-jw-btn > span{ display:flex; gap:4px; } .exf-jw-btn small{ font-size:11px; line-height:13px; font-weight:700; white-space:nowrap; } .exf-jw-btn.is-new{ border-color:#6fe6ff; box-shadow:0 0 8px rgba(111,230,255,0.6); }
+.exf-hole{ flex:0 0 auto; width:20px; height:20px; border-radius:50%; border:1.5px solid rgba(255,255,255,0.7); background:radial-gradient(circle at 50% 62%, #2b343a, #05080a 70%); display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
+.exf-hole.is-lock{ border-style:dashed; border-color:rgba(255,255,255,0.35); background:none; } .exf-hole.is-on{ border-color:transparent; background:none; } .exf-hole .ex-pic{ width:100%; height:100%; }
+.exf-jw{ position:absolute; inset:0; z-index:3; padding:8px; border-radius:inherit; background:rgba(14,12,18,0.985); display:flex; flex-direction:column; gap:6px; } .exf-jw.hidden{ display:none; }
+.exf-jw-head{ flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; } .exf-jw-head b{ font-size:16px; color:#fff; }
+.exf-jw-close{ min-width:64px; min-height:var(--tap-pick); flex-shrink:0; border:1px solid rgba(255,255,255,0.28); border-radius:8px; background:rgba(255,255,255,0.10); color:#fff; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:14px; cursor:pointer; }
+.exf-jw-slots{ flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.exf-jw-slot, .exf-jw-row{ min-width:0; min-height:var(--tap-pick); flex-shrink:0; display:flex; align-items:center; gap:7px; padding:3px 7px; text-align:left; border:1px solid rgba(255,255,255,0.16); border-radius:7px; background:rgba(255,255,255,0.07); color:#fff; font-family:'Rajdhani',sans-serif; cursor:pointer; }
+.exf-jw-slot .exf-hole{ width:30px; height:30px; } .exf-jw-slot.is-sel{ border-color:var(--amber); }
+.exf-jw-slot > span, .exf-jw-row > span{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; }
+.exf-jw-slot b, .exf-jw-row b{ font-size:13px; line-height:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .exf-jw-slot small, .exf-jw-row small{ font-size:11px; line-height:14px; color:#c3ccc8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.exf-jw-list{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; gap:5px; }
+.exf-jw-row{ --rc:#fff; border-left:3px solid var(--rc); } .exf-jw-row .ex-pic{ flex:0 0 auto; width:32px; height:32px; } .exf-jw-row em{ flex:0 0 auto; font-style:normal; font-family:'Share Tech Mono',monospace; font-size:16px; } .exf-jw-row:disabled{ opacity:0.5; } .exf-jw-row.is-off{ --rc:#ff8fa2; }
+.exf-jw-note{ flex:0 0 auto; font-size:12px; line-height:18px; color:#c3ccc8; }
+.exf-jw-pow{ flex:0 0 auto; padding:4px 8px; font-size:12px; line-height:17px; color:#c3ccc8; background:rgba(255,255,255,0.05); border-left:3px solid rgba(255,255,255,0.25); } .exf-jw-pow b{ margin-right:8px; } .exf-jw-pow span{ display:block; } .exf-jw-pow.is-on{ color:#fff; border-left-color:var(--sc); } .exf-jw-pow.is-on b{ color:var(--sc); }

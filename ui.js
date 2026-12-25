@@ -6625,7 +6625,8 @@ function exploreShowResult(res){
   document.getElementById('exploreResultGold').innerHTML = `<span class="exr-gold-label">獲得ゴールド</span><span class="exr-gold-val">+${(res.gold||0).toLocaleString()}</span>`;
   // 依頼で出たとき: 見出しの下に依頼の名前、右列の頭に AR の伸びと報酬、主役のボタンは「次の依頼へ」
   const hq = res.hunt && res.hunt.quest;
-  if(hq) document.getElementById('exploreResultSub').textContent = exploreQuestName(hq);
+  // 使い切った調査依頼は一覧から消えているので、いま終えた依頼そのものから名前を取る
+  if(hq){ const Q = exploreState.quest; document.getElementById('exploreResultSub').textContent = Q ? `★${Q.star} ${Q.q.name}` : exploreQuestName(hq); }
   document.getElementById('exploreResultHunt').innerHTML = exploreHuntResultHtml(res.hunt);
   ov.classList.toggle('has-hunt', !!hq);
   document.getElementById('exploreResultNextBtn').classList.toggle('hidden', !hq);
@@ -6909,6 +6910,7 @@ function exploreDeltaHtml(stat, d){
 }
 
 function openExploreForge(){
+  exploreForgeState.jewel = null;
   exploreForgeState.busy = false;
   const fx = document.getElementById('exploreForgeFx');
   if(fx){ fx.classList.add('hidden'); fx.innerHTML = ''; }
@@ -7068,6 +7070,7 @@ function exploreForgeSnapBody(){
 }
 function closeExploreForge(){
   document.getElementById('exploreForgeOverlay').classList.add('hidden');
+  stageReturn(document.getElementById('exploreForgeStage'));   // 借りた立体を返す(返さないとロビーのモンスターが消えたままになる)
   renderLobbyExplorePanel();
 }
 function renderExploreForge(){
@@ -7189,7 +7192,8 @@ function renderExploreForgeDetail(gear, stash){
     + `<span class="exf-stage-text"><span class="exf-d-name">${g.name}${exploreGearLvText(key, gear) ? `<em class="exf-d-lv">${exploreGearLvText(key, gear)}</em>` : ''}</span>`
     + `<span class="exf-d-meta"><span class="exf-d-rar">${rar.label}</span><span class="exf-d-meta-to">${set.name}セット・${slot ? slot.label : ''}${g.shape ? (g.shape==='bow' ? '・弓' : '・銃') : ''}</span></span>`
     + (from.length ? `<span class="exf-d-from">派生元 ${from.map(f=> EXPLORE_GEAR[f].name).join(' / ')}</span>` : '')
-    + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span>${exploreGearPips(key, gear)}</span>`;
+    + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span>${exploreGearPips(key, gear)}</span>${exploreJewelBtnHtml(key, gear)}`;
+  renderForgeJewels(key, gear);
   if(game && game.selectedElement) exploreRenderWornFigure(document.getElementById('exploreForgeFig'), game.selectedElement, { ...gear.equip, [g.slot]: key }, { padX:0.02, top:0.145, bottom:0.10, stage:{ yaw: g.slot === 'weapon' ? 2.55 : -0.42, turn: g.slot === 'weapon' ? 0.2 : 0.35 } });   // 武器は背中に背負うので後ろから見せる
   const needEl = document.getElementById('exploreForgeDNeed');
   const setLineEl = document.getElementById('exploreForgeDSet');

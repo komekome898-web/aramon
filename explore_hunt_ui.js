@@ -242,7 +242,7 @@ function renderHuntBook(h){
 }
 
 // 宿し珠の頁: 出る割合はここで公開する(EXPLORE_JEWELS の w から計算)
-function exploreJewelText(k){ const J = EXPLORE_JEWELS[k]; return exploreGearFxText(J.fx, false) || (J.skill ? EXPLORE_SKILLS[J.skill].text : ''); }
+function exploreJewelText(k){ const J = EXPLORE_JEWELS[k]; return Object.entries(J.fx).map(([f, v])=> `${EXPLORE_GEAR_STATS[f].label}${v > 0 ? '+' : ''}${explorePctText(v)}`).join('・') || (J.skill ? EXPLORE_SKILLS[J.skill].text : ''); }
 function renderHuntJewels(h){
   const sum = Object.values(EXPLORE_JEWELS).reduce((s, j)=> s + j.w, 0), stage = _eh('exploreHuntBStage');
   huntBackdrop(null); stageReturn(stage);
@@ -292,6 +292,47 @@ function exploreHuntGo(){
   requestFullscreenSafe(); requestOrientationLockSafe();
   exploreStart();
 }
+
+/* ===== 工房: 宿し珠の付け替えとシリーズの力(#exploreForgeJewel。詳細の欄に重ねる) =====
+   exploreForgeState.jewel = 開いている穴の番号(null=閉じている)。穴の数と付け外しの決まりは explore_hunt.js */
+function exploreJewelHole(key, i, gear){   // 穴1つの見た目 { cls, html }
+  const n = gear.owned.includes(key) ? exploreGearSlotsOf(key, gear.lv[key]) : 0, j = (gear.jw[key] || [])[i];
+  return i >= n ? { cls:'is-lock', html:'' } : j ? { cls:'is-on', html:exploreItemPic('jewel_' + j) } : { cls:'', html:'' };
+}
+function exploreJewelBtnHtml(key, gear){
+  const holes = exploreGearLvMax(key) < EXPLORE_GEAR_LV_MAX ? [] : EXPLORE_JEWEL_SLOTS;
+  const free = holes.length && gear.owned.includes(key) && (gear.jw[key] || []).length < exploreGearSlotsOf(key, gear.lv[key]) && Object.keys(exploreJewelFree(loadExploreHunt(), gear)).length;
+  return `<button class="exf-jw-btn${free ? ' is-new' : ''}" id="exploreForgeJewelBtn">${holes.length ? `<span>${holes.map((_, i)=>{ const o = exploreJewelHole(key, i, gear); return `<i class="exf-hole ${o.cls}">${o.html}</i>`; }).join('')}</span>` : ''}<small>${holes.length ? '珠と力' : 'セット'}</small></button>`;
+}
+function renderForgeJewels(key, gear){
+  const el = _eh('exploreForgeJewel'), at = exploreForgeState.jewel, g = EXPLORE_GEAR[key];
+  el.classList.toggle('hidden', at == null);
+  if(at == null){ el.innerHTML = ''; return; }
+  const h = loadExploreHunt(), free = exploreJewelFree(h, gear), own = gear.owned.includes(key), n = own ? exploreGearSlotsOf(key, gear.lv[key]) : 0, inn = gear.jw[key] || [];
+  const holes = exploreGearLvMax(key) < EXPLORE_GEAR_LV_MAX ? [] : EXPLORE_JEWEL_SLOTS, set = EXPLORE_GEAR_SETS[g.set] || { bonus:[] };
+  const nIf = EXPLORE_GEAR_SLOTS.filter(s=> { const k = s.id === g.slot ? key : gear.equip[s.id]; return k && EXPLORE_GEAR[k].set === g.set; }).length;
+  const slots = holes.map((lv, i)=>{ const o = exploreJewelHole(key, i, gear), J = EXPLORE_JEWELS[inn[i]];
+    return `<button class="exf-jw-slot${i === at && i < n ? ' is-sel' : ''} ${o.cls}" data-hole="${i}"${i < n ? '' : ' disabled'}><i class="exf-hole ${o.cls}">${o.html}</i><span><b>${J ? J.name : i < n ? '空き' : `Lv${lv}で開く`}</b><small>${J ? exploreJewelText(inn[i]) : i < n ? '珠を選んで入れる' : own ? '強化で開きます' : '作って育てると開きます'}</small></span></button>`; }).join('');
+  const list = Object.keys(EXPLORE_JEWELS).filter(k=> h.jw[k]).map(k=>{ const J = EXPLORE_JEWELS[k], c = free[k] || 0;
+    return `<button class="exf-jw-row" data-jewel="${k}" style="--rc:${J.color}"${n && c ? '' : ' disabled'}>${exploreItemPic('jewel_' + k)}<span><b>${J.name}</b><small>${exploreJewelText(k)}</small></span><em>${c}<small>/${h.jw[k]}</small></em></button>`; }).join('');
+  el.innerHTML = `<div class="exf-jw-head"><b>${exploreGearShortName(key)}</b><button class="exf-jw-close" data-jwclose="1">戻る</button></div>`
+    + (holes.length ? `<div class="exf-jw-slots">${slots}</div>` : '')
+    + `<div class="exf-jw-list">${inn[at] ? `<button class="exf-jw-row is-off" data-jewel=""><span><b>${EXPLORE_JEWELS[inn[at]].name}を外す</b></span></button>` : ''}${list || (holes.length ? '<div class="exf-jw-note">宿し珠はまだありません。週替わりの依頼、調査依頼、晶殻個体の部位破壊で手に入ります。</div>' : '')}`
+    + set.bonus.map(b=>{ const S = b.skill && EXPLORE_SKILLS[b.skill]; return `<div class="exf-jw-pow${nIf >= b.n ? ' is-on' : ''}"><b>${set.name} ${b.n}つ${nIf >= b.n ? '' : `(あと${b.n - nIf})`}</b>${exploreGearFxText(b.fx, false)}${S ? `<span>「${S.name}」${S.text}</span>` : ''}</div>`; }).join('') + '</div>';
+}
+_eh('exploreForgeDetail').addEventListener('click', (e)=>{
+  const t = e.target instanceof Element ? e.target.closest('button') : null, S = exploreForgeState, key = S.sel;
+  if(!t || S.busy || !(t.id === 'exploreForgeJewelBtn' || t.closest('#exploreForgeJewel'))) return;
+  if(t.id === 'exploreForgeJewelBtn') S.jewel = Math.max(0, Math.min((loadExploreGear().jw[key] || []).length, exploreGearSlotsOf(key, loadExploreGear().lv[key]) - 1));
+  else if(t.dataset.jwclose) S.jewel = null;
+  else if(t.dataset.hole) S.jewel = +t.dataset.hole;
+  else if(t.dataset.jewel != null){
+    if(!exploreSetJewel(key, S.jewel, t.dataset.jewel || null)) return;
+    playSe('expForgeDone');
+    const gear = loadExploreGear(); if(t.dataset.jewel) S.jewel = Math.min((gear.jw[key] || []).length, exploreGearSlotsOf(key, gear.lv[key]) - 1);   // 次の空きへ
+  }
+  renderExploreForge();
+});
 
 /* ===== 結果画面: AR の伸び・依頼の報酬・新しく受けられる依頼 =====
    棒は前の値から伸ばす(上がったときは満ちてから次の段の値へ)。--f=始まり --t=終わり(%) */
