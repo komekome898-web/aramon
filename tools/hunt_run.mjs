@@ -15,6 +15,7 @@ await page.goto(`http://127.0.0.1:${srv.address().port}/index.html`);
 await page.waitForFunction(()=> typeof exploreStart === 'function' && !!window.__aramonReal3D && !!window.__aramonMon3D && !document.getElementById('titleTapStart').classList.contains('hidden'));
 await page.evaluate(()=> document.getElementById('titleScreen').click()); await page.waitForTimeout(700);
 await page.evaluate(([q, el])=>{ document.querySelectorAll('.overlay:not(.hidden)').forEach(o=> o.id !== 'lobbyScreen' && o.classList.add('hidden')); for(const k of ['playSe', 'bgmSetTrack', 'bgmUpdateBattleIntensity']) if(typeof window[k] === 'function') window[k] = ()=>{};
+  document.getElementById('loginBonusPopup').remove();
   // ここから時計はこちらのもの。ゲームのループは requestAnimationFrame に載ったまま
   let T = performance.now(); const Q = []; performance.now = ()=> T; window.requestAnimationFrame = (f)=> Q.push(f); window.__step = (ms)=>{ T += ms; const L = Q.splice(0); for(const f of L) f(T); return L.length; };
   game.selectedElement = el; game.selectedMastermonKey = null; exploreHuntPick = q; exploreStart(); if(typeof exploreIntroSkip === 'function') exploreIntroSkip(); if(typeof exploreMapBakeFinish === 'function') exploreMapBakeFinish();
