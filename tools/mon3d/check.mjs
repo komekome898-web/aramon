@@ -5,7 +5,7 @@
                                             エラー・立体で描けた数・1コマの計算時間を出す
    node tools/mon3d/check.mjs fire --close  立ち姿を4方向から大きく見る
    --y 1.55 --d 2.4 --deg -20,20 を足すと顔だけ寄って見る
-   --boss --acts calm,rage,low,roar,windup,stagger,dying   ボスとしての姿勢と光(mon3d_boss.js)
+   --boss --acts calm,rage,low,roar,windup,stagger,dying   ボスとしての姿勢と光(mon3d_boss.js)。--crystal を足すと強化個体(結晶)
    --match 5 --bench --only fire,aqua       同じ場面で全員をその子にして、描く時間(ms)を比べる
    --match 12 --swap fire=jelly,ark=vitra_ssr --only fire,ark   登録前のモデルを、登録済みの子の代わりに試合へ出す(--act sp で撮る直前に技の動き)
    --acts shot,sp,melee   その技の動きを時間順に大きく並べる(--deg で向き、--d で距離)
@@ -71,7 +71,7 @@ if(opt('match')){
   const n = A[0] || 'fire', close = A.includes('--close');
   const rows = opt('cycle') ? opt('deg', '0').split(',').map(d=> [null, 0, [0, .125, .25, .375, .5, .625, .75, .875], 7, 0, +d]) : opt('acts') ? opt('acts').split(',').map(a=> [a, a === 'sp' ? 1.2 : 0, [.08, .16, .26, .34, .46, .58, .8], 0, 0, +opt('deg', -60)]) : opt('faces') ? opt('faces').split(',').map(a=> [a === 'rest' ? null : a, 0, [.1], 0, 0, +opt('deg', 0)]) : close ? (opt('deg') ? opt('deg').split(',').map(Number) : [-25, 30, 90, 180]).map(a=> [null, 0, [.1], 0, 0, a]) : [[null, 0, [0, .1, .2, .3, .4], 7, 0, -80], [null, 0, [0, .7, 1.4, 2.1, 2.8], 0, 0, -30], ['shot', 0, [.04, .1, .18, .3, .45], 0, 0, -60],
     ['sp', 1.2, [.1, .3, .6, .9, 1.1], 0, 0, -30], ['hurt', 0, [.03, .06, .12, .2, .3], 0, 0, -60], ['roar', 0, [.3, .7, 1, 1.4, 1.9], 0, 0, -30]];
-  await pg.goto(`${url}/tools/mon3d/viewer.html?m=${n}&lod=${opt('lod', 0)}${close ? (opt('faces') ? '&faces=1' : '') + '&one=1&w=' + opt('w', 560) + '&y=' + opt('y', 1.08) + '&d=' + opt('d', 7) : opt('acts') || opt('cycle') ? '&w=' + opt('w', 380) + '&y=' + opt('y', 1) + '&d=' + opt('d', 9) : ''}&el=${opt('el', .2)}${A.includes('--bare') ? '&bare=1' : ''}${A.includes('--boss') ? '&boss=1' : ''}${opt('cycle') ? '&cycle=1' : ''}&sheet=${encodeURIComponent(JSON.stringify(rows))}`);
+  await pg.goto(`${url}/tools/mon3d/viewer.html?m=${n}&lod=${opt('lod', 0)}${close ? (opt('faces') ? '&faces=1' : '') + '&one=1&w=' + opt('w', 560) + '&y=' + opt('y', 1.08) + '&d=' + opt('d', 7) : opt('acts') || opt('cycle') ? '&w=' + opt('w', 380) + '&y=' + opt('y', 1) + '&d=' + opt('d', 9) : ''}&el=${opt('el', .2)}${A.includes('--bare') ? '&bare=1' : ''}${A.includes('--boss') ? '&boss=1' + (A.includes('--crystal') ? '&cry=1' : '') : ''}${opt('cycle') ? '&cycle=1' : ''}&sheet=${encodeURIComponent(JSON.stringify(rows))}`);
   await pg.waitForFunction(()=> document.title === 'ok', null, { timeout:40000 });
   const out = path.resolve(opt('shot', path.join(ROOT, `shots/mon3d_${n}.jpg`))); fs.mkdirSync(path.dirname(out), { recursive:true });
   fs.writeFileSync(out, Buffer.from((await pg.evaluate((t)=> document.getElementById('c').toDataURL(t, .9), /png$/.test(out) ? 'image/png' : 'image/jpeg')).split(',')[1], 'base64')); console.log(out);

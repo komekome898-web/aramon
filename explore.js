@@ -1021,7 +1021,7 @@ function exploreBossStartCharge(b, pend){
   b.moveWithMoveUntil = matchTime + dur;
   b.moveWithMoveDirX = Math.cos(c.ang); b.moveWithMoveDirY = Math.sin(c.ang);
   b.moveWithMoveSpeed = spd;
-  b.exCharge = { until: matchTime + dur, hit:new Set(), dmg:pend.dmg, knock:pend.mv.knock || 0, ang:c.ang, color:pend.color, dustAt:0, x0:b.x, y0:b.y };
+  b.exCharge = { key:pend.key, until: matchTime + dur, hit:new Set(), dmg:pend.dmg, knock:pend.mv.knock || 0, ang:c.ang, color:pend.color, dustAt:0, x0:b.x, y0:b.y };
 }
 function exploreBossTickCharge(b){
   const c = b.exCharge;
@@ -2466,7 +2466,7 @@ function exploreBoss3d(e){
   const wf = exploreState.rawClock - (e.exWeakFlashAt != null ? e.exWeakFlashAt : -9);
   const b = { state:'', t:0, left:9, k:0, w:0, side:e.exTiltSign || 1, height:exploreBodyHeightRaw(e), floor:-1e6,
               rage: e.exRage && st !== 'dying' && st !== 'sleep' ? 1 : 0, broken: !!e.exBroken, grey:0, pulse:0, color: def ? def.color : '#ffffff',
-              move: pd ? pd.key : '', dive: e.exDive ? 1 : 0, variant: e.exVariant || '',
+              move: pd ? pd.key : (e.exCharge ? e.exCharge.key : ''), charging: e.exCharge ? 1 : 0, dive: e.exDive ? 1 : 0, variant: e.exVariant || '',
               weak: wf >= 0 && wf < 0.3 ? 1 - wf/0.3 : 0, flash: wf >= 0 && wf < 0.32 ? 0 : 0.28 };
   if(st === 'roar'){ b.state = 'roar'; b.t = now - e.exRoarAt; b.left = e.exStateUntil - now; }
   else if(pd && st === 'fight'){
