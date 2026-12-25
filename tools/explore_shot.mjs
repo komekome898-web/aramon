@@ -197,6 +197,12 @@ const CUTS = [
       { name:`boss_down_${id}`, boss:id, dist:1000, desc:`${id} が倒れた姿`,
         after: `exploreBossEngaged(B); B.exState='fight'; B.exBroken=false; B.hp=1; applyDamage(B, 50, player, {}); exploreState.slowmo = null; for(let i=0;i<40;i++) update(1/30);` },
     ]),
+    // 依頼だけに出る4体(--quest で依頼を選んで撮る。例 --quest n9a)。立ち姿と、技ごとに「予告の終わり」と「放った直後」
+    ...Object.entries({ uneb:['burrow','sweep'], yukizna:['glide','plume'], doromag:['erupt','roll'], shidara:['scythe','leap'] }).flatMap(([id, mv])=>[
+      { name:`boss_look_${id}`, boss:id, dist:850, desc:`${id} の立ち姿(--quest)`, after:`exploreBossEngaged(B); B.exState='fight'; B.exNextAttackAt=matchTime+99; for(let i=0;i<10;i++) update(1/30);` },
+      ...mv.flatMap(m=> [['wind', .8], ['hit', 1.12]].map(([w, k])=> ({ name:`boss_${m}_${w}`, boss:id, dist:750, desc:`${id} の ${m}(--quest)`,
+        after:`exploreBossEngaged(B); B.exState='fight'; player.invulnUntil=matchTime+9; exploreBossBeginAttack(B, exploreBossDef(B), player, '${m}'); { const P = B.exPending, T = P ? P.startAt + (P.fireAt - P.startAt)*${k} : 0; for(let i=0;i<90 && matchTime < T;i++) update(1/30); }` }))),
+    ]),
     { name:'boss_sleep', boss:'galvark', dist:800, desc:'巣で眠るボス',
       after: `B.exState='sleep'; B.exStateUntil=matchTime+9; B.exploreLying=true; B.exploreAsleep=false; for(let i=0;i<10;i++) update(1/30);` },
   ].map(c=>({
@@ -212,7 +218,7 @@ const CUTS = [
       // 前のカットの大技の予告(流星群など)が消化しきる前だと、次のカットのカメラ位置から見て
       // 全く無関係な所に落下中の光・輪が写り込む(boss_weak で white飛びの主因と誤認されていた)。
       // カット同士は無関係なので、ここで必ず打ち切る
-      B.exPending = null; B.exCharge = null;
+      B.exPending = null; B.exCharge = null; B.exDive = null; B.exChain = null;
       return { x:p.x, y:p.y, yaw:Math.atan2(B.y-p.y, B.x-p.x), pitch:0.16, warm:0.4, lookAt:B.id, vuln:true, keepCam:${c.keepCam !== false},   // 既定でゲームのカメラのまま(ボス戦の視点の補正を写す)
                after: ()=>{ ${c.after} } };`),
   })),
@@ -429,7 +435,7 @@ if(flag('list')){
   process.exit(0);
 }
 const OUT = path.resolve(opt('out', path.join(ROOT, 'shots', 'explore')));
-const SEED = parseInt(opt('seed', '20260923'), 10);
+const SEED = parseInt(opt('seed', '20260923'), 10), QUEST = opt('quest', null);
 const ELEMENT = opt('element', 'fire');
 const cutNames = opt('cuts', '') ? opt('cuts','').split(',').map(s=>s.trim()).filter(Boolean) : CUTS.map(c=>c.name);
 const vpNames  = opt('vps', '')  ? opt('vps','').split(',').map(s=>s.trim()).filter(Boolean)  : DEFAULT_VPS;
@@ -500,7 +506,7 @@ function pageTools(){
     }
   };
   /* 探検を始める。ここから先はゲーム自身のループを止め、update()/render() を手で回す */
-  window.__shotStartExplore = (seed, element)=>{
+  window.__shotStartExplore = (seed, element, quest)=>{
     window.__shotCloseOverlays();
     window.requestAnimationFrame = function(){ return 0; };
     window.__shotSeed(seed);
@@ -509,6 +515,7 @@ function pageTools(){
     /* 着て出る装備を決めておく(前のカットの工房の結果を持ち越さない)。大角3つ=セット効果が出ている状態。
        武器は持たせない(狙撃の欄が全カットに出ないように。狙撃のカットは自分で持たせる) */
     saveExploreGear({ owned:['horn_head','horn_body','horn_arms'], equip:{ head:'horn_head', body:'horn_body', arms:'horn_arms' } });
+    if(quest) exploreHuntPick = quest;
     exploreStart();
     // 出発の札とカメラの一周(explore_loot.js)は飛ばす。見たいカット(depart)は自分で始め直す
     if(typeof exploreIntroSkip==='function') exploreIntroSkip();
@@ -776,7 +783,7 @@ if(flag('measure')){
     await page.evaluate(()=> document.getElementById('titleScreen').click());
     await page.waitForTimeout(500);
     await page.evaluate(pageTools);
-    await page.evaluate(([s, el])=> window.__shotStartExplore(s, el), [SEED, ELEMENT]);
+    await page.evaluate(([s, el, q])=> window.__shotStartExplore(s, el, q), [SEED, ELEMENT, QUEST]);
     // 狙撃銃を持った状態(右列に「狙撃」ボタンが出る=いちばん詰まった形)
     await page.evaluate(()=>{ if(typeof sniperGive==='function') try{ sniperGive(player, 'longbow'); }catch(e){} });
     const res = {};
@@ -941,11 +948,11 @@ for(const vpName of vpNames){
   const fieldCuts = cuts.filter(c=>c.kind==='field');
   const resultCuts = cuts.filter(c=>c.kind==='result');
   if(fieldCuts.length || resultCuts.length){
-    const st = await page.evaluate(([s, el])=> window.__shotStartExplore(s, el), [SEED, ELEMENT]);
+    const st = await page.evaluate(([s, el, q])=> window.__shotStartExplore(s, el, q), [SEED, ELEMENT, QUEST]);
     if(!st.ok){ report.errors.push(`${vpName}: 探検が始まらなかった`); }
     report.start = st;
     // 立体のモンスターの読み込みを待つ(待たないと、ボスが絵のまま写る)
-    await page.waitForFunction(()=> !window.__aramonMon3D || (window.__aramonMon3D.ready(player.element) && EXPLORE_BOSSES.every(d=> window.__aramonMon3D.ready(d.skinId))), null, { timeout:30000 })
+    await page.waitForFunction(()=> !window.__aramonMon3D || (window.__aramonMon3D.ready(player.element) && EXPLORE_BOSSES.every(d=> !exploreState.bosses.some(r=> r.bossId === d.id) || window.__aramonMon3D.ready(d.skinId))), null, { timeout:30000 })
       .catch(()=> report.errors.push(`${vpName}: 立体のモンスターが読み込まれなかった`));
     for(const c of fieldCuts){
       const info = await page.evaluate((src)=> window.__shotField(src), c.at.toString());
@@ -1029,7 +1036,7 @@ for(const vpName of vpNames){
     }
     // 結果画面は1回で試合が終わるので、カットごとに探検を始め直す
     for(const c of resultCuts){
-      await page.evaluate(([s, el])=> window.__shotStartExplore(s, el), [SEED, ELEMENT]);
+      await page.evaluate(([s, el, q])=> window.__shotStartExplore(s, el, q), [SEED, ELEMENT, QUEST]);
       await page.evaluate(()=> window.__shotField(`()=>({ x:exploreState.spawn.x, y:exploreState.spawn.y, yaw:-Math.PI/2, pitch:0.14, warm:0 })`));
       await page.evaluate(`(${c.prep.toString()})()`);
       // 終わりの札(フィールドの「帰還成功」)を待たずに報酬画面へ。札そのものを撮るカットは keepOutro

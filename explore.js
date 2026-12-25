@@ -1858,12 +1858,12 @@ function exploreBossStep(b, d){
 // 大技が決まった所の地形の壊れ方(技の形ごと)
 function exploreBossImpactMark(b, pend, m){
   const key = pend.key, R = b.radius;
-  const hot = exploreBossDef(b) && (key === 'breath' || pend.mv.shape === 'meteor' || key === 'nova') ? 1 : 0;
-  if(key === 'swipe'){
+  const hot = exploreBossDef(b) && (key === 'breath' || (pend.mv.shape === 'meteor' && !pend.mv.fall) || key === 'nova') ? 1 : 0;
+  if(pend.mv.shape === 'fan' && key !== 'breath' && key !== 'gust'){
     const L = m.r*0.5;
     exploreScar('claw', m.x + Math.cos(m.angle)*L, m.y + Math.sin(m.angle)*L, L, m.r*0.62, m.angle);
     exploreDebris(m.x + Math.cos(m.angle)*m.r*0.6, m.y + Math.sin(m.angle)*m.r*0.6, 8, 330, 20, m.r*0.3, m.angle);
-  } else if(key === 'breath'){
+  } else if(key === 'breath' || key === 'gust'){
     const h = Math.tan(((m.fanDeg || 34)*Math.PI/180)/2)*m.r;
     exploreScar('scorch', m.x + Math.cos(m.angle)*(R*0.4 + m.r*0.5), m.y + Math.sin(m.angle)*(R*0.4 + m.r*0.5), m.r*0.5, h*1.1, m.angle, { hot });
   } else if(pend.mv.shape === 'meteor'){
@@ -2030,6 +2030,7 @@ function exploreDrawMonsterUnder(e, uiMult, p){
   if(!e.isExploreBoss || e.exState === 'stagger' || e.exState === 'sleep') return;
   const def = exploreBossDef(e);
   const tile = monsterTile(e);
+  if(e.exDive) return;   // 地面の中
   if(tile){ exploreDrawBoss3dAura(e, tile, p); if(e.exRage) exploreDrawRageHeat(e, uiMult); return; }
   const img = (typeof getDisplayImage==='function') ? getDisplayImage(e) : null;
   if(!img) return;
@@ -2479,7 +2480,8 @@ function exploreBoss3d(e){
   } else if(st === 'sleep' || st === 'flee') b.state = st;
   return b;
 }
-const exploreBossFade = (e)=> e.exState === 'dying' ? clamp((e.exStateUntil - matchTime)/0.7, 0, 1) : 1;
+/* 地面に潜っている間は、沈みきったら描かない(出てくるのは突き上げの瞬間) */
+const exploreBossFade = (e)=> e.exDive ? 1 - clamp((matchTime - e.exDive.t0 - 0.35)/0.15, 0, 1) : e.exState === 'dying' ? clamp((e.exStateUntil - matchTime)/0.7, 0, 1) : 1;
 /* 立体で描けたボスの影絵(1色)。輪郭の光に使う。にじませて使うので半分の細かさでよい */
 let _exploreBossSil = null;
 function exploreBossSilhouette(t, color){
@@ -2727,6 +2729,23 @@ function exploreMeteorStartH(x, y, zg){
   return lo;
 }
 // 流星群・岩石落としの予告の間、上空から岩が落ちてくる(光の筋+岩+だんだん濃く大きくなる影)
+/* 降ってくる物のうち、岩でない物。feather=ひらひら回る羽 / spore=ふくらむ胞子の玉 */
+function exploreDrawSoftFall(kind, P, rad, now, i, col){
+  ctx.save(); ctx.translate(P.x, P.y);
+  if(kind === 'feather'){
+    ctx.rotate(Math.sin(now*4 + i*2)*0.7); const l = rad*2.6, w = rad*0.75*(0.55 + 0.45*Math.abs(Math.cos(now*5 + i)));
+    const g = ctx.createLinearGradient(0, -l/2, 0, l/2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.65, '#dcecff'); g.addColorStop(1, col);
+    ctx.fillStyle = g; ctx.strokeStyle = 'rgba(40,70,120,0.7)'; ctx.lineWidth = Math.max(1, rad*0.08);
+    ctx.beginPath(); ctx.moveTo(0, -l/2); ctx.bezierCurveTo(w*1.5, -l*0.25, w*1.3, l*0.3, 0, l/2); ctx.bezierCurveTo(-w*1.3, l*0.3, -w*1.5, -l*0.25, 0, -l/2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -l*0.62); ctx.lineTo(0, l*0.42); ctx.stroke();
+  } else {
+    const R = rad*(1.1 + 0.12*Math.sin(now*6 + i)), g = ctx.createRadialGradient(-R*0.3, -R*0.3, R*0.1, 0, 0, R);
+    g.addColorStop(0, '#fbffd8'); g.addColorStop(0.5, col); g.addColorStop(1, '#4a7a1e');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#e8ff9a'; for(let k=0;k<9;k++){ const a = k*0.7 + now*1.5, q = R*(1.15 + 0.25*Math.sin(k*2.1 + now*3)); ctx.beginPath(); ctx.arc(Math.cos(a)*q, Math.sin(a)*q, Math.max(1, R*0.14), 0, Math.PI*2); ctx.fill(); }
+  }
+  ctx.restore();
+}
 function exploreDrawMeteors(){
   const now = matchTime;
   for(const rec of exploreState.bosses){
@@ -2785,7 +2804,9 @@ function exploreDrawMeteors(){
           ctx.globalCompositeOperation = 'lighter';
           ctx.lineCap = 'round';
           const g = ctx.createLinearGradient(T.x, T.y, P.x, P.y);
-          g.addColorStop(0, 'rgba(255,90,20,0)'); g.addColorStop(0.6, 'rgba(255,110,30,0.7)'); g.addColorStop(1, '#ffb040');
+          const soft = pend.mv.fall, C = soft ? exploreRgb(col).map(v=> Math.round(v*255)).join() : '';   // 羽・胞子は燃えずに、技の色の淡い尾を引く
+          if(soft){ g.addColorStop(0, `rgba(${C},0)`); g.addColorStop(1, `rgba(${C},0.55)`); }
+          else { g.addColorStop(0, 'rgba(255,90,20,0)'); g.addColorStop(0.6, 'rgba(255,110,30,0.7)'); g.addColorStop(1, '#ffb040'); }
           ctx.strokeStyle = g; ctx.lineWidth = rad*1.7;
           ctx.beginPath(); ctx.moveTo(T.x, T.y); ctx.lineTo(P.x, P.y); ctx.stroke();
           const g2 = ctx.createLinearGradient(T.x, T.y, P.x, P.y);
@@ -2793,6 +2814,7 @@ function exploreDrawMeteors(){
           ctx.strokeStyle = g2; ctx.lineWidth = rad*0.5;
           ctx.beginPath(); ctx.moveTo(T.x, T.y); ctx.lineTo(P.x, P.y); ctx.stroke();
           ctx.globalCompositeOperation = 'source-over';
+          if(soft){ exploreDrawSoftFall(soft, P, rad, now, i, col); ctx.globalAlpha = 1; ctx.restore(); return; }
           // ごつごつした岩(形は印ごとに固定)。回りながら落ちる
           ctx.save();
           ctx.translate(P.x, P.y);

@@ -7294,19 +7294,19 @@ const EXPLORE_BOSSES = [
     drops:'boss_gidravers', breakDrops:'break_gidravers', roar:{ pitch:0.5, len:2.6, grit:1.0, heads:2 } },
   /* 依頼だけに出る4体(questOnly。自由な探検の巣は上の4体のまま)。姿は models/<skinId>.glb、element は素体(技の色と、立体が出るまでの絵) */
   { id:'uneb', region:'meadow', questOnly:true, name:'ウネビ', title:'大地を泳ぐ千の足',
-    element:'rock', skinId:'uneb', color:'#d8a860', hp:2600, radius:185, speed:165, dmg:1.05,
+    element:'rock', skinId:'uneb', img:'images/explore/boss_uneb.webp', color:'#d8a860', hp:2600, radius:185, speed:165, dmg:1.05,
     gap:[2.4, 3.6], moves:['burrow','sweep','stomp','charge','quake'], partName:'背の岩板', breakRatio:0.15,
     drops:'boss_uneb', breakDrops:'break_uneb', roar:{ pitch:0.8, len:1.6, grit:1.0 } },
   { id:'yukizna', region:'frost', questOnly:true, name:'ユキズナ', title:'音を忘れた白夜の翼',
-    element:'phoenix', skinId:'yukizna', color:'#bfe4ff', hp:2700, radius:180, speed:190, dmg:1.1,
+    element:'phoenix', skinId:'yukizna', img:'images/explore/boss_yukizna.webp', color:'#bfe4ff', hp:2700, radius:180, speed:190, dmg:1.1,
     gap:[2.2, 3.4], moves:['glide','plume','gust','breath','whiteout'], partName:'冠羽', breakRatio:0.13,
     drops:'boss_yukizna', breakDrops:'break_yukizna', roar:{ pitch:1.7, len:1.3, grit:0.15 } },
   { id:'doromag', region:'volcano', questOnly:true, name:'ドロマグ', title:'火の山を負う者',
-    element:'fire', skinId:'doromag', color:'#ff7a2a', hp:4200, radius:230, speed:90, dmg:1.25,
+    element:'fire', skinId:'doromag', img:'images/explore/boss_doromag.webp', color:'#ff7a2a', hp:4200, radius:230, speed:90, dmg:1.25,
     gap:[2.8, 4.0], moves:['erupt','stomp','roll','swipe','nova'], partName:'背の火口', breakRatio:0.16,
     drops:'boss_doromag', breakDrops:'break_doromag', roar:{ pitch:0.45, len:2.3, grit:0.8 } },
   { id:'shidara', region:'jungle', questOnly:true, name:'シダラ', title:'蔦の奥の二つの刃',
-    element:'leaf', skinId:'shidara', color:'#8be05a', hp:3300, radius:175, speed:185, dmg:1.2,
+    element:'leaf', skinId:'shidara', img:'images/explore/boss_shidara.webp', color:'#8be05a', hp:3300, radius:175, speed:185, dmg:1.2,
     gap:[2.0, 3.0], moves:['scythe','leap','spores','swipe','reap'], partName:'右の鎌', breakRatio:0.13,
     drops:'boss_shidara', breakDrops:'break_shidara', roar:{ pitch:1.5, len:1.1, grit:0.6 } },
 ];
@@ -7328,12 +7328,12 @@ const EXPLORE_BOSS_MOVES = {
   nova:   { name:'大爆発',     shape:'circle', range:950,  dmg:58, telegraph:2.00, maxDist:900, knock:420, w:1, rageOnly:true },
   /* then = 続けて出す技(間を置かずに予告が出る)。only = ほかの技からつながったときだけ出る。
      burrow = 地面に潜って相手の足元へ動き、突き上げる(range=突き上げの半径。潜っている間は攻撃が当たらない) */
-  burrow:  { name:'地中からの突き上げ', shape:'burrow', range:300, dmg:42, telegraph:1.55, minDist:200, maxDist:1700, knock:300, w:3, then:'burrow2' },
-  burrow2: { name:'地中からの突き上げ', shape:'burrow', range:270, dmg:38, telegraph:1.20, knock:260, only:true },
+  burrow:  { name:'地中からの突き上げ', shape:'burrow', range:300, dmg:42, telegraph:1.55, minDist:200, maxDist:1700, knock:300, w:3, color:'#ff8a2a', then:'burrow2' },
+  burrow2: { name:'地中からの突き上げ', shape:'burrow', range:270, dmg:38, telegraph:1.20, knock:260, color:'#ff8a2a', only:true },
   sweep:   { name:'胴の薙ぎ払い', shape:'fan',    range:640,  fanAngleDeg:150, dmg:32, telegraph:0.95, maxDist:760, w:3 },
   quake:   { name:'地鳴り',       shape:'meteor', count:7, spread:620, range:120, dmg:34, telegraph:1.35, stagger:0.14, w:2, rageOnly:true },
   glide:   { name:'無音の滑空',   shape:'charge', length:1700, speed:2100, dmg:40, telegraph:0.90, minDist:350, maxDist:1700, knock:280, w:3, color:'#4fa8e8', pattern:'arrows', then:'gust' },
-  plume:   { name:'羽の雨',       shape:'meteor', count:6, spread:420, range:85, dmg:26, telegraph:1.10, stagger:0.12, w:3 },
+  plume:   { name:'羽の雨',       shape:'meteor', count:6, spread:420, range:85, fall:'feather', dmg:26, telegraph:1.10, stagger:0.12, w:3 },
   gust:    { name:'羽ばたき',     shape:'fan',    range:760,  fanAngleDeg:80, dmg:28, telegraph:0.85, maxDist:900, knock:260, w:2 },
   whiteout:{ name:'白夜の吹雪',   shape:'circle', range:820,  dmg:48, telegraph:1.80, maxDist:850, knock:320, w:1, rageOnly:true },
   erupt:   { name:'噴火',         shape:'meteor', count:5, spread:480, range:130, dmg:38, telegraph:1.45, stagger:0.20, w:3, color:'#ff5a1a' },
@@ -7342,7 +7342,7 @@ const EXPLORE_BOSS_MOVES = {
   scythe:  { name:'鎌の二連撃',   shape:'fan',    range:520,  fanAngleDeg:90, dmg:28, telegraph:0.70, maxDist:640, w:4, then:'scythe2' },
   scythe2: { name:'鎌の二連撃',   shape:'fan',    range:620,  fanAngleDeg:120, dmg:36, telegraph:0.65, only:true },
   leap:    { name:'跳びかかり',   shape:'charge', length:1000, speed:1900, dmg:40, telegraph:0.75, minDist:300, maxDist:1100, knock:240, w:3, color:'#3f9a2a', pattern:'arrows' },
-  spores:  { name:'眠りの胞子',   shape:'meteor', count:4, spread:300, range:140, dmg:24, telegraph:1.20, stagger:0.10, w:2, color:'#b8e04a' },
+  spores:  { name:'眠りの胞子',   shape:'meteor', count:4, spread:300, range:140, fall:'spore', dmg:24, telegraph:1.20, stagger:0.10, w:2, color:'#b8e04a' },
   reap:    { name:'双鎌の大振り', shape:'fan',    range:900,  fanAngleDeg:170, dmg:52, telegraph:1.50, maxDist:900, knock:260, w:1, rageOnly:true, then:'leap' },
 };
 const EXPLORE_BOSS_NEST_RADIUS    = 650;   // 巣の広さ(岩を空ける・眠って回復する範囲)
