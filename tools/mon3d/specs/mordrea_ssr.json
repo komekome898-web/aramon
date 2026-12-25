@@ -1,15 +1,17 @@
 {
-  "name": "モルドレア",
+  "name": "茸冠の森王モルドレア",
   "of": "leaf",
   "release": "2027-02-01",
-  "aura": "green",
+  "aura": "black",
   "route": "raidClearOnly",
   "tier3": {
     "name": "千年胞子",
     "dmgMult": 1.15,
     "move": {
+      "aoeStyle": "spore",
       "color": "#a98cff",
-      "aoeStyle": "spore"
+      "keepBaseColor": true,
+      "keepArcColor": true
     }
   },
   "model": {

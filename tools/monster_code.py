@@ -47,9 +47,9 @@ def render_rows(spec, moves):
         el.append(f"speedMod:{spec['speedMod']}")
     el.append(f"hp:{spec.get('hp', 120)}")
     el.append(f"trait:{js_str(spec['trait'])}")
-    for opt in ('cooldownMod', 'dmgDealtMod', 'dmgTakenMod', 'gutsRegenMod', 'hitboxMult'):
+    for opt in ('cooldownMod', 'dmgDealtMod', 'dmgTakenMod', 'gutsRegenMod', 'hitboxMult', 'stillGuard', 'floats'):
         if spec.get(opt):
-            el.append(f"{opt}:{spec[opt]}")
+            el.append(f"{opt}:{js_value(spec[opt])}")
     rows = {}
     rows['ELEMENTS'] = ['  %s{ %s }, %s' % (_pad(k), ', '.join(el), mark)]
 

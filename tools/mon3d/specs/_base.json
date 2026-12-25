@@ -71,5 +71,11 @@
     "tease": "TODO",
     "teaseText": "TODO",
     "text": "TODO"
+  },
+  "explore": {
+    "region": "TODO meadow/frost/volcano/jungle",
+    "temper": "docile",
+    "style": "kite",
+    "fleeHp": 0.3
   }
 }

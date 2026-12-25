@@ -1,0 +1,121 @@
+{
+  "name": "ゴロタ",
+  "release": "2027-02-13",
+  "color": "#8fd8ff",
+  "dark": "#2f63b8",
+  "accent": "#eaf6ff",
+  "speed": 172,
+  "hp": 126,
+  "trait": "shellguard",
+  "stillGuard": 0.7,
+  "traitDesc": "立ち止まっている間、被ダメ0.7倍",
+  "aura": "blue",
+  "aptitude": {
+    "life": "B",
+    "power": "B",
+    "wisdom": "D",
+    "accuracy": "D",
+    "evasion": "C",
+    "vitality": "A"
+  },
+  "stateChange": {
+    "name": "我慢",
+    "duration": 30,
+    "cooldown": 120,
+    "trigger": "hpBelow",
+    "triggerValue": 0.3,
+    "effects": {
+      "dmgTakenMult": 0.5,
+      "gutsRegenMult": 2,
+      "cooldownMult": 0.5
+    }
+  },
+  "skin": {
+    "colors": [
+      "black",
+      "white",
+      "red",
+      "yellow",
+      "green"
+    ],
+    "source": {
+      "type": "chroma",
+      "hue": 210,
+      "window": 60
+    }
+  },
+  "moves": [
+    {
+      "name": "氷つぶて",
+      "color": "#8fd8ff",
+      "range": 650,
+      "dmg": 23,
+      "cooldown": 0.85,
+      "gutsCost": 8,
+      "projSpeed": 560,
+      "hitR": 12,
+      "splash": 66,
+      "projStyle": "iceShot",
+      "icon": "🧊"
+    },
+    {
+      "name": "転がり体当たり",
+      "color": "#8fd8ff",
+      "aoeShape": "rect",
+      "range": 420,
+      "rectWidth": 60,
+      "dmg": 34,
+      "cooldown": 1.15,
+      "gutsCost": 16,
+      "projSpeed": 950,
+      "telegraphTime": 0.05,
+      "aoeStyle": "iceRoll",
+      "selfMove": true,
+      "icon": "🧊"
+    },
+    {
+      "name": "大回転なだれ",
+      "color": "#8fd8ff",
+      "aoeShape": "rect",
+      "range": 900,
+      "rectWidth": 140,
+      "dmg": 78,
+      "cooldown": 2.1,
+      "gutsCost": 24,
+      "projSpeed": 1050,
+      "telegraphTime": 0.05,
+      "aoeStyle": "iceRoll",
+      "selfMove": true,
+      "icon": "❄️",
+      "trail": {
+        "width": 120,
+        "style": "iceRoad",
+        "color": "#8fd8ff",
+        "linger": {
+          "sec": 5,
+          "every": 0.4,
+          "dmg": 0,
+          "slowSec": 0.8,
+          "max": 2
+        }
+      }
+    }
+  ],
+  "explore": {
+    "region": "frost",
+    "temper": "docile",
+    "style": "rush",
+    "fleeHp": 0
+  },
+  "model": {
+    "scale": 1
+  },
+  "promo": {
+    "bg": "papas",
+    "color": "#8fd8ff",
+    "foot": "氷の甲羅の転がり屋",
+    "tease": "雪山から、転がってくる",
+    "teaseText": "足あとのかわりに、氷の道が残っていました。",
+    "text": "氷の甲羅のアルマジロ。丸まって体ごと突っこみます。"
+  }
+}

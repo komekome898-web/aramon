@@ -34,6 +34,8 @@ const SHOTS = [
   ['bag',      click('openBagBtn')],
   // 段位。RPを入れて各画面を撮る(rankup* は昇格の演出を、指定した時刻で止めて撮る)
   ['rkinfo',  `saveRank({...loadRank(), rp:1120, best:'plat'});updateAccountBar();openRankInfo()`],
+  ['chmain', `openChallengeScreen()`, 7000],   // 毎週の挑戦は --date 2026-12-29 を付けて撮る
+  ['chresult', `openChallengeResult({ week:challengeWeekNow(), score:4712, best:4712, isBest:true, runs:3, target:3000, beat:true, rows:challengeScore({ isWin:true, kills:8, damage:1210, hp:0.4, sec:152 }).rows, gained:[], nextGoal:{ need:6000, left:1288, reward:{ dia:25 } } })`, 5000],
   ['rkcarry', `localStorage.removeItem('aramon_rank_carry_seen_v1');localStorage.setItem('aramon_rank_v1', JSON.stringify({seasonId:'old',rp:2300,best:'dia',elem:{}}));showRankCarry()`],
   ['rkroom', `document.getElementById('lobbyScreen').classList.remove('hidden');Object.assign(netState,{raid:false,capacity:8,hostId:'p0',isHost:true,myPlayerId:'p0',humanPlayers:{p0:{name:'テスト',element:'suezo'},p1:{name:'そら',element:'phoenix',rp:3300},p2:{name:'りく',element:'dragon',rp:1700},p3:{name:'あおい',element:'mocchi'}}});renderLobbyPlayerList()`, 5000],
   ['rkrank', `const el=['phoenix','dragon','suezo'];window.__aramonFetchRanking=async()=>[3400,2300,1600,1120,640,320,40].map((rp,i)=>({name:['りく','そら','ゆうき','あおい','はると','ひなた','みなと'][i],element:el[i%3],rankPoint:rp,rankRpSum:rp,season:seasonStateKey(),seasonKey:seasonStateKey(),kills:3,damage:900,mode:'solo',ts:Date.now()}));` + `openRankingScreen(false)` + `;setTimeout(()=>{document.querySelector('.rank-map-tab[data-maptype=rank]').click()},600)`, 5000],

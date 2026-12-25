@@ -19,7 +19,7 @@ async function open(date, shot){
   await pg.goto(`http://127.0.0.1:${server.address().port}/index.html`); await pg.waitForFunction(()=> window.__aramonMon3D && typeof allSsrSkinIds === 'function', null, { timeout:60000 });
   const st = await pg.evaluate(async (id)=>{
     const s = SSR_SKINS[id], el = s ? s.element : id, e = ELEMENTS[id], mv = SIGNATURE_MOVES[el] || [], t3 = s && skinTier3Def(id), w = WALK_ANIM[el] || {}, f = s ? (w.ssr || []).find(x=> x.skinId === id) : w.base;
-    return { listed:!!(s || e), ssr:!!s, route:s ? ['seasonExclusive', 'raidClearOnly', 'raidGachaOnly'].find(k=> s[k]) || null : null, gacha:gachaSsrSkinIds().includes(id), anywhere:[...document.querySelectorAll('[data-el],[data-skin],[data-key]')].some(n=> Object.values(n.dataset).includes(id)),
+    return { listed:(s ? Object.keys(SSR_SKINS) : Object.keys(ELEMENTS)).includes(id), wild:s ? null : EXPLORE_REGIONS.some(r=> r.wild.includes(id)), ssr:!!s, route:s ? ['seasonExclusive', 'raidClearOnly', 'raidGachaOnly'].find(k=> s[k]) || null : null, gacha:gachaSsrSkinIds().includes(id), anywhere:[...document.querySelectorAll('[data-el],[data-skin],[data-key]')].some(n=> Object.values(n.dataset).includes(id)),
       name:s ? s.name : e && e.label, move:s ? t3 && t3.name : mv.map(m=> m.name).join('・'), aura:s ? !!SSR_SKIN_AURA[id] : !!MONSTER_AURA[id] && mv.length === 3 && mv.every(m=> m.aura), walk:!!(f && f.front && f.back), model:!!(await import('./mon3d.js')).MODELS[id] };
   }, id);
   if(shot && st.listed){
@@ -33,10 +33,11 @@ async function open(date, shot){
 fs.mkdirSync(OUT, { recursive:true });
 if(REL){
   const d = new Date(REL + 'T12:00Z'); d.setUTCDate(d.getUTCDate() - 1); const day = d.toISOString().slice(0, 10), b = await open(day);
-  ok(`${day} はどこにも出ない`, !b.listed && !b.gacha && !b.anywhere); ok(`${day} エラーなし`, !b.errs.length, b.errs.join(' / '));
+  ok(`${day} はどこにも出ない`, !b.listed && !b.gacha && !b.anywhere && !b.wild); ok(`${day} エラーなし`, !b.errs.length, b.errs.join(' / '));
 }
 const n = await open(REL, true);
 ok(`${REL || '今日'} は出る`, n.listed, n.name || ''); ok('技', n.move, n.move || ''); ok('オーラ', n.aura); ok('歩きの登録', n.walk); ok('立体の登録', n.model);
+if(!n.ssr) ok('探検に住む場所', n.wild);
 if(n.ssr) ok('手に入る場所', n.gacha !== !!n.route, n.route || 'スキンガチャ');
 ok('読めない素材なし', !n.lost.length, n.lost.join(' ')); ok('エラーなし', !n.errs.length, n.errs.join(' / '));
 fs.writeFileSync(path.join(OUT, 'check.json'), JSON.stringify({ id, release:REL, at:new Date().toISOString(), res }, null, 1));

@@ -25,6 +25,59 @@ const DASH_SPEED_MULT = 6.0; // ダッシュ速度倍率(旧3.0から距離2倍�
 const DASH_REF_SPEED = 200; // この移動速度を基準に、遅いほどダッシュ距離が伸び、速いほど縮む
 const ZONE_CENTER0 = { x: WORLD.w/2, y: WORLD.h/2 };
 
+/* =====================================================================
+   予定表。**日付で切り替わる物は、ここへ1行足すだけ**(当日に人の作業は要らない)。
+
+   ・シーズンとレイドは中身が大きいので SEASON_EDITIONS / RAID_EDITIONS の startDate が正。
+     それ以外の「いつから出すか」はここに置く。
+   ・全部を1枚の表で見るには `node tools/ops_check.mjs --calendar`(空いている期間も出る)。
+   ・用意が間に合わなくても止まらない: 特集が無い日は曜日替わりのピックアップ、
+     挑戦の表に無い週は自動の組み合わせになる。
+===================================================================== */
+const SCHEDULE = {
+  // 新しいモンスター・スキンを出す日。ここに書いた日まで、ガチャにも一覧にも出ない
+  release: {
+    hum_ssr:'2027-01-01', jelly:'2027-01-23', vitra_ssr:'2027-02-01', mordrea_ssr:'2027-02-01', gorota:'2027-02-13',
+  },
+  /* ガチャの特集(2週間が目安)。ids はスキンガチャに出るSSR。出ていない物は自動で外れる */
+  pickup: [
+    { from:'2027-01-01', to:'2027-01-15', label:'月兎・臼月', ids:['hum_ssr'] },
+    { from:'2027-01-16', to:'2027-01-31', label:'空と炎の王者',     ids:['phoenix_ssr','oki_ssr','ganon_ssr'] },
+    { from:'2027-02-01', to:'2027-02-14', label:'鋼のかたまり',     ids:['metag_ssr','warm_ssr','leaf_ssr'] },
+    { from:'2027-02-15', to:'2027-02-28', label:'神々の戦い',       ids:['zeus_ssr','narga_ssr','iblees_ssr'] },
+    { from:'2027-03-01', to:'2027-03-14', label:'月夜の忍び',       ids:['suezo_ssr','zan_ssr','tamamo_ssr'] },
+    { from:'2027-03-15', to:'2027-03-31', label:'荒モン100%', ids:['satsuki_ssr','tsukasa_ssr'], promoImg:'images/promo_aramon100.jpg',
+      promoLines:['荒モン100%ダブルピックアップ！','セクシーvsプリティー　あなたはどっち派？','専用技&ボイス&BGM&ムービー搭載'] },
+  ],
+  // 毎週の挑戦(月曜の日付)。決まりは challenge.js
+  challenge: {
+    '2026-12-28': { element:'fire',    mapKey:'wild',     title:'炎竜の年越し' },
+    '2027-01-04': { element:'suezo',   mapKey:'toble',    title:'ひとつ目の浜勝負' },
+    '2027-01-11': { element:'rock',    mapKey:'papas',    title:'雪山の岩石王' },
+    '2027-01-18': { element:'spark',   mapKey:'mandy',    title:'砂漠を裂く雷' },
+    '2027-01-25': { element:'leaf',    mapKey:'palepale', title:'密林の根くらべ' },
+    '2027-02-01': { element:'phoenix', mapKey:'kaurea',   title:'火口の不死鳥' },
+    '2027-02-08': { element:'aqua',    mapKey:'toble',    title:'潮騒の歌姫' },
+    '2027-02-15': { element:'dullahan',mapKey:'wild',     title:'首なし騎士の荒野' },
+    '2027-02-22': { element:'fox',     mapKey:'papas',    title:'雪に舞う九尾' },
+    '2027-03-01': { element:'zan',     mapKey:'mandy',    title:'砂塵の刃' },
+    '2027-03-08': { element:'warm',    mapKey:'palepale', title:'密林の毒' },
+    '2027-03-15': { element:'centaur', mapKey:'wild',     title:'荒野を駆ける矢' },
+    '2027-03-22': { element:'joker',   mapKey:'kaurea',   title:'火口の道化師' },
+  },
+};
+function scheduleToday(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function isReleased(id){ return !SCHEDULE.release[id] || SCHEDULE.release[id] <= scheduleToday(); }
+/* まだ出す日が来ていない行を、表の一覧(Object.keys / for in)から見えなくする。
+   ELEMENTS と SSR_SKINS の定義のすぐ後で1回ずつ呼ぶだけで、一覧・ガチャ・相手・記録のどこにも出ない。
+   **行そのものは消さない**: 端末の日付がずれた人とマルチで会っても、名指しで引けば読めるので止まらない */
+function hideUnreleased(table){
+  for(const id of Object.keys(table)) if(!isReleased(id)) Object.defineProperty(table, id, { enumerable:false });
+}
+
 const ZONE_PHASES_BASE = [
   { holdRadius: 7910, shrinkTime: 0,  holdTime: 61, dps: 0  },
   { holdRadius: 5495, shrinkTime: 36, holdTime: 48, dps: 3  },
@@ -92,7 +145,8 @@ function applyWorldScale(scale){
   ZONE_PHASES = ZONE_PHASES_BASE.map(p=>({...p, holdRadius: Math.round(p.holdRadius*scale)}));
   /* チュートリアルの練習試合だけ、安置の縮小と待ち時間を縮めて2〜3分で決着させる。
      **通常の試合は今までどおり(倍率1)。** 入口の判定は game.tutorialMatch 1つ。 */
-  const tutMult = (typeof game !== 'undefined' && game.tutorialMatch) ? TUTORIAL_MATCH.zoneTimeMult : 1;
+  const tutMult = (typeof game !== 'undefined' && game.tutorialMatch) ? TUTORIAL_MATCH.zoneTimeMult
+                : (typeof game !== 'undefined' && game.challenge) ? CHALLENGE_RULE.zoneTimeMult : 1;
   if(tutMult !== 1){
     ZONE_PHASES = ZONE_PHASES.map(p=>({
       ...p,
@@ -219,8 +273,12 @@ const ELEMENTS = {
   centaur: { label:'ケンタウロス', color:'#7fb236', dark:'#4f6f1f', speed:190, hp:110, trait:'cent' }, /*@centaur*/
   narga:   { label:'ナーガ', color:'#7a2fc6', dark:'#491c77', speed:185, hp:130, trait:'narga' }, /*@narga*/
   joker:   { label:'ジョーカー', color:'#4d1d7c', dark:'#2e114a', accent:'#f5ec00', speed:196, hp:115, trait:'joker', dmgDealtMod:1.2 }, /*@joker*/
+  // floats=水と溶岩の影響を受けない / stillGuard=立ち止まっている間の被ダメージ倍率(どちらも combat.js が読む)
+  jelly:   { label:'ユラギ', color:'#6fc7ff', dark:'#2f4fa8', accent:'#c9a2ff', speed:180, hp:112, trait:'floating', floats:true }, /*@jelly*/
+  gorota:  { label:'ゴロタ', color:'#8fd8ff', dark:'#2f63b8', accent:'#eaf6ff', speed:172, hp:126, trait:'shellguard', stillGuard:0.7 }, /*@gorota*/
   // <<AUTO:ELEMENTS>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
+hideUnreleased(ELEMENTS);
 
 /* ===== 試合中の見た目の大きさ調整(drawScale) =====
    横長のドラゴン・ヒノトリ等は当たり判定(radius)は他とほぼ同じなのに、
@@ -406,6 +464,7 @@ const WALK_ANIM = {
     base: { front:_loadWalk('ark_walk_f'), back:_loadWalk('ark_walk_b') },                // アーク(色スキン対応)
     ssr: [
       { skinId:'iblees_ssr', front:_loadWalk('iblees_ssr_walk_f'), back:_loadWalk('iblees_ssr_walk_b') }, // SSRイブリース
+      { skinId:'vitra_ssr', front:_loadWalk('vitra_ssr_walk_f'), back:_loadWalk('vitra_ssr_walk_b') }, /*@vitra_ssr*/
     ],
   },
   aqua: {
@@ -426,6 +485,7 @@ const WALK_ANIM = {
     base: { front:_loadWalk('leaf_walk_f'), back:_loadWalk('leaf_walk_b') },              // プラント(色スキン対応)
     ssr: [
       { skinId:'leaf_ssr', front:_loadWalk('leaf_ssr_walk_f'), back:_loadWalk('leaf_ssr_walk_b') }, /*@leaf_ssr*/
+      { skinId:'mordrea_ssr', front:_loadWalk('mordrea_ssr_walk_f'), back:_loadWalk('mordrea_ssr_walk_b') }, /*@mordrea_ssr*/
     ],
   },
   rock: {
@@ -463,6 +523,9 @@ const WALK_ANIM = {
   },
   hum:     { /*@hum*/
     base: { front:_loadWalk('hum_walk_f'), back:_loadWalk('hum_walk_b') },
+    ssr: [
+      { skinId:'hum_ssr', front:_loadWalk('hum_ssr_walk_f'), back:_loadWalk('hum_ssr_walk_b') }, /*@hum_ssr*/
+    ],
   },
   ogre:    { /*@ogre*/
     base: { front:_loadWalk('ogre_walk_f'), back:_loadWalk('ogre_walk_b') },
@@ -489,6 +552,8 @@ const WALK_ANIM = {
       { skinId:'joker_ssr', front:_loadWalk('joker_ssr_walk_f'), back:_loadWalk('joker_ssr_walk_b') }, /*@joker_ssr*/
     ],
   },
+  jelly:   { base: { front:_loadWalk('jelly_walk_f'), back:_loadWalk('jelly_walk_b') } }, /*@jelly*/
+  gorota:  { base: { front:_loadWalk('gorota_walk_f'), back:_loadWalk('gorota_walk_b') } }, /*@gorota*/
   // <<AUTO:WALK_ANIM>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 const WALK_FRAME_DUR = 0.11; // 1コマの表示秒数(8コマ≒0.9秒/周)
@@ -910,6 +975,22 @@ const SIGNATURE_MOVES = {
       burst:15, burstDirs:3, burstDirSpread:0.30, burstGap:0.07, burstSpread:0.075, burstSpreadRandom:true,
       projStyle:'scythe', icon:'🌙' }
   ],
+  /* ユラギ: 置いて待つ。罠(blast.linger)は触れた相手を止め、灯(linger)は中の敵を遅くして自分を回復する。
+     linger の読み方は combat.js の updateLinger 1か所 */
+  jelly: [ /*@jelly*/
+    { name:'しびれ泡', tier:1, color:'#6fc7ff', range:700, dmg:7, cooldown:1.0, gutsCost:8, projSpeed:620, hitR:13, splash:0, projStyle:'shockBubble', icon:'🫧',
+      blast:{ radius:70, dmg:0, expandTime:0.2, telegraphTime:0, style:'shockBubble', color:'#6fc7ff', se:'water', linger:{ sec:6, trap:true, dmg:20, stunSec:0.8, max:3 } } },
+    { name:'触手しぐれ', tier:2, color:'#5a7be8', aoeShape:'rect', range:900, rectWidth:240, dmg:12, cooldown:1.25, gutsCost:16, burst:3, burstGap:0.28, burstSpread:0, aoeStyle:'tentacleRain', icon:'🌧️' },
+    { name:'深海の灯', tier:3, color:'#4fc4ff', aoeShape:'circle', range:420, dmg:60, cooldown:2.3, gutsCost:24, aoeStyle:'abyssLight', icon:'🏮',
+      linger:{ sec:6, every:1, dmg:12, slowSec:1.2, heal:5, max:1 } },
+  ],
+  /* ゴロタ: 自分が弾になる。selfMove=範囲の先頭と同じ速さで体ごと進む / trail=通った跡に残す帯 */
+  gorota: [ /*@gorota*/
+    { name:'氷つぶて', tier:1, color:'#8fd8ff', range:650, dmg:23, cooldown:0.85, gutsCost:8, projSpeed:560, hitR:12, splash:66, projStyle:'iceShot', icon:'🧊' },
+    { name:'転がり体当たり', tier:2, color:'#8fd8ff', aoeShape:'rect', range:420, rectWidth:60, dmg:34, cooldown:1.15, gutsCost:16, projSpeed:950, telegraphTime:0.05, aoeStyle:'iceRoll', selfMove:true, icon:'🧊' },
+    { name:'大回転なだれ', tier:3, color:'#8fd8ff', aoeShape:'rect', range:900, rectWidth:140, dmg:78, cooldown:2.1, gutsCost:24, projSpeed:1050, telegraphTime:0.05, aoeStyle:'iceRoll', selfMove:true, icon:'❄️',
+      trail:{ width:120, style:'iceRoad', color:'#8fd8ff', linger:{ sec:5, every:0.4, dmg:0, slowSec:0.8, max:2 } } },
+  ],
   // <<AUTO:SIGNATURE_MOVES>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 
@@ -951,6 +1032,9 @@ const SSR_SKIN_AURA = {
   ganon_ssr:      'black', /*@ganon_ssr*/
   glacies_ssr:    'white', /*@glacies_ssr*/
   kintsugi_ssr:   'yellow', /*@kintsugi_ssr*/
+  hum_ssr:        'yellow', /*@hum_ssr*/
+  vitra_ssr:      'blue', /*@vitra_ssr*/
+  mordrea_ssr:    'black', /*@mordrea_ssr*/
   // <<AUTO:SSR_SKIN_AURA>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
 // スキンなし時のモンスターのデフォルトオーラ(体色由来)
@@ -964,6 +1048,8 @@ const MONSTER_AURA = {
   centaur: 'green', /*@centaur*/
   narga:   'black', /*@narga*/
   joker:   'black', /*@joker*/
+  jelly:   'blue', /*@jelly*/
+  gorota:  'blue', /*@gorota*/
   // <<AUTO:MONSTER_AURA>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 // 技のオーラ(技名→オーラ。エフェクト色由来で初期設定)
@@ -989,6 +1075,8 @@ const MOVE_AURA = {
   'スロウランサー':'green','マインドフレア':'green','メテオドライブ':'green', /*@centaur*/
   '真空弾':'black','連続真空弾':'black','アイビーム':'black', /*@narga*/
   'デスエナジー':'black','デスカッター':'black','デスファイナル':'black', /*@joker*/
+  'しびれ泡':'blue','触手しぐれ':'blue','深海の灯':'blue', /*@jelly*/
+  '氷つぶて':'blue','転がり体当たり':'blue','大回転なだれ':'blue', /*@gorota*/
   // <<AUTO:MOVE_AURA>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 // 技オブジェクトにauraを付与(技名で引く。調整はMOVE_AURAを編集)
@@ -1226,6 +1314,10 @@ const SSR_SKIN_TIER3 = {
   } }, /*@ganon_ssr*/
   glacies_ssr:    { name:'白銀のニヴルヘイム', dmgMult:1.15 }, /*@glacies_ssr*/
   kintsugi_ssr:   { name:'黎明の金嵐', dmgMult:1.15 }, /*@kintsugi_ssr*/
+  // 爆風の威力は dmgMult が掛からないので、素の技(暗けい60・天の慈悲24)の1.15倍を直接書く
+  hum_ssr:        { name:'満月搗き', dmgMult:1.15, move:{ blast:{ style:'fullMoon', dmg:69, color:'#ffe9a8' } } }, /*@hum_ssr*/
+  vitra_ssr:      { name:'聖窓の裁き', dmgMult:1.15, move:{ keepBaseColor:true, keepArcColor:true, blast:{ style:'stainedGlass', dmg:28, color:'#ffe9a8' } } }, /*@vitra_ssr*/
+  mordrea_ssr:    { name:'千年胞子', dmgMult:1.15, move:{ aoeStyle:'spore', color:'#a98cff', keepBaseColor:true, keepArcColor:true } }, /*@mordrea_ssr*/
   // <<AUTO:SSR_SKIN_TIER3>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
 // スキン装備時の技を「専用技」に解決する(名前と、moveがあれば数値も上書き)。
@@ -2141,6 +2233,14 @@ const STATE_CHANGES = {
     name:'本気', duration:30, cooldown:120, trigger:'onKill', triggerValue:null,
     effects:{ dmgMult:1.2, dmgTakenMult:0.8, gutsRegenMult:2, speedMult:1.5 },
   },
+  jelly:   { /*@jelly*/
+    name:'余裕', duration:20, cooldown:120, trigger:'hpBelow', triggerValue:0.5,
+    effects:{ dmgTakenMult:1.5, gutsRegenMult:2, speedMult:1.5 },
+  },
+  gorota:  { /*@gorota*/
+    name:'我慢', duration:30, cooldown:120, trigger:'hpBelow', triggerValue:0.3,
+    effects:{ dmgTakenMult:0.5, gutsRegenMult:2, cooldownMult:0.5 },
+  },
   // <<AUTO:STATE_CHANGES>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 
@@ -2186,6 +2286,8 @@ const APTITUDE = {
   centaur: { life:'C', power:'C', wisdom:'B', accuracy:'A', evasion:'D', vitality:'D' }, /*@centaur*/
   narga:   { life:'C', power:'B', wisdom:'E', accuracy:'B', evasion:'D', vitality:'C' }, /*@narga*/
   joker:   { life:'C', power:'C', wisdom:'A', accuracy:'A', evasion:'D', vitality:'D' }, /*@joker*/
+  jelly:   { life:'B', power:'D', wisdom:'A', accuracy:'C', evasion:'D', vitality:'D' }, /*@jelly*/
+  gorota:  { life:'B', power:'B', wisdom:'D', accuracy:'D', evasion:'C', vitality:'A' }, /*@gorota*/
   // <<AUTO:APTITUDE>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 /* 特性の「技を当てたときに相手へ起きること」。
@@ -4509,6 +4611,9 @@ const TITLES = [
   { id:'ssr',     name:'強運の持ち主',   cat:'特殊', type:'ssr' },
   { id:'allElem', name:'オールラウンダー', cat:'特殊', type:'allElem' },
   { id:'tutorial', name:'新人モン動', cat:'特殊', type:'tutorial' },
+  // 毎週の挑戦(challenge.js)。週が終わったときの順位で届く
+  { id:'week_champ',  name:'週の覇者', cat:'特殊', type:'challenge' },
+  { id:'week_strong', name:'週の強者', cat:'特殊', type:'challenge' },
   // シーズンの段位(そのシーズンに届いた人だけ。次のシーズンの行を足すときは season を変える)
   { id:'rk3_gold', name:'シーズン3の金', cat:'段位', type:'rankSeason', season:'s3', rank:'gold' },
   { id:'rk3_plat', name:'シーズン3の白金', cat:'段位', type:'rankSeason', season:'s3', rank:'plat' },
@@ -4565,6 +4670,7 @@ function titleCondText(t){
     case 'totalDamage': return `通算${t.n}ダメージ`;
     case 'ssr':         return `SSRスキンを入手`;
     case 'tutorial':    return `チュートリアルを終える`;
+    case 'challenge':   return t.id==='week_champ' ? `「毎週の挑戦」で週の1位` : `「毎週の挑戦」で週の2〜3位`;
     case 'rankSeason':  return `${SEASON_EDITIONS[t.season].label}で${RANKS.find(r=>r.id===t.rank).name}に届く`;
     case 'allElem':     return `全モンスターでプレイ`;
     case 'lifetimeLord': return `${ELEMENTS[t.element].label}の累計ミッションをすべて達成`;
@@ -4674,7 +4780,7 @@ function loadDaily(){
   try{
     const d = JSON.parse(localStorage.getItem(DAILY_STORAGE_KEY)) || {};
     return { lastLoginDate: d.lastLoginDate||null, loginDay: d.loginDay||0,
-      missionDate: d.missionDate||null, missions: d.missions||{} };
+      missionDate: d.missionDate||null, missions: d.missions||{}, away: d.away||0 };
   }catch(err){ return { lastLoginDate:null, loginDay:0, missionDate:null, missions:{} }; }
 }
 function saveDaily(d){
@@ -5732,6 +5838,8 @@ const SKIN_CONFIG = {
   centaur: { colors:['black','white','red','blue','yellow'], source:{type:'chroma', hue:190, window:60} }, /*@centaur*/
   narga:   { colors:['white','red','blue','yellow','green'], source:{type:'chroma', hue:275, window:60} }, /*@narga*/
   joker:   { colors:['white','red','blue','yellow','green'], source:{type:'chroma', hue:265, window:60} }, /*@joker*/
+  jelly:   { colors:['black','white','red','yellow','green'], source:{type:'chroma', hue:220, window:75} }, /*@jelly*/
+  gorota:  { colors:['black','white','red','yellow','green'], source:{type:'chroma', hue:210, window:60} }, /*@gorota*/
   // <<AUTO:SKIN_CONFIG>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 // 各モンスターが持てる色スキン(5色)
@@ -5788,8 +5896,15 @@ const SSR_SKINS = {
   glacies_ssr:    { element:'fire', name:'氷獄竜グラキエス', iconImg:'glacies_ssr', playerImg:'glacies_player_ssr', raidClearOnly:true }, /*@glacies_ssr*/
   // 金継ぎの巨神: シーズン3の最終報酬
   kintsugi_ssr:   { element:'rock', name:'金継ぎの巨神', iconImg:'kintsugi_ssr', playerImg:'kintsugi_player_ssr', seasonExclusive:true }, /*@kintsugi_ssr*/
+  // 月兎・臼月: 2027年1月の特集。ハムの最初のSSR
+  hum_ssr:        { element:'hum', name:'月兎・臼月', iconImg:'hum_ssr', playerImg:'hum_player_ssr' }, /*@hum_ssr*/
+  // 玻璃の天使ヴィトラ: シーズン4の最終報酬
+  vitra_ssr:      { element:'ark', name:'玻璃の天使ヴィトラ', iconImg:'vitra_ssr', playerImg:'vitra_player_ssr', seasonExclusive:true }, /*@vitra_ssr*/
+  // 茸冠の森王モルドレア: レイド第5回のボス=討伐報酬。どのガチャ・どのカタログにも出さない
+  mordrea_ssr:    { element:'leaf', name:'茸冠の森王モルドレア', iconImg:'mordrea_ssr', playerImg:'mordrea_player_ssr', raidClearOnly:true }, /*@mordrea_ssr*/
   // <<AUTO:SSR_SKINS>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
+hideUnreleased(SSR_SKINS);
 
 /* ===== SSRスキン専用メディア(昇格演出・試合中BGM・専用SE・宣伝画像) =====
    スキン1体ぶんの「音と映像」をこの表だけで持つ。ここに1行足せば
@@ -6039,14 +6154,14 @@ function gachaSsrSkinIds(){
   const raidOnly = raidExclusiveSkinIds();
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
+    return isReleased(id) && !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
   });
 }
 // レイドガチャ・レイドSSRスキンカタログに出るSSR(シーズンパス報酬と討伐報酬だけを除く)
 function raidGachaSsrSkinIds(){
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf;
+    return isReleased(id) && !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf;
   });
 }
 /* 覚醒スキンの対応表。**SSR_SKINS の awakenOf から自動で作る**ので、
@@ -6150,9 +6265,17 @@ function gachaPickupOfToday(){
     return { ids:GACHA_PICKUP_SSR_IDS, label:GACHA_PICKUP_LABEL,
              promoImg:GACHA_PICKUP_PROMO_IMG, promoLines:GACHA_PICKUP_PROMO_LINES };
   }
+  // 期間の決まった特集(予定表)があればそれ。無い日は曜日替わり
+  const today = scheduleToday(), feat = SCHEDULE.pickup.find(p=> p.from <= today && today <= p.to);
+  if(feat){
+    const can = gachaSsrSkinIds(), ids = feat.ids.filter(id=> can.includes(id));
+    if(ids.length) return { ids, label:feat.label || null, promoImg:feat.promoImg || null, promoLines:feat.promoLines || null, to:feat.to };
+  }
   const day = new Date().getDay();
   return GACHA_DAILY_PICKUPS[day] || GACHA_DAILY_PICKUPS[0];
 }
+/* 特集の間だけ「1/31まで」のように終わりを出す。曜日替わりの日は null */
+function gachaPickupUntil(){ const t = gachaPickupOfToday().to; return t ? t.slice(5).split('-').map(Number).join('/') + 'まで' : null; }
 function isGachaPickupSsr(id){ return gachaPickupOfToday().ids.indexOf(id) >= 0; }
 function pickGachaSsrSkinId(){
   const ids    = gachaSsrSkinIds();
@@ -6249,7 +6372,10 @@ function disownSkin(skinId){
   for(const el of Object.keys(s.equipped)) if(s.equipped[el]===skinId) delete s.equipped[el];
   saveSkins(s);
 }
-function getEquippedSkin(element){ return loadSkins().equipped[element] || null; }
+function getEquippedSkin(element){
+  if(typeof game!=='undefined' && game && game.challenge) return null;   // 毎週の挑戦は全員が素の姿(SSRの技の威力も乗せない)
+  return loadSkins().equipped[element] || null;
+}
 function setEquippedSkin(element, skinId){
   const s=loadSkins();
   if(skinId) s.equipped[element]=skinId; else delete s.equipped[element];
@@ -6692,7 +6818,7 @@ function matchDifficultyModeOk(isTeam, sub){
      の式をそのまま使う)。 */
 function matchDifficultyApplies(){
   if(typeof game==='undefined' || !game) return false;
-  if(game.trainingRange || game.raid || game.arena) return false;
+  if(game.trainingRange || game.raid || game.arena || game.challenge) return false;   // 毎週の挑戦は全員同じ手応え
   const isMulti = typeof netState!=='undefined' && netState && netState.mode==='multi';
   const isTeam = (typeof isTeamMatch==='function') && isTeamMatch();
   const sub = isTeam ? 'br20' : (isMulti ? 'pvp4' : 'br30');
@@ -7048,6 +7174,8 @@ const EXPLORE_WILD_NATURE = {
   narga:   { temper:'aggressive', style:'kite', fleeHp:0    },
   zan:     { temper:'aggressive', style:'rush', fleeHp:0.15 },
   pixie:   { temper:'docile',     style:'kite', fleeHp:0.45 },
+  jelly:   { temper:'docile',     style:'kite', fleeHp:0.3  }, /*@jelly*/
+  gorota:  { temper:'docile',     style:'rush', fleeHp:0    }, /*@gorota*/
 };
 const EXPLORE_WILD_NATURE_DEFAULT = { temper:'aggressive', style:'kite', fleeHp:0 };
 function exploreWildNature(elKey){ return EXPLORE_WILD_NATURE[elKey] || EXPLORE_WILD_NATURE_DEFAULT; }
@@ -7242,7 +7370,7 @@ const EXPLORE_REGIONS = [
     wild:['mocchi','suezo','hum','centaur'],
     theme:{ ground:'#6f9a3e', grass:'#8fc44f', fog:'#d8ecc4', sky:'#9fd3ff', accent:'#c8f27a' } },
   { id:'frost',   name:'凍った高地', icon:'❄️', danger:2,
-    wild:['aqua','ark','fox','god'],
+    wild:['aqua','ark','fox','god','jelly','gorota'].filter(isReleased),
     theme:{ ground:'#dfe9f2', grass:'#9fb8c9', fog:'#e8f2fb', sky:'#b9d8f2', accent:'#8fe6ff' } },
   { id:'volcano', name:'火山の峡谷', icon:'🌋', danger:3,
     wild:['fire','phoenix','rock','ogre'],

@@ -19,6 +19,8 @@ const TRAIT_DESC = {
   // 「技の威力が高い」の効きは SIGNATURE_MOVES.narga の数字そのもの(倍率ではない)。data.js のコメント参照
   narga:      '技の威力が高い。技命中で相手をどく状態に(10秒間1秒毎に5ダメージ、どくではHPは1残る)', /*@narga*/
   joker:      '技ダメ1.2倍、ダメージの20%ガッツダメージ', /*@joker*/
+  floating:   '水や溶岩の上をそのまま渡れる(遅くならず、溶岩のダメージも受けない)', /*@jelly*/
+  shellguard: '立ち止まっている間、被ダメ0.7倍', /*@gorota*/
   // <<AUTO:TRAIT_DESC>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 function stateTriggerText(sc){
@@ -1924,7 +1926,7 @@ const ACCOUNT_CRED_KEY = 'aramon_account_v1';        // 自動ログイン用の
 const ACCOUNT_LOCAL_TS_KEY = 'aramon_account_ts_v1'; // ローカルデータの最終更新時刻
 // サーバーに同期するlocalStorageキー(音量などの端末固有設定は同期しない)。
 // ※このコードはPLAYER_NAME_KEY等の宣言より前に実行されるため、キー名は文字列で直接指定する
-const ACCOUNT_SYNC_KEYS = ['aramon_mastermons_v1','aramon_local_stats_v1','aramon_player_name_v1','aramon_wallet_v1','aramon_bag_v1','aramon_skins_v1','aramon_catalogs_v1','aramon_gachacount_v1','aramon_promo_skingacha_v1','aramon_promo_rockssr_v1','aramon_titles_v1','aramon_daily_v1','aramon_season_v1','aramon_raid_v1','aramon_raidgachacount_v1','aramon_expedition_v1','aramon_rank_v1',
+const ACCOUNT_SYNC_KEYS = ['aramon_mastermons_v1','aramon_local_stats_v1','aramon_player_name_v1','aramon_wallet_v1','aramon_bag_v1','aramon_skins_v1','aramon_catalogs_v1','aramon_gachacount_v1','aramon_promo_skingacha_v1','aramon_promo_rockssr_v1','aramon_titles_v1','aramon_daily_v1','aramon_season_v1','aramon_raid_v1','aramon_raidgachacount_v1','aramon_expedition_v1','aramon_rank_v1','aramon_challenge_v1',
   /* チュートリアルの無料10連を受け取り済みか。**進捗(aramon_tutorial_v1)は端末ごとなので同期しないが、
      こちらは同期する。** ホーム画面に追加するとiOSではlocalStorageが別扱いになり、チュートリアルが
      もう一度出る。そのときに無料10連まで二度もらえてしまうのを防ぐ。 */
@@ -2039,6 +2041,7 @@ function rankView(rp){
 /* ロビー右上の段位パネル。**RPが動く経路は updateAccountBar しかない**
    (rankOnMatchEnd が必ず呼ぶ)ので、ここへぶら下げれば更新漏れが起きない。 */
 function updateLobbyRankPanel(){
+  if(typeof updateChallengeEntry === 'function') updateChallengeEntry();   // 挑戦のタイルと無料ガチャの印
   const panel = document.getElementById('lobbyRankPanel');
   if(!panel || typeof rankProgress!=='function') return;
   const rp = loadRank().rp;
@@ -2054,14 +2057,17 @@ function updateLobbyRankPanel(){
 }
 /* 新しいシーズンで最初にロビーへ来たとき、前の段位からどこへ下がって始まるかを1回だけ見せる */
 const RANK_CARRY_SEEN_KEY = 'aramon_rank_carry_seen_v1';
+// ロビーの札は1枚ずつ: 引き継ぎの段位 → おかえり
+function showLobbyCards(){ if(!showRankCarry()) showComebackCard(); }
 function showRankCarry(){
   const r = loadRank();
-  if(!r.from || r.from === RANKS[0].id || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return;
-  try{ if(localStorage.getItem(RANK_CARRY_SEEN_KEY) === SEASON_ID) return; localStorage.setItem(RANK_CARRY_SEEN_KEY, SEASON_ID); }catch(err){ return; }
+  if(!r.from || r.from === RANKS[0].id || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return false;
+  try{ if(localStorage.getItem(RANK_CARRY_SEEN_KEY) === SEASON_ID) return false; localStorage.setItem(RANK_CARRY_SEEN_KEY, SEASON_ID); }catch(err){ return false; }
   const from = RANKS.find(x=> x.id === r.from), v = rankView(r.rp);
   const one = (cap, id, div, name, color, frame)=> `<div class="rkc-one"><small>${cap}</small>${rankEmblemHtml(id, { div, size:'var(--rkc-emb)', small:false, frame })}<b style="color:${color}">${name}</b></div>`;
   document.getElementById('rankCarryBody').innerHTML = one('前のシーズン', from.id, 0, from.name, from.color, false) + '<i class="rkc-arrow"></i>' + one('ここから始まる', v.cur.id, v.div, v.label, v.cur.color);
   lobbyOpenOverlay('rankCarryPopup');
+  return true;
 }
 /* 段位の説明と報酬の画面。数字はすべて data.js の表と計算から読む(ここに数字を書かない)。
    新しい規則の前(RANK_V2=false)も、参加RPと報酬は予告として出す */
@@ -2087,7 +2093,7 @@ function renderRankInfo(){
   }).join('');
 }
 document.getElementById('lobbyRankPanel').addEventListener('click', openRankInfo);
-document.getElementById('rankCarryOkBtn').addEventListener('click', ()=> lobbyCloseOverlay('rankCarryPopup'));
+document.getElementById('rankCarryOkBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('rankCarryPopup'); showComebackCard(); });
 document.getElementById('rankCarryInfoBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('rankCarryPopup'); openRankInfo(); });
 document.getElementById('closeRankInfoBtn').addEventListener('click', ()=> lobbyCloseOverlay('rankInfoOverlay'));
 // アカウント名をランキング表示名として反映する(入力欄は非表示でも値は参照される)
@@ -3138,7 +3144,7 @@ function setGachaMode(mode){
      レイドは日替わりではない(RAID_GACHA_PICKUP_IDSは版で固定)ので変えない。
      新しい要素は足さず、HTML側に既にある札(.gacha-pickup-tag)の文字を差し替えるだけ。 */
   const tagEl = document.querySelector('.gacha-pickup-tag');
-  if(tagEl) tagEl.textContent = raid ? 'PICK UP' : '本日のPICK UP';
+  if(tagEl) tagEl.textContent = raid ? 'PICK UP' : gachaPickupUntil() ? `PICK UP ${gachaPickupUntil()}` : '本日のPICK UP';
   // 開催前は引けない。ボタンとゲージの上に「近日公開」を被せる
   const locked = raid && !raidGachaOpenNow();
   document.getElementById('gachaSoonMask').classList.toggle('hidden', !locked);
@@ -3721,12 +3727,12 @@ function buildGachaOrbs(w,h,cx,cy,diskR){
 function ssrShouldPromote(alreadyOwned){
   return alreadyOwned ? (Math.random()<0.5) : true;
 }
-function doGacha(count){
+function doGacha(count, opts){
   if(gachaAnim.phase!=='idle') return; // 演出中は無効
   if(gachaMode==='raid' && !raidGachaOpenNow()){ pushToast('レイドガチャは近日公開です'); return; }
   // チュートリアルの初回10連だけ無料(この判定は1回読むと消える)
   const tutFree = (typeof tutorialGachaIsFree==='function') && tutorialGachaIsFree(count);
-  const cost = tutFree ? 0 : (count===10 ? GACHA_COST_DIA_TEN : GACHA_COST_DIA_SINGLE);
+  const cost = tutFree || (opts && opts.free) ? 0 : (count===10 ? GACHA_COST_DIA_TEN : GACHA_COST_DIA_SINGLE);
   const w = loadWallet();
   if(w.dia < cost){ pushToast('ダイヤが足りません'); return; }
   w.dia -= cost; saveWallet(w);
@@ -4718,6 +4724,16 @@ function renderDifficultyTabs(show){
   // 説明文は表(MATCH_DIFFICULTIES の note)が正。ここで書き足さない
   if(note) note.textContent = matchDifficulty().note;
 }
+/* 工房のタイル。探検を選んでいるときだけ出す。レイドと毎週の挑戦が両方出ている間は出さない
+   (13個目になると縦に入りきらず左メニューが倍幅になり、中央のモンスターが潰れる。
+   工房へは右上の装備の欄を押しても行ける) */
+function updateForgeTile(){
+  const shown = id=> !document.getElementById(id).classList.contains('hidden');
+  const btn = document.getElementById('openForgeBtn'), on = lobbyMode === 'explore' && !(shown('openRaidBtn') && shown('openChallengeBtn'));
+  if(btn.classList.contains('hidden') !== on) return;
+  btn.classList.toggle('hidden', !on);
+  try{ updateLobbyMenuRows(); }catch(err){}
+}
 function updateModePickPanels(){
   const isRaid = lobbyMode==='raid';
   const isTeam = lobbyMode==='team';
@@ -4735,11 +4751,7 @@ function updateModePickPanels(){
   /* ロビー左の「工房」は探検を選んでいるときだけ出す(探検を遊ばない人のロビーは今までの並びのまま)。
      タイルの数が変わるので、升目の割り当て(updateLobbyMenuRows)を組み直す。
      起動直後の初期化順で升目の側がまだ用意できていないことがあるので、失敗しても止めない */
-  const forgeBtn = document.getElementById('openForgeBtn');
-  if(forgeBtn && forgeBtn.classList.contains('hidden') === isExplore){
-    forgeBtn.classList.toggle('hidden', !isExplore);
-    try{ if(typeof updateLobbyMenuRows==='function') updateLobbyMenuRows(); }catch(err){}
-  }
+  updateForgeTile();
   // ロビーの言葉と右列の段位の欄を探検向けへ差し替える(探検以外では元へ戻す)
   try{ applyLobbyExploreLook(isExplore); }catch(err){}
   // 人数タブ(2〜4人)はシングル>マルチPvPのときだけ
@@ -5592,6 +5604,10 @@ function startGame(opts){
   teamResetState();             // 前の試合(マルチのチーム戦など)のチーム状態を持ち越さない
   arenaResetState();            // 同じくアリーナの状態も持ち越さない
   game.arena = false;           // このソロ入口はアリーナを扱わない
+  // 毎週の挑戦。地形・相手・落とし物が全員同じになる(challenge.js の startChallenge から入る)
+  game.challenge = (opts && opts.challenge) || null;
+  const chal = game.challenge ? challengeInfo(game.challenge) : null;
+  if(chal) game.tutorialMatch = false;
   // ロビーの選択から netState を作り直す(この後ソロへ潰す)
   syncNetStateToLobbyMode();
   /* ここは部屋を使わない入口なので、netState は意図的にソロへ潰す(ソロレイド・射撃訓練場と
@@ -5611,13 +5627,14 @@ function startGame(opts){
   fireBtnHeld=false; joystick.active=false; joystick.nx=0; joystick.ny=0;
   if(typeof setAutoRun==='function') setAutoRun(false); // 試合開始時はオートラン解除
   joyKnobEl.style.transform='translate(0,0)';
-  game.activeMapKey = resolveMapKey();   // 'ランダム'選択時はここで実マップを確定
+  game.activeMapKey = chal ? chal.mapKey : resolveMapKey();   // 'ランダム'選択時はここで実マップを確定
   currentMap = MAPS[game.activeMapKey] || MAPS.wild;
   applyStartPitchForMap();   // マップが決まってから視点の初期角度を決める
-  applyReal3DLayer();
+  applyReal3DLayer(chal ? Date.parse(chal.week)/864e5 : undefined);
   applyFxGlLayer(true);
   // 練習試合は10体しかいないので、全面マップだと出会えない。狭くする(安置の時間短縮も中で効く)
-  applyWorldScale(game.tutorialMatch ? TUTORIAL_MATCH.mapScale : 1);
+  applyWorldScale(game.tutorialMatch ? TUTORIAL_MATCH.mapScale : chal ? CHALLENGE_RULE.mapScale : 1);
+  if(chal) challengeReseed('zone');
   initZone();
   genVolcanoAndLava();
   genWater();
@@ -5632,14 +5649,19 @@ function startGame(opts){
     if(mmData) playerDisplayName = mmData.name;
   }
   // 従来どおり個人戦30体(チュートリアルだけ体数が変わる)
-  const totalEntityCount = game.tutorialMatch ? (1 + TUTORIAL_MATCH.botCount) : 30;
-  const spawnPoints = pickSpawnPointsBatch(totalEntityCount, game.tutorialMatch ? 0 : PLAYER_SPAWN_CLEAR);
+  const totalEntityCount = game.tutorialMatch ? (1 + TUTORIAL_MATCH.botCount) : chal ? (1 + chal.foes.length) : 30;
+  if(chal) challengeReseed('spawn');
+  const spawnPoints = pickSpawnPointsBatch(totalEntityCount, game.tutorialMatch ? 0 : chal ? CHALLENGE_RULE.spawnClear : PLAYER_SPAWN_CLEAR);
+  if(chal) playerDisplayName = getDisplayNameFromInput();
   player = createMonster(game.selectedElement, true, playerDisplayName, { spawnPoint: spawnPoints[0] });
-  applyMastermonToPlayer();
-  applyMatchStartTierBoost();   // ミューテーター「技強化」と技強化チケット(マルチも同じ関数を通す)
+  if(chal) applyMastermonStatsToEntity(player, challengeMastermon(chal.element));   // 全員同じ強さ。日替わりの効果とチケットも使わない
+  else {
+    applyMastermonToPlayer();
+    applyMatchStartTierBoost();   // ミューテーター「技強化」と技強化チケット(マルチも同じ関数を通す)
+  }
   entities.push(player);
   const names = shuffle(BOT_NAMES);
-  const botElements = shuffle(Object.keys(ELEMENTS));
+  const botElements = chal ? chal.foes.map(f=> f.element) : shuffle(Object.keys(ELEMENTS));
   /* 敵botのステータスは、プレイヤーのマスモンレベル±10程度(適正に応じた育ち方)に合わせる。
      **転生していれば、その回数ぶん敵も強くなる**(ステータス上限と基礎値の上昇を敵にも掛ける)。
      転生で自分だけ強くなると手応えが無くなるため。マスモン未選択時はベースのまま。 */
@@ -5654,7 +5676,7 @@ function startGame(opts){
   const botPowerMult = (typeof matchBotPowerMult==='function') ? matchBotPowerMult() : 1;
   if(botPowerMult !== 1) statLimit.total = Math.max(1, Math.round(statLimit.total * botPowerMult));
   // 他の人が育てたマスモンの写し(ゴースト)を何体か混ぜる。取れなければ空配列で従来どおり
-  const ghosts = pickGhostsForMatch(playerMmLevel, playerRebirth);
+  const ghosts = chal ? [] : pickGhostsForMatch(playerMmLevel, playerRebirth);
   for(let i=0;i<totalEntityCount-1;i++){
     const g = ghosts[i] || null;
     const elKey = g ? g.element : botElements[i % botElements.length];
@@ -5668,6 +5690,8 @@ function startGame(opts){
       if(g.skin) bot.skinId = g.skin;
       bot.ghostOwner = g.owner || null;
       bot.ghostOwnerKey = g.srcKey || null;   // るすばん報告の宛先(試合終了時に reportGhostResults が読む)
+    } else if(chal){
+      applyMastermonStatsToEntity(bot, challengeBotMastermon(elKey));
     } else if(playerMmLevel){
       const botLevel = clamp(playerMmLevel + randInt(-10, 10), 1, MASTERMON_LEVEL_CAP);
       applyMastermonStatsToEntity(bot, capMastermonToLimit(syntheticMastermonForLevel(elKey, botLevel, playerRebirth), statLimit));
@@ -5680,7 +5704,8 @@ function startGame(opts){
   }
   // ミューテーター「スポーンアイテム数1.5倍」(非公開中は常に1)
   const mutSpawnMultSolo = (typeof mutatorSpawnMult==='function') ? mutatorSpawnMult() : 1;
-  spawnLoot(Math.round(420 * mutSpawnMultSolo), ZONE_CENTER0, ZONE_PHASES[0].holdRadius*0.95);
+  if(chal) challengeReseed('loot');
+  spawnLoot(chal ? CHALLENGE_RULE.loot : Math.round(420 * mutSpawnMultSolo), ZONE_CENTER0, ZONE_PHASES[0].holdRadius*0.95);
   spawnOasisBonusLoot();
   updateCamera();
 
@@ -6015,6 +6040,7 @@ function updateRaidEntryButton(){
   if(!btn) return;
   // 開催中だけ出す(準備中は開発アカウントだけ)
   btn.classList.toggle('hidden', !raidPlayable(raidMyAccountName()));
+  updateForgeTile();
   // 未受け取りの報酬があるときだけ通知の点を出す(準備中は記録が残らないので出さない)
   const dot = document.getElementById('raidDot');
   if(dot) dot.classList.toggle('hidden', raidRecordsDisabled() || !raidHasClaimable());
@@ -7887,7 +7913,7 @@ function showResultNow(isWin, placement){
     const hlEl = document.getElementById('resultHighlight');
     if(hlEl){
       let hlText = '';
-      if(!game.raid && typeof pickHighlight==='function'){
+      if(!game.raid && !game.challenge && typeof pickHighlight==='function'){
         const modeKey = statsModeBucket();   // チーム戦はteamバケットを見る(soloの自己ベストで誤発火させない)
         const hlStats = loadLocalStats() || defaultLocalStats();
         const ms = hlStats[modeKey] || {};
@@ -7945,6 +7971,26 @@ function showResultNow(isWin, placement){
   setResultButtonsForRaid(false);
   resultGoPage(0, { instant:true });   // リザルトを出すたびに必ず1枚目から(前の試合のページを持ち越さない)
   document.getElementById('resultScreen').classList.remove('hidden');
+  /* 毎週の挑戦: 点数・目標の報酬・記録は challenge.js。全員同じ強さで戦う別の競技なので、
+     自己ベスト・段位・育成の経験値・ランキングには混ぜない。ミッションとシーズンSPは進む。 */
+  if(game.challenge){
+    dailyOnMatchEnd({ kills: player.kills, isWin: !!isWin });
+    const seasonSp = seasonOnMatchEnd({ kills: player.kills, damage: Math.round(player.damageDealt), isWin: !!isWin });
+    logMatchForAdmin(isWin, placement);
+    const cr = challengeOnMatchEnd(!!isWin);
+    game.challenge = null;   // ロビーへ戻ったら、着ているスキンや難易度は普段どおり
+    if(cr.gained.length) updateAccountBar();
+    document.getElementById('mastermonResultInfo').classList.add('hidden');
+    document.getElementById('mastermonRegisterPrompt').classList.add('hidden');
+    document.getElementById('scoreSubmitStatus').textContent = '';
+    document.getElementById('resultSub').textContent = `毎週の挑戦 ${cr.score.toLocaleString()}点` + (cr.isBest ? '(自己ベスト)' : `(最高 ${cr.best.toLocaleString()}点)`);
+    _rsBadgeSe = renderResultBadges({ kills:0, damage:0, prevBestKills:0, prevBestDamage:0, newTitles:[], elemNewTitles:[], seasonSp, rank:null });
+    renderResultRewards();
+    fitResultScreen();
+    playResultSequence();
+    if(typeof openChallengeResult==='function') openChallengeResult();   // 専用の結果画面(challenge_ui.js)
+    return;
+  }
   // 自己ベスト更新の検出用に、記録前のベストを控えておく(全体＋このモンスター毎)
   const _preCum = titlesCumulativeStats();
   const _prevBestKills = _preCum.bestKills, _prevBestDamage = _preCum.bestDamage;
@@ -8819,7 +8865,10 @@ function renderResultBadges(o){
 /* 1試合ぶんの成績。通常戦とレイドで同じ形にしておく(集計側で分岐を増やさないため)。
    **記録は後から遡れない**ので、増やすならプレイ前に入れる。 */
 function matchOutcomeFields(){
+  const er = window.__aramonErr || { n:0 }, errs = er.n ? { err: er.n, em: er.m } : {};   // 前の記録から今までに出たエラー(無ければ付けない)
+  window.__aramonErr = { n:0, m:'' };
   return {
+    ...errs,
     sec: Math.round(player && player.deathAt ? player.deathAt : matchTime), // 1試合の長さ(秒)
     kills: player ? player.kills : 0,
     dmg: player ? Math.round(player.damageDealt) : 0,
@@ -8941,12 +8990,12 @@ function shareTextUnits(s){
   for(const ch of String(s||'')) n += (ch.charCodeAt(0) < 0x80) ? 1 : 2;
   return n;
 }
-function buildShareText(lines, tags){
+function buildShareText(lines, tags, url){
   const body = (lines||[]).filter(Boolean).map(String);
   const tagLine = [SHARE_TAG].concat(tags||[]).join(' ');
   /* 末尾は【空行 → タグ → PWAの案内 → URL】で全カード共通。**この並びを画面ごとに変えない。**
      URLは必ず最後の行に単独で置く(Xのプレビューが安定する)。 */
-  const tail = ['', tagLine, SHARE_PWA_HINT, SHARE_URL];
+  const tail = ['', tagLine, SHARE_PWA_HINT, url || SHARE_URL];
   // URLはXが一律23文字で数えるので、実文字ぶんは足さず23として見積もる
   const fixed = shareTextUnits(tail.slice(0, -1).join('\n')) + 23 + 2;
   while(body.length > 1 && shareTextUnits(body.join('\n')) + fixed > SHARE_TEXT_MAX_UNITS) body.pop();
@@ -9264,6 +9313,7 @@ function logMatchForAdmin(isWin, placement){
     win: !!isWin,
     place: placement || 0,
     ...matchOutcomeFields(),
+    ...(game.challenge ? { ch: game.challenge, ...(challengeVia ? { via:'link' } : {}) } : {}),   // 毎週の挑戦の週と、リンクから来たか
     ts: Date.now(),
   });
 }
@@ -9561,6 +9611,7 @@ function titleConditionMet(t, cum){
     case 'totalDamage': return cum.damage  >= t.n;
     case 'ssr':         return ownsAnySsr();
     case 'rankSeason':  return RANK_V2 && SEASON_ID === t.season && rankIdx(loadRank().top) >= rankIdx(t.rank);
+    case 'challenge':   return typeof loadChallenge==='function' && !!loadChallenge().titles[t.id];
     case 'tutorial':    return (typeof tutorialIsDone==='function') && tutorialIsDone();
     case 'allElem':     return Object.keys(ELEMENTS).every(k=> cum.elemPlayed.has(k));
     case 'lifetimeLord': return (typeof lifetimeLordEarned==='function') && lifetimeLordEarned(t.element);
@@ -9606,6 +9657,10 @@ function dailyCheckLogin(){
   const today = dailyTodayStr();
   let granted = null;
   if(d.lastLoginDate !== today){
+    if(d.lastLoginDate){   // 何日ぶりか(おかえりボーナス。challenge.js の comebackBonus)
+      const day = t=>{ const [y,m,dd] = t.split('-').map(Number); return Date.UTC(y, m-1, dd)/864e5; };
+      d.away = Math.max(d.away||0, day(today) - day(d.lastLoginDate));
+    }
     d.loginDay = ((d.loginDay||0) % 7) + 1; // 1..7でループ
     d.lastLoginDate = today;
     const reward = LOGIN_BONUS[d.loginDay];
@@ -9621,7 +9676,7 @@ function dailyCheckLogin(){
 // ロビー画面が表示されたときに呼ぶ。タイトル画面ではなくロビーでポップアップを出すための入口。
 function flushPendingLoginBonusPopup(){
   if(typeof tutorialBlocksPopups==='function' && tutorialBlocksPopups()) return; // チュートリアル中は後回し(保留は消さない)
-  if(!pendingLoginBonusPopup){ showRankCarry(); return; }
+  if(!pendingLoginBonusPopup){ showLobbyCards(); return; }
   const g = pendingLoginBonusPopup;
   pendingLoginBonusPopup = null;
   showLoginBonusPopup(g);
@@ -10015,7 +10070,7 @@ document.getElementById('closeMissionBtn').addEventListener('click', ()=>{
 });
 document.getElementById('loginBonusOkBtn').addEventListener('click', ()=>{
   document.getElementById('loginBonusPopup').classList.add('hidden');
-  showRankCarry();   // 新しいシーズンの最初だけ
+  showLobbyCards();
   updateAccountBar();
 });
 
@@ -12038,12 +12093,14 @@ function describeMoveFeatureText(mv){
   else if(mv.aoeShape==='beams') parts.push(`${mv.beamCount}方向のビームで攻撃`);
   else if(mv.aoeShape==='zigzag') parts.push(`ジグザグ状(幅${mv.zigzagWidth})に攻撃`);
   else if(mv.aoeShape==='fanZigzag') parts.push('扇状かつジグザグに攻撃');
+  else if(mv.aoeShape==='circle') parts.push(`自分のまわり半径${mv.range}に攻撃`);
   // 羅生門: 自分の前に門を出し、範囲最遠から自分へ炎が迫って敵を門の前まで吸い込む(直撃は無い)
   else if(mv.aoeShape==='gate') parts.push(`自分の前に羅生門を出現させ、幅${mv.rectWidth}の範囲最遠から自分へ炎が迫る。触れた敵を門の前まで吸い込む`);
   if(mv.pierce) parts.push('岩や山を貫通して射程いっぱいまで届く');
   if(mv.burst) parts.push(`${mv.burst}連射`);
   if(mv.splash) parts.push(`着弾時に半径${mv.splash}へ爆風`);
-  if(mv.blast) parts.push(`直撃${mv.dmg}+着弾点から半径${mv.blast.radius}へドーム状の爆風${mv.blast.dmg}`);
+  if(mv.blast && mv.blast.linger) parts.push(`直撃${mv.dmg}。着いた所に半径${mv.blast.radius}の泡を${mv.blast.linger.sec}秒残し、触れた敵に${mv.blast.linger.dmg}のダメージと${mv.blast.linger.stunSec}秒のしびれ(${mv.blast.linger.max}個まで)`);
+  else if(mv.blast) parts.push(`直撃${mv.dmg}+着弾点から半径${mv.blast.radius}へドーム状の爆風${mv.blast.dmg}`);
   // 羅生門は「先端」ではなく「門」に届いた瞬間の1回だけなので、通常のendBlast説明とは分ける
   if(mv.aoeShape==='gate' && mv.endBlast) parts.push(`炎が門に届くと半径${mv.endBlast.radius}のドーム状の爆風${mv.endBlast.dmg}でダメージ`);
   else if(mv.endBlast) parts.push(`技の先端に半径${mv.endBlast.radius}の爆風ドーム×${mv.endBlast.count||3}(各${mv.endBlast.dmg})`);
@@ -12057,6 +12114,9 @@ function describeMoveFeatureText(mv){
   if(mv.selfSpeedBuffOnHit) parts.push(`命中時 自分の移動速度${WARM_SHELL_SPEED_BUFF_MULT}倍(${WARM_SHELL_SPEED_BUFF_DURATION}秒間)`);
   if(mv.selfSlowSec) parts.push(`発動後${mv.selfSlowSec}秒間 自分の移動速度が0.5倍になる`);
   if(mv.multiOrb) parts.push('赤青黄緑のオーラ球体を発射');
+  if(mv.selfMove) parts.push('技と一緒に自分も前へ進む移動技');
+  if(mv.linger) parts.push(`${mv.linger.sec}秒残り、中の敵は${mv.linger.every}秒ごとに${mv.linger.dmg}のダメージを受けて遅くなる。中にいる自分は毎秒${mv.linger.heal}回復`);
+  if(mv.trail) parts.push(`通った跡に氷の道が${mv.trail.linger.sec}秒残り、乗った敵は遅くなる`);
   if(!parts.length) parts.push('単体に直撃');
   return parts.join('・');
 }
@@ -12122,7 +12182,7 @@ function buildMastermonMovesHtml(key, opts){
        **炎のダメージは combat.js の kind==='gate' で実際に applyDamage している**ので、
        ここでも合計に入れる(以前は0扱いで、技一覧だけ炎のぶんが抜けていた。2026-08-19) */
     // waveBlast(魔神炎)は間隔と半径の関係上、普通は1発しか当たらないので×countはしない(重複はするが同時に全弾は当たらない前提の表示)
-    const baseDmg = mv.dmg + (mv.blast ? (mv.blast.dmg||0) : 0)
+    const baseDmg = mv.dmg + (mv.blast ? (mv.blast.dmg||0) + (mv.blast.linger ? mv.blast.linger.dmg : 0) : 0)
       + (mv.endBlast ? (mv.endBlast.dmg||0)*(mv.endBlast.count||1) : 0)
       + (mv.waveBlast ? (mv.waveBlast.dmg||0) : 0)
       + (mv.warheads ? ((mv.warheads.dmg||0) + (mv.warheads.blast ? mv.warheads.blast.dmg||0 : 0)) * (mv.warheads.count||1) : 0);
@@ -12132,7 +12192,7 @@ function buildMastermonMovesHtml(key, opts){
     const isBoosted = hasBoost && mv.tier===3;
     const isUp = (stat)=> isBoosted && upStats.has(stat);
     const plainDmg = mvPlain ? Math.round(
-      (mvPlain.dmg + (mvPlain.blast ? (mvPlain.blast.dmg||0) : 0)
+      (mvPlain.dmg + (mvPlain.blast ? (mvPlain.blast.dmg||0) + (mvPlain.blast.linger ? mvPlain.blast.linger.dmg : 0) : 0)
        + (mvPlain.endBlast ? (mvPlain.endBlast.dmg||0)*(mvPlain.endBlast.count||1) : 0)
        + (mvPlain.waveBlast ? (mvPlain.waveBlast.dmg||0) : 0)
        + (mvPlain.warheads ? ((mvPlain.warheads.dmg||0) + (mvPlain.warheads.blast ? mvPlain.warheads.blast.dmg||0 : 0)) * (mvPlain.warheads.count||1) : 0))
@@ -13851,6 +13911,7 @@ function adminMapLabel(r){ return MAPS[r.map] ? MAPS[r.map].label : roomListEsca
 function adminMonLabel(r){ return ELEMENTS[r.element] ? ELEMENTS[r.element].label : roomListEscape(r.elementLabel || r.element || '?'); }
 // モード表示。レイドは別枠だが、ソロ/マルチも記録してあるので括弧で添える
 function adminModeLabel(r){
+  if(r.ch) return '毎週の挑戦';
   if(r.mode==='explore') return r.coop ? '探検(協力)' : '探検';
   // 'team' は2026-08-28以降のログだけ(それ以前のチーム戦はmultiに含まれ区別できない)
   const co = r.mode==='team' ? 'チーム戦' : r.mode==='multi' ? 'マルチ' : 'ソロ';
@@ -14687,6 +14748,13 @@ document.getElementById('closeAdminBtn').addEventListener('click', ()=>{
 ===================================================================== */
 const TITLE_TIPS = ['赤は緑に、緑は黄に、黄は青に、青は赤に強い', '上へ2回はじくと、指を離しても走り続ける', '点線の円が、次の安全圏', '修行チケットを拾うと、上の段階の技が使える', '試合に出すほど、マスモンは強くなる', '遠征に出すと、遊んでいない間も育つ'];   // 読み込みの間に出すひとこと
 const TITLE_MIN_MS = 1900;   // ロゴのスライドイン+光沢を見せる最低時間
+/* ロビーへ初めて入ったときに出す物。挑戦のリンクから来た人は、試合のあとでここを通る */
+function titleLobbyPopups(){
+  // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
+  if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
+  if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
+  if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
+}
 function initTitleScreen(){
   const scr = document.getElementById('titleScreen');
   if(!scr) return;
@@ -14731,7 +14799,7 @@ function initTitleScreen(){
       ready = true;
       setTimeout(()=>{
         if(loading) loading.classList.add('hidden');
-        if(tap) tap.classList.remove('hidden');
+        if(tap && !challengeTitleInvite()) tap.classList.remove('hidden');   // 挑戦のリンクから来た人には別の入口
       }, 220);
     });
 
@@ -14745,10 +14813,7 @@ function initTitleScreen(){
     if(window.__aramonTitleGo) window.__aramonTitleGo();
     scr.classList.add('fading');
     document.getElementById('startScreen').classList.remove('hidden');
-    // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
-    if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
-    if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
-    if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
+    titleLobbyPopups();
     setTimeout(()=>{ scr.classList.add('hidden'); }, 660);
   }
   scr.addEventListener('click', enterLobby);

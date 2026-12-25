@@ -948,6 +948,26 @@
     return rows.slice(0, topN||20);
   };
 
+  /* --- 毎週の挑戦 --- raids/ch_<週>/players/<名前_印>。レイドと同じルールの場所を使う(読みは週ごと) */
+  window.__aramonSubmitChallenge = async function(week, key, rec){
+    try{
+      await runTransaction(ref(fbDb, `raids/ch_${week}/players/${key}`), (cur)=>
+        ({ name:rec.name, score:Math.max((cur && cur.score) || 0, rec.score), element:rec.element,
+           runs:Math.max((cur && cur.runs) || 0, rec.runs),
+           at: cur && cur.score >= rec.score ? cur.at : Date.now() }));
+      netMark('challengeSend', true);
+      return true;
+    }catch(err){ netMark('challengeSend', false, err); return false; }
+  };
+  window.__aramonFetchChallenge = async function(week){   // 失敗は投げる(画面が「読み込めなかった」と出せるように)
+    let snap;
+    try{ snap = await get(ref(fbDb, `raids/ch_${week}/players`)); netMark('challengeRank', true); }
+    catch(err){ netMark('challengeRank', false, err); throw err; }
+    const rows = [];
+    snap.forEach(ch=>{ const v = ch.val(); if(v) rows.push({ key:ch.key, name:String(v.name||'').slice(0,12), score:Number(v.score)||0, element:String(v.element||''), at:Number(v.at)||0 }); });
+    return rows;
+  };
+
   window.__aramonCleanupLobbyEntry = async function(){
     activeLobbySeat = null;   // 募集エントリごと消える(=席を戻す相手が無くなる)
     if(window.__aramonLobbyEntryId){

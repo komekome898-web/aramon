@@ -65,6 +65,7 @@ class Mon:
             if len(d.get('moves') or []) != 3: bad.append('moves は3つ')
             if d.get('aura') in (d.get('skin') or {}).get('colors', []): bad.append('skin.colors にオーラと同じ色が入っています')
             if len((d.get('skin') or {}).get('colors', [])) != 5: bad.append('skin.colors は5色')
+            if not {'region', 'temper', 'style', 'fleeHp'} <= set(d.get('explore') or {}): bad.append('explore は region・temper・style・fleeHp(探検で野生として出る土地と性格)')
             for k in ('color', 'dark'):
                 if not MS.HEX_RE.match(d.get(k) or ''): bad.append(f'{k} は #rrggbb')
         rows_ = [l for l in (MC_body(data, 'MOVE_AURA') + MC_body(data, 'SSR_SKIN_TIER3')).split('\n') if s.mark not in l]
@@ -100,6 +101,8 @@ class Mon:
             sp = dict(d, key=k, label=s.name); r = MC.render_rows(sp, s.moves()); r.pop('WALK_ANIM', None)
             out.update({t: '\n'.join(v) for t, v in r.items()})
             out['WALK_ANIM'] = f"  {pad(k)}{{ {m}\n    base: {{ front:_loadWalk('{k}_walk_f'), back:_loadWalk('{k}_walk_b') }},\n  }},"
+        e = d.get('explore')
+        if e and not s.ssr: out['NATURE'] = f"  {k}: {js_value({x: e[x] for x in ('temper', 'style', 'fleeHp')})}, {m}"
         if d.get('traitOnHit') and not s.ssr: out['TRAIT_ON_HIT'] = f"  {pad(d['trait'])}{js_value(d['traitOnHit'])}, {m}"
         out['MODELS'] = f"  {k}: {js_value(d.get('model') or {'scale': 1})}, {m}"
         if s.release: out['RELEASE'] = f"    {k}:{js_str(s.release)}, {m}"
@@ -119,6 +122,7 @@ class Mon:
         if s.ssr:
             t['data.js'], at = ssr_walk(t['data.js'], s); row = f"      {{ skinId:{js_str(s.id)}, front:_loadWalk('{s.id}_walk_f'), back:_loadWalk('{s.id}_walk_b') }}, {s.mark}"
             t['data.js'] = t['data.js'][:at] + row + '\n' + t['data.js'][at:]; print(f'  data.js WALK_ANIM.{s.element}\n   +{row}')
+        elif d_ := s.d.get('explore'): t['data.js'] = region(t['data.js'], d_['region'], s.id); print(f"  data.js EXPLORE_REGIONS.{d_['region']} の wild に {s.id}")
         if dry: print('  (見るだけ。書いていません)'); return
         for f, x in t.items(): (ROOT / f).write_text(x, encoding='utf-8')
         for f in FILES: run('node', '--check', f, quiet=True)
@@ -130,6 +134,7 @@ class Mon:
                 hit = depth > 0 or s.mark in ln
                 if hit: n += depth == 0; depth += sum(ln.count(c) for c in '{[') - sum(ln.count(c) for c in '}]')
                 else: out.append(ln)
+            if f == 'data.js': out = [re.sub(rf"(wild:\[[^\]]*?),?'{s.id}'", r'\1', ln) for ln in out]
             if n: (ROOT / f).write_text('\n'.join(out), encoding='utf-8'); print(f'  {f}: {n}か所を取り消し')
             run('node', '--check', f, quiet=True)
 
@@ -147,6 +152,7 @@ def styles(d):
 def place(t, name, s):
     """表 name のどこへ挿すか"""
     if name == 'MODELS': x = t['mon3d.js']; return 'mon3d.js', x.index('\n};', x.index('export const MODELS = {')) + 1
+    if name == 'NATURE': x = t['data.js']; return 'data.js', x.index('\n};', x.index('const EXPLORE_WILD_NATURE = {')) + 1
     if name == 'RELEASE': return 'data.js', re.search(r'^  release: \{[^\n]*\n', t['data.js'], re.M).end()
     if name == 'LOBBY_BANNERS': x = t['data.js']; return 'data.js', x.index('\n', x.index('const LOBBY_BANNERS = [')) + 1
     fn = 'ui.js' if name == 'TRAIT_DESC' else 'data.js'; m = MC.anchor_re(name).search(t[fn])
@@ -160,6 +166,13 @@ def ssr_walk(x, s):
     i = x.find('\n    ssr: [', m.end(), end)
     if i < 0: x = x[:end] + '\n    ssr: [\n    ],' + x[end:]; i = end
     return x, x.index('\n    ],', i + 1) + 1
+
+
+def region(x, rid, k):
+    """探検で野生として出る土地へ足す。日付まで出ないよう isReleased を通す"""
+    m = re.search(rf"\{{ id:'{rid}',.*?wild:\[([^\]]*)\](\.filter\(isReleased\))?", x, re.S)
+    if not m: raise SystemExit(f'× EXPLORE_REGIONS に {rid} がありません')
+    return x[:m.end(1)] + f",'{k}'].filter(isReleased)" + x[m.end():]
 
 
 # -------------------------------------------------------------------- 工程

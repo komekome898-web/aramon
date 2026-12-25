@@ -1,5 +1,5 @@
 {
-  "name": "臼月",
+  "name": "月兎・臼月",
   "of": "hum",
   "release": "2027-01-01",
   "aura": "yellow",
@@ -8,9 +8,9 @@
     "name": "満月搗き",
     "dmgMult": 1.15,
     "move": {
-      "color": "#ffe9a8",
       "blast": {
         "style": "fullMoon",
+        "dmg": 69,
         "color": "#ffe9a8"
       }
     }

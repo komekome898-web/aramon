@@ -43,7 +43,8 @@ const RUNS = [
   { name:'team-arena',   mode:'team',   sub:'arena', map:'wild' },
   { name:'raid',         mode:'raid',   demo:true },
   { name:'explore',      mode:'explore' },
-].filter(r => !ONLY || ONLY.split(',').some(k => r.name.includes(k)));
+  { name:'challenge',    mode:'single', sub:'br30', challenge:true },   // 毎週の挑戦(2026-12-28 より前は --date が要る)
+].filter(r => !r.challenge || (DATE || new Date(Date.now() + 9*36e5).toISOString().slice(0, 10)) >= '2026-12-28').filter(r => !ONLY || ONLY.split(',').some(k => r.name.includes(k)));
 
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',
   '.png':'image/png', '.jpg':'image/jpeg', '.mp3':'audio/mpeg', '.mp4':'video/mp4', '.woff2':'font/woff2' };
@@ -159,6 +160,7 @@ async function play(run){
       if(RANK_RP != null) saveRank(Object.assign(loadRank(), { rp:+RANK_RP }));
       document.querySelectorAll('.mastermon-confirm-overlay:not(.hidden)').forEach(o => o.classList.add('hidden'));
       window.__aramonLogMatch = async ()=> true;   // 本番の記録を汚さない
+      window.__aramonSubmitChallenge = async ()=> true; window.__aramonFetchChallenge = async ()=> [];
       game.selectedElement = ELEMENT;
       // 育成ずみの1体で遊ぶ(--fresh なら育てていない姿)
       if(!FRESH) saveMastermons({ [ELEMENT]:{ element:ELEMENT, name:'テスト', level:30, exp:0, tickets:3, stats:{ life:130, power:130, wisdom:130, accuracy:130, evasion:130, vitality:130 } } });
@@ -168,7 +170,8 @@ async function play(run){
       // 描くのは60コマに1回だけ(絵は要らないが、描画の中のエラーは拾う)
       const real = window.render; let n = 0; window.render = (...a)=>{ if(window.__draw || n++ % 60 === 0) real(...a); };
       window.__live = false;
-      if(run.demo) raidStart(false, true); else if(run.mode === 'team'){ netState.mode = 'solo'; startGame(); } else { updatePlayButtonsEnabled(); document.getElementById('joinBtn').click(); }
+      if(run.challenge){ if(!startChallenge()) throw new Error('挑戦が始まらない'); }
+      else if(run.demo) raidStart(false, true); else if(run.mode === 'team'){ netState.mode = 'solo'; startGame(); } else { updatePlayButtonsEnabled(); document.getElementById('joinBtn').click(); }
     }, { run, ELEMENT, FRESH, RANK_RP });
     const t0 = Date.now(); let lastShot = -99, st = null;
     while(Date.now()-t0 < WALL){
@@ -190,6 +193,7 @@ async function play(run){
     Object.assign(res, st);
     if(st.result){ await page.evaluate(()=>{ for(let i=0;i<150;i++) __adv(33); __scanText(); }); if(OUT) await shot(page, run.name + '_result'); }
     else res.problems.push(`${Math.round(st.t)}秒まで進めたが結果の画面に着かなかった(残り${st.left}体)`);
+    if(run.challenge) res.challenge = await page.evaluate(()=>{ const c = challengeResult(); return c && `${c.score}点 ` + c.rows.map(r => r.label + r.pt).join(' '); });
     const m = await page.evaluate(()=> ({ ...__play, errs:__errs }));
     Object.assign(res, { firstHit:m.firstHit, quietMax:Math.round(Math.max(m.quietMax, m.quiet)), stuck:m.stuck });
     res.problems.push(...m.bad, ...m.errs);
@@ -206,7 +210,7 @@ async function shot(page, name){
 let ng = 0;
 for(const run of RUNS){
   const r = await play(run);
-  console.log(`${r.problems.length ? '✗' : '✓'} ${r.name}: ${Math.round(r.t||0)}秒 / 撃破${r.kills} 与ダメ${r.dmg} 順位${r.place} / 最初の命中${r.firstHit}秒 敵なし最長${r.quietMax}秒 つかえ${r.stuck}回`);
+  console.log(`${r.problems.length ? '✗' : '✓'} ${r.name}: ${Math.round(r.t||0)}秒 / 撃破${r.kills} 与ダメ${r.dmg} 順位${r.place} / 最初の命中${r.firstHit}秒 敵なし最長${r.quietMax}秒 つかえ${r.stuck}回${r.challenge ? ' / ' + r.challenge : ''}`);
   for(const p of r.problems){ ng++; console.log('    ' + p.replace(/\n\s*/g, ' ← ').slice(0, 400)); }
 }
 server.close();

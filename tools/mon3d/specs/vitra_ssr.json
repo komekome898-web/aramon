@@ -1,16 +1,18 @@
 {
-  "name": "ヴィトラ",
+  "name": "玻璃の天使ヴィトラ",
   "of": "ark",
   "release": "2027-02-01",
-  "aura": "white",
+  "aura": "blue",
   "route": "seasonExclusive",
   "tier3": {
     "name": "聖窓の裁き",
     "dmgMult": 1.15,
     "move": {
-      "color": "#ffe9a8",
+      "keepBaseColor": true,
+      "keepArcColor": true,
       "blast": {
         "style": "stainedGlass",
+        "dmg": 28,
         "color": "#ffe9a8"
       }
     }
