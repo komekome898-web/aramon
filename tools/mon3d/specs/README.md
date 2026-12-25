@@ -21,6 +21,7 @@
 | `tier3` | (SSR)専用技。`SSR_SKIN_TIER3` の行がそのまま入る。`move.dmg` を書くなら `dmgMult` は書かない |
 | `color` `dark` `accent` `speed` `hp` `trait` `traitDesc` `traitOnHit` `aptitude` `stateChange` `skin` | (素体)`monster_add.py` の仕様と同じ。特性は文と効果の両方がいる(aramon-monsters スキル) |
 | `moves` | (素体)3つ。1・2は `icon` だけ、3は `template` だけでも作れる。`dmg` と `range` を書いた技はひな形を使わず、書いたとおりに入る |
+| `explore` | (素体)探検で野生として出る土地 `region` と性格 `temper` `style` `fleeHp` |
 | `banner` | ロビーの札。`from` を省くと出す日から |
 | `promo` | 告知の絵と投稿文。`bg`=マップ、`foot`=日付の横の一言、`tease`/`teaseText`=予告、`to`=終わりの日、`h`/`yaw`=大きさと向き、`teaseX`=予告の横の位置(0〜1) |
 | `fx.frames` | 技を撮る時刻(秒)をカンマ区切りで |
@@ -32,6 +33,8 @@
 - 爆風 `blast.style`: `fullMoon` 満月 / `stainedGlass` ばら窓
 - 範囲 `aoeStyle`: `spore` 胞子の帯 / `inferno` `lava` `crystal` `sakura` `galaxy` `flower` `thunder` `psychic`
 - 置く範囲 `style`: `shockBubble` 泡 / `abyssLight` 海の灯 / `tentacleRain` 触手 / `iceRoll` 転がる氷 / `iceRoad` 氷の道
-- 弾 `projStyle`: `iceShot` 氷 / `voidOrb` `tornado` `holy` `shell` `crescent` `seaSpear`
+- 弾 `projStyle`: `iceShot` 氷 / `shockBubble` 泡 / `voidOrb` `tornado` `holy` `shell` `crescent` `seaSpear`
+
+技の動きも書くだけで付く(読むのは `combat.js` の `updateLinger` と `startAreaSelfMove`。例は `jelly.json` と `gorota.json`): `linger` 残る範囲(罠・遅くする・回復) / `selfMove` 体ごと進む / `trail` 通った跡に残す帯。
 
 ここに無い動きをする技は、`combat.js` に当たり、`fx_vol.js` の `BUILD` に形を足す(aramon-combat / aramon-render スキル)。

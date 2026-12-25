@@ -74,7 +74,7 @@ class Mon:
             if m.get('name') in used: bad.append(f'技名「{m["name"]}」はすでに使われています')
         # 書いた見た目の印が、立体の表に本当にあるか(書き間違えると黙って従来の描き方になる)
         fx = read('fx_vol.js') + read('render.js') + read('combat.js')
-        for st in styles(d):
+        for st in styles([d.get("moves"), d.get("tier3")]):
             if not re.search(rf"\b{re.escape(st)}\b", fx): bad.append(f'技の見た目 {st} が fx_vol.js / render.js にありません')
         if bad: raise SystemExit('\n'.join('× ' + b for b in bad))
 
