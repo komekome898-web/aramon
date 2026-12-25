@@ -314,8 +314,9 @@ function frame(list, view){
     it.root.visible = true;
     renderer.render(scene, cam);
     if(it.boss){      // 頭の場所(ワールド)。狙撃の「弱点」の印と、当たりの高さの検査が読む
-      const h = it.rig.bones.head, tip = J.m.info.tips.head, T = tiles.get(e), a = h.getWorldPosition(new THREE.Vector3());
-      h.localToWorld(headV.fromArray(tip).sub(it.headRest || (it.headRest = it.rig.absRest('head')))); a.add(headV).multiplyScalar(.5);
+      const hn = it.rig.bones.head ? 'head' : 'spine', h = it.rig.bones[hn], tip = J.m.info.tips[hn],   // 首のない体(木の体など)は胴に顔がある
+            T = tiles.get(e), a = h.getWorldPosition(new THREE.Vector3());
+      h.localToWorld(headV.fromArray(tip).sub(it.headRest || (it.headRest = it.rig.absRest(hn)))); a.add(headV).multiplyScalar(.5);
       T.head = { x:a.x, y:a.z, z:a.y };
     }
     it.root.visible = false;

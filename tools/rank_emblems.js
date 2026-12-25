@@ -136,4 +136,16 @@ export const FRAMES = {
       const c = Math.cos(b), t = Math.sin(b), z = -.17, p = Array.from({ length:5 }, (_, j)=>{ const q = r - .02 + (R - r + .04)*j/4, w = (rnd() - .5)*.05*(j > 0 && j < 4); return [c*q - t*w, t*q + c*w, z, .017 + rnd()*.014]; }), h = horn(p, gold, 8), v = p[2]; h.scale.z = .5; h.position.z = -.085; g.add(h); const side = i%2 ? 1 : -1, br = horn([[v[0], v[1], z, .016], [v[0] - t*side*.09 + c*.02, v[1] + c*side*.09 + t*.02, z, .013], [v[0] - t*side*.15 + c*.10, v[1] + c*side*.15 + t*.10, z, .006]], gold, 8); br.scale.z = .5; br.position.z = -.085; g.add(br); a = b; }
     g.add(at(slab(arc(0, Math.PI*2, R + .022, R - .012, 80), gold, .06, .012), 0, 0, -.31)); return g;
   },
+  /* シーズン4「玻璃」: 聖堂の色硝子を、暗い鉛と金の桟で組んだ輪。四方に菱形の光窓 */
+  s4(){
+    seed = 11; const lead = metal(0x39415a, .34), gold = metal(0xffc65a, .18), g = G(), R = 1.17, r = 1.02, n = 28, cols = [0x0a3fd0, 0x007f96, 0x4a18c8, 0xc4125c, 0xd87a00, 0x0a8fc8];
+    const arc = (a, b, R, r, k = 6)=> [...Array.from({ length:k + 1 }, (_, i)=> [R, a + (b - a)*i/k]), ...Array.from({ length:k + 1 }, (_, i)=> [r, b + (a - b)*i/k])].map(([q, t])=> [Math.cos(t)*q, Math.sin(t)*q]);
+    for(let i=0;i<n;i++){ const a = Math.PI*2*i/n, b = Math.PI*2*(i + 1)/n;
+      g.add(at(slab(arc(a + .008, b - .008, R, r), gem(cols[(i*5 + (i/7|0))%cols.length], { emissiveIntensity:.5, envMapIntensity:.35, clearcoat:.5 }), .06, .02), 0, 0, -.30)); }
+    const ring = (o, q, m, d, z)=> { const c = k=> Array.from({ length:97 }, (_, i)=> [Math.cos(i/96*Math.PI*2)*k, Math.sin(i/96*Math.PI*2)*k]); return at(slab(c(o), m, d, .012, c(q)), 0, 0, z); };
+    g.add(ring(R + .035, R - .008, gold, .13, -.33), ring(r + .008, r - .03, gold, .13, -.33), ring(R, r, lead, .04, -.36));
+    for(let i=0;i<4;i++){ const t = Math.PI/4 + i*Math.PI/2, x = Math.cos(t)*1.095, y = Math.sin(t)*1.095, dia = k=> [[0, .19*k], [.10*k, 0], [0, -.19*k], [-.10*k, 0]];
+      g.add(at(slab(dia(1), gold, .10, .02), x, y, -.24, t - Math.PI/2), at(facet(dia(.72).reverse(), gem(i%2 ? 0xe0206c : 0x10a4e0, { emissiveIntensity:.5, envMapIntensity:.6 }), .09, .5), x, y, -.115, t - Math.PI/2)); }
+    return g;
+  },
 };

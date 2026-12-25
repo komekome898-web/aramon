@@ -41,7 +41,7 @@ const SCHEDULE = {
   },
   /* ガチャの特集(2週間が目安)。ids はスキンガチャに出るSSR。出ていない物は自動で外れる */
   pickup: [
-    { from:'2027-01-01', to:'2027-01-15', label:'月兎・臼月', ids:['hum_ssr'] },
+    { from:'2027-01-01', to:'2027-01-15', label:'月兎・臼月', ids:['hum_ssr'], promoImg:'images/promo_hum_ssr.jpg' },
     { from:'2027-01-16', to:'2027-01-31', label:'空と炎の王者',     ids:['phoenix_ssr','oki_ssr','ganon_ssr'] },
     { from:'2027-02-01', to:'2027-02-14', label:'鋼のかたまり',     ids:['metag_ssr','warm_ssr','leaf_ssr'] },
     { from:'2027-02-15', to:'2027-02-28', label:'神々の戦い',       ids:['zeus_ssr','narga_ssr','iblees_ssr'] },
@@ -1481,6 +1481,10 @@ const LOBBY_BANNERS = [
   { rar:'SSR', name:'氷獄竜グラキエス討伐', tag:'レイド', img:'images/raid_glacies.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2026-12-26', to:'2027-01-08' },
   { rar:'SSR', name:'金継ぎの巨神', tag:'シーズン3', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2026-12-26', to:'2027-01-31' }, /*@kintsugi_ssr*/
   { rar:'SSR', name:'怨霊の冥王鳥', tag:'ガチャに登場', img:'monsters/ganon_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2026-12-26', to:'2027-01-31' }, /*@ganon_ssr*/
+  { rar:'SSR', name:'月兎・臼月', tag:'新登場・ガチャ', img:'monsters/hum_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2027-01-01', to:'2027-01-15' }, /*@hum_ssr*/
+  { rar:'SSR', name:'茸冠の森王討伐', tag:'レイド', img:'images/raid_mordrea.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2027-02-01', to:'2027-02-14' },
+  { rar:'SSR', name:'玻璃の天使ヴィトラ', tag:'シーズン4', img:'monsters/vitra_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2027-02-01', to:'2027-02-28' }, /*@vitra_ssr*/
+  { rar:'SSR', name:'金継ぎの巨神', tag:'ガチャに登場', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2027-02-01', to:'2027-02-28' },
   { rar:'SSR', name:'都華咲・西', tag:'新登場・ガチャ', img:'monsters/tsukasa_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@tsukasa_ssr*/
   { rar:'SSR', name:'天翔ける怪鳥', tag:'新登場・ガチャ', img:'monsters/oki_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@oki_ssr*/
   { rar:'SSR', name:'機械樹竜', tag:'新登場・ガチャ', img:'monsters/leaf_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@leaf_ssr*/
@@ -4175,6 +4179,61 @@ const RAID_EDITIONS = {
     },
     boss: { element:'fire', skinId:'glacies_ssr', name:'氷獄竜グラキエス', lead:'極光の夜、<b>氷獄竜グラキエス</b>が目を覚ました。' },
   },
+  /* 第5回「茸冠の森王モルドレア討伐」(2027-02-01〜02-14)。
+     **HPと報酬の段は第4回と同じ数字の仮置き。** 第4回が終わったら(2027-01-09以降)実績を見て、開幕前に確定する。
+     技の威力は第4回と同じ帯。横に広い根と、足元のきのこで動かす。 */
+  r5: {
+    label: '第5回',
+    startDate: '2027-02-01',
+    durationDays: 14,
+    baseHp: 50000,
+    keyImg: 'images/raid_mordrea.jpg',
+    totalTiers: [
+      { at:   60000, gold:1500, dia:40 },
+      { at:  250000, gold:3000, dia:80, item:'freeTrainTicket', n:3 },
+      { at:  600000, gold:5000, dia:120, item:'moveTicket', n:3 },
+      { at: 1500000, gold:8000, dia:200, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 3000000, gold:15000, dia:400, skin:'mordrea_ssr' },   // 討伐達成: 全員に限定SSR
+    ],
+    personalTiers: [
+      { at:   8000, gold:500,  dia:10 },
+      { at:  32000, gold:1200, dia:20, item:'freeTrainTicket', n:1 },
+      { at:  90000, gold:2500, dia:40, item:'moveTicket', n:1 },
+      { at: 210000, gold:4000, dia:70, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 480000, gold:8000, dia:160, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+    ],
+    repeatPersonal: { step:  200000, gold:1000, dia:30, item:'freeTrainTicket', n:1 },
+    repeatTotal:    { step: 1000000, gold:5000, dia:70, item:'freeTrainTicket', n:5 },
+    exclusiveSkins: [],
+    gacha: { ids:['kintsugi_ssr','hum_ssr','leaf_ssr'], label:'大地の守り手', promoImg:'images/promo_raid_r5.jpg' },
+    // この回だけの特効(RAID_EFFECT_SKINS へ重ねる)
+    effectSkins: {
+      kintsugi_ssr: { dmgDealt:1.5, dmgTaken:0.75, name:'金継ぎの巨神' },
+      hum_ssr:      { dmgDealt:1.3, dmgTaken:0.85, name:'月兎・臼月' },
+    },
+    bossMoves: [
+      { key:'sporeBreath', tier:1, name:'胞子の吐息',   shape:'fan',    range:1950, fanAngleDeg:70, dmg:70, telegraph:1.30, color:'#a98cff',
+        warn:'⚠ 胞子の吐息 — 正面から離れろ！' },
+      { key:'rootSweep',   tier:1, name:'大根の薙ぎ払い', shape:'circle', range:950,  dmg:62, telegraph:1.10, color:'#9fe07a', selfCentered:true,
+        warn:'⚠ 大根の薙ぎ払い — 森王から離れろ！' },
+      { key:'capBomb',     tier:2, name:'きのこ爆弾',   shape:'meteor', range:500,  dmg:82, telegraph:1.50, color:'#c07bff', count:4, bind:{ freezeSec:1.0 },
+        warn:'⚠ きのこ爆弾 — 足元の輪から逃げろ！しびれるぞ！' },
+      { key:'vineLine',    tier:2, name:'蔦の一閃',     shape:'fan',    range:2500, fanAngleDeg:26, dmg:92, telegraph:1.35, color:'#6fe08a',
+        warn:'⚠ 蔦の一閃 — 横へ跳べ！' },
+      { key:'millennium',  tier:3, name:'千年胞子',     shape:'circle', range:2100, dmg:116, telegraph:2.10, color:'#b79cff', selfCentered:true,
+        warn:'☠ 千年胞子 — 全力で外周へ！' },
+      { key:'kingsRoot',   tier:3, name:'森王の怒根',   shape:'fan',    range:2900, fanAngleDeg:160, dmg:138, telegraph:2.10, color:'#d8a24a',
+        warn:'☠ 森王の怒根 — 背後へ回り込め！' },
+    ],
+    map: {
+      glow:'#a98cff',
+      label:'茸冠の森', real3dTerrain:'drift', real3dTheme:'palepale',
+      mountainStyle:'forest', groundColor:'#4f6a3a',
+      previewIcon:'🍄', previewColors:['#2f4a2a','#8f6fd0'],
+      desc:'胞子の舞う森の奥、森王が待ち構える円形の闘技場。逃げ場は狭い。',
+    },
+    boss: { element:'fire', skinId:'mordrea_ssr', name:'茸冠の森王モルドレア', lead:'千年の森の奥で、<b>茸冠の森王モルドレア</b>が立ち上がった。' },
+  },
 };
 // 版は日付で自動選択(開催前後で自動的に切り替わる)。手で固定したいときはここへ id の文字列を書く
 const RAID_EDITION = editionByDate(RAID_EDITIONS, 'r1');
@@ -4339,6 +4398,7 @@ const RAID_EFFECT_SKINS = {
   phoenix_ssr:    { dmgDealt:1.3, dmgTaken:0.85, name:'フェニックス' },
   // <<AUTO:RAID_EFFECT_SKINS>> ここから上へ tools/studio_web.html がレイド特効スキンの行を追記する
 };
+if(RAID_ED.effectSkins) Object.assign(RAID_EFFECT_SKINS, RAID_ED.effectSkins);   // その回だけの特効
 function raidSkinBonus(skinId){ return (skinId && RAID_EFFECT_SKINS[skinId]) || null; }
 /* レイドガチャのピックアップ(=レイド特効スキン)。**複数体を並べられる**
    (スキンガチャの GACHA_PICKUP_SSR_IDS と同じ形。2026-09-04導入)。
@@ -4619,6 +4679,10 @@ const TITLES = [
   { id:'rk3_plat', name:'シーズン3の白金', cat:'段位', type:'rankSeason', season:'s3', rank:'plat' },
   { id:'rk3_dia', name:'シーズン3のダイヤ', cat:'段位', type:'rankSeason', season:'s3', rank:'dia' },
   { id:'rk3_king', name:'シーズン3の覇王', cat:'段位', type:'rankSeason', season:'s3', rank:'king' },
+  { id:'rk4_gold', name:'シーズン4の金', cat:'段位', type:'rankSeason', season:'s4', rank:'gold' },
+  { id:'rk4_plat', name:'シーズン4の白金', cat:'段位', type:'rankSeason', season:'s4', rank:'plat' },
+  { id:'rk4_dia', name:'シーズン4のダイヤ', cat:'段位', type:'rankSeason', season:'s4', rank:'dia' },
+  { id:'rk4_king', name:'シーズン4の覇王', cat:'段位', type:'rankSeason', season:'s4', rank:'king' },
 ];
 // 種族ごとの覇者称号。ELEMENTS に1体足せば称号も自動で増える
 Object.keys(ELEMENTS).forEach(key=>{
@@ -5133,6 +5197,15 @@ const SEASON_EDITIONS = {
     rewards: [...econSideDia(SEASON_REWARDS_BASE24), { skin:'kintsugi_ssr' }],
     prevFinalSkin:'ganon_ssr',   // s3 が始まると自動でガチャ・カタログへ解放される(seasonExclusiveNow)
   },
+  s4: {
+    id:'s4',
+    label:'シーズン4',
+    startDate:'2027-02-01',   // レイド第5回と同時開幕
+    endDate:'2027-02-28',
+    mutators: WEEKDAY_MUTATORS,
+    rewards: [...econSideDia(SEASON_REWARDS_BASE24), { skin:'vitra_ssr' }],
+    prevFinalSkin:'kintsugi_ssr',
+  },
 };
 // 版は日付で自動選択(開催前後で自動的に切り替わる)。手で固定したいときはここへ id の文字列を書く
 const SEASON_EDITION = editionByDate(SEASON_EDITIONS, 's1');
@@ -5195,6 +5268,8 @@ function mutatorBadgeLabels(m){
 ===================================================================== */
 const SEASON_STORAGE_KEY = 'aramon_season_v1';
 const SEASON_ID = SEASON_EDITIONS[SEASON_EDITION].id;   // シーズン識別子
+// まだ始まっていないシーズンの称号は一覧から外す(TITLES_BY_ID には残るので、名前は引ける)
+for(let i = TITLES.length - 1; i >= 0; i--){ const e = SEASON_EDITIONS[TITLES[i].season]; if(e && e.startDate > scheduleToday()) TITLES.splice(i, 1); }
 const SEASON_LABEL = SEASON_EDITIONS[SEASON_EDITION].label; // プレイヤーに見える表示名(「シーズン1」等)。画面側はここだけを読む
 /* SPと受取状況をリセットしたいときに1つ上げる(シーズンの途中でも効く)。
    シーズンの切り替わり(SEASON_IDの変更)でも同じようにリセットされる。
@@ -5319,7 +5394,7 @@ function rankLabel(rp){ const d = rankDivOf(rp); return rankOf(rp).name + (d ? '
 /* 段位の紋章。**画面に段位の絵を出すのは全部この関数。** 絵は tools/rank_bake.mjs が焼いた同じ画角の層を重ねる
    (飾り枠 → 紋章 → 区分の札)。size は CSS の長さか px の数。小さく出す場所は軽い絵(_s)を使う。
    o.div=区分(3/2/1。0や無しは札なし) / o.frame=false で飾り枠なし */
-const RANK_FRAME_SEASONS = { s3:'gold' };   // このシーズンの間、この段位から上に飾り枠が付く
+const RANK_FRAME_SEASONS = { s3:'gold', s4:'gold' };   // このシーズンの間、この段位から上に飾り枠が付く
 function rankEmblemLayers(id, o){
   o = o || {};
   const out = [], from = RANK_FRAME_SEASONS[SEASON_ID], idx = RANKS.findIndex(r=> r.id === id);

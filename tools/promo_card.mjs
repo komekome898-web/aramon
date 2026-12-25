@@ -7,6 +7,7 @@
 
    cards.json の1枚 = { id, bg:'papas'(images/map_*_l.jpg) か画像のパス, kicker, title(\n で改行), foot, note,
      color:'#ffb43c'(光の色), dark:0〜1, silhouette:true(正体を隠す), mons:[{ el, skin, x, y, h, yaw }],
+     plain:true(文字とロゴを入れない),
      pics:[{ src:'images/ranks/…', x, y, h }](絵をそのまま置く) }
    x・y=足元の位置(0〜1)、h=高さ(絵の高さ比)。奥から順に並べる。 */
 import { createRequire } from 'module';
@@ -61,6 +62,7 @@ await page.evaluate(()=>{
       g.drawImage(t, 0, 0);
     }
     for(const p of d.pics || []){ const im = await img(p.src), h = p.h*H, w = im.width*h/im.height; g.shadowColor = col; g.shadowBlur = p.glow ?? 26; g.drawImage(im, p.x*W - w/2, p.y*H - h, w, h); g.shadowBlur = 0; }
+    if(d.plain) return c.toDataURL('image/png');   // 文字とロゴなし(ゲーム内の告知の絵)
     // 文字の下の影。左下から暗くする
     let gr = g.createLinearGradient(0, H*.42, 0, H); gr.addColorStop(0, 'rgba(4,6,14,0)'); gr.addColorStop(1, 'rgba(4,6,14,.9)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     gr = g.createLinearGradient(0, 0, W*.6, 0); gr.addColorStop(0, 'rgba(4,6,14,.55)'); gr.addColorStop(1, 'rgba(4,6,14,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
