@@ -1598,15 +1598,23 @@ function exploreDrawMoveName(){
     ctx.font = "italic bold 28px 'Russo One', sans-serif";
     const t = `${pd.mv.name}！`;
     const tw = ctx.measureText(t).width + 12, th = 36;
-    let x = clamp(f.x, 120, viewW - 120), y = clamp(f.y + 30, EXPLORE_MARK_TOP_PX + 30, viewH - 150);
-    // 照準の周りと自分に重ねない: 当たるなら横へ(ボスのいる側)ずらす
-    const pr = explorePlayerRect();
-    const hitP = (cx, cy)=> pr && cx - tw/2 < pr.x + pr.w && cx + tw/2 > pr.x && cy - th/2 < pr.y + pr.h && cy + th/2 > pr.y;
-    if(exploreHitsAimZone(x - tw/2, y - th/2, tw, th) || hitP(x, y)){
-      const side = f.x >= viewW/2 ? 1 : -1;
-      x = viewW/2 + side*(EXPLORE_AIM_CLEAR.w/2 + tw/2 + 10);
-      if(hitP(x, y)) x = viewW/2 + side*(Math.max(EXPLORE_AIM_CLEAR.w/2, pr.w/2) + tw/2 + 16);
+    // 照準の周り・自分・HUDの欄(技パネルやスティック)に重ねない: 当たるなら、いちばん近い空いた所へずらす。
+    // 一度決めた所(pd.nameSpot)は空いている間は使い続ける(毎コマ選び直すと札が飛び回る)
+    const pr = explorePlayerRect(), hud = exploreHudObstacles();
+    const half = tw/2 + 6, cxOf = (v)=> clamp(v, half, viewW - half), cyOf = (v)=> clamp(v, EXPLORE_MARK_TOP_PX + 30, viewH - 30);
+    const x0 = cxOf(f.x), y0 = cyOf(Math.min(f.y + 30, viewH - 150));
+    const free = (cx, cy)=>{
+      const r = { x:cx - tw/2, y:cy - th/2, w:tw, h:th };
+      return !exploreHitsAimZone(r.x, r.y, tw, th) && !exploreRectsHit(r, pr) && !hud.some(o=> exploreRectsHit(r, o, 4));
+    };
+    const sideX = EXPLORE_AIM_CLEAR.w/2 + tw/2 + 10, dir = f.x >= viewW/2 ? 1 : -1;
+    const spots = [[x0, y0]];
+    for(const dx of [x0, viewW/2 + dir*sideX, viewW/2 - dir*sideX, viewW/2]){
+      for(let i=0;i<=10;i++){ spots.push([cxOf(dx), cyOf(y0 - i*th/2)]); if(i) spots.push([cxOf(dx), cyOf(y0 + i*th/2)]); }
     }
+    const at = pd.nameSpot != null && free(...spots[pd.nameSpot]) ? pd.nameSpot : spots.findIndex(p=> free(p[0], p[1]));
+    pd.nameSpot = at < 0 ? null : at;
+    const [x, y] = spots[Math.max(0, at)];
     const pop = k < 0.08 ? 1.4 - k/0.08*0.4 : 1;
     ctx.translate(x, y);
     ctx.scale(pop, pop);
