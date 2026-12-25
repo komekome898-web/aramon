@@ -8,6 +8,7 @@
      node tools/playtest.mjs --date 2026-12-27        その日付で遊ぶ(催しの開幕前の確認)
      node tools/playtest.mjs --element dullahan --seed 5
      node tools/playtest.mjs --date 2026-12-27 --rp 3000   段位のRPを決めて遊ぶ(相手の鋭さの確認)
+     node tools/playtest.mjs --only explore --quest h1a,h4a --gear horn:3 --wall 200   探検の依頼(全部なら all)。装備のセットと強化の段
      node tools/playtest.mjs --only raid --god --every 5 --out <dir>   倒れずに、5秒ごとに撮る(ボスの技を全部見る)
 
    見る物(1つでもあれば最後に「問題あり」と出して終了コード1):
@@ -30,6 +31,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = opt('out', null), ONLY = opt('only', null), ELEMENT = opt('element', 'fire');
 const RANK_RP = opt('rp', null);   // 段位のRP(相手の鋭さの確認用。--date と一緒に使う)
 const DATE = opt('date', null), SEED = +opt('seed', 7), PORT = argv.includes('--port'), FRESH = argv.includes('--fresh'), GOD = argv.includes('--god'), EVERY = +opt('every', 30);
+const QUEST = opt('quest', null), GEAR = opt('gear', null), LV = +opt('lv', 30), STAT = +opt('stat', 130), NEAR = argv.includes('--near');   // 探検の依頼と装備、マスモンの育ち具合、大型の近くから始めるか
 const WALL = +opt('wall', 55) * 1000;   // 1つの遊び方に使ってよい実時間
 
 /* 遊び方の表。1行足せば1つ増える。map はロビーのマップ選択、limit はゲーム内の秒数の上限 */
@@ -43,7 +45,7 @@ const RUNS = [
   { name:'team-br20',    mode:'team',   sub:'br20', map:'wild' },
   { name:'team-arena',   mode:'team',   sub:'arena', map:'wild' },
   { name:'raid',         mode:'raid',   demo:true },
-  { name:'explore',      mode:'explore' },
+  ...(QUEST === 'all' ? [...fs.readFileSync(path.join(ROOT, 'data.js'), 'utf8').matchAll(/\{ id:'(\w+)', star:/g)].map(m => m[1]) : (QUEST || '').split(',')).map(q => ({ name:'explore' + (q ? '-' + q : ''), mode:'explore', quest:q || null })),
   { name:'challenge',    mode:'single', sub:'br30', challenge:true },   // 毎週の挑戦(2026-12-28 より前は --date が要る)
 ].filter(r => !r.challenge || (DATE || new Date(Date.now() + 9*36e5).toISOString().slice(0, 10)) >= '2026-12-28').filter(r => !ONLY || ONLY.split(',').some(k => r.name.includes(k)));
 
@@ -107,6 +109,17 @@ function installPlayer(){
       if(e === player || !e.alive || (typeof sameTeam === 'function' && sameTeam(player, e)) || e.isVillager) continue;
       const d = Math.hypot(e.x-player.x, e.y-player.y); if(d < fd){ fd = d; foe = e; }
     }
+    if(game.explore && typeof exploreState !== 'undefined' && exploreState.quest){   // 依頼: 相手の大型へまっすぐ向かい、予告の円から出る
+      const bs = exploreState.bosses.filter(q => !q.defeated).map(q => getEntity(q.id)).filter(b => b && b.alive);
+      const b = bs.sort((a, c) => Math.hypot(a.x-player.x, a.y-player.y) - Math.hypot(c.x-player.x, c.y-player.y))[0];
+      if(b && window.__near && Math.hypot(b.x-player.x, b.y-player.y) > 1500){ const q = clearObstaclePoint(b.x + 1000, b.y, 60); player.x = q.x; player.y = q.y; }   // --near: 歩く時間を飛ばす
+      if(b && !(foe && !foe.isExploreBoss && fd < 160)){ foe = b; fd = Math.max(1, Math.hypot(b.x-player.x, b.y-player.y) - b.radius); }
+      const pend = b && b.exPending, inM = pend && pend.marks.find(k => !k.fired && Math.hypot(k.x-player.x, k.y-player.y) < k.r + 40);
+      if(inM && matchTime - pend.startAt > 0.35){   // 0.35秒たってから気づく
+        const a = Math.atan2(player.y-inM.y, player.x-inM.x) + (inM.angle != null ? (Math.sin(Math.atan2(player.y-inM.y, player.x-inM.x) - inM.angle) >= 0 ? 1.4 : -1.4) : 0);
+        joystick.active = true; const rel = a - camState.yaw; joystick.nx = Math.sin(rel); joystick.ny = -Math.cos(rel); return;
+      }
+    }
     if(foe && fd < 900){ m.quietMax = Math.max(m.quietMax, m.quiet); m.quiet = 0; } else m.quiet += dt;
     if(player.moveTierUnlocked > (player.moveTierSelected||1) && player.guts > 55) player.moveTierSelected = player.moveTierUnlocked;
     else if(player.guts < 25) player.moveTierSelected = 1;
@@ -157,14 +170,14 @@ async function play(run){
     await page.evaluate(()=> document.getElementById('titleScreen').click());
     await page.waitForTimeout(500);
     await page.evaluate(installPlayer);
-    await page.evaluate(({ run, ELEMENT, FRESH, RANK_RP })=>{
+    await page.evaluate(({ run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR })=>{
       if(RANK_RP != null) saveRank(Object.assign(loadRank(), { rp:+RANK_RP }));
       document.querySelectorAll('.mastermon-confirm-overlay:not(.hidden)').forEach(o => o.classList.add('hidden'));
       window.__aramonLogMatch = async ()=> true;   // 本番の記録を汚さない
       window.__aramonSubmitChallenge = async ()=> true; window.__aramonFetchChallenge = async ()=> [];
       game.selectedElement = ELEMENT;
       // 育成ずみの1体で遊ぶ(--fresh なら育てていない姿)
-      if(!FRESH) saveMastermons({ [ELEMENT]:{ element:ELEMENT, name:'テスト', level:30, exp:0, tickets:3, stats:{ life:130, power:130, wisdom:130, accuracy:130, evasion:130, vitality:130 } } });
+      if(!FRESH) saveMastermons({ [ELEMENT]:{ element:ELEMENT, name:'テスト', level:LV, exp:0, tickets:3, stats:{ life:STAT, power:STAT, wisdom:STAT, accuracy:STAT, evasion:STAT, vitality:STAT } } });
       game.selectedMastermonKey = FRESH ? null : ELEMENT;
       if(run.map) game.selectedMap = run.map;
       setLobbyMode(run.mode); if(run.sub) setLobbySubMode(run.sub);
@@ -173,7 +186,13 @@ async function play(run){
       window.__live = false;
       if(run.challenge){ if(!startChallenge()) throw new Error('挑戦が始まらない'); }
       else if(run.demo) raidStart(false, true); else if(run.mode === 'team'){ netState.mode = 'solo'; startGame(); } else { updatePlayButtonsEnabled(); document.getElementById('joinBtn').click(); }
-    }, { run, ELEMENT, FRESH, RANK_RP });
+      window.__near = NEAR;
+      if(run.mode === 'explore'){   // 出発は狩りの受付から
+        if(GEAR){ const [set, lv] = GEAR.split(':'), ks = Object.keys(EXPLORE_GEAR).filter(k => EXPLORE_GEAR[k].set === set && !EXPLORE_GEAR[k].root), equip = {}, l = {}; for(const k of ks){ equip[EXPLORE_GEAR[k].slot] = k; l[k] = +lv || 1; } saveExploreGear({ owned:ks, equip, lv:l }); }
+        if(run.quest) saveExploreHunt({ pts:1e6, tokens:0, clr:{ up1:1, up2:1 }, book:{} });
+        exploreHuntView.sel = run.quest; openExploreHunt('quest'); document.getElementById('exploreHuntGoBtn').click();
+      }
+    }, { run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR });
     const t0 = Date.now(); let lastShot = -99, st = null;
     while(Date.now()-t0 < WALL){
       st = await page.evaluate(GOD=>{
@@ -184,7 +203,8 @@ async function play(run){
         __scanText();
         const vis = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); };
         const p = player || {};
-        return { t:matchTime, started:game.started, over:game.over, result:vis('resultScreen') || vis('exploreResultOverlay'), alive:p.alive, hp:p.hp,
+        const QS = game.explore && exploreState.quest ? ` [体力${p.maxHp|0} 被ダメ×${(p.trainDmgTakenMult||1).toFixed(2)} 力尽き${exploreState.faints} 相手${exploreState.bosses.map(r => { const b = getEntity(r.id); return b && b.alive ? Math.round(b.hp/b.maxHp*100) + '%' : '0%'; }).join('/')}]` : '';
+        return { QS, t:matchTime, started:game.started, over:game.over, q: game.explore && exploreState.finished ? (F => `${F.reason} 力尽き${F.faints} ${F.items.map(i => i.key + i.kept).join(' ')} AR+${F.hunt.pts} 狩り${exploreState.bosses.map(b => Math.round(b.killSec || 0)).join('/')}秒`)(exploreState.finished) : null, result:vis('resultScreen') || vis('exploreResultOverlay'), alive:p.alive, hp:p.hp,
           kills:p.kills, dmg:Math.round(p.damageDealt||0), left:entities.filter(e => e.alive && !e.isRaidBoss).length, place:p.placement || null };
       }, GOD);
       if(OUT && st.t - lastShot >= EVERY){ lastShot = st.t; await shot(page, run.name + '_' + String(Math.round(st.t)).padStart(3, '0')); }
@@ -211,7 +231,8 @@ async function shot(page, name){
 let ng = 0;
 for(const run of RUNS){
   const r = await play(run);
-  console.log(`${r.problems.length ? '✗' : '✓'} ${r.name}: ${Math.round(r.t||0)}秒 / 撃破${r.kills} 与ダメ${r.dmg} 順位${r.place} / 最初の命中${r.firstHit}秒 敵なし最長${r.quietMax}秒 つかえ${r.stuck}回${r.challenge ? ' / ' + r.challenge : ''}`);
+  if(r.q) console.log('    ' + r.q);
+  console.log(`${r.problems.length ? '✗' : '✓'} ${r.name}: ${Math.round(r.t||0)}秒${r.QS || ''} / 撃破${r.kills} 与ダメ${r.dmg} 順位${r.place} / 最初の命中${r.firstHit}秒 敵なし最長${r.quietMax}秒 つかえ${r.stuck}回${r.challenge ? ' / ' + r.challenge : ''}`);
   for(const p of r.problems){ ng++; console.log('    ' + p.replace(/\n\s*/g, ' ← ').slice(0, 400)); }
 }
 server.close();
