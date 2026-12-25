@@ -587,7 +587,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-records" id="exploreResultStats"></div>
       </div>
       <div class="exr-right">
-        <div class="exr-hunt" id="exploreResultHunt"></div>
+        <div class="exr-hunt" id="exploreResultHunt"></div><span class="hidden" id="exploreResultShareArt"></span>
         <div class="exr-topfind hidden" id="exploreResultTop"></div>
         <div class="exr-list-label">持ち帰った素材 <span id="exploreResultCount"></span></div>
         <div class="exr-list" id="exploreResultList"></div>
@@ -596,6 +596,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-actions">
           <button id="exploreResultForgeBtn" class="exr-forge-btn">⚒️ 工房へ</button>
           <button id="exploreResultBackBtn" class="exr-back-btn">ロビーへ戻る</button>
+          <button id="exploreResultShareBtn" class="share-icon-btn exr-share hidden" aria-label="SNSでシェア"><span class="share-ico"></span></button>
           <button id="exploreResultNextBtn" class="exr-back-btn is-next hidden">次の依頼へ</button>
         </div>
       </div>
@@ -661,6 +662,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <!-- セット効果は下段の一番下に1行だけ(統括の指定)。入らなければ丸ごと省く -->
         <div class="exf-d-set" id="exploreForgeDSet"></div>
         <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button><button id="exploreForgeGoalBtn" class="exf-goal-btn hidden" >◎目標</button><button id="exploreForgeUpBtn" class="exf-act-btn is-up hidden">強化</button></div>
+        <!-- 宿し珠の付け替えと、シリーズの力の説明(詳細の欄に重ねて出す。explore_hunt_ui.js) -->
+        <div class="exf-jw hidden" id="exploreForgeJewel"></div>
       </div>
     </div>
     <!-- 作ったときの演出(槌→火花→完成の光→「装備する/あとで」)。箱の中に重ねて出す -->
@@ -696,7 +699,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       </div>
       <!-- 【人数と状態は別の行】#lobbySubText は人数だけ、#lobbyStateText は「いつ始まるのか」。
            両方が1つの行を取り合うと、参加者が更新されるたびに状態の説明が消える -->
-      <div class="lobby-sub" id="lobbySubText">部屋を検索中</div>
+      <div class="wr-side"><div class="lobby-sub" id="lobbySubText">部屋を検索中</div>
+        <button id="lobbyInviteBtn" class="hidden"><span class="share-ico"></span>仲間を呼ぶ</button></div>
     </div>
     <div id="lobbyPlayerList"></div>
     <div class="wr-foot">
