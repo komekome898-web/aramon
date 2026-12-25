@@ -501,10 +501,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
           <span class="raid-soon-pop" id="raidModePop">準備中</span>
         </div>
         <!-- 探検モード(1人用・部屋なし)。押した先は joinBtn(「探検へ出発」)→ exploreStart() -->
-        <!-- プレオープン中の印(2026-09-24〜)。正式公開したらこの span を消すだけでよい -->
         <div class="mode-tab-wrap">
           <button class="mode-tab mode-tab-explore" data-mode="explore">探検</button>
-          <span class="raid-soon-pop explore-pre-pop">プレオープン</span>
         </div>
       </div>
       <!-- 下の帯。左から 遊び方 / 人数・難易度 / 決定 -->
@@ -548,7 +546,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <!-- 探検を選んだときだけ出す案内。出発はロビー右下のボタン(探検へ出発) -->
       <div id="exploreModeOptions" class="hidden">
         <div class="pick-label"><span id="exploreModeHead">広いフィールドを探検して素材を集める(1人用)</span></div>
-        <div class="team-size-note" id="exploreModeNote">4つの地域で野生モンスターを倒して素材を集め、ベースキャンプの帰還ビーコンで持ち帰ります。力尽きるのは3回まで。制限時間があります。<br>いまはプレオープン中です。遊んだ感想をもとに調整していきます</div>
+        <div class="team-size-note" id="exploreModeNote">村の人の依頼で大型モンスターを狩り、素材で装備を作って鍛えます。依頼を選ばずに、好きに歩いて素材を集めることもできます。力尽きるのは3回まで</div>
         <!-- 工房(持ち帰ったボス素材で探検用の装備を作る)。ロビー左の「工房」と同じ入口 -->
         <div class="exf-open-row">
           <button id="exploreHuntOpenBtn" class="raid-go-btn exf-open-btn">依頼を選ぶ</button>
