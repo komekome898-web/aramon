@@ -149,13 +149,36 @@ function shidaBlade(k){ const g = G(), one = ()=>{ const q = G(), out = [], inn 
     for(const [x, y, r] of [[-.95, .10, 1.2], [-.52, -.20, -1.1], [-.86, -.55, 1.5]]) q.add(mesh(leaf(.42, .24, .5), std(0x6fb84a), x, y, .20, .2, 0, r)); return q; };
   const a = one(); g.add(a); if(k){ const b = one(); b.scale.x = -1; a.position.set(.62, 0, .06); b.position.set(-.62, 0, -.20); a.rotation.z = -.16; b.rotation.z = .16; g.add(b); const pk = std(0xff7ac0, k > 1 ? { emissive:0xff3aa0, emissiveIntensity:.7 } : {}); for(let i=0;i<5;i++){ const t = i/5*Math.PI*2; g.add(mesh(leaf(.42, .28, .4), pk, 0, -.55, .28, .7*Math.cos(t), 0, t)); } g.add(mesh(new THREE.SphereGeometry(.11, 12, 8), gold(), 0, -.55, .34)); }
   return tilt(g, .05, -.2, k ? 0 : -.12); }
+/* 宿し珠10種と曇り珠。24px でも見分けがつくよう、石の輪郭そのものを1つずつ変える(色は data.js の EXPLORE_JEWELS と同じ) */
+const ring = (n, f, a0 = Math.PI/2)=> Array.from({ length:n }, (_, i)=>{ const a = a0 + i/n*Math.PI*2, r = f(i, a); return [Math.cos(a)*r, Math.sin(a)*r]; });
+const JEWEL_SHAPES = {
+  life:  [0x58d68d, ()=> Array.from({ length:40 }, (_, i)=>{ const t = i/40*Math.PI*2; return [.056*16*Math.sin(t)**3, .056*(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t)) + .12]; })],                 // ハート
+  guard: [0xb08d57, ()=> [[-.74, .74], [0, .92], [.74, .74], [.72, -.10], [.44, -.62], [0, -.96], [-.44, -.62], [-.72, -.10]]],                                                     // 盾
+  power: [0xff4a4a, ()=> [[0, 1.0], [.28, .46], [.52, .66], [.74, -.10], [.50, -.74], [0, -.94], [-.50, -.74], [-.74, -.10], [-.44, .20], [-.30, .56]]],                             // 炎
+  aim:   [0xffa24a, ()=> ring(8, i=> i % 2 ? .34 : 1.0)],                                                                                                                          // 四方の光
+  wind:  [0x5cc8ff, ()=> ring(60, (i, a)=>{ const t = ((a - Math.PI/2)/(Math.PI*2/3)) % 1; return .42 + .56*(1 - t)**1.3; })],                                                      // 三枚の風車
+  guts:  [0xffd84a, ()=> [[.18, 1.0], [-.62, -.10], [-.12, -.10], [-.34, -1.0], [.62, .22], [.10, .22], [.52, 1.0]]],                                                              // 稲妻
+  crack: [0xc0c8d0, null],                                                                                                                                                         // 真ん中で割れた石
+  eye:   [0xb86bff, ()=> Array.from({ length:36 }, (_, i)=>{ const x = i < 18 ? -1 + i/9 : 1 - (i - 18)/9; return [x*1.02, (i < 18 ? 1 : -1)*.60*(1 - x*x)**.85]; })],              // 目
+  luck:  [0xffffff, ()=> ring(64, (i, a)=> .36 + .60*Math.abs(Math.cos(a*2))**.7, Math.PI/4)],                                                                                     // 四つ葉
+  roar:  [0x5a6472, ()=> [...Array.from({ length:25 }, (_, i)=>{ const a = 1.05 + i/24*4.18; return [Math.cos(a)*.94 + .16, Math.sin(a)*.94]; }), ...Array.from({ length:19 }, (_, i)=>{ const a = 4.60 - i/18*2.92; return [Math.cos(a)*.70 + .56, Math.sin(a)*.80]; })]],   // 三日月
+};
+function jewel(id){ const g = G(); if(id === 'cloudy'){ const r = std(0x7a7486, { roughness:.95 }); g.add(mesh(rock(.86, .05, 2), r), mesh(crystal(.8, .20), glass(0xbfa8ff, { emissive:0x8a5cff, emissiveIntensity:.5 }), .30, .10, .55, .9, 0, -.5)); return g; }
+  const [c, f] = JEWEL_SHAPES[id], m = std(c, { roughness:.10, metalness:.05, emissive:c, emissiveIntensity:id === 'luck' ? .15 : .30, flatShading:true }), au = gold(), one = (P)=>{ const A = P.reduce((s, p, i)=>{ const q = P[(i + 1) % P.length]; return s + p[0]*q[1] - q[0]*p[1]; }, 0); if(A < 0) P = P.reverse(); return G(mesh(slab(P, .16, 0, .16), au, 0, 0, -.26), mesh(slab(P, .20, 0, .05), m, 0, 0, -.02)); };
+  if(id === 'crack'){ const L = [[-.10, .96], [-.80, .56], [-.88, -.40], [-.34, -.94], [-.06, -.50], [-.34, -.12], [-.04, .34]], R = [[.26, .92], [.84, .46], [.86, -.48], [.10, -.98], [.36, -.48], [.06, -.06], [.36, .38]]; const a = one(L), b = one(R); a.rotation.z = .10; b.rotation.z = -.10; a.position.x = -.12; b.position.x = .12; g.add(a, b); }
+  else g.add(one(f()));
+  if(id === 'eye') g.add(mesh(new THREE.SphereGeometry(.30, 24, 16), std(0x2a0a4a, { roughness:.1 }), 0, 0, .18), mesh(new THREE.SphereGeometry(.10, 12, 8), std(0xffffff, { emissive:0xffffff, emissiveIntensity:.8 }), .10, .12, .42));
+  if(id === 'aim') g.add(mesh(new THREE.TorusGeometry(.62, .075, 10, 44), au, 0, 0, .12)); if(id === 'guard') g.add(mesh(new THREE.BoxGeometry(.13, 1.25, .10), au, 0, -.05, .24), mesh(new THREE.BoxGeometry(1.05, .13, .10), au, 0, .16, .24));
+  if(id === 'wind' || id === 'luck') g.add(mesh(new THREE.SphereGeometry(.17, 16, 12), au, 0, 0, .22)); if(id === 'power') g.add(mesh(new THREE.SphereGeometry(.26, 16, 12).scale(.8, 1.3, .5), std(0xffc04a, { emissive:0xff8a00, emissiveIntensity:1.0 }), 0, -.36, .22));
+  return tilt(g, 0, .10, 0); }
+export const JEWELS = [...Object.keys(JEWEL_SHAPES), 'cloudy'].map(k=> 'jewel_' + k);
 /* 宝珠: 中が渦巻いて光る珠を、主の爪がつかんでいる */
 function orb(c, em, claw){ const g = G(), m = std(claw, { roughness:.35, metalness:.2 });
   g.add(mesh(new THREE.SphereGeometry(.70, 48, 32), glass(em, { emissive:c, emissiveIntensity:.32, opacity:.80, envMapIntensity:.55 }), 0, .16, 0), mesh(new THREE.SphereGeometry(.26, 24, 16), std(0xffffff, { emissive:c, emissiveIntensity:1.5 }), 0, .16, 0));
   for(let k=0;k<3;k++) g.add(mesh(tube(Array.from({ length:9 }, (_, i)=>{ const a = i*.62 + k*2.09, r = .16 + i*.05; return [Math.cos(a)*r, .16 + (i - 4)*.055, Math.sin(a)*r, .035*Math.sin((i + .6)/9*Math.PI)]; }), 40, 6), std(c, { emissive:c, emissiveIntensity:1.2 })));
   for(let k=0;k<4;k++){ const a = k/4*Math.PI*2 + .5, x = Math.cos(a), z = Math.sin(a); g.add(mesh(tube([[x*.20, -.98, z*.20, .15], [x*.66, -.68, z*.66, .14], [x*.86, -.10, z*.86, .10], [x*.60, .50, z*.60, .006]], 24, 10, .05), m)); }
   g.add(mesh(new THREE.TorusGeometry(.34, .08, 10, 36), gold(), 0, -.86, 0, Math.PI/2)); return g; }
-export function itemOf(key, arg, env){ ENV = env; seed = 7; return ITEMS[key](arg); }
+export function itemOf(key, arg, env){ ENV = env; seed = 7; return key.startsWith('jewel_') ? jewel(key.slice(6)) : ITEMS[key](arg); }
 // loot3d.js の形(回復のびん・ガッツ飴)。大きさの基準がそろっているのでそのまま使える
 export function lootItem(key){ return LOOT[key](); }
 
