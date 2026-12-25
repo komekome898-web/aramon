@@ -1,0 +1,21 @@
+/* 映画カットを1コマずつ描く。 node film.mjs <film> <shot> <幅> <高さ> <重ねる枚数> <出し先(WORK からの相対)> <コマ,コマ,…> */
+import fs from 'fs';
+import path from 'path';
+import { playwright, GL, WORK, pad } from './env.mjs';
+import { start, MISS } from './server.mjs';
+const [film, shot, w, h, n, dir, list] = process.argv.slice(2);
+const todo = list.split(',').map(Number).filter(f=> !fs.existsSync(path.join(WORK, dir, pad(f, 4) + '.json')));
+if(!todo.length) process.exit(0);
+fs.mkdirSync(path.join(WORK, dir), { recursive:true });
+const srv = await start(), b = await playwright().chromium.launch({ args:GL });
+const p = await b.newPage({ viewport:{ width:+w, height:+h } });
+p.on('pageerror', e=> console.log('ERR', shot, String(e).slice(0, 400)));
+p.on('console', m=>{ if(m.type() === 'error' && !/404/.test(m.text())) console.log('C', shot, m.text().slice(0, 300)); });
+await p.goto(`${srv.url}/film/film.html?w=${w}&h=${h}&n=${n}&film=${film}`);
+await p.waitForFunction('window.ready', null, { timeout:90000 });
+if(MISS.length) process.exit(3);
+await p.evaluate(s=> film.init(s), shot);
+const t = Date.now();
+for(const f of todo) await p.evaluate(([f, d])=> film.hdr(f, d), [f, '/work/' + dir]);
+console.log(`映画 ${shot} ${todo.length}コマ ${((Date.now()-t)/1000/todo.length).toFixed(1)}秒/コマ`);
+await b.close(); process.exit(0);

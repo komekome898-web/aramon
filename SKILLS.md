@@ -14,6 +14,7 @@ Claude Codeは必要になったスキルだけを自動で読み込むので、
 | `aramon-combat` | 技のギミック(blast/burst/aoeShape/ガッツ削り)、安全圏、マスモン、通貨・バッグ・ガチャ・ショップ | `combat.js` `data.js` `ui.js` |
 | `aramon-season-raid` | シーズンの開始/切替/SPリセット、シーズンパス報酬、日替わりミューテーター、レイドの公開とボスHP・報酬の調整、レイドガチャ/カタログ、SSRの入手経路 | `data.js` `ui.js` |
 | `aramon-ops` | 定期運営(実際に遊んで直す・企画・広報・点検・週次の運営・自分で決めてよい範囲)。予定は`.claude/plans/ops-calendar.md`、課題は`.claude/plans/ops-backlog.md` | `data.js` `tools/` |
+| `aramon-promo` | 宣伝動画(PV・告知・縦長ショート)を設定1枚から作る手順、発注者の好み、出してよい物の決まり | `tools/promo/` |
 | `aramon-monsters` | 新モンスター追加チェックリスト、SSR/色スキン、歩行アニメーション、歩行スプライト生成 | `data.js` `monsters/` |
 | `aramon-monster-tools` | モンスター追加ツール(studio_web.html / monster_studio.py / monster_add.py / check_monsters.py)の仕組みと落とし穴 | `tools/` |
 | `aramon-performance` | 描画量・shadowBlur・動的解像度・遅延ロード・縮小スプライト・地形パッチ・Service Worker | 全般 |
