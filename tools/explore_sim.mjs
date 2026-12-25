@@ -20,9 +20,9 @@ vm.runInContext(src + `\n;var SIM = (${(function(N){
       const top = Math.max(...open.map(q=> q.star));
       const need = {}; for(const k of keys){ const c = costOf(k); if(c) for(const m in c.mats) if((st[m] || 0) < c.mats[m]) need[m] = 1; }
       const val = (q)=> q.bosses.reduce((s, b)=>{ const M = EXPLORE_BOSS_MATS[b], S = EXPLORE_STARS[q.star]; return s + (need[M[S.band]] ? 1 : 0) + (S.gem && need[M.gem] ? .5 : 0); }, 0)/Math.pow(q.bosses.length, .8) + (h.clr[q.id] ? 0 : .3) + q.star*.03;
-      const q = up || open.filter(x=> x.star >= Math.min(top, 9) - 2 || need[EXPLORE_BOSS_MATS[x.bosses[0]].low] && x.star <= 3 && Math.random() < .5).sort((a, b)=> val(b) - val(a))[0];
+      const q = up || open.filter(x=> x.star >= Math.min(top, 9) - 2 || x.bosses.some(b=> need[EXPLORE_BOSS_MATS[b][EXPLORE_STARS[x.star].band]])).sort((a, b)=> val(b) - val(a))[0];
       const S = EXPLORE_STARS[q.star], avg = Object.values(lv).sort((a, b)=> b - a).slice(0, 4).reduce((a, b)=> a + b, 0)/4, dps = 34 + avg*7.6;
-      const ok = Math.random() < .9, hp = q.bosses.reduce((s, b)=> s + EXPLORE_BOSSES.find(x=> x.id === b).hp, 0)*S.hp;
+      const ok = Math.random() < .9, hp = q.bosses.reduce((s, b)=> s + EXPLORE_BOSSES.find(x=> x.id === b).hp, 0)*S.hp*EXPLORE_MULTI_HP[q.bosses.length];
       sec += (60*q.bosses.length + hp/dps)*(ok ? 1 : .7) + 45; runs++;
       if(ok){
         h.clr[q.id] = 1; h.pts += S.ap*q.bosses.length; h.tokens += S.token*q.bosses.length; gold += EXPLORE_QUEST_GOLD_K*q.star*q.bosses.length + 80;

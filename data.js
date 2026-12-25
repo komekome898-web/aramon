@@ -4676,6 +4676,13 @@ const TITLES = [
   // 毎週の挑戦(challenge.js)。週が終わったときの順位で届く
   { id:'week_champ',  name:'週の覇者', cat:'特殊', type:'challenge' },
   { id:'week_strong', name:'週の強者', cat:'特殊', type:'challenge' },
+  // 探検(explore_hunt.js の exploreTitleMet)
+  { id:'ex_ar10',  name:'一人前の冒険者', cat:'探検', type:'explore', ar:10 },
+  { id:'ex_ar30',  name:'歴戦の冒険者',   cat:'探検', type:'explore', ar:30 },
+  { id:'ex_ar50',  name:'伝説の冒険者',   cat:'探検', type:'explore', ar:50 },
+  { id:'ex_all',   name:'八頭を知る者',   cat:'探検', type:'explore', all:1 },
+  { id:'ex_forge', name:'極みの武具',     cat:'探検', type:'explore', lv:10 },
+  { id:'ex_king',  name:'王座を越えた者', cat:'探検', type:'explore', quest:['h9a','n9a'] },
   // シーズンの段位(そのシーズンに届いた人だけ。次のシーズンの行を足すときは season を変える)
   { id:'rk3_gold', name:'シーズン3の金', cat:'段位', type:'rankSeason', season:'s3', rank:'gold' },
   { id:'rk3_plat', name:'シーズン3の白金', cat:'段位', type:'rankSeason', season:'s3', rank:'plat' },
@@ -4736,6 +4743,7 @@ function titleCondText(t){
     case 'totalDamage': return `通算${t.n}ダメージ`;
     case 'ssr':         return `SSRスキンを入手`;
     case 'tutorial':    return `チュートリアルを終える`;
+    case 'explore':     return t.ar ? `探検で AR${t.ar} に届く` : t.all ? '探検の大型モンスターをすべて討伐' : t.lv ? `探検の装備を Lv${t.lv} まで強化` : '探検の★9の最後の依頼を2つとも達成';
     case 'challenge':   return t.id==='week_champ' ? `「毎週の挑戦」で週の1位` : `「毎週の挑戦」で週の2〜3位`;
     case 'rankSeason':  return `${SEASON_EDITIONS[t.season].label}で${RANKS.find(r=>r.id===t.rank).name}に届く`;
     case 'allElem':     return `全モンスターでプレイ`;
@@ -8044,6 +8052,7 @@ const EXPLORE_STARS = [ null,
   { band:'apex', ar:40, hp:5.20, dmg:2.00, gap:0.80, tele:0.85, wild:2.20, rageHp:0.70, ap:440, token:3, gem:0.07 },
   { band:'apex', ar:50, hp:6.20, dmg:2.20, gap:0.77, tele:0.82, wild:2.40, rageHp:0.70, ap:500, token:3, gem:0.08 },
 ];
+const EXPLORE_MULTI_HP = [1, 1, 0.75, 0.62, 0.55];   // 大型を何体も狩る依頼の、1体あたりの体力の倍率(添字=相手の数)
 const EXPLORE_BANDS = {
   low:  { label:'下位', color:'#7dc8ff' },
   high: { label:'上位', color:'#ffb347' },
@@ -8066,9 +8075,9 @@ const EXPLORE_QUESTS = [
   { id:'n2a', star:2, kind:'hunt', bosses:['uneb'], limit:660, name:'畑の下の足音', by:'農夫', text:'畑のうねが、毎朝場所を変えとる。土の中に何かおるぞ。' },
   { id:'n3a', star:3, kind:'hunt', bosses:['yukizna'], limit:660, name:'音のない夜', by:'狩人', text:'狩りに出た仲間が、何も聞こえなかったと言っている。それが一番おそろしい。' },
   { id:'n3b', star:3, kind:'hunt', bosses:['shidara'], limit:720, name:'蔦を刈る者', by:'薬師', text:'薬草の道が、きれいに刈られていたの。人の仕事ではないわ。' },
-  { id:'n4a', star:4, kind:'hunt', bosses:['doromag'], limit:780, name:'歩く火の山', by:'鍛冶屋', text:'山がひとつ増えて、次の日には無くなっていた。あれは山じゃない。' },
-  { id:'n5a', star:5, kind:'hunt', bosses:['uneb'], limit:720, name:'岩板を剥がせ', by:'鍛冶屋', text:'背の板が欲しい。腹を狙うな、背だ。' },
-  { id:'n5b', star:5, kind:'hunt', bosses:['shidara'], limit:780, name:'二つの刃', by:'学者', text:'右の鎌が折れれば、間合いが変わるはずだ。確かめてきてくれないか。' },
+  { id:'n3c', star:3, kind:'hunt', bosses:['doromag'], limit:780, name:'歩く火の山', by:'鍛冶屋', text:'山がひとつ増えて、次の日には無くなっていた。あれは山じゃない。' },
+  { id:'n4a', star:4, kind:'hunt', bosses:['uneb'], limit:720, name:'岩板を剥がせ', by:'鍛冶屋', text:'背の板が欲しい。腹を狙うな、背だ。' },
+  { id:'n5a', star:5, kind:'hunt', bosses:['shidara'], limit:780, name:'二つの刃', by:'学者', text:'右の鎌が折れれば、間合いが変わるはずだ。確かめてきてくれないか。' },
   { id:'n6a', star:6, kind:'hunt', bosses:['yukizna','galvark'], limit:900, name:'白い高地の争い', by:'狩人', text:'狼と梟が、同じ谷を取り合っている。' },
   { id:'n6b', star:6, kind:'hunt', bosses:['doromag'], limit:840, name:'溶岩の海を渡る', by:'旅商人', text:'火山の道が通れないと商売にならない。山ごと、どけてくれ。' },
   { id:'n7a', star:7, kind:'hunt', bosses:['uneb'], limit:840, name:'千足の主', by:'農夫', text:'村が沈む前に、頼む。' },
