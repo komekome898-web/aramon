@@ -238,7 +238,7 @@ function exploreObjectives(){
   const bag = exploreBagCount();
   const beacon = st.beacon;
   const beaconD = (p && beacon) ? Math.hypot(beacon.x - p.x, beacon.y - p.y) : 0;
-  const lastLife = st.faints >= EXPLORE_MAX_FAINTS - 1;
+  const lastLife = st.faints >= exploreMaxFaints() - 1;
   const urgent = left <= EXPLORE_OBJ_RETURN_WARN_SEC || lastLife;
   const hold = st.beaconInside ? Math.min(1, st.beaconHold / EXPLORE_BEACON_HOLD_SEC) : 0;
   const def = target ? EXPLORE_BOSSES.find(d=> d.id === target.rec.bossId) : null;
@@ -448,7 +448,7 @@ function exploreUpdateHud(){
   // 見出し
   const left = ob.left;
   const lowCls = left <= 60 ? 'is-crit' : (left <= EXPLORE_OBJ_RETURN_WARN_SEC ? 'is-low' : '');
-  const lives = EXPLORE_MAX_FAINTS - exploreState.faints;
+  const lives = exploreMaxFaints() - exploreState.faints;
   // 入る行を決める(R3)。優先の目標+2行目は exploreObjLayout が高さを確保済みなので必ずセットで出す
   // (第4周の指摘: 行だけ出して2行目を本文へ詰めて省略記号で切る運用をやめた。中身は削っても、切って読めなくはしない)
   const H = exploreObjH(), avail = O.avail;
@@ -474,7 +474,7 @@ function exploreUpdateHud(){
     const f = exploreHudEl('expObjFaint');
     if(f){
       let pips = '';
-      for(let i=0;i<EXPLORE_MAX_FAINTS;i++) pips += `<i class="${i < lives ? 'on' : 'off'}"></i>`;
+      for(let i=0;i<exploreMaxFaints();i++) pips += `<i class="${i < lives ? 'on' : 'off'}"></i>`;
       f.innerHTML = pips;
       f.className = 'exp-obj-faint' + (lives <= 1 ? ' is-last' : '');
     }

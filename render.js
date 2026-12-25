@@ -122,6 +122,7 @@ function skinnedImage(skinId, view){
     const alt = ssrSkinImages[s.iconImg];
     return imgIsReady(alt) ? alt : null;
   }
+  if(!skinId.includes(':')) return null;   // 立体だけの姿(探検の依頼の大型)。平らな絵は持たない
   const m = skinMeta(skinId);
   return skinnedColorCanvas(m.element, m.colorId, view);
 }
