@@ -50,7 +50,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 
 | 場所 | 担当 |
 |---|---|
-| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → audio_match.js → world.js → combat.js → render.js → cine.js → raid_cine.js → input.js → ui.js → tutorial.js → network.js |
+| `index.html` | 全画面のDOM。読み込み順: firebase.js(module) → data.js → audio.js → audio_match.js → world.js → combat.js → render.js → cine.js → raid_cine.js → input.js → ui.js → challenge.js → challenge_ui.js → tutorial.js → network.js |
 | `style.css` | 全スタイル。CSS変数は`:root` |
 | `data.js` | 定数・マスタ: WORLD/MAPS/ELEMENTS/SIGNATURE_MOVES、マスモン(育成/EXP/倍率)、試合内アイテム、アカウント系(通貨・バッグ・ガチャ・ショップ・報酬)、`UPDATE_HISTORY`、オーラ/SSRスキン、SSRスキン専用メディア(`SKIN_MEDIA`=昇格演出・専用BGM/SE・宣伝画像)、色スキン(`SKIN_CONFIG`/`recolorToCanvas`)、歩行アニメ(`WALK_ANIM`/`getDisplayImage`)、`real3dHeightAt`、`OBST_SHAPES` |
 | `audio.js` | BGM/SE。原則Web Audio合成、一部のみ実音源 |
@@ -61,6 +61,8 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `input.js` | タッチ/キー入力、ジョイスティック、カメラ、文字入力ポップアップ |
 | `ui.js` | 画面遷移、リザルト、ランキング、マスモンUI、管理者画面、localStorage、アカウント、バッグ/ガチャ/ショップ、ロビー |
 | `network.js` | マルチ同期(ホスト権威型) |
+| `challenge.js` / `challenge_ui.js` / `c.html` | 毎週の挑戦。`challenge.js`=決まり・点数・記録・報酬・リンク・無料ガチャ・おかえり、`challenge_ui.js`=画面(挑戦 / 結果 / リンクから来た人の入口 / おかえりの札 / ロビーとガチャの印)、`c.html`=シェアの入口。12/28より前は入口が出ないので、見るときは`ui_shot`/`layout_test`に`--date 2026-12-29`。リンクの絵`images/ogp_challenge.jpg`は`node tools/ogp_challenge.mjs`で焼く |
+| `explore_hunt.js` / `explore_hunt_ui.js` / `q.html` | 探検のやり込み(依頼・AR・狩りの証・調査依頼・週替わり・宿し珠・称号・招待とシェア)。**数字と一覧は`data.js`の`EXPLORE_QUESTS`/`EXPLORE_STARS`/`EXPLORE_BOSS_MATS`/`EXPLORE_JEWELS`が正**、`_ui.js`=受付の画面、`q.html`=招待のリンクの入口(絵は`node tools/ogp_challenge.mjs --quest`)。進む速さは`node tools/explore_sim.mjs 5`、試し遊びは`playtest.mjs --quest` |
 | `tutorial.js` | 初回チュートリアル(進行役)。**順番・文言・完了条件は`data.js`の`TUTORIAL_STEPS`が正。** 押せるものを絞るのはcapture段のクリック濾過(座標を使わないので強制横向きでも効く) |
 | `title_fx.js` | タイトル画面の奥行きと光(稲光・火の粉・雲・押したときの寄り)。元の絵`images/title_bg.jpg`はそのまま使い、場所の情報だけ`images/title_map.png`(R=手前ほど明るい/G=稲光/B=空)から読む。**背景の絵を替えたら`title_map.png`も描き直す。** WebGLが使えなければ止まった絵のまま |
 | `explore.js` / `explore_loot.js` / `explore_hud.js` / `explore_coop.js` | 探検モード(進行と敵 / 箱・素材・装備 / HUD / 3人協力)。協力の決まりは aramon-multiplayer スキル |
@@ -81,9 +83,11 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `mon3d_motion.js` | 3Dモンスターの動き。**骨の角度の表`MOTIONS`が正**で、同じ型のモンスター全員に効く |
 | `mon3d_face.js` | 人型モンスターの表情(まばたき・視線・まゆ・口)。**表情の表`FACES`が正**で、体の動きと同じ名前で選ばれる。**顔のどこが目と口かは`tools/mon3d/face3d.py`の`FACE`が正**(焼き直しで効く) |
 | `mon3d_surface.js` | 3Dモンスターの質感(毛足・髪・布・うろこ・金属の光り方)。**どの部位が何でできているかの表は`tools/mon3d/surface.py`の`TABLE`が正**(焼き直しで効く)。ここは見せ方だけ。毛足は大きく映るときだけ生やす |
-| `mon3d_boss.js` | 探検とレイドのボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`/`raid_cine.js`の`raidBoss3d()`が渡す |
+| `mon3d_boss.js` | 探検とレイドのボスだけの見せ方(姿勢・怒りの光・部位破壊の欠け)。ボスの表`BOSS3D`が正。何をしているかは`explore.js`の`exploreBoss3d()`/`raid_cine.js`の`raidBoss3d()`が渡す。技ごとの姿勢は`MOVES3D`(キー=技のid)。試合の中で見るのは`node tools/hunt_run.mjs` |
+| `mon3d_crystal.js` | 強化個体(晶殻個体)の結晶。生える場所と色の表`CRYSTAL`が正(表に無い体は自動で場所を選ぶ)。付けるのは`mon3d_boss.js`の`poseBoss`(`variant:'crystal'`)、メニューの立体は`stageLend`の`variant` |
 | `fx_vol.js` | 技の立体エフェクト。技の種類ごとの組み立て(`BUILD`)と、炎・煙のかたまり。どの技に使うかは`volKindFor()`1か所。範囲は当たり判定と同じ`range`/`fillSpeed` |
 | `fx_solid.js` | 立体エフェクトの部品(殻=竜巻・筒・ドーム / かけら=結晶・岩・葉 / 物=こぶし・門・列車 / 光の筋=稲妻・光)。置き方は知らない |
+| `fx_ground.js` | 技の立体エフェクトのうち、地面の起伏に沿って敷く光(満月・ステンドグラス・海の灯・氷の道・胞子)。絵は式で描く。`up:true`で宙に立てる |
 | `fx_props.js` | 技で出す「物」の形(こぶし・手のひら・ハート・いちご・貝がら・7・列車・門・触手・大剣)。three の基本の形を寄せ集めて作る |
 | `models/` | 3Dモデル。**手で直さない。** `tools/mon3d/species/`の設計図から`build.py`で作る(手順は`tools/mon3d/README.md`) |
 | `sw.js` / `manifest.json` | SW(コード=ネットワーク優先 / 素材=stale-while-revalidate) / PWAマニフェスト |
@@ -94,11 +98,11 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `images/ranks/` | 段位の紋章(8段位・区分の札・シーズンの飾り枠)。**手で直さない。** 形は`tools/rank_emblems.js`、焼くのは`node tools/rank_bake.mjs`。出すときは必ず`rankEmblemHtml(段位id, {div, size})`(data.js)。新しいシーズンの飾り枠は`FRAMES`へ形を、`RANK_FRAME_SEASONS`へ1行 |
 | `images/training/` | トレーニング10種の絵と育てる画面の背景。**手で直さない。** 形は`tools/training_items.js`、焼くのは`node tools/explore_bake.mjs --only training`(`TRAINING_MENU`へ足したら絵も焼く) |
 | `images/expedition/` | 遠征の行き先6つの景色。**手で直さない。** 形は`tools/expedition_scenes.js`、焼くのは`node tools/explore_bake.mjs --only expedition`(`EXPEDITIONS`へ行き先を足したら絵も焼く) |
-| `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く |
+| `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く(足した物だけなら`--new`) |
 | `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |
 | `vendor/` | Three.js r160(MIT) |
-| `tools/` | モンスター追加ツール、`measure_layout.mjs`(画面の寸法測定・持ち方での文字サイズ差)、`hud_check.mjs`(試合中の画面の重なり・はみ出し)、`layout_test.mjs`(全画面の見切れ/押しやすさ/文字/重なり/スクロールを10端末で検査。画面ごとの方針の表 `PANELS` を持つ)、`audio_measure.mjs`(合成した音の大きさを数字で出す)、`playtest.mjs`(自動で遊んでエラーや止まりを探す)、`changelog_check.mjs`(更新履歴の形・日付・重複)、`undef_check.mjs`(未定義の識別子)、`ops_check.mjs`(シーズン・レイドの期限切れと用意忘れ。`--date`で未来の日を試せる)、`patrol.mjs`(公開サイトの見回り)・`numbers.mjs`(人の増減・挑戦の参加・記録の異常。どちらも`.github/workflows/`が自動で回し、異常のときだけIssueを立てる)、`economy_sim.mjs`(ダイヤ・ゴールドの収支を実際の試合記録で見積もる)、`make_variant_skins.py`/`make_promo_art.py`(ゲーム内の絵から報酬スキンと告知絵を作る)、`hooks/`(下の絶対ルールを自動で止めるフック。`.claude/settings.json`から呼ばれる)。開発用でゲームには読み込まない |
+| `tools/` | モンスター追加ツール、`newmon.py`(**新しいモンスター・SSRスキンを、設定1枚から3D・絵・登録・技・点検・告知の絵まで順に作る**。手順は`tools/mon3d/specs/README.md`)、`measure_layout.mjs`(画面の寸法測定・持ち方での文字サイズ差)、`hud_check.mjs`(試合中の画面の重なり・はみ出し)、`layout_test.mjs`(全画面の見切れ/押しやすさ/文字/重なり/スクロールを10端末で検査。画面ごとの方針の表 `PANELS` を持つ)、`audio_measure.mjs`(合成した音の大きさを数字で出す)、`playtest.mjs`(自動で遊んでエラーや止まりを探す)、`changelog_check.mjs`(更新履歴の形・日付・重複)、`undef_check.mjs`(未定義の識別子)、`ops_check.mjs`(シーズン・レイドの期限切れと用意忘れ。`--date`で未来の日を試せる)、`patrol.mjs`(公開サイトの見回り)・`numbers.mjs`(人の増減・挑戦の参加・記録の異常。どちらも`.github/workflows/`が自動で回し、異常のときだけIssueを立てる)、`economy_sim.mjs`(ダイヤ・ゴールドの収支を実際の試合記録で見積もる)、`promo/`(**宣伝動画を設定1枚から作る**。映像・曲・縦長・投稿文・公開前の点検まで。手順は`tools/promo/README.md`)、`make_variant_skins.py`/`make_promo_art.py`(ゲーム内の絵から報酬スキンと告知絵を作る)、`hooks/`(下の絶対ルールを自動で止めるフック。`.claude/settings.json`から呼ばれる)。開発用でゲームには読み込まない |
 | `guide/` | 遊び方ガイドの写真(撮り直し方は `guide/README.md`) |
 
 ## 全画面に効く決まり(詳細は aramon-layout)

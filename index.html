@@ -31,7 +31,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<!-- ===== プレビュー用ハーネス(?harness=1)。**このページで最初に動くスクリプト。** =====
+<script>
+/* 遊んでいる人の端末で起きたエラーを数える。試合の記録(ui.js の matchOutcomeFields)に件数と最初の1文だけ載せ、
+   朝の見回り(tools/numbers.mjs --anomaly)が増えていないかを見る。送るのはエラーの文だけ。 */
+window.__aramonErr = { n:0, m:'' };
+window.__aramonNoteErr = function(e){
+  var m = String((e && e.message) || e || '');
+  if(!m || /^Script error|ResizeObserver|Failed to fetch|NetworkError|Load failed|AbortError|play\(\)/i.test(m)) return;   // 通信や再生の中断は不具合ではない
+  window.__aramonErr.n++; if(!window.__aramonErr.m) window.__aramonErr.m = m.slice(0, 80);
+};
+window.addEventListener('error', function(e){ window.__aramonNoteErr(e.error || e.message); });
+window.addEventListener('unhandledrejection', function(e){ window.__aramonNoteErr(e.reason); });
+</script>
+<!-- ===== プレビュー用ハーネス(?harness=1)。**保存データを触るどのスクリプトよりも前。** =====
      モンスター作成スタジオ(tools/studio_web.html)が、技の見た目を確かめるために
      このページを iframe で開く。スタジオも本番も同じオリジンなので、**そのまま開くと
      プレビューが本物の保存データ(aramon_*)を書き換えてしまう**(装備スキン・所持金など)。
@@ -112,6 +124,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <div id="titleLoadingText"><span id="titleTip"></span><b id="titleLoadingPct">0</b></div>
   </div>
   <div id="titleTapStart" class="hidden"><b>TAP START</b><i>タップしてはじめる</i></div>
+  <!-- 毎週の挑戦のリンクから来た人には、TAP START の代わりにこれを出す(challenge_ui.js) -->
+  <div id="titleChallenge" class="hidden">
+    <div id="tchLead"></div><div id="tchTarget"></div><div id="tchNote"></div>
+    <button id="tchGoBtn"></button>
+    <div class="tch-skip">ほかの場所をタップするとロビーへ</div>
+  </div>
   <div id="titleVersion"><span id="versionTag"></span></div>
 </div>
 
@@ -180,9 +198,10 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
      </button>
      <!-- ガチャとレイドで最後の行。レイドは非開催中 display:none で、
           そのときガチャが行の左に1つだけ残る(組の数は見えているものだけで数える) -->
-     <button id="openGachaBtn" class="lobby-side-btn">
+     <button id="openGachaBtn" class="lobby-side-btn has-dot">
        <span class="lobby-side-icon">🎰</span><span class="lobby-side-label">ガチャ</span>
        <span id="raidGachaPop" class="raid-gacha-pop hidden">🐉レイドガチャ</span>
+       <span id="gachaFreeDot" class="notif-dot hidden"></span>
      </button>
      <button id="openRaidBtn" class="lobby-side-btn has-dot hidden">
        <span class="lobby-side-icon">🐉</span><span class="lobby-side-label">レイド</span>
@@ -196,6 +215,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
           ガチャの右の空き升へ入るので行数も増えない。 -->
      <button id="openMastermonBtn" class="lobby-side-btn">
        <span class="lobby-side-icon">🐾</span><span class="lobby-side-label">マスモン</span>
+     </button>
+     <!-- 毎週の挑戦。開いている週があるときだけ出す(challenge_ui.js の updateChallengeEntry)。
+          レイド開催中はマスモンの右の空き升に入るので行は増えない -->
+     <button id="openChallengeBtn" class="lobby-side-btn side-btn-challenge hidden">
+       <span class="lobby-side-icon">🏁</span><span class="lobby-side-label">挑戦</span>
+       <span id="challengePop" class="raid-gacha-pop challenge-pop"></span>
      </button>
      <!-- ⚒️ 工房(探検モードの装備を作る)。**プレイモードが探検のときだけ出す**(ui.js の updateModePickPanels)。
           探検を選んでいない人のロビーは今までと同じ並びのまま。末尾なので既存の組はずれない -->
@@ -476,10 +501,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
           <span class="raid-soon-pop" id="raidModePop">準備中</span>
         </div>
         <!-- 探検モード(1人用・部屋なし)。押した先は joinBtn(「探検へ出発」)→ exploreStart() -->
-        <!-- プレオープン中の印(2026-09-24〜)。正式公開したらこの span を消すだけでよい -->
         <div class="mode-tab-wrap">
           <button class="mode-tab mode-tab-explore" data-mode="explore">探検</button>
-          <span class="raid-soon-pop explore-pre-pop">プレオープン</span>
         </div>
       </div>
       <!-- 下の帯。左から 遊び方 / 人数・難易度 / 決定 -->
@@ -523,9 +546,12 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <!-- 探検を選んだときだけ出す案内。出発はロビー右下のボタン(探検へ出発) -->
       <div id="exploreModeOptions" class="hidden">
         <div class="pick-label"><span id="exploreModeHead">広いフィールドを探検して素材を集める(1人用)</span></div>
-        <div class="team-size-note" id="exploreModeNote">4つの地域で野生モンスターを倒して素材を集め、ベースキャンプの帰還ビーコンで持ち帰ります。力尽きるのは3回まで。制限時間があります。<br>いまはプレオープン中です。遊んだ感想をもとに調整していきます</div>
+        <div class="team-size-note" id="exploreModeNote">村の人の依頼で大型モンスターを狩り、素材で装備を作って鍛えます。依頼を選ばずに、好きに歩いて素材を集めることもできます。力尽きるのは3回まで</div>
         <!-- 工房(持ち帰ったボス素材で探検用の装備を作る)。ロビー左の「工房」と同じ入口 -->
-        <button id="exploreForgeOpenBtn" class="raid-go-btn exf-open-btn">⚒️ 工房で装備を作る</button>
+        <div class="exf-open-row">
+          <button id="exploreHuntOpenBtn" class="raid-go-btn exf-open-btn">依頼を選ぶ</button>
+          <button id="exploreForgeOpenBtn" class="raid-go-btn exf-open-btn">⚒️ 工房</button>
+        </div>
       </div>
       <div id="multiOptions" class="hidden">
         <div class="pick-label">人数(2〜4人、残りはBot・マスモンで補完)</div>
@@ -559,6 +585,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-records" id="exploreResultStats"></div>
       </div>
       <div class="exr-right">
+        <div class="exr-hunt" id="exploreResultHunt"></div><span class="hidden" id="exploreResultShareArt"></span>
         <div class="exr-topfind hidden" id="exploreResultTop"></div>
         <div class="exr-list-label">持ち帰った素材 <span id="exploreResultCount"></span></div>
         <div class="exr-list" id="exploreResultList"></div>
@@ -567,6 +594,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-actions">
           <button id="exploreResultForgeBtn" class="exr-forge-btn">⚒️ 工房へ</button>
           <button id="exploreResultBackBtn" class="exr-back-btn">ロビーへ戻る</button>
+          <button id="exploreResultShareBtn" class="share-icon-btn exr-share hidden" aria-label="SNSでシェア"><span class="share-ico"></span></button>
+          <button id="exploreResultNextBtn" class="exr-back-btn is-next hidden">次の依頼へ</button>
         </div>
       </div>
     </div>
@@ -576,6 +605,37 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <!-- 探検モードの工房(鍛冶屋)。中身は ui.js の renderExploreForge(表は data.js の EXPLORE_GEAR)。
      見出し・装着スロット・「作る」ボタンはスクロールの外。装備の表(#exploreForgeList。行=セット・列=部位)と
      詳細の本文(#exploreForgeDBody)だけが送れる(R2)。削る順は style.css の工房の見出しに書く(R3) -->
+<!-- 探検の受付(依頼・素材の交換・図鑑)。中身は explore_hunt_ui.js -->
+<div id="exploreHuntOverlay" class="mastermon-confirm-overlay hidden">
+  <div class="mastermon-confirm-box eh-box" id="exploreHuntBox">
+    <div class="eh-bg" id="exploreHuntBg"></div>
+    <button id="exploreHuntCloseBtn" class="overlay-close-btn" aria-label="閉じる">✕</button>
+    <div class="eh-head">
+      <div class="eh-title">狩りの受付</div>
+      <div class="eh-ar" id="exploreHuntAr"></div>
+      <div class="eh-token" id="exploreHuntToken"></div>
+      <div class="eh-tabs" id="exploreHuntTabs"><button data-tab="quest">依頼</button><button data-tab="trade">交換</button><button data-tab="book">図鑑</button><button id="exploreHuntForgeBtn">工房</button></div>
+    </div>
+    <!-- 依頼: 上=★の段(1列で全部見える) / 左=依頼の一覧と目標の装備 / 中央=相手の立体と舞台 / 右=内容・報酬・出発 -->
+    <div class="eh-body eh-quests" id="exploreHunt_quest">
+      <div class="eh-stars" id="exploreHuntStars"></div>
+      <div class="eh-left"><div class="eh-list" id="exploreHuntList"></div><button class="eh-goal" id="exploreHuntGoal"></button></div>
+      <div class="eh-stage" id="exploreHuntStage"></div>
+      <div class="eh-right"><div class="eh-detail" id="exploreHuntDetail"></div><button id="exploreHuntGoBtn" class="eh-go">出発</button></div>
+    </div>
+    <!-- 交換: 左=主ごとの素材の表 / 右=選んだ素材の説明と交換 -->
+    <div class="eh-body eh-trade hidden" id="exploreHunt_trade">
+      <div class="eh-tgrid" id="exploreHuntTGrid"></div>
+      <div class="eh-right"><div class="eh-detail" id="exploreHuntTDetail"></div><button id="exploreHuntTradeBtn" class="eh-go is-trade">交換する</button></div>
+    </div>
+    <!-- 図鑑: 左=主の一覧 / 中央=立体 / 右=記録・部位・段ごとの落とし物 -->
+    <div class="eh-body eh-book hidden" id="exploreHunt_book">
+      <div class="eh-list" id="exploreHuntBList"></div>
+      <div class="eh-stage" id="exploreHuntBStage"></div>
+      <div class="eh-right"><div class="eh-detail" id="exploreHuntBDetail"></div><button id="exploreHuntBGoBtn" class="eh-go">依頼へ</button></div>
+    </div>
+  </div>
+</div>
 <div id="exploreForgeOverlay" class="mastermon-confirm-overlay hidden">
   <div class="mastermon-confirm-box exp-forge-box" id="exploreForgeBox">
     <button id="exploreForgeCloseBtn" class="overlay-close-btn">✕</button>
@@ -599,7 +659,9 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         </div>
         <!-- セット効果は下段の一番下に1行だけ(統括の指定)。入らなければ丸ごと省く -->
         <div class="exf-d-set" id="exploreForgeDSet"></div>
-        <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button></div>
+        <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button><button id="exploreForgeGoalBtn" class="exf-goal-btn hidden" >◎目標</button><button id="exploreForgeUpBtn" class="exf-act-btn is-up hidden">強化</button></div>
+        <!-- 宿し珠の付け替えと、シリーズの力の説明(詳細の欄に重ねて出す。explore_hunt_ui.js) -->
+        <div class="exf-jw hidden" id="exploreForgeJewel"></div>
       </div>
     </div>
     <!-- 作ったときの演出(槌→火花→完成の光→「装備する/あとで」)。箱の中に重ねて出す -->
@@ -635,7 +697,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       </div>
       <!-- 【人数と状態は別の行】#lobbySubText は人数だけ、#lobbyStateText は「いつ始まるのか」。
            両方が1つの行を取り合うと、参加者が更新されるたびに状態の説明が消える -->
-      <div class="lobby-sub" id="lobbySubText">部屋を検索中</div>
+      <div class="wr-side"><div class="lobby-sub" id="lobbySubText">部屋を検索中</div>
+        <button id="lobbyInviteBtn" class="hidden"><span class="share-ico"></span>仲間を呼ぶ</button></div>
     </div>
     <div id="lobbyPlayerList"></div>
     <div class="wr-foot">
@@ -1535,6 +1598,51 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   </div>
 </div>
 
+<!-- 毎週の挑戦(中身は challenge_ui.js) -->
+<div id="challengeOverlay" class="mastermon-confirm-overlay page-full chg-page hidden">
+  <div class="mastermon-confirm-box">
+    <button id="closeChallengeBtn" class="overlay-close-btn">✕</button>
+    <div class="page-head"><div class="page-head-title">毎週の挑戦</div><div id="chgTitle" class="page-head-note"></div><div id="chgLeft" class="chg-left"></div></div>
+    <div class="chg-body">
+      <div id="chgStage" class="chg-stage"><div id="chgPlate" class="chg-plate"></div></div>
+      <div class="chg-side">
+        <div class="chg-top"><div id="chgMine" class="chg-mine"></div><div id="chgGoals" class="chg-goals"></div></div>
+        <div class="chg-mid">
+          <div class="chg-rules"><h4>点の決まり</h4>
+            <div><span>撃破</span><b>1体 300</b></div><div><span>与ダメージ</span><b>そのまま点</b></div><div><span>勝利</span><b>1,000</b></div>
+            <div><span>残り体力</span><b>最大 500</b></div><div><span>速さ</span><b>勝てば早いほど高い</b></div></div>
+          <div class="chg-rank"><h4>今週の順位<span id="chgRankMe"></span></h4><div id="chgRankList" class="chg-rank-list"></div></div>
+        </div>
+        <div class="chg-foot"><div id="chgFoes" class="chg-foes"></div><button id="chgGoBtn" class="chg-go">挑戦する</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 毎週の挑戦の結果。通常の結果画面の上に重ねる -->
+<div id="challengeResult" class="mastermon-confirm-overlay page-full chg-page hidden">
+  <div class="mastermon-confirm-box">
+    <div class="chr-body">
+      <div id="chrStage" class="chg-stage"></div>
+      <div class="chr-main">
+        <div class="chr-headline"><span id="chrHead"></span><small id="chrBest"></small></div>
+        <div class="chr-total"><b id="chrScore">0</b><em>点</em><div id="chrTarget" class="chr-target"></div></div>
+        <div id="chrRows" class="chr-rows"></div>
+        <div id="chrGained" class="chr-gained"></div>
+        <div id="chrNext" class="chr-next"></div>
+        <div class="chr-foot"><button id="chrLobbyBtn" class="chr-sub">ロビーへ</button><button id="chrFreeBtn" class="chr-sub hidden">無料ガチャ</button>
+          <button id="chrShareBtn" class="chr-sub"><span class="share-ico"></span>シェア</button><button id="chrAgainBtn" class="chg-go">もう一度</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="comebackPopup" class="mastermon-confirm-overlay hidden">
+  <div class="mastermon-confirm-box rkc-box">
+    <div class="rkc-title">おかえりなさい</div>
+    <div id="comebackLead" class="rkc-note"></div>
+    <div id="comebackReward" class="loginbonus-reward"></div>
+    <div class="rkc-btns"><button id="comebackOkBtn" class="rebirth-confirm-btn">OK</button></div>
+  </div>
+</div>
 <!-- 段位の説明と報酬。左=今の自分 / 右=8つの段位(必要RP・参加RP・報酬)。中身は ui.js の renderRankInfo() -->
 <div id="rankInfoOverlay" class="mastermon-confirm-overlay page-full hidden">
   <div class="mastermon-confirm-box">
@@ -1722,6 +1830,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
       <div id="gachaCatalogRow" class="gacha-catalog-row"></div>
       <div id="gachaResult" class="gacha-result hidden"></div>
       <div id="gachaButtons" class="gacha-btn-row">
+        <button id="gachaFreeBtn" class="gacha-btn is-free hidden"><span class="gacha-btn-label">今日の1回</span><span class="gacha-cost">無料</span></button>
         <button id="gachaSingleBtn" class="gacha-btn"><span class="gacha-btn-label">1回ガチャ</span><span class="gacha-cost" id="gachaSingleCost">💎 25</span></button>
         <button id="gachaTenBtn" class="gacha-btn premium"><span class="gacha-btn-label">10連ガチャ</span><span class="gacha-cost" id="gachaTenCost">💎 250</span></button>
       </div>
@@ -2107,6 +2216,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script src="explore_hud.js"></script>
 <!-- 探検モードの3人協力(敵の相手選び・状態の配信・力尽きと帰還)。explore*.js の後 -->
 <script src="explore_coop.js"></script>
+<script src="explore_hunt.js"></script>
 <!-- 技ごとのVFXの注文書。render.jsが window.__aramonFxMoves を読むので先に置く -->
 <script src="fx_moves.js"></script>
 <script src="render.js"></script>
@@ -2118,6 +2228,11 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script src="sniper.js"></script>
 <script src="input.js"></script>
 <script src="ui.js"></script>
+<!-- 毎週の挑戦(決まり・記録・報酬)・無料ガチャ・おかえりボーナス。ui.js の関数を使う。画面は challenge_ui.js -->
+<script src="challenge.js"></script>
+<!-- 毎週の挑戦の画面(入口・結果・リンクから来た人) -->
+<script src="challenge_ui.js"></script>
+<script src="explore_hunt_ui.js"></script>
 <!-- 初回チュートリアル。ui.jsの関数を呼ぶので必ずその後ろ -->
 <script src="tutorial.js"></script>
 <!-- リアルマップ(テスト)のWebGL描画。ESモジュールなので window.__aramonReal3D 経由で使う -->

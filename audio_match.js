@@ -211,6 +211,7 @@ const SE_ELEMENT_FLAVOR = {
   fire:'flame', phoenix:'flame', ogre:'flame', aqua:'water', leaf:'leaf', spark:'bolt', rock:'stone', warm:'stone',
   ark:'light', god:'light', centaur:'light', fox:'magic', pixie:'magic', illumine:'magic', narga:'water',
   zan:'dark', dullahan:'dark', joker:'dark', mocchi:'soft', hum:'soft', suezo:'soft',
+  jelly:'water', gorota:'stone',
 };
 const SE_FLAVOR = {
   flame(t, d, v){ seNoiseLfo(t, { dur:d+0.25, vol:0.34*v, filterFreq:1500, filterEnd:260, lfoFreq:14, lfoDepth:0.5 }); },

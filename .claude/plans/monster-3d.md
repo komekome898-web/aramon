@@ -117,3 +117,31 @@ Codex(`gpt-6.3-astra` の `persistent`)に元絵・歩行の絵・今の3Dを渡
 - おり3「人型モンスターの顔が平面で、表情もない」→ 顔のある19体(素体7・SSR12)の目・鼻・口を彫り、技・被弾・喜び・悲しみ・ダウンの表情とまばたきを付けた(`tools/mon3d/face3d.py` と `mon3d_face.js`)。
 - 口が動かないのは、もとの絵に動く口が無い体: 仮面(ジョーカー・自動道化人形・ペルセポネ・イルミネ)、くちばし(天翔ける怪鳥・ケンタウロス)、覆面(疾風)、番長・轟。
 - 新しい人型は `FACE` へ1行足して焼けば同じ表情が付く。残り=おり3の感想、iPhoneでの滑らかさ。
+
+## 新しい5体(企画書の採用ぶん。2026-12-24)
+- 設計図: 臼月 `hum_ssr` / ユラギ `jelly` / ヴィトラ `vitra_ssr` / モルドレア `mordrea_ssr` / ゴロタ `gorota`。形・質感・動きまでできている。
+- `mon3d.js` の `MODELS` に入れていないので、ゲームには出ない。登録・日付・技の数値は運営の担当。**企画の日付より先に出さない。**
+- 発注者の決定(12/24): ユラギ・ヴィトラ・モルドレア・ゴロタは「この姿で仕上げる」。臼月は返事待ち。
+- 登録のときに残っている作業: `MODELS` への追加、2Dの絵(アイコン・立ち絵)、技の立体の見せ方、モルドレアの `mon3d_boss.js` BOSS3D、装備の `gear3d.js` FIT。
+
+### 登録の手引き(5体は2026-12-25に登録済み。次のモンスターのときの参考)
+絵・動き・技の立体・装備合わせはそろった。登録は次だけ。
+- `mon3d.js` の `MODELS` へ1行(いちばん最後に。書いた時点でゲームに出る)。絵は `monsters/<id>.png` ほか。
+- アーク・プラントの後ろ姿は `vitra_player_ssr.png` / `mordrea_player_ssr.png`(元の `ark_player_ssr` などと重ならない名前)。
+- 技の見た目は印を書くだけ。範囲は `range`/`width`/`life`/`fillSpeed` を読む。
+
+| 技 | 書き方 |
+|---|---|
+| 満月搗き | `blast.style:'fullMoon'`、色 `#ffe9a8` |
+| 聖窓の裁き | `blast.style:'stainedGlass'`、色 `#ffe9a8` |
+| 千年胞子 | `aoeShape:'beams'`, `aoeStyle:'spore'`、色 `#a98cff` |
+| しびれ泡 | 範囲 `kind:'circle'`, `style:'shockBubble'`、色 `#6fc7ff` |
+| 触手しぐれ | 1波ごとに `kind:'rect'`, `style:'tentacleRain'`、色 `#5a7be8` |
+| 深海の灯 | `kind:'circle'`, `style:'abyssLight'`、色 `#4fc4ff` |
+| 氷つぶて | 弾 `projStyle:'iceShot'`、色 `#8fd8ff` |
+| 転がる2技 | 進む間 `kind:'rect'`, `style:'iceRoll'`(`fillSpeed`=体の進む速さ。体は自動で玉になる) |
+| 氷の道 | `kind:'rect'`, `style:'iceRoad'`, `life:5` |
+
+- モルドレアのボス: 怒りは今までの2段。2段目で本人の右のきのこが割れ、残り体力25%から弱った姿(`RAID_LOW_HP`)。
+- 重さ: 同じ場面で30体全員をユラギにして 74ms、ほかの4種は 51〜64ms(ヘッドレスの目安)。1体あたり約0.5ms増。
+

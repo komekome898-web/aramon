@@ -133,6 +133,10 @@ const PANELS = [
   { id:'loginBonusPopup',   name:'ログインボーナス', open:[{call:['showLoginBonusPopup',{ day:7, reward:{ gold:500, dia:30 } }]}], noScroll:['loginBonusPopup'] },
   { id:'rankInfoOverlay',   name:'段位の説明',     open:[{call:['openRankInfo']}], noScroll:['rankInfoOverlay'] },
   { id:'rankCarryPopup',    name:'段位の引き継ぎ', open:[{call:['__rankCarryTestOpen']}], noScroll:['rankCarryPopup'] },
+  /* 毎週の挑戦は12/28から。--date 2026-12-29 を付けて測る */
+  { id:'challengeOverlay',  name:'毎週の挑戦',     open:[{call:['__challengeTestOpen']}], noScroll:['challengeOverlay'] },
+  { id:'challengeResult',   name:'毎週の挑戦(結果)', open:[{call:['__challengeTestResult']}], noScroll:['challengeResult','chrRows'] },
+  { id:'comebackPopup',     name:'おかえり',       open:[{call:['__comebackTestOpen']}], noScroll:['comebackPopup'] },
   { id:'shopOverlay',       name:'ショップ',       open:[{btn:'openShopBtn'}], noScroll:['shopOverlay'] },
   { id:'shopOverlay',       name:'ショップ(交換)', open:[{btn:'openShopBtn'},{sel:'.shop-tab',idx:2}], noScroll:['shopOverlay'] },
   { id:'bagOverlay',        name:'バッグ',         open:[{btn:'openBagBtn'}], noScroll:['bagOverlay'] },
@@ -184,11 +188,17 @@ const PANELS = [
   /* 探検の結果。素材の一覧(#exploreResultList)だけがスクロールしてよい。
      開き方は __exploreTestResult(下で定義。素材を多めに並べた集計を本物の exploreShowResult へ渡す) */
   { id:'exploreResultOverlay', name:'探検の結果', open:[{call:['__exploreTestResult']}], noScroll:['exploreResultOverlay','exploreResultBox'] },
+  { id:'exploreResultOverlay', name:'探検の結果(依頼)', open:[{call:['__exploreTestResult', true]}], noScroll:['exploreResultOverlay','exploreResultBox'] },
   /* 探検の工房。装備の一覧(#exploreForgeList)と詳細の本文(#exploreForgeDBody)だけがスクロールしてよい。
      開き方は __exploreTestForge(下で定義。素材と装備を決まった中身にしてから本物の openExploreForge を呼ぶ)。
      「すべて」(一覧が一番長い)と「武器・素材不足」(詳細に素材の行が並ぶ)の2つを見る */
   { id:'exploreForgeOverlay', name:'工房', open:[{call:['__exploreTestForge','all','apex_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'exploreForgeOverlay', name:'工房(武器・素材不足)', open:[{call:['__exploreTestForge','weapon','apex_bow']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
+  /* 狩りの受付(探検の依頼・交換・図鑑)。開き方は __exploreTestHunt(下で定義。進み具合を決まった中身にしてから開く) */
+  ...[['quest','h9b','依頼'],['quest',null,'自由な探検'],['trade','h9b','交換'],['book','h9b','図鑑'],['quest','sv7','特別'],['book','jewel','宿し珠']].map(([t, q, n])=>
+    ({ id:'exploreHuntOverlay', name:`狩りの受付(${n})`, open:[{call:['__exploreTestHunt', t, q]}], noScroll:['exploreHuntOverlay','exploreHuntBox'] })),
+  { id:'exploreForgeOverlay', name:'工房(強化)', open:[{call:['__exploreTestForge','all','horn_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
+  { id:'exploreForgeOverlay', name:'工房(珠と力)', open:[{call:['__exploreTestForge','all','horn_body',8]},{click:'#exploreForgeJewelBtn'}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'ganonPromoOverlay', name:'ガノン記念ポップ',    open:[{call:['showGanonPromoPopup']}], noScroll:['ganonPromoOverlay'] },
   /* レイド入口。「部屋を作る」の2行化(注釈付き)で .raid-actions が見切れないかを見る。
      開き方は __raidTestOpen(上で定義)。中身の一覧(#raidScroll)だけがスクロールしてよい。 */
@@ -684,19 +694,31 @@ for(const dev of DEVICES){
        (中身の組み立て自体は本物の renderRaidOverlay を通るので画面としては本物と同じ)。 */
     /* 探検の結果画面。試合を回さずに「持ち帰った後」の集計だけを作って本物の表示関数へ渡す。
        素材は全種類を並べる(一覧が一番長くなる姿 = スクロールの外に出した見出しとボタンが守られるかを見る) */
-    window.__exploreTestResult = ()=>{
+    window.__exploreTestResult = (quest)=>{
       if(typeof exploreShowResult!=='function' || typeof EXPLORE_MATERIALS==='undefined') return;
       const items = Object.keys(EXPLORE_MATERIALS).map((k, i)=>({ key:k, got:3+i, kept:i%3 ? 3+i : 0, lost:i%3 ? 0 : 3+i,
                                                                   toBag: EXPLORE_MATERIALS[k].toBag || null }));
-      exploreShowResult({ reason:'faint', full:false, ratio:0.5, items, gold:1234, goldRows:[],
+      // 依頼の結果は、報酬の札が全部出るいちばん混む形で見る
+      if(quest){ saveExploreGoal('apex_body'); exploreQuestBegin('n9a'); }
+      const hunt = quest ? { quest:'up1', star:3, done:true, first:true, dia:30, gold:600, pts:2000, tokens:12, from:{ ar:29, have:700, need:800, gate:null }, to:{ ar:30, have:300, need:825, gate:'up2' }, best:['galvark'], opened:['h4a','h4b','h4c'],
+        daily:true, jewels:['life','life','power','aim','eye','roar'], survey:{ i:7, b:'doromag', s:4, v:1, l:8, f:1, r:4, u:3 } } : null;
+      exploreShowResult({ reason: quest ? 'quest' : 'faint', hunt, full:false, ratio:0.5, items, gold:1234, goldRows:[],
                           timeSec:754, kills:23, faints:3 });
     };
-    window.__exploreTestForge = (filter, sel)=>{
+    window.__exploreTestForge = (filter, sel, lv)=>{
       if(typeof openExploreForge!=='function' || typeof EXPLORE_GEAR==='undefined') return;
       saveExploreStash({ meadow_fiber:14, jungle_vine:9, frost_shard:12, volcano_ore:15, boss_horn:5, boss_fang:2, boss_scale:3, apex_core:1 });
-      saveExploreGear({ owned:['scout_head','horn_body','horn_arms'], equip:{ head:'scout_head', body:'horn_body', arms:'horn_arms' } });
+      saveExploreGear({ owned:['scout_head','horn_body','horn_arms'], equip:{ head:'scout_head', body:'horn_body', arms:'horn_arms' }, lv:lv ? { horn_body:lv } : {}, jw:lv ? { horn_body:['power'] } : {} });
+      if(lv) saveExploreHunt({ ...loadExploreHunt(), jw:{ life:2, guard:12, power:3, aim:1, roar:1, eye:1 } });
       exploreForgeState.filter = filter || 'all'; exploreForgeState.sel = sel || null;
       openExploreForge();
+    };
+    window.__exploreTestHunt = (tab, sel)=>{
+      if(typeof openExploreHunt!=='function') return;
+      saveExploreHunt({ pts:60000, tokens:128, clr:{ up1:1, up2:1, h1a:3, h9a:1 }, book:{ gandrock:{ k:128, br:97, st:9, t:154 }, galvark:{ k:14, br:3, st:6, t:201 } },
+        sn:9, jw:{ life:2, guard:12, power:3 }, sv:[{ i:7, b:'doromag', s:9, v:1, l:8, f:1, r:4, u:2 }, { i:8, b:'shidara', s:5, v:0, l:12, f:3, r:1, u:3 }] });
+      exploreHuntView.sel = tab === 'book' ? undefined : sel; exploreHuntView.book = sel === 'jewel' ? 'jewel' : null;
+      openExploreHunt(tab);
     };
     window.__exploreTestMap = ()=>{
       if(typeof exploreStart!=='function' || typeof exploreOpenMap!=='function') return;
@@ -728,6 +750,19 @@ for(const dev of DEVICES){
       showRankCarry();
       loadRank = real;
     };
+    // 毎週の挑戦: 順位は通信できないので長い名前で作り、結果は行と報酬がいちばん多い形にする
+    window.__challengeTestOpen = ()=>{
+      challengeRanking = async ()=> Array.from({ length:30 }, (_, i)=> ({ name:'とても長い名前のひと' + i, score:19999 - i*321, element:'suezo', me:i === 4 }));
+      challengeMine = ()=> ({ best:12345, runs:128 });
+      openChallengeScreen();
+    };
+    window.__challengeTestResult = ()=>{
+      openChallengeResult({ week:challengeWeekNow(), score:12345, best:12345, isBest:true, runs:12, target:11000, beat:true,
+        rows:challengeScore({ isWin:true, kills:10, damage:7654, hp:0.93, sec:134 }).rows, gained:CHALLENGE_GOALS.map(g=> ({ label:g.label, reward:g.reward })),
+        nextGoal:{ label:'20,000点', need:20000, left:7655, reward:{ dia:25, gold:1000 } } });
+      chgResultFinish();
+    };
+    window.__comebackTestOpen = ()=>{ comebackBonus = ()=> ({ days:128, reward:COMEBACK_REWARD }); showComebackCard(); };
     window.__expeditionTestOpen = (pickSlot)=>{
       const mms = loadMastermons(), base = mms.suezo || Object.values(mms)[0], now = Date.now();
       Object.keys(ELEMENTS).slice(0,6).forEach(k=>{ if(!mms[k]) mms[k] = { ...base, element:k, name:'なまえのながいこ' }; });
@@ -794,7 +829,10 @@ for(const dev of DEVICES){
       }
       if(kind==='future'){
         const grid = document.getElementById('lobbyMenuGrid');
-        for(let i=0;i<9;i++){
+        /* 9個足す。ただし合計は20個まで(2026-12-24 に毎週の挑戦が本物のタイルになり、「将来」のうち1個を使った)。
+           **21個目からは左メニューが3組に割れて中央の幅が無くなる** */
+        const now = [...grid.children].filter(c=> getComputedStyle(c).display !== 'none').length;
+        for(let i=0;i<Math.min(9, 20 - now);i++){
           const b = document.createElement('button');
           b.className = 'lobby-side-btn'; b.dataset.stress = '1';
           b.innerHTML = `<span class="lobby-side-icon">🆕</span><span class="lobby-side-label">新機能${i+1}</span>`;

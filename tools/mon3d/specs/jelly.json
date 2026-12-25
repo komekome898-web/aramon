@@ -1,0 +1,129 @@
+{
+  "name": "ユラギ",
+  "release": "2027-01-23",
+  "color": "#6fc7ff",
+  "dark": "#2f4fa8",
+  "accent": "#c9a2ff",
+  "speed": 180,
+  "hp": 112,
+  "trait": "floating",
+  "floats": true,
+  "traitDesc": "水や溶岩の上をそのまま渡れる(遅くならず、溶岩のダメージも受けない)",
+  "aura": "blue",
+  "aptitude": {
+    "life": "B",
+    "power": "D",
+    "wisdom": "A",
+    "accuracy": "C",
+    "evasion": "D",
+    "vitality": "D"
+  },
+  "stateChange": {
+    "name": "余裕",
+    "duration": 20,
+    "cooldown": 120,
+    "trigger": "hpBelow",
+    "triggerValue": 0.5,
+    "effects": {
+      "dmgTakenMult": 1.5,
+      "gutsRegenMult": 2,
+      "speedMult": 1.5
+    }
+  },
+  "skin": {
+    "colors": [
+      "black",
+      "white",
+      "red",
+      "yellow",
+      "green"
+    ],
+    "source": {
+      "type": "chroma",
+      "hue": 220,
+      "window": 75
+    }
+  },
+  "moves": [
+    {
+      "name": "しびれ泡",
+      "color": "#6fc7ff",
+      "range": 700,
+      "dmg": 7,
+      "cooldown": 1,
+      "gutsCost": 8,
+      "projSpeed": 620,
+      "hitR": 13,
+      "splash": 0,
+      "projStyle": "shockBubble",
+      "icon": "🫧",
+      "blast": {
+        "radius": 70,
+        "dmg": 0,
+        "expandTime": 0.2,
+        "telegraphTime": 0,
+        "style": "shockBubble",
+        "color": "#6fc7ff",
+        "se": "water",
+        "linger": {
+          "sec": 6,
+          "trap": true,
+          "dmg": 20,
+          "stunSec": 0.8,
+          "max": 3
+        }
+      }
+    },
+    {
+      "name": "触手しぐれ",
+      "color": "#5a7be8",
+      "aoeShape": "rect",
+      "range": 900,
+      "rectWidth": 240,
+      "dmg": 12,
+      "cooldown": 1.25,
+      "gutsCost": 16,
+      "burst": 3,
+      "burstGap": 0.28,
+      "burstSpread": 0,
+      "aoeStyle": "tentacleRain",
+      "icon": "🌧️"
+    },
+    {
+      "name": "深海の灯",
+      "color": "#4fc4ff",
+      "aoeShape": "circle",
+      "range": 420,
+      "dmg": 60,
+      "cooldown": 2.3,
+      "gutsCost": 24,
+      "aoeStyle": "abyssLight",
+      "icon": "🏮",
+      "linger": {
+        "sec": 6,
+        "every": 1,
+        "dmg": 12,
+        "slowSec": 1.2,
+        "heal": 5,
+        "max": 1
+      }
+    }
+  ],
+  "explore": {
+    "region": "frost",
+    "temper": "docile",
+    "style": "kite",
+    "fleeHp": 0.3
+  },
+  "model": {
+    "scale": 1
+  },
+  "promo": {
+    "bg": "toble",
+    "color": "#4fc4ff",
+    "foot": "海からの新しい仲間",
+    "tease": "海が光る夜",
+    "teaseText": "なにかが浮かんできます。",
+    "text": "光る傘のクラゲ。泡で止めて、海の灯で囲みます。"
+  }
+}

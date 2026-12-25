@@ -11,13 +11,17 @@
    ===================================================================== */
 import * as THREE from './vendor/three.module.min.js';
 
-/* base=地の色 / trim=縁と金具 / deep=溝 / glow=光る所 / m,r=地の金属らしさと粗さ / pat=模様(0革の縫い目 1骨の節 2氷の割れ 3鱗 4彫金) */
+/* base=地の色 / trim=縁と金具 / deep=溝 / glow=光る所 / m,r=地の金属らしさと粗さ / pat=模様(0革の縫い目 1骨の節 2氷の割れ 3鱗 4彫金 5岩板 6羽 7冷えた溶岩 8葉脈) */
 export const SETS = {
   scout: { base:0x8a5a30, trim:0xd9a441, deep:0x3a2413, glow:0xffd48a, gl:0,   m:0,   r:.72, pat:0 },
   horn:  { base:0xd3bd8c, trim:0x4a3524, deep:0x4a3826, glow:0xffd9a0, gl:0,   m:.05, r:.50, pat:1 },
   frost: { base:0x9fc9e6, trim:0xf2fbff, deep:0x2c5c86, glow:0x6fe6ff, gl:1.3, m:.55, r:.26, pat:2 },
   blaze: { base:0x5a1e1a, trim:0xc8862f, deep:0x120405, glow:0xff4a12, gl:1.5, m:.55, r:.38, pat:3 },
   apex:  { base:0xf1ead8, trim:0xf0b93a, deep:0x7a5310, glow:0xb48cff, gl:1.7, m:.55, r:.24, pat:4 },
+  quake:   { base:0x8d8474, trim:0xa8582a, deep:0x2c2622, glow:0xffc04a, gl:.55, m:.05, r:.86, pat:5 },   // ウネビ: 岩板と大あご
+  hush:    { base:0xf2f7ff, trim:0x5f82c4, deep:0x93add6, glow:0x9fe6ff, gl:.35, m:.0, r:.74, pat:6 },    // ユキズナ: 白い羽と氷の冠羽
+  magma:   { base:0x37302f, trim:0xd8c6a4, deep:0x160a08, glow:0xff5a10, gl:2.3, m:.10, r:.78, pat:7 },   // ドロマグ: 冷えた溶岩と角
+  verdant: { base:0x2f6b3a, trim:0xe6dcb4, deep:0x9ccf5a, glow:0xff5fae, gl:.10, m:.0, r:.46, pat:8 },    // シダラ: 葉の重ねと鎌
 };
 /* モンスターごとの合わせ。brow=兜の前の縁の高さ(頭の下端0〜上端1) / nape=後ろの縁 / waist=鎧の下の縁(腰0〜首1)
    head・body・arms=覆う骨の名前を差し替える / bodyBone=胸飾りと武器を付ける骨 / gunBone=武器だけ別の骨 / top=武器を背の上に寝かせる / hat=飾りの置き場所の足し引き[y, z, 大きさの倍率] */
@@ -32,6 +36,7 @@ const FIT = {
   satsuki_ssr_awake: { hat:[-.10, 0, .80] },
   dullahan: { arms:/^(fore|hand)R$/ },   // 左腕は盾。殻をかけると盾まで包んでしまう
   centaur: { body:/^(waist|bust|clav[LR])$/, bodyBone:'bust', gemZ:.035, gemY:.66 },
+  mordrea_ssr: { body:/^cape[12]$/, bodyBone:'hips', gunBone:'hips' },   // 幹が顔なので、鎧は背の苔のマントにかける(口をふさがない)
   oki_ssr: { body:/^(waist|bust|clav[LR])$/, bodyBone:'bust' },
 };
 const HEAD = /^head$/, BODY = /^(chest|spine|clav[LR])$/, ARMS = /^(fore|hand)[LR]$/;
@@ -116,7 +121,7 @@ export function gearEnv(R){
 /* ---- 殻の材質。1枚で3つの部位を塗り分ける ---- */
 function shellMaterial(env){
   const u = { gOn:{ value:new THREE.Vector3() }, gBase:{ value:[0, 1, 2].map(()=> new THREE.Color()) }, gTrim:{ value:[0, 1, 2].map(()=> new THREE.Color()) }, gDeep:{ value:[0, 1, 2].map(()=> new THREE.Color()) },
-              gGlow:{ value:[0, 1, 2].map(()=> new THREE.Color()) }, gMR:{ value:[0, 1, 2].map(()=> new THREE.Vector3()) }, gTime:{ value:0 }, gUnit:{ value:1 }, gThick:{ value:.030 } };
+              gGlow:{ value:[0, 1, 2].map(()=> new THREE.Color()) }, gMR:{ value:[0, 1, 2].map(()=> new THREE.Vector3()) }, gLv:{ value:new THREE.Vector3() }, gTime:{ value:0 }, gUnit:{ value:1 }, gThick:{ value:.030 } };
   const m = new THREE.MeshStandardMaterial({ color:0xffffff, metalness:1, roughness:1, envMap:env, envMapIntensity:.95, side:THREE.DoubleSide });
   m.userData.u = u;
   m.customProgramCacheKey = ()=> 'aramon-gear';
@@ -130,7 +135,7 @@ vec3 gk = gearMask*gOn; float gt = max(gk.x, max(gk.y, gk.z));
 transformed += normal*gThick*(.35 + .9*smoothstep(.45, .75, gt));`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vGm, vGb; uniform vec3 gOn, gBase[3], gTrim[3], gDeep[3], gGlow[3], gMR[3]; uniform float gTime, gUnit;
+varying vec3 vGm, vGb; uniform vec3 gLv, gOn, gBase[3], gTrim[3], gDeep[3], gGlow[3], gMR[3]; uniform float gTime, gUnit;
 float gLine(float x, float w){ float f = abs(fract(x) - .5); return smoothstep(w, w*2.2 + .02, f); }
 /* 模様の高さ(1=表面、0=溝)。pat は SETS の番号 */
 float gHeight(float pat, vec3 q, float part){
@@ -139,6 +144,13 @@ float gHeight(float pat, vec3 q, float part){
   if(pat < 1.5){ float s = q.y*9. + abs(q.x)*2.4; return .35 + .65*pow(abs(sin(s*1.5708)), .55); }
   if(pat < 2.5){ float s = abs(fract(q.y*5. + q.x*4.) - .5), t = abs(fract(q.y*5. - q.x*4. + .3) - .5); return smoothstep(.02, .10, min(s, t)); }
   if(pat < 3.5){ vec2 g = vec2(a*3.6, q.y*13.); g.x += .5*mod(floor(g.y), 2.); vec2 f = fract(g) - vec2(.5, .0); float d = length(vec2(f.x*1.25, f.y*.8 - .1)); return 1. - smoothstep(.58, .74, d); }
+  if(pat > 4.5 && pat < 5.5 || pat > 6.5 && pat < 7.5){      // 岩板・冷えた溶岩: ふぞろいな板の割れ目
+    vec3 g = q*(pat < 6. ? 6.5 : 8.5); g += .3*sin(g.yzx*1.9); vec3 c0 = floor(g); float d1 = 9., d2 = 9.;
+    for(int x = -1; x < 2; x++) for(int y = -1; y < 2; y++) for(int z = -1; z < 2; z++){ vec3 c = c0 + vec3(x, y, z); float h = fract(sin(dot(c, vec3(127.1, 311.7, 74.7)))*43758.5), d = distance(g, c + vec3(h, fract(h*17.), fract(h*57.))); if(d < d1){ d2 = d1; d1 = d; } else if(d < d2) d2 = d; }
+    return smoothstep(.02, .16, d2 - d1)*(.82 + .18*smoothstep(.7, .2, d1));
+  }
+  if(pat > 5.5 && pat < 6.5){ vec2 g = vec2(a*3.2, q.y*9.); g.x += .5*mod(floor(g.y), 2.); vec2 f = fract(g) - vec2(.5, 0.); float e = 1. - abs(f.x)*1.5, k = smoothstep(.0, .10, f.y - .34 + e*.36); return min(mix(.35, 1., k), 1. - .5*(1. - smoothstep(.015, .04, abs(f.x)))*k); }      // 羽: 先のとがった重なりと軸
+  if(pat > 7.5){ vec2 g = vec2(a*2.1, q.y*5.); g.x += .5*mod(floor(g.y), 2.); vec2 f = fract(g) - vec2(.5, 0.); float side = abs(fract((f.y - abs(f.x)*1.1)*4.) - .5), v = min(smoothstep(.02, .05, abs(f.x)), smoothstep(.05, .14, side)); return min(mix(.55, 1., v), smoothstep(.0, .06, .5 - abs(f.x) + .02)); }      // 葉: 主脈と側脈
   float r = gLine(q.y*4.5 + .1, .03), w = abs(q.x) - .10 - .06*sin(q.y*22.); return min(r, smoothstep(.0, .02, abs(w)));
 }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -162,7 +174,13 @@ diffuseColor.rgb = mix(mix(gD, gB, .25 + .75*gH), gT, gRim)*(1. - .7*gGap);`)
   vec3 nn = abs(dt)*normal - sign(dt)*(dFdx(hh)*r1 + dFdy(hh)*r2)*gUnit; if(dot(nn, nn) > 1e-20) normal = normalize(nn);
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += gG*pow(1. - gH, 4.)*(1. - gRim)*(.75 + .25*sin(gTime*2.4 + vGb.y*6.));`);
+totalEmissiveRadiance += gG*pow(1. - gH, 4.)*(1. - gRim)*(.75 + .25*sin(gTime*2.4 + vGb.y*6.));
+float gl = gi == 0 ? gLv.x : gi == 1 ? gLv.y : gLv.z;
+if(gl > .5){      // 強化の段。上位(1)=縁と溝がほのかに光る / 極位(2)=縁が強く光り、光の帯が下から上へ流れる
+  vec3 lc = gG/max(.4, max(gG.r, max(gG.g, gG.b)));
+  float beat = .75 + .25*sin(gTime*2.6 + vGb.x*4.), band = fract(vGb.y*.7 - gTime*.45), run = smoothstep(.0, .06, band)*(1. - smoothstep(.06, .22, band)), rm = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.5);
+  totalEmissiveRadiance += lc*(gRim*(gl > 1.5 ? .95 : .34)*beat + (1. - gH)*(1. - gRim)*(gl > 1.5 ? .55 : .22) + (gl > 1.5 ? 1. : 0.)*(run*(.22 + .5*(1. - gH)) + .55*rm));
+}`);
   };
   return m;
 }
@@ -182,10 +200,29 @@ function shard(h, r, n = 6){ const g = new THREE.LatheGeometry([[0, 0], [r*.8, 0
 /* 角の丸い板を曲げた当て板(肩・手首) */
 function plate(r, arc, h, n = 1){ const g = new THREE.SphereGeometry(r, 18, 10, -arc/2 + Math.PI/2, arc, Math.PI*.5 - h, h); return g; }
 
-export function kit(set, env){
+/* lv = 強化の段の光(0〜2。gearTier) */
+export function kit(set, env, lv = 0){
   const C = SETS[set] || SETS.scout, mk = (color, m, r, o)=> new THREE.MeshStandardMaterial({ color, metalness:m, roughness:r, envMap:env, envMapIntensity:.95, side:THREE.DoubleSide, ...o });
-  return { C, base:mk(C.base, C.m, C.r), trim:mk(C.trim, .9, .28), deep:mk(C.deep, .4, .5), glow:mk(C.glow, 0, .12, { emissive:C.glow, emissiveIntensity:C.gl ? .9 : .15 }), bone:mk(0xeadfc2, 0, .5), wood:mk(0x6b4426, 0, .7), steel:mk(0x59616d, .9, .34), cloth:mk(set === 'scout' ? 0x3f6b45 : C.deep, 0, .9) };
+  const lit = lv ? { emissive:C.glow, emissiveIntensity:lv > 1 ? .42 : .14 } : {};
+  return { C, base:mk(C.base, C.m, C.r), trim:mk(C.trim, C.pat > 4 ? .35 : .9, C.pat > 4 ? .36 : .28, lit), leaf:mk(0x3f8a3e, 0, .5), petal:mk(0xf0559c, 0, .55, { emissive:0xf0559c, emissiveIntensity:.18 }), ivory:mk(0xeee2bc, .05, .32, lit), deep:mk(C.deep, .4, .5), glow:mk(C.glow, 0, .12, { emissive:C.glow, emissiveIntensity:(C.gl ? .9 : .15) + lv*.45 }), bone:mk(0xeadfc2, 0, .5), wood:mk(0x6b4426, 0, .7), steel:mk(0x59616d, .9, .34), cloth:mk(set === 'scout' ? 0x3f6b45 : C.deep, 0, .9) };
 }
+/* 強化の段(1〜10) → 光の段。4から上位、8から極位の素材を使うので、そこで見た目が変わる */
+export const gearTier = (lv)=> lv >= 8 ? 2 : lv >= 4 ? 1 : 0;
+/* 平たい羽・葉・刃。長さ1で+y向き、幅w、反りbend(先が+zへ)。真ん中が盛り上がる */
+function leafGeo(w, bend = .2, tip = .75, n = 8){
+  const pos = [], idx = [];
+  for(let i = 0; i <= n; i++){ const t = i/n, k = Math.sin(Math.PI*Math.min(1, Math.pow(t, tip)))*w + .004, z = bend*t*t; pos.push(-k, t, z, 0, t, z + w*.22*(1 - t), k, t, z, 0, t, z - w*.06); }
+  for(let i = 0; i < n; i++) for(let j = 0; j < 4; j++){ const a = i*4 + j, b = i*4 + (j + 1)%4; idx.push(a, a + 4, b, b, a + 4, b + 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/* ごつごつした岩。seed で形が変わる */
+function rockGeo(w, h, d, seed = 1){
+  const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = g.attributes.position;
+  for(let i = 0; i < p.count; i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = Math.sin(x*12.9 + y*78.2 + z*37.7 + seed*5.1)*43758.5, q = .84 + .30*(k - Math.floor(k)), m = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)); const e = q*(.55 + .45/m); p.setXYZ(i, x*e*w, y*e*h, z*e*d); }
+  g.computeVertexNormals(); return g;
+}
+/* 花びら5枚の花。原点=中心、+z=正面 */
+function flower(K, r){ const g = new THREE.Group(); for(let i = 0; i < 5; i++) g.add(mesh(leafGeo(r*.42, .35*r, .7).scale(1, r, 1), K.petal, 0, 0, 0, .55, 0, i*Math.PI*2/5)); g.add(mesh(new THREE.SphereGeometry(r*.24, 10, 8), K.trim, 0, 0, r*.10)); return g; }
 /* 兜の飾り。大きさは頭の幅を1とする。原点=頭のてっぺん、z+=正面 */
 export function helmParts(set, K){
   const g = new THREE.Group();
@@ -206,6 +243,22 @@ export function helmParts(set, K){
   } else if(set === 'blaze'){ // 後ろへ流れる炎のような角
     for(const s of [-1, 1]){ g.add(mesh(hornGeo([[s*.24, -.10, .16, .085], [s*.36, .12, .06, .075], [s*.44, .34, -.18, .05], [s*.40, .50, -.46, .003]], 16, 8), K.base), mesh(hornGeo([[s*.38, -.24, .08, .06], [s*.56, -.08, -.04, .05], [s*.66, .10, -.26, .003]], 12, 8), K.base)); g.add(mesh(new THREE.TorusGeometry(.085, .024, 8, 18), K.trim, s*.27, -.05, .14, -.5, s*.4, 0)); }
     g.add(mesh(hornGeo([[0, -.03, .28, .05], [0, .20, .20, .05], [0, .36, -.02, .003]], 10, 7), K.glow));
+  } else if(set === 'quake'){ // 岩のとさか(中央に大きく3枚)と、前へ曲がる大あごの角
+    for(const [y, z, w, h, rx, sd] of [[.02, .22, .13, .20, .30, 1], [.10, .02, .15, .30, -.10, 2], [.04, -.20, .14, .24, -.55, 3]]) g.add(mesh(rockGeo(w*.75, h, w, sd), K.base, 0, y, z, rx));
+    for(const s of [-1, 1]) g.add(mesh(rockGeo(.15, .12, .18, 4), K.base, s*.30, -.12, .10, 0, 0, -s*.5), mesh(rockGeo(.12, .10, .16, 6), K.base, s*.34, -.20, -.18, 0, 0, -s*.7),
+      mesh(hornGeo([[s*.44, -.30, .02, .095], [s*.62, -.26, .22, .085], [s*.60, -.24, .50, .055], [s*.38, -.26, .68, .004]], 16, 9), K.ivory), mesh(new THREE.TorusGeometry(.100, .026, 8, 18), K.trim, s*.47, -.30, .05, 0, s*.9, 0));
+  } else if(set === 'hush'){  // 額から後ろへ広がる氷の冠羽と、耳をおおう羽
+    for(let i = 0; i < 7; i++){ const u = (i - 3)/3, a = Math.abs(u); g.add(mesh(leafGeo(.085, -.30, .8).scale(1, .80 - .26*a, 1), i % 2 ? K.base : K.glow, u*.22, -.04 - .06*a, .12 - .10*a, -.42, 0, -u*.72)); }
+    for(const s of [-1, 1]) for(let i = 0; i < 3; i++) g.add(mesh(leafGeo(.085, -.12, .8).scale(1, .46 - .07*i, 1), i === 1 ? K.trim : K.base, s*.45, -.26 - .06*i, .06 - .06*i, -1.05 + .22*i, 0, -s*(.55 + .2*i)));
+    g.add(mesh(new THREE.OctahedronGeometry(.065).scale(1, 1.5, .6), K.glow, 0, -.10, .40));
+  } else if(set === 'magma'){ // 小さな火口(溶岩がのぞく)と、曲がった2本の角
+    for(let i = 0; i < 8; i++){ const a = i/8*Math.PI*2, h = .18 + .05*(i*3 % 4)/3; g.add(mesh(rockGeo(.105, h, .095, i), K.base, Math.sin(a)*.215, .02 + h*.35, Math.cos(a)*.215 - .02, Math.cos(a)*-.42, 0, Math.sin(a)*.42)); }
+    g.add(mesh(new THREE.CylinderGeometry(.155, .19, .10, 16), K.glow, 0, .13, -.02));
+    for(const s of [-1, 1]) g.add(mesh(hornGeo([[s*.36, -.20, .02, .105], [s*.58, -.10, .02, .095], [s*.72, .12, .12, .068], [s*.66, .34, .32, .004]], 16, 9, 1), K.ivory), mesh(new THREE.TorusGeometry(.115, .030, 8, 18), K.base, s*.40, -.19, .02, 0, Math.PI/2 - s*.2, 0));
+  } else if(set === 'verdant'){ // 葉を重ねた頭巾、2本の触角、片側の花
+    for(let i = 0; i < 7; i++){ const u = (i - 3)/3, a = Math.abs(u); g.add(mesh(leafGeo(.15, -.26, .72).scale(1, .62 - .16*a, 1), i % 2 ? K.leaf : K.base, u*.26, -.02 - .09*a*a, .20 - .12*a, -.80, 0, -u*.95)); }
+    for(const s of [-1, 1]) g.add(mesh(hornGeo([[s*.12, .02, .22, .022], [s*.22, .34, .30, .018], [s*.42, .58, .16, .014], [s*.60, .66, -.12, .003]], 18, 6, 1), K.trim));
+    const f = flower(K, .20); f.position.set(.40, -.06, .22); f.rotation.set(-.35, .9, 0); g.add(f);
   } else {                    // 冠: 金の輪と7本の飾り、浮かぶ宝石
     const n = 9; g.add(mesh(new THREE.CylinderGeometry(.43, .41, .10, 44, 1, true), K.trim, 0, -.06, 0), mesh(new THREE.TorusGeometry(.432, .022, 8, 44), K.trim, 0, -.01, 0, Math.PI/2), mesh(new THREE.TorusGeometry(.415, .022, 8, 44), K.trim, 0, -.11, 0, Math.PI/2));
     for(let i=0;i<n;i++){ const a = i/n*Math.PI*2, big = i === 0 ? 1.5 : i%2 ? .75 : 1, s = new THREE.ConeGeometry(.062, .30*big, 4); g.add(mesh(s, K.trim, Math.sin(a)*.44, .13*big, Math.cos(a)*.44, Math.cos(a)*.16, a, -Math.sin(a)*.16), mesh(new THREE.OctahedronGeometry(.032), K.glow, Math.sin(a)*.45, -.06, Math.cos(a)*.45)); }
@@ -213,9 +266,19 @@ export function helmParts(set, K){
   }
   return g;
 }
+/* 2段目の大型のシリーズの肩当て。丸い当て板の上を、岩・羽・火口・葉でおおう */
+function addNewShoulder(g, set, K, dome){
+  g.add(dome(1.12, .02, set === 'hush' ? K.deep : set === 'verdant' ? K.leaf : K.base));
+  const row = (n, w, len, k, r, y, spread, mats, bend)=>{ for(let i = 0; i < n; i++){ const u = n > 1 ? i/(n - 1)*2 - 1 : 0, h = new THREE.Group(), a = u*spread; h.add(mesh(leafGeo(w, bend, .75).scale(1, len*(1 - .16*Math.abs(u)), 1), mats[i % mats.length], 0, 0, 0, 0, Math.PI/2, k)); h.children[0].rotation.set(0, Math.PI/2, 0); const t = new THREE.Group(); t.add(h); h.rotation.z = -k; t.position.set(r, y, 0); t.rotation.y = -a; const p = new THREE.Group(); p.add(t); g.add(p); } };
+  if(set === 'quake') for(const [x, y, z, w, h, sd] of [[.10, 1.15, .35, .60, .42, 1], [.20, 1.10, -.45, .58, .44, 5], [.80, 1.05, .10, .56, .56, 2], [1.12, .55, .42, .46, .44, 3], [1.12, .50, -.42, .46, .42, 4], [1.28, -.02, 0, .36, .44, 6]]) g.add(mesh(rockGeo(w, h, w, sd), K.base, x, y, z, 0, sd, -.45));
+  if(set === 'hush'){ row(7, .34, 2.1, 2.05, .10, .75, 1.25, [K.base, K.trim], -.25); row(6, .32, 1.6, 1.62, .05, 1.00, 1.15, [K.base], -.30); row(3, .22, 1.2, 1.15, .10, 1.10, .60, [K.glow], -.25); }
+  if(set === 'magma'){ for(let i = 0; i < 7; i++){ const a = i/7*Math.PI*2; g.add(mesh(rockGeo(.34, .56, .32, i), K.base, .60 + Math.cos(a)*.52, 1.10 - Math.cos(a)*.30, Math.sin(a)*.58, Math.sin(a)*.35, i, -.55 - Math.cos(a)*.3)); } g.add(mesh(new THREE.SphereGeometry(.44, 14, 10), K.glow, .64, 1.12, 0)); for(const z of [.5, -.5]) g.add(mesh(rockGeo(.34, .30, .34, z*9), K.base, 1.15, .22, z)); }
+  if(set === 'verdant'){ row(6, .42, 1.9, 2.05, .10, .75, 1.20, [K.base, K.leaf], -.30); row(5, .38, 1.4, 1.60, .05, 1.00, 1.05, [K.leaf, K.base], -.30); g.add(mesh(leafGeo(.24, .75, .5).scale(1, 2.0, 1), K.ivory, .45, .95, 0, 0, Math.PI/2, -.55)); }
+}
 /* 肩当て。原点=肩の関節、+x=外側(右は鏡写し)。大きさは肩の太さを1とする */
 export function shoulderParts(set, K){
   const g = new THREE.Group(), dome = (r, y, m)=>{ const o = new THREE.SphereGeometry(r, 20, 10, 0, Math.PI*2, 0, Math.PI*.46); o.rotateZ(-.62); return mesh(o, m, .04, y, 0); };
+  if(K.C.pat > 4){ addNewShoulder(g, set, K, dome); return g; }
   g.add(dome(1.28, .02, K.base), dome(1.02, .34, K.base));
   const ring = new THREE.TorusGeometry(1.27, .075, 8, 32); ring.rotateX(Math.PI/2); ring.translate(0, .16, 0); ring.rotateZ(-.62); g.add(mesh(ring, K.trim, .04, .02, 0));
   if(set === 'horn') g.add(mesh(hornGeo([[.45, .95, 0, .34], [.95, 1.45, 0, .24], [1.05, 2.05, .1, .02]], 10, 8, 1), K.bone));
@@ -229,8 +292,12 @@ export function shoulderParts(set, K){
 export function chestParts(set, K){
   const g = new THREE.Group();
   if(set === 'scout'){ g.add(mesh(new THREE.CylinderGeometry(.085, .085, .035, 24), K.trim, 0, 0, .01, Math.PI/2), mesh(new THREE.ConeGeometry(.022, .12, 4), K.cloth, 0, .0, .035)); return g; }
-  g.add(mesh(new THREE.OctahedronGeometry(.11), set === 'horn' ? K.trim : K.glow, 0, 0, .01)); g.children[0].scale.set(1, 1.35, .55);
-  const r = new THREE.TorusGeometry(.125, .022, 8, 4); g.add(mesh(r, K.trim, 0, 0, 0)); g.children[1].scale.set(1, 1.35, 1);
+  if(set === 'verdant'){ const f = flower(K, .17); g.add(f); for(const s of [-1, 1]) g.add(mesh(leafGeo(.09, .10, .7).scale(1, .36, 1), K.leaf, s*.06, -.02, -.01, 0, 0, -s*1.9)); return g; }
+  if(set === 'magma'){ for(let i = 0; i < 6; i++){ const a = i/6*Math.PI*2; g.add(mesh(rockGeo(.065, .065, .05, i), K.base, Math.sin(a)*.115, Math.cos(a)*.115, 0)); } g.add(mesh(new THREE.SphereGeometry(.090, 14, 10).scale(1, 1, .5), K.glow, 0, 0, 0)); return g; }
+  if(set === 'quake'){ g.add(mesh(rockGeo(.12, .14, .06, 5), K.base), mesh(new THREE.SphereGeometry(.042, 12, 8), K.glow, 0, .01, .055)); for(const s of [-1, 1]) g.add(mesh(hornGeo([[s*.10, .06, .01, .034], [s*.24, .0, .03, .030], [s*.22, -.14, .05, .020], [s*.08, -.20, .06, .003]], 12, 7), K.ivory)); return g; }
+  if(set === 'hush') for(const s of [-1, 1]) for(let i = 0; i < 3; i++) g.add(mesh(leafGeo(.065, .05, .8).scale(1, .40 - .07*i, 1), i === 1 ? K.trim : K.base, s*.06, .02 - .05*i, -.02, 0, 0, -s*(1.15 + .36*i)));
+  g.add(mesh(new THREE.OctahedronGeometry(.11), set === 'horn' ? K.trim : K.glow, 0, 0, .01)); g.children[g.children.length - 1].scale.set(1, 1.35, .55);
+  const r = new THREE.TorusGeometry(.125, .022, 8, 4); g.add(mesh(r, K.trim, 0, 0, 0)); g.children[g.children.length - 1].scale.set(1, 1.35, 1);
   if(set === 'apex' || set === 'blaze') for(const s of [-1, 1]) g.add(mesh(hornGeo([[s*.12, .02, 0, .035], [s*.26, .10, -.02, .028], [s*.40, .26, -.08, .003]], 10, 6), K.trim));
   return g;
 }
@@ -240,6 +307,10 @@ export function cuffParts(set, K){
   if(set === 'horn') g.add(mesh(hornGeo([[.8, 0, 0, .30], [1.4, .35, 0, .2], [1.6, .95, 0, .01]], 8, 7, 1), K.bone));
   if(set === 'frost') g.add(mesh(shard(1.3, .22), K.glow, .85, .1, 0, 0, 0, -.35));
   if(set === 'blaze') for(const y of [0, -.55]) g.add(mesh(hornGeo([[.8, y, 0, .24], [1.35, y + .3, -.1, .15], [1.5, y + .9, -.2, .01]], 8, 6), K.base));
+  if(set === 'quake') for(const [y, w] of [[.15, .40], [-.45, .34], [-1.0, .28]]) g.add(mesh(rockGeo(w, .34, w*.9, y*10), K.base, .92, y, 0, 0, 0, -.2));
+  if(set === 'hush') for(let i = 0; i < 4; i++) g.add(mesh(leafGeo(.24, -.10, .8).scale(1, 1.7 - .22*i, 1), i % 2 ? K.trim : K.base, .80, -.55 + .22*i, -.12*i, -.25, Math.PI/2, -.35 - .12*i));
+  if(set === 'magma'){ for(const y of [.2, -.35, -.9]) g.add(mesh(rockGeo(.36, .28, .40, y*7), K.base, .86, y, 0)); for(const y of [-.08, -.62]) g.add(mesh(new THREE.SphereGeometry(.27, 12, 8), K.glow, .80, y, 0)); g.add(mesh(hornGeo([[1.05, .15, 0, .20], [1.5, .35, 0, .14], [1.6, .85, 0, .01]], 8, 7, 1), K.ivory)); }
+  if(set === 'verdant') g.add(mesh(hornGeo([[.75, -.5, 0, .10], [1.0, -.1, 0, .14], [.95, .3, 0, .08]], 8, 6), K.leaf), mesh(leafGeo(.26, .75, .55).scale(1, 2.0, 1), K.ivory, .95, -.35, 0, 0, Math.PI/2, -.12), mesh(leafGeo(.26, -.2, .7).scale(1, .9, 1), K.leaf, .85, -.4, .15, .5, Math.PI/2, -1.2));
   if(set === 'apex') g.add(mesh(new THREE.OctahedronGeometry(.26), K.glow, 1.02, -.1, 0), mesh(hornGeo([[.8, .1, 0, .2], [1.4, .5, 0, .12], [1.5, 1.2, 0, .01]], 8, 6), K.trim));
   return g;
 }
@@ -253,6 +324,23 @@ export function weaponParts(kind, K){
     // 矢筒と矢
     g.add(M(new THREE.CylinderGeometry(.052, .042, .42, 16), K.wood, -.02, -.08, -.075), M(new THREE.TorusGeometry(.053, .010, 6, 18), K.trim, -.02, .12, -.075, Math.PI/2));
     for(const [x, z] of [[-.04, -.09], [0, -.06], [-.01, -.10]]) g.add(M(new THREE.CylinderGeometry(.005, .005, .20, 5), K.wood, x, .19, z), M(new THREE.ConeGeometry(.018, .06, 3), K.bone, x, .28, z));
+    return g;
+  }
+  if(kind === 'hushbow'){       // 白い翼を広げた弓。弦を引く側に氷の矢
+    for(const s of [-1, 1]){ g.add(M(hornGeo([[0, s*.05, 0, .026], [.10, s*.20, 0, .026], [.10, s*.40, 0, .018], [-.05, s*.56, 0, .004]], 16, 8), K.trim));
+      for(let i = 0; i < 6; i++){ const t = i/5; g.add(M(leafGeo(.036, .02, .8).scale(1, .30 - .13*Math.abs(t - .35), 1), i % 2 ? K.base : K.glow, .055 + .045*Math.sin(t*3.1), s*(.10 + .40*t), 0, 0, Math.PI/2*0, s > 0 ? -1.15 + .85*t : -1.99 - .85*t)); } }
+    g.add(M(new THREE.CylinderGeometry(.027, .027, .15, 12), K.deep, .012, 0, 0), M(new THREE.OctahedronGeometry(.036), K.glow, .05, 0, .02), M(new THREE.CylinderGeometry(.003, .003, 1.10, 5), K.glow, -.050, 0, 0)); return g;
+  }
+  if(kind === 'verdantbow'){    // 2本の鎌を背中合わせにした弓。つると花がからむ
+    for(const s of [-1, 1]){ const b = leafGeo(.060, 0, .55, 12), p = b.attributes.position; for(let i = 0; i < p.count; i++){ const t = p.getY(i), x = p.getX(i), z = p.getZ(i); p.setXYZ(i, .02 + .17*Math.sin(t*2.6) + x*1.0 - .16*t*t, s*(.05 + .56*t), z); } b.computeVertexNormals(); g.add(M(b, K.ivory));
+      g.add(M(hornGeo([[.03, s*.04, .015, .013], [.12, s*.14, .03, .012], [.13, s*.24, -.02, .010], [.19, s*.32, .02, .004]], 16, 6), K.leaf)); for(const [t, a] of [[.16, .8], [.26, 2.0]]) g.add(M(leafGeo(.030, .02, .7).scale(1, .12, 1), K.leaf, .13, s*t, .02, .5, 0, -s*a)); }
+    g.add(M(new THREE.CylinderGeometry(.030, .030, .17, 10), K.wood, .015, 0, 0), M(new THREE.CylinderGeometry(.003, .003, 1.02, 5), K.trim, -.04, 0, 0)); const f = flower(K, .075); f.position.set(.05, 0, .035); g.add(f); return g;
+  }
+  if(kind === 'quakegun' || kind === 'magmagun'){      // 大筒。岩を積んだ胴と、大あごの照星 / 火口の砲口
+    const q = kind === 'quakegun'; g.add(M(new THREE.CylinderGeometry(.045, .055, .62, 12), K.deep, 0, .16, 0), M(new THREE.BoxGeometry(.07, .24, .045), q ? K.wood : K.deep, .025, -.30, 0, 0, 0, .14), M(new THREE.BoxGeometry(.035, .12, .03), K.wood, .065, -.12, 0, 0, 0, -.35));
+    for(let i = 0; i < 5; i++) for(const s of [-1, 1]) g.add(M(rockGeo(.052, .068, .058, i*2 + s), K.base, s*.030, -.12 + .125*i, (i % 2)*.012));
+    if(q){ for(const s of [-1, 1]) g.add(M(hornGeo([[s*.05, .40, 0, .030], [s*.12, .50, 0, .027], [s*.11, .62, 0, .018], [s*.03, .70, 0, .002]], 14, 8), K.ivory)); g.add(M(new THREE.TorusGeometry(.058, .014, 8, 20), K.trim, 0, .42, 0, Math.PI/2), M(new THREE.SphereGeometry(.026, 10, 8), K.glow, 0, .06, .062)); }
+    else { for(let i = 0; i < 7; i++){ const a = i/7*Math.PI*2; g.add(M(rockGeo(.032, .075, .030, i), K.base, Math.sin(a)*.066, .47, Math.cos(a)*.066, -Math.cos(a)*-.3, 0, -Math.sin(a)*.3)); } g.add(M(new THREE.CylinderGeometry(.050, .05, .03, 14), K.glow, 0, .485, 0)); for(let i = 0; i < 3; i++) g.add(M(new THREE.TorusGeometry(.066, .012, 8, 20), K.glow, 0, .0 + .14*i, 0, Math.PI/2)); for(const s of [-1, 1]) g.add(M(hornGeo([[s*.05, -.02, 0, .024], [s*.12, .06, 0, .020], [s*.13, .18, 0, .003]], 10, 7, 1), K.ivory)); }
     return g;
   }
   const ap = kind === 'apexbow', body = ap ? K.base : K.steel, box = (w, h, d, x, y, z, m, rz = 0)=> g.add(M(new THREE.BoxGeometry(w, h, d), m, x, y, z, 0, 0, rz));
@@ -271,15 +359,16 @@ const V = (x, y, z)=> new THREE.Vector3(x, y, z);
    同じ装備のままなら何もしない。null なら脱がす */
 export function dressGear(it, mk, o, R){
   const sig = o ? [o.head, o.body, o.arms, o.weapon, o.weaponSet].join('|') : '';
-  if((it.gearSig || '') === sig) return;
-  undress(it); it.gearSig = sig;
+  const LV = (o && o.lv) || {}, tier = (k)=> gearTier(LV[k] || 1), sigLv = ['head', 'body', 'arms', 'weapon'].map(tier).join('');
+  if((it.gearSig || '') === sig && (!sig || it.gearLv === sigLv)) return;
+  undress(it); it.gearSig = sig; it.gearLv = sigLv;
   if(!sig || sig === '||||') return;
   const S = survey(it, mk), env = gearEnv(R), G = it.gear = { shells:[], hard:[], mats:new Set(), geos:new Set(), kits:{} };
-  const kitOf = (s)=> G.kits[s] || (G.kits[s] = kit(s, env));
+  const kitOf = (s, k)=>{ const n = s + tier(k); return G.kits[n] || (G.kits[n] = kit(s, env, tier(k))); };
   const slots = [o.head, o.body, o.arms];
   if(slots.some(Boolean)){
     const m = shellMaterial(env), u = m.userData.u; G.mats.add(m); G.u = u;
-    slots.forEach((s, i)=>{ u.gOn.value.setComponent(i, s ? 1 : 0); const C = SETS[s] || SETS.scout; u.gBase.value[i].set(C.base); u.gTrim.value[i].set(C.trim); u.gDeep.value[i].set(C.deep); u.gGlow.value[i].set(C.glow).multiplyScalar(C.gl); u.gMR.value[i].set(C.m, C.r, C.pat); });
+    slots.forEach((s, i)=>{ u.gOn.value.setComponent(i, s ? 1 : 0); const C = SETS[s] || SETS.scout; u.gBase.value[i].set(C.base); u.gTrim.value[i].set(C.trim); u.gDeep.value[i].set(C.deep); u.gGlow.value[i].set(C.glow).multiplyScalar(C.gl); u.gMR.value[i].set(C.m, C.r, C.pat); u.gLv.value.setComponent(i, tier(['head', 'body', 'arms'][i])); if(tier(['head', 'body', 'arms'][i]) && !C.gl) u.gGlow.value[i].set(C.glow).multiplyScalar(.01); });
     it.lod.forEach((l, i)=>{ if(!l) return; const sm = new THREE.SkinnedMesh(S.shells[i], m); sm.frustumCulled = false; sm.bind(l.skeleton, l.bindMatrix); l.add(sm); G.shells.push(sm); });
   }
   /* 部品を骨へ。at=モデルの素の座標での位置 */
@@ -289,14 +378,14 @@ export function dressGear(it, mk, o, R){
     part.traverse(q=>{ if(q.isMesh){ G.geos.add(q.geometry); } if(q.name === 'float') G.float = q; }); b.add(part); G.hard.push(part);
   };
   const H = S.H, B = S.B, fit = S.fit, hat = fit.hat || [0, 0, 1], headBone = it.rig.bones.head ? 'head' : 'spine', bodyBone = fit.bodyBone || (it.rig.bones.chest ? 'chest' : 'spine');
-  if(o.head && H.n) hang(helmParts(o.head, kitOf(o.head)), headBone, V((H.x0 + H.x1)/2, H.top + (hat[0] - .06)*H.w, H.zm + hat[1]), Math.max(.16, H.w)*hat[2], [fit.tilt || 0, 0, 0]);
+  if(o.head && H.n) hang(helmParts(o.head, kitOf(o.head, 'head')), headBone, V((H.x0 + H.x1)/2, H.top + (hat[0] - .06)*H.w, H.zm + hat[1]), Math.max(.16, H.w)*hat[2], [fit.tilt || 0, 0, 0]);
   if(o.body){
-    if(!fit.noShoulder) S.shoulder.forEach((a, i)=>{ if(!a) return; const p = shoulderParts(o.body, kitOf(o.body)); hang(p, i ? 'armR' : 'armL', a.j, 1); p.scale.set((i ? -1 : 1)*a.r*.80, a.r*.80, a.r*.80); });
-    if(B.n) hang(chestParts(o.body, kitOf(o.body)), bodyBone, V((B.x0 + B.x1)/2, B.y0 + (B.y1 - B.y0)*(fit.gemY || .60), B.z1 + .035 + (fit.gemZ || 0)), (B.x1 - B.x0)*.62, [fit.gemTilt || 0, 0, 0]);
+    if(!fit.noShoulder) S.shoulder.forEach((a, i)=>{ if(!a) return; const p = shoulderParts(o.body, kitOf(o.body, 'body')); hang(p, i ? 'armR' : 'armL', a.j, 1); p.scale.set((i ? -1 : 1)*a.r*.80, a.r*.80, a.r*.80); });
+    if(B.n) hang(chestParts(o.body, kitOf(o.body, 'body')), bodyBone, V((B.x0 + B.x1)/2, B.y0 + (B.y1 - B.y0)*(fit.gemY || .60), B.z1 + .035 + (fit.gemZ || 0)), (B.x1 - B.x0)*.62, [fit.gemTilt || 0, 0, 0]);
   }
-  if(o.arms) S.wrist.forEach((a, i)=>{ if(!a) return; const p = cuffParts(o.arms, kitOf(o.arms)); hang(p, i ? 'foreR' : 'foreL', a.at || a.j, 1); p.scale.set((i ? -1 : 1)*a.r, a.r, a.r); if(a.q) p.quaternion.copy(a.q); });
+  if(o.arms) S.wrist.forEach((a, i)=>{ if(!a) return; const p = cuffParts(o.arms, kitOf(o.arms, 'arms')); hang(p, i ? 'foreR' : 'foreL', a.at || a.j, 1); p.scale.set((i ? -1 : 1)*a.r, a.r, a.r); if(a.q) p.quaternion.copy(a.q); });
   if(o.weapon){
-    const w = weaponParts(o.weapon, kitOf(o.weaponSet || 'scout')), len = fit.gun || 1.25;
+    const w = weaponParts(o.weapon, kitOf(o.weaponSet || 'scout', 'weapon')), len = fit.gun || 1.25;
     const Q = fit.gunBone ? H : B, mid = (Q.x0 + Q.x1)/2;      // 背中の無い体は、頭の後ろか背の上に背負う
     if(fit.top) hang(w, bodyBone, V(mid, Q.y1 + (fit.topY || .06), (Q.z0 + Q.z1)/2 + (fit.topZ || 0)), len, [-Math.PI/2, 0, -.6]);
     else hang(w, fit.gunBone || bodyBone, V(mid, Q.y0 + (Q.y1 - Q.y0)*(fit.backY || .55), Q.z0 - .10 + (fit.backZ || 0)), len, [0, 0, -.72]);

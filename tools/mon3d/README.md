@@ -1,5 +1,7 @@
 # 3Dモンスターを作る・直す
 
+**新しい1体を作るときは [specs/README.md](specs/README.md) の手順から。** この文書は形の彫り方と焼き方。
+
 モンスター1体 = 設計図1ファイル `species/<属性>.py`。外部サービスも有料ソフトも使わず、**約20秒で** `models/<属性>.glb` ができる。
 
 ```
@@ -78,3 +80,32 @@ node tools/mon3d/check.mjs --match 12            # 本物の試合のループ�
 ## SSRスキン
 
 専用モデルは `species/<スキンid>.py`(例 `kintsugi_ssr.py`)→ `models/<スキンid>.glb`。`mon3d.js` の `MODELS` にスキンidで1行足すと、そのスキンを着たときだけ使われる(無いスキンは従来の絵)。骨と動きは元のモンスターの設計図から `import` して使い回す。試合での確認は `node tools/mon3d/check.mjs --match 40 --only kintsugi_ssr,zeus_ssr`。
+
+## 透ける部品・足元の光・丸まる姿(2026-12-24 の新しい5体で追加)
+
+設計図に書くだけで使える。見本は `species/jelly.py`(ユラギ)`vitra_ssr.py`(ヴィトラ)`gorota.py`(ゴロタ)`mordrea_ssr.py`(モルドレア)`hum_ssr.py`(臼月)。
+
+| やりたいこと | 設計図に書くもの | 動きの表(`mon3d_motion.js`)に書くもの |
+|---|---|---|
+| ガラスやクラゲの傘のように透かす | `CLEAR = {'部品名の正規表現': 正面から見た濃さ0-1}`。うすい膜は `EXTRA` に `'open': 1`、内側の面は `shed()` で捨てる(残すと重なりの順番が乱れてまだらになる) | なし |
+| 足元の光(満月・ステンドグラスの影) | 骨 `floor` と部品 `floor`(`CLEAR` の濃さを1.0、裏は `shed()` で捨てる、`LOOSE` に入れる)。絵の明るさがそのまま濃さになる | `floor: { sp:1 }` か `floor: { wing:1.2 }`(羽ばたきの強さ) |
+| まわりを舞い上がる粒 | 骨 `drift1..` と、その骨だけに付く部品。`LOOSE` に入れる | なし |
+| 丸まって転がる | 骨 `ball` と、丸まった姿の部品 `ball`。`LOOSE` に入れる | `curl: ['dash', …]` |
+| 怒ると色が変わる | `EXTRA` の `'rage': (赤,緑,青)`。青い所だけがその色へ寄る | `heat: { angry:1, … }` |
+| 傘を縮めて泳ぐ・触手がゆれる | 触手の骨 | `swim: { hz, wave, pull, chains }` |
+
+- `LOOSE` = 体と離れた物。陰(AO)を作らず、受けない。
+- **右手だけ別の骨を書くときは、左の骨より後に書く。** 左の骨は右へ鏡写しされるので、先に書いた右は上書きされる(臼月の杵が手から離れた)。
+
+登録していないモデルを試合で試す: `node tools/mon3d/check.mjs --match 6 --swap hum=jelly --only hum --act sp --shot /tmp/a.jpg`
+技の動きを時間順に見る: `node tools/mon3d/check.mjs jelly --acts shot,sp,angry --deg -50`
+
+## アイコン・立ち絵・歩きの絵を焼く
+
+`python3 tools/mon3d/stills.py <id>` で、3Dモデルから `monsters/` へアイコン・後ろ姿・歩き16枚をまとめて書き出す(約3秒)。
+SSRスキン(`_ssr`)の後ろ姿は `<元>_player_ssr.png`。すでに別のSSRがある元モンスターなら `--player` で名前を変える。
+
+## 重さとボスの見た目
+
+- `check.mjs --match 5 --bench --only fire,aqua --swap aqua=jelly` … 同じ場面で全員をその子に入れ替え、描く時間を比べる
+- `check.mjs <id> --boss --acts calm,rage,low,roar,windup,stagger,dying` … ボスとしての姿勢と光(`mon3d_boss.js` の表)

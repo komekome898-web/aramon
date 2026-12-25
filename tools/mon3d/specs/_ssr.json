@@ -1,0 +1,32 @@
+{
+  "name": "TODO",
+  "of": "TODO",
+  "release": "TODO",
+  "aura": "TODO red/blue/yellow/green/white/black",
+  "route": null,
+  "tier3": {
+    "name": "TODO",
+    "dmgMult": 1.15,
+    "move": {
+      "color": "#ffe9a8"
+    }
+  },
+  "model": {
+    "scale": 1
+  },
+  "banner": {
+    "tag": "新登場・ガチャ",
+    "open": "gacha",
+    "to": "TODO"
+  },
+  "promo": {
+    "bg": "wild",
+    "color": "#ffe9a8",
+    "foot": "TODO 必殺技「」",
+    "note": "※映像はイメージです。排出は抽選です",
+    "tease": "TODO",
+    "teaseText": "TODO",
+    "text": "TODO",
+    "to": "TODO"
+  }
+}

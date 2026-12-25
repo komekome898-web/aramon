@@ -78,6 +78,11 @@ const VIEW = opt('view', 'front');
 const SKIN = opt('skin', '');
 // --variant <番号>: 確率で見た目と効果が変わる技(真瞳術)の、どの当たりを撮るか
 const VARIANT = opt('variant', '');
+/* まだ登録していない技を撮る。--patch は選んだ技へ重ねる数字、--area は範囲技を1つ直接置く(どちらもJSON)
+     --moves hum:3 --patch '{"color":"#ffe9a8","blast":{"style":"fullMoon"}}'
+     --area '{"kind":"rect","style":"iceRoad","range":900,"width":120,"life":5,"dist":120}' */
+const DATE = opt('date', '');      // その日のつもりで撮る(release の日まで出ないモンスター用)
+const PATCH = opt('patch', ''), AREA = opt('area', '');
 /* --dist / --pitch: カメラの引きと見下ろし角。**批評のときは既定のまま**にする
    (技どうしを同じ条件で比べられなくなる)。トレーラー用に技を画面いっぱいへ
    寄せたいときだけ使う。dist を小さくすると近づき、pitch を大きくすると見下ろす。 */
@@ -102,6 +107,8 @@ const SECS  = Math.max(0.1, parseFloat(opt('secs', '2.2')));
 const LEAD  = Math.max(0, parseFloat(opt('lead', '0.3')));   // 発射前に写す秒数(溜めの間)
 const QUAL  = Math.max(1, Math.min(100, parseInt(opt('quality', '92'), 10)));
 
+/* --swap hum=hum_ssr: まだ登録していない3Dモデルを、登録済みのモンスターの代わりに出す */
+const SWAP = Object.fromEntries(opt('swap', '').split(',').filter(Boolean).map(v=> v.split('=')));
 fs.mkdirSync(OUT, { recursive:true });
 
 /* ---- リポジトリを配る小さなHTTPサーバ(ESモジュールは file:// から読めない) ---- */
@@ -110,7 +117,7 @@ const MIME = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javasc
                '.webp':'image/webp', '.mp3':'audio/mpeg', '.mp4':'video/mp4', '.webm':'video/webm' };
 const server = http.createServer((req, res)=>{
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
-  const file = path.resolve(ROOT, rel);
+  const file = path.resolve(ROOT, rel.replace(/^models\/(\w+)\.glb$/, (a, m)=> `models/${SWAP[m] || m}.glb`));
   if(!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()){
     res.writeHead(404); res.end('not found'); return;
   }
@@ -160,8 +167,9 @@ async function freshPage(){
   /* ソフトウェアGPUでは1枚の screenshot に30秒以上かかることがある(実際に0.85sの
      コマで TimeoutError が出て、その技の残りのコマが丸ごと欠けた)。長めに取る。 */
   page.setDefaultTimeout(90000);
+  if(DATE) await page.addInitScript(d=>{ const off = new Date(d + 'T12:00').getTime() - Date.now(), D = Date; window.Date = class extends D{ constructor(...a){ if(a.length) super(...a); else super(D.now() + off); } static now(){ return D.now() + off; } }; }, DATE);
   page.on('pageerror', e=> errors.push('PAGEERR '+String(e).split('\n')[0]));
-  page.on('console', m=>{ if(m.type()==='error') errors.push('CONSOLE '+m.text().slice(0,160)); });
+  page.on('console', m=>{ if(m.type()==='error' && !/ERR_FAILED/.test(m.text())) errors.push('CONSOLE '+m.text().slice(0,160)); });
   // 外部(フォント・Firebase)はヘッドレスでは繋がらない。待ち時間を作らないよう即座に切る
   await page.route('**://fonts.googleapis.com/**', r=> r.abort());
   await page.route('**://fonts.gstatic.com/**',   r=> r.abort());
@@ -200,6 +208,7 @@ for(const [el, tiers] of byElement){
       // 3Dモデルのあるモンスターは、読み終わるまで待つ(待たないと従来の絵で写る)。--sprite で従来の絵のまま撮る
       if(flag('sprite')) await page.evaluate(()=>{ window.__aramonMon3D = null; });
       else await page.waitForFunction((e)=>{ const m = window.__aramonMon3D; if(!m || !m.has(e)) return true; m.preload(e); return m.ready(e); }, el, { timeout:20000 }).catch(()=> errors.push(el + ' の3Dモデルを読めない'));
+      if(PATCH) await page.evaluate(([e, t, p])=> window.__fx.patch(e, t, p), [el, tier, JSON.parse(PATCH)]);
       report.setups = report.setups || {};
       report.setups[`${el}_t${tier}`] = setup;
       await page.evaluate(()=> window.__fx.hideHud());
@@ -242,7 +251,7 @@ for(const [el, tiers] of byElement){
         console.log(`  ${el} t${tier}: ${n}コマ (${(n/FPS).toFixed(2)}秒) → ${path.relative(ROOT, dir)}`);
         continue;
       }
-      const info = await page.evaluate((a)=> window.__fx.fire(a.t, a.v), { t: tier, v: VARIANT!=='' ? +VARIANT : null });
+      const info = AREA ? await page.evaluate((a)=> window.__fx.area(a), JSON.parse(AREA)) : await page.evaluate((a)=> window.__fx.fire(a.t, a.v), { t: tier, v: VARIANT!=='' ? +VARIANT : null });
       let prev = 0;
       for(const at of FRAMES){
         /* 1回の evaluate が長いと Playwright のタイムアウト(30秒)に当たるので、
@@ -310,7 +319,7 @@ if(flag('sheet') && report.shots.length){
       img{width:100%;display:block;border:1px solid rgba(255,255,255,.12)}
       figcaption{font-size:10px;color:#8d97a8;margin-top:3px;text-align:center}
       #wrap{display:inline-block}
-      </style><div id="wrap"><h2>${key} — ${shots[0].move}${shots[0].style?' ('+shots[0].style+')':''}</h2>
+      </style><div id="wrap"><h2>${key} — ${shots[0].skinName||shots[0].move}${shots[0].style?' ('+shots[0].style+')':''}</h2>
       <div class="row">${cells}</div></div>`;
     await sheetPage.setContent(html);
     /* decode() まで待つ。complete だけを見ると**貼る前に撮ってしまい、1コマ目が

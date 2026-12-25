@@ -192,6 +192,18 @@
              alive: !!(api._me && api._me.alive), hp: api._me ? Math.round(api._me.hp) : null,
              matchTime: (typeof matchTime === 'number') ? +matchTime.toFixed(1) : null };
   };
+  /* 技の数字だけを撮影のあいだ差し替える(blast は中身を重ねる) */
+  api.patch = function(el, tier, p){
+    const list = SIGNATURE_MOVES[el], m = list[tier - 1];
+    list[tier - 1] = Object.assign({}, m, p, p.blast ? { blast:Object.assign({}, m.blast, p.blast) } : null);
+  };
+  /* 範囲技を1つ、自機の前 dist の所へ直接置く(技として登録する前に見た目を確かめる) */
+  api.area = function(a){
+    const me = api._me, d = a.dist || 0, sp = a.fillSpeed || 900;
+    areaEffects.push(Object.assign({ id:nextId++, ownerId:me.id, x:me.x + Math.cos(me.facingAngle)*d, y:me.y + Math.sin(me.facingAngle)*d, z:0, angle:me.facingAngle, dmg:0, color:'#6fc7ff',
+      telegraphTime:.05, fillSpeed:sp, life:.3 + a.range/sp, spawnAt:matchTime, hitIds:new Set(), resolved:false, beamCount:3, beamSpreadDeg:40, fanAngleDeg:0, width:0 }, a));
+    return { name:a.style, spawned:0, style:a.style };
+  };
   /* 指定tierの技を1発撃つ。撃つのは「プレイヤー本人が撃つ」経路そのもの。 */
   api.fire = function(tier, seVariant){
     const me = api._me;

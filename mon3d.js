@@ -19,7 +19,7 @@ import { MonsterRig } from './mon3d_motion.js';
 import { SUN_DIR } from './real3d_common.js';
 import { FxVolume, volKindFor } from './fx_vol.js';
 import { bossDefOf, dressBoss, poseBoss } from './mon3d_boss.js';
-import { dressSurface, growFur } from './mon3d_surface.js';
+import { dressSurface, growFur, splitClear } from './mon3d_surface.js';
 import { dressFace } from './mon3d_face.js';
 import { dressGear, tickGear, undress } from './gear3d.js';
 import { poseCrate } from './crate3d.js';
@@ -48,8 +48,18 @@ export const MODELS = {
   phoenix: { scale: 1.05 },
   spark: { scale: 1.1 },
   hum: { scale: 1.15 },   // 耳のぶん体が小さく見えるので大きめ
+  jelly: { scale: 1 },
+  gorota: { scale: 1 },
+  // ---- 探検の大型(試合には出ない) ----
+  uneb: { scale: 1 },
+  yukizna: { scale: 1 },
+  doromag: { scale: 1 },
+  shidara: { scale: 1 },
   // ---- SSRスキン ----
   kintsugi_ssr: { scale: 1 },
+  hum_ssr: { scale: 1 },
+  vitra_ssr: { scale: 1 },
+  mordrea_ssr: { scale: 1 },
   phoenix_ssr: { scale: 1.05 },
   glacies_ssr: { scale: 1.06 },
   zeus_ssr: { scale: 1.08 },
@@ -166,15 +176,17 @@ export function makeInstance(model, seed){
   root.traverse(o=>{ if(o.isSkinnedMesh){ o.material = mat; o.frustumCulled = false; lod[+o.name.slice(3) || 0] = o; } });
   if(model.info.dim) mat.color.setScalar(model.info.dim);      // 影を浅くして絵の塗りに寄せる(glow と組で使う)
   dressSurface(mat, model.info);
-  const fur = growFur(lod[0], mat, model.info);
+  const clear = splitClear(lod, mat, model.info), fur = growFur(lod[0], mat, model.info);
   const rig = new MonsterRig(root, model.info.motion, seed); rig.face = dressFace(mat, model.info);
   const holder = new THREE.Group(); holder.add(root); holder.visible = false;
-  return { root:holder, mat, fur, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig };
+  return { root:holder, mat, fur, clear, lod, glow: model.info.glow || 0, bound: model.info.bound || BOUND.r, rig };
 }
 /* 色の画像を着せる。glow(設計図の EXTRA)のあるモンスターは、同じ画像で自分から光る */
 function wear(it, map, light){
-  for(const m of it.fur ? [it.mat, it.fur.material] : [it.mat]){ m.map = map; m.emissive.setScalar(light); if(it.glow && m.emissiveMap !== map){ m.emissiveMap = map; m.needsUpdate = true; } }
+  for(const m of [it.mat, it.fur && it.fur.material, it.clear]) if(m){ m.map = map; m.emissive.setScalar(light); if(it.glow && m.emissiveMap !== map){ m.emissiveMap = map; m.needsUpdate = true; } }
 }
+/* 怒りの色の強さを材質へ渡す(ユラギ) */
+function glowRage(it){ if(it.rig.heat != null) for(const m of [it.mat, it.clear]) if(m && m.userData.rage) m.userData.rage.value = it.rig.heat; }
 /* 種類が多い試合で画像のメモリが積み上がらないよう、しばらく出ていないモデルの画像を下ろす(次に出るとき自動で載せ直される) */
 const TEX_KEEP = 14;
 function trimTextures(now){
@@ -184,10 +196,12 @@ function trimTextures(now){
   up.sort((a, b)=> a.used - b.used);
   for(let n = on.size + up.length - TEX_KEEP; n > 0 && up.length; n--){ const m = up.shift(); m.up = false; for(const t of [m.mat.map, m.mat.normalMap, m.mat.roughnessMap, m.mat.aoMap, m.mat.emissiveMap, ...Object.values(m.tex)]) if(t) t.dispose(); }
 }
-function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
+function dispose(it){ undress(it); if(it.cry) it.cry.free(); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); if(it.clear) it.clear.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
-const hintOf = (o)=> (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
+/* 見た目(style)ごとに体の動きが決まっている技。[動き, 続ける秒数の上限]。null=体は動かさない(通った跡など) */
+const STYLE_ACT = { iceShot:['shot', 9], shockBubble:['shot', 9], tentacleRain:['burst', 1.4], abyssLight:['sp', 1.3], iceRoad:null };
+const hintOf = (o)=> o.projStyle in STYLE_ACT ? STYLE_ACT[o.projStyle][0] : (o.projStyle || o.shape || o.blast) ? 'sp' : 'shot';
 function readShots(projectiles, areaEffects){
   const fresh = new Map();
   for(const p of projectiles){
@@ -198,8 +212,9 @@ function readShots(projectiles, areaEffects){
   }
   for(const a of areaEffects){
     if(seenShots.has(a)) continue; seenShots.add(a);
-    if(a.ownerId == null || a.kind === 'circle') continue;     // circle は着弾の爆風
-    fresh.set(a.ownerId, { kind:'sp', hold:a.life || 1, n:9 });
+    const act = STYLE_ACT[a.style]; if(a.ownerId == null || act === null || a.style === 'shockBubble' || (!act && a.kind === 'circle')) continue;     // circle は着弾の爆風
+    if(act) fresh.set(a.ownerId, { kind:act[0], hold:Math.min(a.life || 1, act[1]), n:act[0] === 'shot' ? 1 : 9 });
+    else fresh.set(a.ownerId, { kind:'sp', hold:a.life || 1, n:9 });
   }
   return fresh;
 }
@@ -211,7 +226,7 @@ function step(it, e, dt, unit, shot, now){
   const raw = dt > 0 ? Math.hypot(dx, dy)/dt : 0, sp = raw > 1600 ? it.speed || 0 : raw;
   it.speed = (it.speed || 0) + (sp - (it.speed || 0))*Math.min(1, dt*12);
   if(raw > 12 && raw < 1600) it.moveA = Math.atan2(dy, dx);
-  if(shot){
+  if(shot && !(it.actLock > now)){
     it.rig.play(shot.kind === 'sp' ? 'sp' : shot.n > 1 ? 'burst' : 'shot', shot.kind === 'sp' && !shot.n ? 0 : shot.hold + (shot.n > 1 && shot.kind !== 'sp' ? .35 : 0));
   }
   if((e.hitFlash || 0) > (it.flash || 0) + .02) it.rig.play('hurt'); it.flash = e.hitFlash || 0;
@@ -300,11 +315,13 @@ function frame(list, view){
     if(it.fur) it.fur.visible = !useLow && !view.heavy && !it.boss && J.px > FUR_PX;
     const fl = e.hitFlash > 0 ? Math.min(1, e.hitFlash/.12)*(it.boss ? it.boss.flash : .75) : 0; wear(it, J.look.map, it.glow + (it.glow ? fl*2.5 : fl) + (view.summonGlow || 0)*1.6);   // 召喚の間は光の中の白い影
     it.root.position.set(e.x, e.z || 0, e.y); it.root.rotation.y = Math.PI/2 - it.yaw; it.root.scale.setScalar(J.unit);
+    glowRage(it);
     it.root.visible = true;
     renderer.render(scene, cam);
     if(it.boss){      // 頭の場所(ワールド)。狙撃の「弱点」の印と、当たりの高さの検査が読む
-      const h = it.rig.bones.head, tip = J.m.info.tips.head, T = tiles.get(e), a = h.getWorldPosition(new THREE.Vector3());
-      h.localToWorld(headV.fromArray(tip).sub(it.headRest || (it.headRest = it.rig.absRest('head')))); a.add(headV).multiplyScalar(.5);
+      const hn = it.rig.bones.head ? 'head' : 'spine', h = it.rig.bones[hn], tip = J.m.info.tips[hn],   // 首のない体(木の体など)は胴に顔がある
+            T = tiles.get(e), a = h.getWorldPosition(new THREE.Vector3());
+      h.localToWorld(headV.fromArray(tip).sub(it.headRest || (it.headRest = it.rig.absRest(hn)))); a.add(headV).multiplyScalar(.5);
       T.head = { x:a.x, y:a.z, z:a.y };
     }
     it.root.visible = false;
@@ -369,7 +386,8 @@ class Stage {
     const mk = modelKey(element, skinOf({ element, skinId })), m = mk && modelFor(mk);
     if(!m) return mk && models[mk].state === 'loading' ? 'loading' : false;
     const look = lookOf(element, skinOf({ element, skinId }), m); if(!look) return false;
-    if(this.mk !== mk){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); this.it.root.visible = true; this.it.top = topOf(this.it); if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
+    const v = this.variant && bossDefOf(mk) ? this.variant : '';          // 'crystal'=強化個体の姿(探検の大型だけ)
+    if(this.mk !== mk || (this.it.variant || '') !== v){ if(this.it) dispose(this.it); this.it = makeInstance(m, 1); if(v){ dressBoss(this.it, mk); this.it.variant = v; } this.it.root.visible = true; this.it.top = topOf(this.it); if(this.it.lod[1]) this.it.lod[1].visible = false; this.s.add(this.it.root); this.mk = mk; }
     wear(this.it, look.map, this.it.glow);
     if(!this.on){ this.on = true; this.last = performance.now(); requestAnimationFrame(this.tick); }
     return true;
@@ -388,9 +406,9 @@ class Stage {
      描く先は同じキャンバスだが、同じ処理の中で元の1体を描き戻すので画面には出ない */
   snap(element, skinId, w, h, yaw){
     if(!MODELS[element]) return false;
-    const k = { want:this.want, it:this.it, mk:this.mk, gearWant:this.gearWant, yaw:this.yaw, spin:this.spin, fit:this.fit, on:this.on };
+    const k = { want:this.want, it:this.it, mk:this.mk, gearWant:this.gearWant, variant:this.variant, yaw:this.yaw, spin:this.spin, fit:this.fit, on:this.on };
     const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight;
-    this.it = null; this.mk = null; this.gearWant = null; this.on = true;      // on を立てておくと show() がループを増やさない
+    this.it = null; this.mk = null; this.gearWant = null; this.variant = ''; this.on = true;      // on を立てておくと show() がループを増やさない
     if(k.it) k.it.root.visible = false;
     let out = this.show(element, skinId);
     if(out === true){
@@ -408,12 +426,13 @@ class Stage {
     const px = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w*px), H = Math.round(h*px);
     if(this.canvas.width !== W || this.canvas.height !== H) this.r.setSize(W, H, false);
     dressGear(this.it, this.mk, this.gearWant || null, this.r); tickGear(this.it, performance.now()/1000, 1, 0);
+    if(this.it.variant) poseBoss(this.it, { state:'', t:0, k:0, w:0, side:1, rage:0, weak:0, grey:0, pulse:0, variant:this.it.variant }, performance.now()/1000);
     this.yaw += this.spin*dt; this.it.rig.update(dt, {}); this.it.root.rotation.y = this.yaw;
     // 余白を除いた高さに体が収まる距離を決め、余白のぶんだけ引いて上を向く(体の大きさと足の位置は変わらない)
     const a = w/h, z = this.it.bound/BOUND.r, head = this.fit ? 1.06 : STAGE_HEAD, tall = this.fit && !this.it.rig.def.flap ? Math.min(z, Math.max(.9, (this.it.top + .30)/2.45)) : z;
     const H0 = Math.max(2.45*tall, 2.75*z/(a*head)), up = H0*(head - 1)/2, d = H0*head/2/Math.tan(11*Math.PI/180);
     this.cam.aspect = a; this.cam.position.set(0, 1.35 + up, d); this.cam.lookAt(0, 1.10 + up, 0); this.cam.updateProjectionMatrix();
-    this.r.render(this.s, this.cam);
+    glowRage(this.it); this.r.render(this.s, this.cam);
   }
 }
 

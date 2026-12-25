@@ -34,6 +34,8 @@ description: 荒野モン動の描画(render.js)。3D風投影project()・カメ
 技の本体は、多くが裏のWebGL(mon3d.js)で立体に描き、`drawFxTile()` が奥行きの順番のところへ貼る。描けない端末・対象外の技は従来の2D描画に戻る。
 
 - **どの技を立体にするかは `volKindFor()` と、その下の対応表(`STYLE_KIND`/`ICON_KIND`/`RECT_KIND`/`FAN_KIND`/`AREA_KIND`)だけ。** 新しい技は `BUILD` に1項目足し、表から指す。
+- **範囲技は style で種類を決められる**(`AREA_STYLE`)。長く残る技(泡・灯・氷の道)は `life` の間そのまま見せ、最後の0.5秒で消える。撃つ体の動きは `mon3d.js` の `STYLE_ACT`(書かないと `life` の間ずっと奥義の構えになる)。
+- 登録前の技は `tools/fx_shot.mjs --patch` / `--area` / `--swap 元=新モデル` で撮れる。
 - `BUILD` は「始まってからの時間」だけで形を決める。状態を持たない(ゲストでも同じ形になる)。広がりは `range`/`width`/`fillSpeed` から取る。
 - 色は `use()` が技の色(`auraTint`込み)から4段を作る。部品には `heat`(0=沈んだ色〜1.4=白)だけ渡す。
 - 門・こぶし・列車のような「物」は `fx_props.js` に形を足し、`F.prop('名前', {o, x, y, z, size})` で置く。染まる部分だけが技の色になる。長い物は `reach` で画面での広がりも伝える。

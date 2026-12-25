@@ -19,6 +19,8 @@ export const PLATES = {
   matches:{ out:P('M14 5H86L91 14V72L50 97L9 72V14z'), in:P('M20 15H80V67L50 85L20 67z') },
   total:  { out:P('M50 1L64 16L84 16L84 36L99 50L84 64L84 84L64 84L50 99L36 84L16 84L16 64L1 50L16 36L16 16L36 16z'), in:P('M39 22H61L78 39V61L61 78H39L22 61V39z') },
   special:{ out:P(starD(12, 48, 40)), in:O(50,50,32) },
+  explore:{ out:P(starD(8, 49, 37)), in:O(50,50,29) },
+  challenge:{ out:P('M50 2L62 10H86L90 34L98 50L90 66L80 88H62L50 98L38 88H20L10 66L2 50L10 34L14 10H38z'), in:P('M50 14L59 20H77L80 37L86 50L80 63L73 78H59L50 86L41 78H27L20 63L14 50L20 37L23 20H41z') },
 };
 const crown = 'M27 66L22 36L37 48L50 28L63 48L78 36L73 66z';
 const hammer = `${P('M27 24H73V46H27z')}${P('M46 46H54V82H46z')}`;
@@ -27,6 +29,10 @@ const sword = [{ d:P('M46 18L50 10L54 18V62H46z'), m:'steel', h:9, b:6 }, { d:P(
 const rot = (a, layers, x, y)=> layers.map(l=> ({ ...l, d:ROT(a, l.d, x, y) }));
 const put = (x, y, k, layers)=> layers.map(l=> ({ ...l, d:AT(x, y, k, l.d) }));
 const ham = [{ d:haft, m:'leather', h:8, b:4 }, { d:hammerHead, m:'steel', h:13, b:7 }, { d:P('M38 17H62V47H38z'), m:'gold', h:14, b:3 }];
+// 競走の旗。左の竿から右へなびき、布は白と黒の市松
+const flagCloth = 'M31 24C42 18 52 30 76 22V52C54 60 44 48 31 54z';
+const checker = 'M31 24C35 22 38 22 42 23V33C38 32 35 33 31 34zM53 26C58 26 62 26 65 25V35C61 36 57 36 53 36zM42 33C46 34 49 35 53 36V46C49 45 46 43 42 43zM65 35L76 32V42L65 45zM31 44C35 43 38 42 42 43V52C38 51 35 52 31 54zM53 46C57 47 61 46 65 45V55C61 56 57 56 53 55z';
+const raceFlag = [{ d:L('M28 20V82', 5), m:'gold', h:11, b:3 }, { d:P(flagCloth), m:'white', h:9, b:4 }, { d:P(checker), m:'black', h:9.6, b:1 }];
 const flame = 'M52 12C55 27 74 35 74 57C74 74 63 84 50 84C37 84 26 74 26 58C26 46 33 40 36 29C41 34 43 38 44 43C51 36 54 25 52 12z';
 const flameIn = 'M51 45C53 54 62 57 62 67C62 75 57 79 50 79C43 79 38 74 38 67C38 60 42 58 43 52C46 54 47 56 48 59C51 55 52 51 51 45z';
 const bolt = 'M57 10L30 54H47L41 90L71 42H53z';
@@ -76,7 +82,16 @@ export const TITLE_ART = {
 
   ssr:   { p:'special', t:3, c:'dark', a:[{ d:L('M50 52C52 64 56 70 62 76', 4), m:'leaf', h:8, b:2 }, { d:[0,90,180,270].map(a=> ROT(a, P('M50 50C36 44 32 30 41 27C46 25 50 30 50 33C50 30 54 25 59 27C68 30 64 44 50 50z'), 50, 50)).join(''), m:'leaf', h:14, b:7 }, { d:O(50,50,3.500), m:'gold', h:16, b:3 }] },
   allElem:{ p:'special', t:5, c:'dark', a:[...['ruby', 'orange', 'yellow', 'leaf', 'aqua', 'violet'].map((m, i)=> ({ d:ROT(i*60, O(50,30,7.500)), m, h:14, b:7 })), { d:P(starD(6, 12, 6)), m:'gold', h:14, b:6 }] },
+  week_champ:{ p:'challenge', t:3, c:'green', a:[{ d:AT(0, -6, 1, P(crown)), m:'gold', h:14, b:6 }, { d:O(50,51,5.5), m:'ruby', h:19, b:4 }, { d:O(36,52,3.4) + O(64,52,3.4), m:'aqua', h:18, b:3 }, { d:P('M26 65H74V79H26z'), m:'white', h:12, b:2 }, { d:P('M26 65H34V72H26zM42 65H50V72H42zM58 65H66V72H58zM34 72H42V79H34zM50 72H58V79H50zM66 72H74V79H66z'), m:'black', h:12.4, b:.6 }] },
+  week_strong:{ p:'challenge', t:2, c:'green', a:put(0, 0, 1, raceFlag) },
   tutorial:{ p:'special', t:0, c:'blue', a:[{ d:P('M50 34L30 24V62L50 78z'), m:'yellow', h:13, b:7 }, { d:P('M50 34L70 24V62L50 78z'), m:'leaf', h:13, b:7 }] },
+  // 探検。羅針盤の台座
+  ex_ar10: { p:'explore', t:1, c:'green', a:[{ d:RING(50,50,20,4), m:'steel', h:8, b:3 }, { d:P('M50 26L57 50H43z'), m:'ruby', h:14, b:6 }, { d:P('M50 74L43 50H57z'), m:'white', h:14, b:6 }, { d:O(50,50,4), m:'gold', h:18, b:3 }] },
+  ex_ar30: { p:'explore', t:2, c:'blue', a:[{ d:P('M26 70L42 38L50 50L58 32L76 70z'), m:'rock', h:11, b:9 }, { d:P('M42 38L48 47L43 51L38 47zM58 32L66 48L59 45L54 49L51 47z'), m:'white', h:14, b:4 }, { d:O(35,30,5), m:'gold', h:12, b:4 }] },
+  ex_ar50: { p:'explore', t:4, c:'dark', a:[{ d:P(starD(4, 30, 9)), m:'gold', h:12, b:9 }, { d:ROT(45, P(starD(4, 20, 7))), m:'aqua', h:14, b:6 }, { d:O(50,50,6), m:'ruby', h:20, b:5 }] },
+  ex_all:  { p:'explore', t:3, c:'purple', a:[...['ruby', 'orange', 'yellow', 'leaf', 'aqua', 'violet', 'white', 'glow'].map((m, i)=> ({ d:ROT(i*45, P('M50 24C55 30 55 36 50 41C45 36 45 30 50 24z')), m, h:13, b:5 })), { d:O(50,50,7.5), m:'gold', h:15, b:5 }] },
+  ex_forge:{ p:'explore', t:3, c:'red', a:[...ham.map(l=> ({ ...l, d:ROT(-38, AT(9, 6, .82, l.d)) })), { d:P(starD(4, 9, 3, 70, 34)), m:'glowY', h:16, b:3 }] },
+  ex_king: { p:'explore', t:5, c:'dark', a:[{ d:AT(6, 0, .88, P(crown)), m:'gold', h:14, b:6 }, { d:P('M30 66H70V72H30z'), m:'gold', h:15, b:3 }, { d:O(50,52,5), m:'violet', h:20, b:4 }, { d:O(38,54,3) + O(62,54,3), m:'aqua', h:18, b:3 }, { d:P(starD(4, 7, 2.4, 50, 25)), m:'glowY', h:14, b:3 }] },
   // 覇者(モンスターごと)の枠。まんなかにはゲームが顔の絵を重ねる
   lord:  { p:'wins', t:3, c:'dark', a:[{ d:AT(27,-9,.46, P(crown) + P('M27 68H73V75H27z')), m:'gold', h:20, b:4 }, { d:O(50,16.500,2.400) + O(43.500,17,1.600) + O(56.500,17,1.600), m:'ruby', h:24, b:2 }] },
 };

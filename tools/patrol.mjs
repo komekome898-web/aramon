@@ -54,6 +54,7 @@ for(const [name, args] of [['運営の期限', ['tools/ops_check.mjs']], ['試�
   const r = spawnSync('node', args, { cwd:ROOT, encoding:'utf8' });
   const lines = (r.stdout + r.stderr).split('\n').filter(l => /^❌|^⚠/.test(l));
   if(r.status !== 0) bad.push(...(lines.filter(l => l.startsWith('❌')).map(l => `${name}: ${l.slice(2)}`).concat(lines.length ? [] : [`${name}の検査が止まりました`])));
+  else if(lines.some(l => l.includes('用意してください'))) bad.push(...lines.map(l => `${name}: ${l.slice(2)}`));   // 次の版が無いまま期限が近い
   else ok.push(name + (lines.length ? '(' + lines.map(l => l.slice(2)).join(' / ') + ')' : ''));
 }
 ok.forEach(t => console.log('✓ ' + t)); bad.forEach(t => console.log('❌ ' + t));

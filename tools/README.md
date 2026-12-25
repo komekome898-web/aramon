@@ -455,6 +455,11 @@ node tools/undef_check.mjs                 # リポジトリ全体
 node tools/undef_check.mjs path/to/one.js  # 指定したファイルだけ
 ```
 
+## `promo/`(宣伝動画)
+
+設定1枚から宣伝動画(横長・縦長)・曲・投稿文を作り、公開前の決まりも点検する。手順は `tools/promo/README.md`。
+`node tools/promo/make.mjs --list` で使える物の一覧、`make.mjs <id>` で下見、`--full --tate` で本番。
+
 ## `layout_test.mjs`
 
 10端末 ×(5モード × 選択有無2 × 負荷3種 + 別画面8通り + 画面ごとの方針21通り)。4分ほどかかります。

@@ -1,0 +1,36 @@
+{
+  "name": "月兎・臼月",
+  "of": "hum",
+  "release": "2027-01-01",
+  "aura": "yellow",
+  "route": null,
+  "tier3": {
+    "name": "満月搗き",
+    "dmgMult": 1.15,
+    "move": {
+      "blast": {
+        "style": "fullMoon",
+        "dmg": 69,
+        "color": "#ffe9a8"
+      }
+    }
+  },
+  "model": {
+    "scale": 1
+  },
+  "banner": {
+    "tag": "ピックアップ",
+    "open": "gacha",
+    "to": "2027-01-15"
+  },
+  "promo": {
+    "bg": "papas",
+    "color": "#ffe9a8",
+    "foot": "必殺技「満月搗き」",
+    "note": "※映像はイメージです。排出は抽選です",
+    "tease": "月から、だれか来る",
+    "teaseText": "元日の夜、満月といっしょに降りてきます。",
+    "text": "杵を担いだ月のうさぎ。必殺技「満月搗き」は、当たった所に満月が昇ります。",
+    "to": "2027-01-15"
+  }
+}

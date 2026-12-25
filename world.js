@@ -20,6 +20,7 @@ let zoneState = null;
 let game = { started:false, over:false, tipTimer:7, selectedElement:null, selectedMap:'random', realMapMode:false, autoRun:false, trainingRange:false, raid:false,
              teamSize:1,     // 1=個人戦(従来どおり)。2以上でチーム戦。書くのは teamResetState()/assignTeams()(combat.js)だけ
              arena:false,    // バトルアリーナ(3v3・1本勝負)中か。書くのは arenaResetState()(combat.js)と試合開始の各入口だけ
+             challenge:null,       // 毎週の挑戦の週('2026-12-28')。null=挑戦ではない(challenge.js)
              tutorialMatch:false }; // チュートリアルの練習試合中か。書くのは startGame() だけ(体数・マップ・安置・botの強さがここで変わる)
 
 /* 視点操作の設定(視野角・左右/上下の感度)。射撃訓練場の「視点設定」から変更でき、
@@ -380,8 +381,9 @@ const SCROLL_LOCK_EXEMPT_IDS = [
   "textInputOverlay", "rebirthOverlay", "awakenOverlay",
   "hidenOverlay", "rebirthAnimOverlay", "awakenAnimOverlay", "hidenAnimOverlay", "raidOverlay",
   "raidRankOverlay", "shareOverlay", "mastermonDeleteConfirm", "tutorialLayer",
-  "ghostNewsOverlay", "rankInfoOverlay", "rankUpStage", "rankCarryPopup",
+  "ghostNewsOverlay", "rankInfoOverlay", "challengeOverlay", "challengeResult", "comebackPopup", "rankUpStage", "rankCarryPopup",
   "exploreResultOverlay",   // 探検モードの結果(持ち帰った素材の一覧がスクロールする)
+  "exploreHuntOverlay",     // 探検の受付(★の列・依頼の一覧・説明・交換・図鑑がスクロールする)
   "exploreForgeOverlay",    // 探検モードの工房(装備の一覧と詳細の本文がスクロールする)
   "expMapOverlay",          // 探検モードの全体地図(試合中に開く。押すと閉じる)
 ];
@@ -765,7 +767,8 @@ function isInOasisZone(x,y){
   return false;
 }
 // 地形による移動速度倍率(海/川/オアシスの中では移動が遅くなる)
-function terrainSpeedMult(x,y){
+function terrainSpeedMult(x,y,m){
+  if(m && ELEMENTS[m.element].floats) return 1;   // 特性「浮遊」
   if(isInWater(x,y)) return WATER_SPEED_MULT;
   if(isInOasisZone(x,y)) return OASIS_SPEED_MULT;
   return 1;

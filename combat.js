@@ -268,6 +268,7 @@ function fireMove(attacker, target, move){
         // ae.rangeが遮蔽物で短くなっていれば段の間隔もそれに合わせて自動で縮む
         waveBlast: move.waveBlast ? Object.assign({}, move.waveBlast, { dmg: move.waveBlast.dmg*waveBlastDmgMult }) : null,
         waveBlastDone: 0, // 何段目まで出したか(updateAreaEffectsが二重発火を防ぐのに使う)
+        linger: scaledLinger(move.linger, move.dmg ? effDmg/move.dmg : 1),
       };
       if(move.aoeShape==='beams'){
         const spread = (move.beamSpreadDeg||40)*Math.PI/180;
@@ -280,7 +281,7 @@ function fireMove(attacker, target, move){
         ae.life = ae.telegraphTime + Math.max(...ae.beamRanges)/ae.fillSpeed + 0.25;
       } else {
         ae.range = moveReachDistance(move, attacker.x, attacker.y, aimAngle);
-        ae.life = ae.telegraphTime + ae.range/ae.fillSpeed + 0.25;
+        ae.life = areaMoveLife(move, ae.telegraphTime, ae.range, ae.fillSpeed);
         if(move.aoeShape==='gate'){
           // 遮蔽物で通路が短くなっても、門は必ず届く範囲の中に置く
           ae.doorDist = Math.min(move.gateDist||0, ae.range);
@@ -297,7 +298,8 @@ function fireMove(attacker, target, move){
       const aimAngle = aimAngleBase + spreadOffset;
       if(i===0){
         firstAe = buildAe(aimAngle);
-        areaEffects.push(firstAe);
+        pushLingerArea(firstAe);
+        startAreaSelfMove(attacker, move, firstAe);
       } else {
         // 2発目以降は発射時刻になってから実際にhit判定用のaeを組み立てる(pendingAoeCastsで待機)
         pendingAoeCasts.push({ at: matchTime + i*burstGap, attackerId:attacker.id, aimAngle, build: buildAe });
@@ -415,7 +417,7 @@ function fireMove(attacker, target, move){
       healRatio: (seVar && seVar.healRatio) || 0,
       selfSpeedBuffOnHit: move.selfSpeedBuffOnHit||false,
       burstIndex: i, // 連射内の何発目か(レクイエムエンドの3形態描き分け等に使う)
-      blast: move.blast||null, // ピクシー「ビッグバン」等: 着弾/最大射程到達で地面にドーム状AoEを発生させる
+      blast: (move.blast && move.blast.linger) ? Object.assign({}, move.blast, { linger: scaledLinger(move.blast.linger, move.dmg ? effDmg/move.dmg : 1) }) : move.blast||null, // ピクシー「ビッグバン」等: 着弾/最大射程到達で地面にドーム状AoEを発生させる
       closeBonusMax: move.closeBonusMax||1, // 命中距離が短いほど威力アップ(デュラハン)
       stopsSelfMove: move.selfMoveWithProjectile||false, // この弾が消えた地点で発射主の強制前進も止める(デュラハン最終奥義)
     });
@@ -452,11 +454,72 @@ function raySegmentCircleDist(ox,oy,angle,cx,cy,cr){
   if(t2>=0) return 0;
   return null;
 }
+/* ===== 残る範囲・体ごと進む範囲技(ユラギ・ゴロタ) =====
+   どれも技の欄(data.js の SIGNATURE_MOVES)に書くだけで効く。ホスト(fireMove)とゲストの見た目(network.js)の両方がここを通る。
+     linger = { sec:残る秒数, every:効く間隔, dmg, slowSec, stunSec, heal:中にいる自分の毎秒の回復, trap:最初に触れた相手1体で割れる, max:1人が同時に置ける数 }
+     selfMove = 範囲の先頭と同じ速さで自分も進む / trail = 通った跡に残す帯 */
+const LINGER_FADE_SEC = 0.5;      // 消えぎわ(fx_vol.js の linger と同じ長さ)
+const STUN_GUARD_SEC  = 3;        // しびれが解けてから、次にしびれるまで
+function scaledLinger(l, k){ return l ? Object.assign({}, l, { dmg:(l.dmg||0)*k }) : null; }
+function areaMoveLife(move, telegraphTime, reach, fillSpeed){
+  return move.linger ? telegraphTime + move.linger.sec : telegraphTime + reach/fillSpeed + 0.25;
+}
+// 早じまい。消えぎわの長さだけ残して終わらせる
+function endLingerSoon(ae){ ae.life = Math.min(ae.life, matchTime - ae.spawnAt + LINGER_FADE_SEC); ae.lingerDone = true; }
+// 残る範囲を1つ足す。同じ人の同じ技が max を超えたら古い物から消す
+function pushLingerArea(ae){
+  if(ae.linger && ae.linger.max){
+    const mine = areaEffects.filter(a=> a.linger && !a.lingerDone && a.ownerId === ae.ownerId && a.style === ae.style);
+    for(let i=0; i <= mine.length - ae.linger.max; i++) endLingerSoon(mine[i]);
+  }
+  areaEffects.push(ae);
+}
+function startAreaSelfMove(m, move, ae){
+  if(!move.selfMove) return;
+  m.moveWithMoveDirX = Math.cos(ae.angle); m.moveWithMoveDirY = Math.sin(ae.angle);
+  m.moveWithMoveSpeed = ae.fillSpeed;
+  m.moveWithMoveUntil = matchTime + ae.range/ae.fillSpeed;
+  if(move.trail){
+    const t = move.trail;
+    pushLingerArea({ id:nextId++, ownerId:m.id, kind:'rect', x:ae.x, y:ae.y, z:ae.z||0, angle:ae.angle, dmg:0, color:t.color, range:ae.range, width:t.width,
+      fillSpeed:ae.fillSpeed, telegraphTime:ae.telegraphTime, spawnAt:matchTime, life:ae.telegraphTime + t.linger.sec, hitIds:new Set(), resolved:true,
+      fanAngleDeg:0, beamCount:0, beamSpreadDeg:0, style:t.style, moveAura:ae.moveAura, linger:t.linger });
+  }
+}
+/* 残っている間の効き目。罠はゲストの画面でも割れて見えるよう、当たりの計算だけは全員がする(ダメージはホスト) */
+function updateLinger(ae, elapsed, owner, visual){
+  const l = ae.linger, reach = Math.min(ae.range, (elapsed - ae.telegraphTime)*ae.fillSpeed);
+  const origin = { x:ae.x, y:ae.y, radius:0, id:ae.ownerId };
+  const inside = (e)=> ae.kind==='circle' ? dist(ae, e) < reach + e.radius*0.5 : hitTestRect(origin, e, ae.angle, reach, ae.width/2);
+  if(!visual && l.heal && owner && owner.alive && dist(ae, owner) < reach && matchTime >= (ae.healAt||0)){
+    ae.healAt = matchTime + 1;
+    const got = Math.min(l.heal, owner.maxHp - owner.hp);
+    if(got > 0){ owner.hp += got; spawnDmgText(owner.x, owner.y, owner.z, '+'+Math.round(got), '#7fffa0'); }
+  }
+  if(visual && !l.trap) return;
+  const next = ae.lingerNext || (ae.lingerNext = new Map());
+  for(const e of entities){
+    if(!e.alive || e.id===ae.ownerId || (owner && sameTeam(owner, e)) || !inside(e)) continue;
+    if(visual){ endLingerSoon(ae); return; }
+    if(matchTime < (next.get(e.id)||0)) continue;
+    // 広がりきるまでに受けた本体の一撃のすぐ後には重ねない
+    if(!next.has(e.id) && ae.dmg > 0 && !l.trap){ next.set(e.id, matchTime + l.every); continue; }
+    next.set(e.id, matchTime + (l.every||1));
+    if(l.dmg > 0){ applyDamage(e, l.dmg, owner, { moveAura:ae.moveAura }); spawnHit(e.x, e.y, e.z, ae.color); }
+    const boss = e.isRaidBoss || e.isExploreBoss;   // 巨体は止まらない・遅くならない
+    if(l.slowSec && !boss) e.slowUntil = Math.max(e.slowUntil||0, matchTime + l.slowSec);
+    if(l.stunSec && !boss && matchTime >= (e.stunGuardUntil||0)){
+      e.freezeUntil = Math.max(e.freezeUntil||0, matchTime + l.stunSec);
+      e.stunGuardUntil = matchTime + l.stunSec + STUN_GUARD_SEC;
+    }
+    if(l.trap){ endLingerSoon(ae); return; }
+  }
+}
 /* 範囲技(扇・帯・ビーム)が実際に届く距離。**貫通技(`pierce`)は遮蔽物で止まらず射程いっぱいまで届く。**
    ホスト側の判定(fireMove)とゲスト側の見た目(network.js)の両方から呼ぶので、**貫通かどうかを見るのはここだけ。**
    2か所目に書くと、ゲストにだけ岩で止まって見える(当たり判定はホストなので当たりはする)食い違いが起きる。 */
 function moveReachDistance(move, ox, oy, angle){
-  if(move && move.pierce) return move.range;
+  if(move && (move.pierce || move.aoeShape==='circle')) return move.range;   // 自分中心の円は向きが無いので岩で縮めない
   return raycastObstacleDistance(ox, oy, angle, move.range);
 }
 // 指定方向に岩・火山などの障害物があれば、そこまでの距離を返す(貫通防止用)。無ければmaxRangeを返す
@@ -574,6 +637,7 @@ function applyDamage(target, dmg, source, opts){
 
   let finalDmg = dmg;
   if(ELEMENTS[target.element].dmgTakenMod){ finalDmg *= ELEMENTS[target.element].dmgTakenMod; }
+  if(isShellGuarding(target)){ finalDmg *= ELEMENTS[target.element].stillGuard; }
   if(entityDowned(target)){ finalDmg *= TEAM_DOWN_DMG_TAKEN_MULT; }  // ダウン中は被ダメ増(チーム戦のみ)
   if(target.element==='ark' && target.graceUntil > matchTime){ finalDmg *= 0.5; }
   if(target.burnUntil > matchTime){ finalDmg *= 1.5; }
@@ -604,6 +668,7 @@ function applyDamage(target, dmg, source, opts){
   if(matchAura && source && getMonsterAura(source)===matchAura) finalDmg *= AURA_MATCH_MULT; // オーラ一致
   // 探検モード: 弱点(opts.weakPoint)・転倒・眠りの倍率(explore.js。弱点の倍率を掛けるのはここ1か所)
   if(game.explore) finalDmg *= exploreDmgTakenMult(target, source, opts);
+  if(game.challenge && target === player && source && source !== player) finalDmg *= challengeHurtMult();   // 毎週の挑戦(challenge.js)
   target.hp -= finalDmg; target.hitFlash = 0.18;
   // 探検モード: 撃たれた野生が気づく・群れが怒る・ボスが起きる・部位破壊の蓄積(explore.js)
   if(game.explore) exploreOnDamaged(target, finalDmg, source, opts);
@@ -820,7 +885,7 @@ function killEntity(victim, killer){
     if(killer.isPlayer){
       playSe(skinKillSeName(killer) || 'kill'); // ザシュッ(切り裂き音)
       let bonusMsg = 'HP+50 ガッツ+50';
-      if(expBonus && game.selectedMastermonKey) bonusMsg += ` 経験値+${expBonus}`;
+      if(expBonus && game.selectedMastermonKey && !game.challenge) bonusMsg += ` 経験値+${expBonus}`;
       showKillBanner(displayNameFor(victim), bonusMsg);
     }
     const killerSc = STATE_CHANGES[killer.element];
@@ -1064,7 +1129,7 @@ function updateBotAI(b, dt){
   }
 
   const enemy = findNearestAliveEnemy(b, 900);
-  if(enemy){ b.attackTargetId = enemy.id; b.destination=null; b.aiState='FIGHT'; return; }
+  if(enemy && !(game.challenge && challengeCalm(enemy))){ b.attackTargetId = enemy.id; b.destination=null; b.aiState='FIGHT'; return; }
 
   // ===== チーム戦(小隊行動①): 交戦相手がいなければリーダー(生存最古=id最小)へ緩く追従 =====
   // リーダーの走査はチーム内(最大teamSize体)だけなので、60体でも全ペア距離計算にはならない
@@ -1177,7 +1242,7 @@ function resolveMovement(m, dt){
   const slowedSpeed = entityMoveSpeed(m);
   // 海/川/オアシスの中では移動速度が落ちる(ダッシュの飛距離計算には影響させない)。
   // マルチ補正もここで掛ける(ダッシュ速度は slowedSpeed 基準なので飛距離は変わらない)
-  const effSpeed = slowedSpeed * terrainSpeedMult(m.x, m.y) * multiMoveSpeedMult();
+  const effSpeed = slowedSpeed * terrainSpeedMult(m.x, m.y, m) * multiMoveSpeedMult();
   if(m.dashTimer>0){
     m.dashTimer -= dt;
     // ダッシュ速度は移動速度に反比例させる(移動速度200を基準に、遅いほど距離が伸びる)
@@ -1306,6 +1371,7 @@ let raidState = { bossId:null, nextAttackAt:0, pending:null, marks:[], repositio
    ボスAI・レイドの安置・レイドの決着判定が同時に走って試合が続行不能になる。      */
 function raidResetState(){
   game.raid = false;
+  game.challenge = null;   // 毎週の挑戦(challenge.js)も持ち越さない
   raidCineReset();   // 出現・怒り・決着の見せ方(raid_cine.js)
   if(typeof netState!=='undefined') netState.raid = false;
   raidState = { bossId:null, nextAttackAt:0, pending:null, marks:[], repositionAt:0, endsAt:0, nextLootAt:0 };
@@ -2149,6 +2215,19 @@ function updateTrainingRange(dt){
   }
 }
 // HP割合・ガッツ割合による条件は継続的にチェックする必要があるため、毎フレーム呼び出す
+/* 特性「殻ごもり」: 立ち止まっている間だけ守りが固くなる。動きは位置の差で見るので、
+   自分・bot・マルチの相手のどれでも同じに働く。ゲストは自分の表示のために network.js から呼ぶ */
+const SHELL_GUARD_AFTER_SEC = 0.4;   // 止まってから固まるまで
+const SHELL_GUARD_MOVE_EPS  = 14;    // これより動いたら「動いた」
+function noteStanding(m){
+  if(!ELEMENTS[m.element].stillGuard) return;
+  if(m.standX == null || Math.hypot(m.x - m.standX, m.y - m.standY) > SHELL_GUARD_MOVE_EPS){
+    m.standX = m.x; m.standY = m.y; m.standAt = matchTime;
+  }
+}
+function isShellGuarding(m){
+  return !!ELEMENTS[m.element].stillGuard && m.standAt != null && matchTime - m.standAt >= SHELL_GUARD_AFTER_SEC;
+}
 function checkPassiveStateTriggers(m){
   const sc = STATE_CHANGES[m.element];
   if(!sc || !canTriggerState(m)) return;
@@ -2397,8 +2476,9 @@ function spawnGroundBlast(x, y, blast, ownerId, moveAura, auraTint, auraAccent){
     // 爆風で当たった相手を中心の反対方向へ強制移動させる(魔神炎のwaveBlast)。無指定の技は従来どおり0=吹っ飛ばさない
     knockDist: blast.knockDist||0, knockSec: blast.knockSec||0.28,
   };
-  ae.life = telegraphTime + expandTime + 0.25;
-  areaEffects.push(ae);
+  ae.linger = blast.linger||null;
+  ae.life = blast.linger ? telegraphTime + blast.linger.sec : telegraphTime + expandTime + 0.25;
+  pushLingerArea(ae);
   const owner = getEntity(ownerId);
   if(owner && owner.isPlayer){
     playSe(blast.se || 'fire', { kind:'aoe', dur: ae.life });
@@ -2745,6 +2825,7 @@ function update(dt){
     const raidGutsMult = (game.raid && !e.isRaidBoss) ? RAID_ALLY_GUTS_REGEN_MULT : 1;
     if(e.guts<e.maxGuts) e.guts = Math.min(e.maxGuts, e.guts + 2*dt*raidGutsMult*(ELEMENTS[e.element].gutsRegenMod||1)*(e.mastermonGutsRegenMult||1)*(stateEffForGuts && stateEffForGuts.gutsRegenMult || 1));
     checkPassiveStateTriggers(e);
+    noteStanding(e);
     if(e.poisonUntil > matchTime && matchTime >= e.poisonTickAt){
       e.poisonTickAt = matchTime + 1;
       const dmg = Math.min(5, e.hp - 1);
@@ -2784,6 +2865,7 @@ function update(dt){
       if(!e.alive) continue;
       // ダウン直後の無敵中は溶岩ダメージも通さない(上と同じ理由)
       if(entityDowned(e) && e.downedInvulnUntil > matchTime) continue;
+      if(ELEMENTS[e.element].floats) continue;   // 特性「浮遊」
       let inLava = false;
       for(const lz of lavaZones){
         if(Math.hypot(e.x-lz.x, e.y-lz.y) < lz.radius + e.radius*0.4){ inLava = true; break; }
@@ -2837,6 +2919,7 @@ function updateAreaEffects(dt){
     if(!ae) continue;   // 直前の1発で決着がつくと、レイドの幕引き(raid_cine.js)がこの配列を空にする
     const elapsed = matchTime - ae.spawnAt;
     if(elapsed > ae.life){ areaEffects.splice(i,1); continue; }
+    if(ae.linger && !ae.lingerDone && elapsed > ae.telegraphTime) updateLinger(ae, elapsed, getEntity(ae.ownerId));
     if(ae.resolved || !ae.hitIds) continue; // ゲスト側の同期エントリはダメージ計算しない(見た目のみ)
     if(elapsed <= ae.telegraphTime) continue; // まだ点線予告のみ
 

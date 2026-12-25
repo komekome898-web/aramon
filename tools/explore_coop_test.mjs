@@ -6,6 +6,7 @@
      node tools/explore_coop_test.mjs                    … 帰還まで(3人・片道75ms)
      node tools/explore_coop_test.mjs --end faint        … 力尽き3回で終わる
      node tools/explore_coop_test.mjs --end hostleft     … ホストが途中でやめる
+     node tools/explore_coop_test.mjs --end quest        … 依頼(★4)を達成して全員が報酬を受け取る
      node tools/explore_coop_test.mjs --end silence      … ホストの通信が止まる
      node tools/explore_coop_test.mjs --players 2 --oneway 150 --loss 0.05 */
 import fs from 'fs';
@@ -41,8 +42,24 @@ const all = (src)=> Promise.all(roles.map(r=> on(r, src)));
 const until = async (role, src, ms = 8000)=>{ const t = Date.now(); while(Date.now() - t < ms){ if(await on(role, `return !!(${src})`)) return true; await page.waitForTimeout(60); } return false; };
 const same = (a)=> a.every(x=> JSON.stringify(x) === JSON.stringify(a[0]));
 
+/* 依頼: 相手だけが出る・★の体力・装備の段がホストに届く・達成して全員が達成の精算を受ける */
+async function questRun(){
+  const q = await all('const Q=exploreState.quest; return [Q&&Q.q.id, Q&&Q.star, exploreState.bosses.map(r=>r.bossId), getEntity(exploreState.bosses[0].id).maxHp, Math.round(exploreState.endsAt/60)]');
+  check('同じ依頼・同じ相手', same(q) && q[0][0] === 'h4a' && q[0][2].length === 1, q[0]);
+  const gear = await until('host', `exploreHunters().every(h=>h.exploreGear && h.exploreGear.lv.horn_body===7)`, 8000);
+  check('仲間の装備の段がホストへ届く', gear, await on('host', 'return exploreHunters().map(h=>[h.netPlayerId,h.maxHp,h.exploreGear&&h.exploreGear.lv,h.exploreGear&&h.exploreGear.skills])'));
+  for(const r of gs) check(`${r}: 体力がホストと同じ`, await on('host', `return exploreHunters().find(h=>h.netPlayerId==='p_${r}').maxHp`) === await on(r, 'return player.maxHp'));
+  await on('host', `const b=getEntity(exploreState.bosses[0].id); exploreHunters().forEach((h,i)=>{ h.maxHp=h.hp=1e6; const p=clearObstaclePoint(b.x+500,b.y+i*80,30); h.x=p.x; h.y=p.y; });`);
+  check('相手が戦い始める', await until('guest', `['roar','fight'].includes(getEntity(exploreState.bosses[0].id).exState)`, 10000));
+  await on('host', `const b=getEntity(exploreState.bosses[0].id); applyDamage(b, b.maxHp*3, entities.find(e=>e.netPlayerId==='p_guest'), {});`);
+  for(const r of roles) check(`${r}: 達成になる`, await until(r, 'exploreState.quest.done', 8000));
+  await on('host', 'exploreState.quest.doneAt = matchTime - EXPLORE_QUEST_AFTER_SEC + 7');   // 拾う時間を縮める
+  for(const r of roles) await until(r, 'exploreState.finished', 14000);
+  const h = await all('const f=exploreState.finished||{}; return f.hunt&&[f.hunt.done,f.hunt.pts,f.hunt.tokens,f.items.some(i=>i.key==="boss_horn_hi"),f.gold]');
+  check('全員が達成の精算と上位の素材を受け取る', h.every(x=> x && x[0] && x[1] >= 220 && x[2] >= 2 && x[3]), h);
+}
 try{
-  await page.goto(`http://127.0.0.1:${server.address().port}/tools/net_probe.html?scene=explore&players=${PLAYERS}&oneway=${opt('oneway', 75)}&jitter=0.3&loss=${opt('loss', 0)}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/tools/net_probe.html?scene=explore&players=${PLAYERS}&oneway=${opt('oneway', 75)}&jitter=0.3&loss=${opt('loss', 0)}${END === 'quest' ? '&quest=h4a' : ''}`);
   await page.waitForFunction(()=> window.__exploreReady || window.__probeResult, null, { timeout:120000 });
   const err = await page.evaluate(()=> window.__probeResult && window.__probeResult.error);
   if(err) throw new Error(err + '\n' + await page.evaluate('busErrors.join("\\n")'));
@@ -81,6 +98,7 @@ try{
   await page.waitForTimeout(3500);
   check('出発の札のあと全員が動ける', (await all('return !player.exploreAsleep')).every(Boolean));
 
+  if(END === 'quest') await questRun(); else {
   // ② 野生: ゲストが技で倒す
   const put = (x, y)=> on('host', `const hs=exploreHunters(); hs.forEach((h,i)=>{ const q=clearObstaclePoint(${x}+i*70,${y},30); h.x=q.x; h.y=q.y; h.z=baseTerrainHeightAt(q.x,q.y); });`);
   const w = await on('host', 'const w=exploreState.wild.find(w=>getEntity(w.id).alive); const e=getEntity(w.id); return {id:e.id,x:e.x,y:e.y}');
@@ -155,17 +173,18 @@ try{
     await on('host', `const be=exploreState.beacon; exploreHunters().forEach((h,i)=>{ const a=i*2; h.x=be.x+Math.cos(a)*be.r*0.7; h.y=be.y+Math.sin(a)*be.r*0.7; });`);
     check('ゲストの画面でも帰還が進む', await until(g0, 'exploreState.beaconHold>1', 6000));
   }
+  }
   if(END === 'hostleft') await on('host', 'doMatchExit()');
   if(END === 'silence') await on('host', 'loop=function(){}');
   const watch = END === 'silence' ? gs : roles;
   for(const r of watch) await until(r, 'game.over && exploreState.finished', END === 'silence' ? 20000 : 12000);
   await page.waitForTimeout(3500);
   const fin = await Promise.all(watch.map(r=> on(r, `const f=exploreState.finished||{}; return [f.reason,f.full,!document.getElementById('exploreResultOverlay').classList.contains('hidden'),netState.roomId,netState.mode]`)));
-  const want = { return:'return', faint:'faint', hostleft:'hostleft', silence:'hostleft' }[END];
+  const want = { quest:'quest', return:'return', faint:'faint', hostleft:'hostleft', silence:'hostleft' }[END];
   check('全員が報酬画面まで進み、部屋から抜けている', fin.every((f, i)=> (f[0] === want || (END === 'hostleft' && i === 0 && f[0] === 'abandon')) && f[2] && f[3] === null && f[4] === 'solo'), fin);
   if(watch.length === roles.length){
-    await on(g0, `exploreExit()`);
-    check('ロビーへ戻ると探検の選択のまま', await on(g0, `return !game.explore && lobbyMode==='explore' && !document.getElementById('startScreen').classList.contains('hidden')`));
+    await on(gs[0], `exploreExit()`);
+    check('ロビーへ戻ると探検の選択のまま', await on(gs[0], `return !game.explore && lobbyMode==='explore' && !document.getElementById('startScreen').classList.contains('hidden')`));
   }
   const errs = await page.evaluate('busErrors.slice()');
   check('エラーが出ていない', errs.length === 0, errs.slice(0, 4));

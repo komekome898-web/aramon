@@ -25,6 +25,59 @@ const DASH_SPEED_MULT = 6.0; // ダッシュ速度倍率(旧3.0から距離2倍�
 const DASH_REF_SPEED = 200; // この移動速度を基準に、遅いほどダッシュ距離が伸び、速いほど縮む
 const ZONE_CENTER0 = { x: WORLD.w/2, y: WORLD.h/2 };
 
+/* =====================================================================
+   予定表。**日付で切り替わる物は、ここへ1行足すだけ**(当日に人の作業は要らない)。
+
+   ・シーズンとレイドは中身が大きいので SEASON_EDITIONS / RAID_EDITIONS の startDate が正。
+     それ以外の「いつから出すか」はここに置く。
+   ・全部を1枚の表で見るには `node tools/ops_check.mjs --calendar`(空いている期間も出る)。
+   ・用意が間に合わなくても止まらない: 特集が無い日は曜日替わりのピックアップ、
+     挑戦の表に無い週は自動の組み合わせになる。
+===================================================================== */
+const SCHEDULE = {
+  // 新しいモンスター・スキンを出す日。ここに書いた日まで、ガチャにも一覧にも出ない
+  release: {
+    hum_ssr:'2027-01-01', jelly:'2027-01-23', vitra_ssr:'2027-02-01', mordrea_ssr:'2027-02-01', gorota:'2027-02-13',
+  },
+  /* ガチャの特集(2週間が目安)。ids はスキンガチャに出るSSR。出ていない物は自動で外れる */
+  pickup: [
+    { from:'2027-01-01', to:'2027-01-15', label:'月兎・臼月', ids:['hum_ssr'], promoImg:'images/promo_hum_ssr.jpg' },
+    { from:'2027-01-16', to:'2027-01-31', label:'空と炎の王者',     ids:['phoenix_ssr','oki_ssr','ganon_ssr'] },
+    { from:'2027-02-01', to:'2027-02-14', label:'鋼のかたまり',     ids:['metag_ssr','warm_ssr','leaf_ssr'] },
+    { from:'2027-02-15', to:'2027-02-28', label:'神々の戦い',       ids:['zeus_ssr','narga_ssr','iblees_ssr'] },
+    { from:'2027-03-01', to:'2027-03-14', label:'月夜の忍び',       ids:['suezo_ssr','zan_ssr','tamamo_ssr'] },
+    { from:'2027-03-15', to:'2027-03-31', label:'荒モン100%', ids:['satsuki_ssr','tsukasa_ssr'], promoImg:'images/promo_aramon100.jpg',
+      promoLines:['荒モン100%ダブルピックアップ！','セクシーvsプリティー　あなたはどっち派？','専用技&ボイス&BGM&ムービー搭載'] },
+  ],
+  // 毎週の挑戦(月曜の日付)。決まりは challenge.js
+  challenge: {
+    '2026-12-28': { element:'fire',    mapKey:'wild',     title:'炎竜の年越し' },
+    '2027-01-04': { element:'suezo',   mapKey:'toble',    title:'ひとつ目の浜勝負' },
+    '2027-01-11': { element:'rock',    mapKey:'papas',    title:'雪山の岩石王' },
+    '2027-01-18': { element:'spark',   mapKey:'mandy',    title:'砂漠を裂く雷' },
+    '2027-01-25': { element:'leaf',    mapKey:'palepale', title:'密林の根くらべ' },
+    '2027-02-01': { element:'phoenix', mapKey:'kaurea',   title:'火口の不死鳥' },
+    '2027-02-08': { element:'aqua',    mapKey:'toble',    title:'潮騒の歌姫' },
+    '2027-02-15': { element:'dullahan',mapKey:'wild',     title:'首なし騎士の荒野' },
+    '2027-02-22': { element:'fox',     mapKey:'papas',    title:'雪に舞う九尾' },
+    '2027-03-01': { element:'zan',     mapKey:'mandy',    title:'砂塵の刃' },
+    '2027-03-08': { element:'warm',    mapKey:'palepale', title:'密林の毒' },
+    '2027-03-15': { element:'centaur', mapKey:'wild',     title:'荒野を駆ける矢' },
+    '2027-03-22': { element:'joker',   mapKey:'kaurea',   title:'火口の道化師' },
+  },
+};
+function scheduleToday(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function isReleased(id){ return !SCHEDULE.release[id] || SCHEDULE.release[id] <= scheduleToday(); }
+/* まだ出す日が来ていない行を、表の一覧(Object.keys / for in)から見えなくする。
+   ELEMENTS と SSR_SKINS の定義のすぐ後で1回ずつ呼ぶだけで、一覧・ガチャ・相手・記録のどこにも出ない。
+   **行そのものは消さない**: 端末の日付がずれた人とマルチで会っても、名指しで引けば読めるので止まらない */
+function hideUnreleased(table){
+  for(const id of Object.keys(table)) if(!isReleased(id)) Object.defineProperty(table, id, { enumerable:false });
+}
+
 const ZONE_PHASES_BASE = [
   { holdRadius: 7910, shrinkTime: 0,  holdTime: 61, dps: 0  },
   { holdRadius: 5495, shrinkTime: 36, holdTime: 48, dps: 3  },
@@ -92,7 +145,8 @@ function applyWorldScale(scale){
   ZONE_PHASES = ZONE_PHASES_BASE.map(p=>({...p, holdRadius: Math.round(p.holdRadius*scale)}));
   /* チュートリアルの練習試合だけ、安置の縮小と待ち時間を縮めて2〜3分で決着させる。
      **通常の試合は今までどおり(倍率1)。** 入口の判定は game.tutorialMatch 1つ。 */
-  const tutMult = (typeof game !== 'undefined' && game.tutorialMatch) ? TUTORIAL_MATCH.zoneTimeMult : 1;
+  const tutMult = (typeof game !== 'undefined' && game.tutorialMatch) ? TUTORIAL_MATCH.zoneTimeMult
+                : (typeof game !== 'undefined' && game.challenge) ? CHALLENGE_RULE.zoneTimeMult : 1;
   if(tutMult !== 1){
     ZONE_PHASES = ZONE_PHASES.map(p=>({
       ...p,
@@ -219,8 +273,12 @@ const ELEMENTS = {
   centaur: { label:'ケンタウロス', color:'#7fb236', dark:'#4f6f1f', speed:190, hp:110, trait:'cent' }, /*@centaur*/
   narga:   { label:'ナーガ', color:'#7a2fc6', dark:'#491c77', speed:185, hp:130, trait:'narga' }, /*@narga*/
   joker:   { label:'ジョーカー', color:'#4d1d7c', dark:'#2e114a', accent:'#f5ec00', speed:196, hp:115, trait:'joker', dmgDealtMod:1.2 }, /*@joker*/
+  // floats=水と溶岩の影響を受けない / stillGuard=立ち止まっている間の被ダメージ倍率(どちらも combat.js が読む)
+  jelly:   { label:'ユラギ', color:'#6fc7ff', dark:'#2f4fa8', accent:'#c9a2ff', speed:180, hp:112, trait:'floating', floats:true }, /*@jelly*/
+  gorota:  { label:'ゴロタ', color:'#8fd8ff', dark:'#2f63b8', accent:'#eaf6ff', speed:172, hp:126, trait:'shellguard', stillGuard:0.7 }, /*@gorota*/
   // <<AUTO:ELEMENTS>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
+hideUnreleased(ELEMENTS);
 
 /* ===== 試合中の見た目の大きさ調整(drawScale) =====
    横長のドラゴン・ヒノトリ等は当たり判定(radius)は他とほぼ同じなのに、
@@ -406,6 +464,7 @@ const WALK_ANIM = {
     base: { front:_loadWalk('ark_walk_f'), back:_loadWalk('ark_walk_b') },                // アーク(色スキン対応)
     ssr: [
       { skinId:'iblees_ssr', front:_loadWalk('iblees_ssr_walk_f'), back:_loadWalk('iblees_ssr_walk_b') }, // SSRイブリース
+      { skinId:'vitra_ssr', front:_loadWalk('vitra_ssr_walk_f'), back:_loadWalk('vitra_ssr_walk_b') }, /*@vitra_ssr*/
     ],
   },
   aqua: {
@@ -426,6 +485,7 @@ const WALK_ANIM = {
     base: { front:_loadWalk('leaf_walk_f'), back:_loadWalk('leaf_walk_b') },              // プラント(色スキン対応)
     ssr: [
       { skinId:'leaf_ssr', front:_loadWalk('leaf_ssr_walk_f'), back:_loadWalk('leaf_ssr_walk_b') }, /*@leaf_ssr*/
+      { skinId:'mordrea_ssr', front:_loadWalk('mordrea_ssr_walk_f'), back:_loadWalk('mordrea_ssr_walk_b') }, /*@mordrea_ssr*/
     ],
   },
   rock: {
@@ -463,6 +523,9 @@ const WALK_ANIM = {
   },
   hum:     { /*@hum*/
     base: { front:_loadWalk('hum_walk_f'), back:_loadWalk('hum_walk_b') },
+    ssr: [
+      { skinId:'hum_ssr', front:_loadWalk('hum_ssr_walk_f'), back:_loadWalk('hum_ssr_walk_b') }, /*@hum_ssr*/
+    ],
   },
   ogre:    { /*@ogre*/
     base: { front:_loadWalk('ogre_walk_f'), back:_loadWalk('ogre_walk_b') },
@@ -489,6 +552,8 @@ const WALK_ANIM = {
       { skinId:'joker_ssr', front:_loadWalk('joker_ssr_walk_f'), back:_loadWalk('joker_ssr_walk_b') }, /*@joker_ssr*/
     ],
   },
+  jelly:   { base: { front:_loadWalk('jelly_walk_f'), back:_loadWalk('jelly_walk_b') } }, /*@jelly*/
+  gorota:  { base: { front:_loadWalk('gorota_walk_f'), back:_loadWalk('gorota_walk_b') } }, /*@gorota*/
   // <<AUTO:WALK_ANIM>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 const WALK_FRAME_DUR = 0.11; // 1コマの表示秒数(8コマ≒0.9秒/周)
@@ -910,6 +975,22 @@ const SIGNATURE_MOVES = {
       burst:15, burstDirs:3, burstDirSpread:0.30, burstGap:0.07, burstSpread:0.075, burstSpreadRandom:true,
       projStyle:'scythe', icon:'🌙' }
   ],
+  /* ユラギ: 置いて待つ。罠(blast.linger)は触れた相手を止め、灯(linger)は中の敵を遅くして自分を回復する。
+     linger の読み方は combat.js の updateLinger 1か所 */
+  jelly: [ /*@jelly*/
+    { name:'しびれ泡', tier:1, color:'#6fc7ff', range:700, dmg:7, cooldown:1.0, gutsCost:8, projSpeed:620, hitR:13, splash:0, projStyle:'shockBubble', icon:'🫧',
+      blast:{ radius:70, dmg:0, expandTime:0.2, telegraphTime:0, style:'shockBubble', color:'#6fc7ff', se:'water', linger:{ sec:6, trap:true, dmg:20, stunSec:0.8, max:3 } } },
+    { name:'触手しぐれ', tier:2, color:'#5a7be8', aoeShape:'rect', range:900, rectWidth:240, dmg:12, cooldown:1.25, gutsCost:16, burst:3, burstGap:0.28, burstSpread:0, aoeStyle:'tentacleRain', icon:'🌧️' },
+    { name:'深海の灯', tier:3, color:'#4fc4ff', aoeShape:'circle', range:420, dmg:60, cooldown:2.3, gutsCost:24, aoeStyle:'abyssLight', icon:'🏮',
+      linger:{ sec:6, every:1, dmg:12, slowSec:1.2, heal:5, max:1 } },
+  ],
+  /* ゴロタ: 自分が弾になる。selfMove=範囲の先頭と同じ速さで体ごと進む / trail=通った跡に残す帯 */
+  gorota: [ /*@gorota*/
+    { name:'氷つぶて', tier:1, color:'#8fd8ff', range:650, dmg:23, cooldown:0.85, gutsCost:8, projSpeed:560, hitR:12, splash:66, projStyle:'iceShot', icon:'🧊' },
+    { name:'転がり体当たり', tier:2, color:'#8fd8ff', aoeShape:'rect', range:420, rectWidth:60, dmg:34, cooldown:1.15, gutsCost:16, projSpeed:950, telegraphTime:0.05, aoeStyle:'iceRoll', selfMove:true, icon:'🧊' },
+    { name:'大回転なだれ', tier:3, color:'#8fd8ff', aoeShape:'rect', range:900, rectWidth:140, dmg:78, cooldown:2.1, gutsCost:24, projSpeed:1050, telegraphTime:0.05, aoeStyle:'iceRoll', selfMove:true, icon:'❄️',
+      trail:{ width:120, style:'iceRoad', color:'#8fd8ff', linger:{ sec:5, every:0.4, dmg:0, slowSec:0.8, max:2 } } },
+  ],
   // <<AUTO:SIGNATURE_MOVES>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 
@@ -951,6 +1032,9 @@ const SSR_SKIN_AURA = {
   ganon_ssr:      'black', /*@ganon_ssr*/
   glacies_ssr:    'white', /*@glacies_ssr*/
   kintsugi_ssr:   'yellow', /*@kintsugi_ssr*/
+  hum_ssr:        'yellow', /*@hum_ssr*/
+  vitra_ssr:      'blue', /*@vitra_ssr*/
+  mordrea_ssr:    'black', /*@mordrea_ssr*/
   // <<AUTO:SSR_SKIN_AURA>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
 // スキンなし時のモンスターのデフォルトオーラ(体色由来)
@@ -964,6 +1048,8 @@ const MONSTER_AURA = {
   centaur: 'green', /*@centaur*/
   narga:   'black', /*@narga*/
   joker:   'black', /*@joker*/
+  jelly:   'blue', /*@jelly*/
+  gorota:  'blue', /*@gorota*/
   // <<AUTO:MONSTER_AURA>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 // 技のオーラ(技名→オーラ。エフェクト色由来で初期設定)
@@ -989,6 +1075,8 @@ const MOVE_AURA = {
   'スロウランサー':'green','マインドフレア':'green','メテオドライブ':'green', /*@centaur*/
   '真空弾':'black','連続真空弾':'black','アイビーム':'black', /*@narga*/
   'デスエナジー':'black','デスカッター':'black','デスファイナル':'black', /*@joker*/
+  'しびれ泡':'blue','触手しぐれ':'blue','深海の灯':'blue', /*@jelly*/
+  '氷つぶて':'blue','転がり体当たり':'blue','大回転なだれ':'blue', /*@gorota*/
   // <<AUTO:MOVE_AURA>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 // 技オブジェクトにauraを付与(技名で引く。調整はMOVE_AURAを編集)
@@ -1226,6 +1314,10 @@ const SSR_SKIN_TIER3 = {
   } }, /*@ganon_ssr*/
   glacies_ssr:    { name:'白銀のニヴルヘイム', dmgMult:1.15 }, /*@glacies_ssr*/
   kintsugi_ssr:   { name:'黎明の金嵐', dmgMult:1.15 }, /*@kintsugi_ssr*/
+  // 爆風の威力は dmgMult が掛からないので、素の技(暗けい60・天の慈悲24)の1.15倍を直接書く
+  hum_ssr:        { name:'満月搗き', dmgMult:1.15, move:{ blast:{ style:'fullMoon', dmg:69, color:'#ffe9a8' } } }, /*@hum_ssr*/
+  vitra_ssr:      { name:'聖窓の裁き', dmgMult:1.15, move:{ keepBaseColor:true, keepArcColor:true, blast:{ style:'stainedGlass', dmg:28, color:'#ffe9a8' } } }, /*@vitra_ssr*/
+  mordrea_ssr:    { name:'千年胞子', dmgMult:1.15, move:{ aoeStyle:'spore', color:'#a98cff', keepBaseColor:true, keepArcColor:true } }, /*@mordrea_ssr*/
   // <<AUTO:SSR_SKIN_TIER3>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
 // スキン装備時の技を「専用技」に解決する(名前と、moveがあれば数値も上書き)。
@@ -1384,11 +1476,17 @@ function ssrTier3DmgMult(move, attacker){
 const LOBBY_BANNERS = [
   // 先頭が起動直後に表示される(lobbyBannerIdx=0 から始まる)。新しい順。
   { rar:'SSR', name:'10連💎50は12/25まで', tag:'お知らせ', img:'images/promo_aramon100.jpg', size:'cover', pos:'50% 30%', open:'gacha', from:'2026-12-23', to:'2026-12-25' },
+  { rar:'SSR', name:'月兎・臼月', tag:'新登場・ガチャ', img:'monsters/hum_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2027-01-01', to:'2027-01-15' }, /*@hum_ssr*/
+  { rar:'NEW', name:'ユラギ', tag:'新モンスター', img:'monsters/jelly.png', size:'150%', pos:'50% 20%', open:'gallery', from:'2027-01-23', to:'2027-02-05' },
+  { rar:'NEW', name:'ゴロタ', tag:'新モンスター', img:'monsters/gorota.png', size:'150%', pos:'50% 20%', open:'gallery', from:'2027-02-13', to:'2027-02-26' },
   // レイド第3回「自動道化人形討伐」の告知(2026-09-04)。5件超のため末尾のスエゾー・忍を落とした
   { rar:'SSR', name:'自動道化人形討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid', from:'2026-09-04', to:'2026-09-17' },
   { rar:'SSR', name:'氷獄竜グラキエス討伐', tag:'レイド', img:'images/raid_glacies.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2026-12-26', to:'2027-01-08' },
   { rar:'SSR', name:'金継ぎの巨神', tag:'シーズン3', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2026-12-26', to:'2027-01-31' }, /*@kintsugi_ssr*/
   { rar:'SSR', name:'怨霊の冥王鳥', tag:'ガチャに登場', img:'monsters/ganon_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2026-12-26', to:'2027-01-31' }, /*@ganon_ssr*/
+  { rar:'SSR', name:'茸冠の森王討伐', tag:'レイド', img:'images/raid_mordrea.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2027-02-01', to:'2027-02-14' },
+  { rar:'SSR', name:'玻璃の天使ヴィトラ', tag:'シーズン4', img:'monsters/vitra_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2027-02-01', to:'2027-02-28' }, /*@vitra_ssr*/
+  { rar:'SSR', name:'金継ぎの巨神', tag:'ガチャに登場', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2027-02-01', to:'2027-02-28' },
   { rar:'SSR', name:'都華咲・西', tag:'新登場・ガチャ', img:'monsters/tsukasa_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@tsukasa_ssr*/
   { rar:'SSR', name:'天翔ける怪鳥', tag:'新登場・ガチャ', img:'monsters/oki_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@oki_ssr*/
   { rar:'SSR', name:'機械樹竜', tag:'新登場・ガチャ', img:'monsters/leaf_ssr.png', size:'150%', pos:'50% 20%', open:'gacha' }, /*@leaf_ssr*/
@@ -1424,6 +1522,18 @@ const CHANGELOG_TAGS = [
 ];
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
+  { date:'2026-12-26', items:[
+    { t:'🧭 「探検」がプレオープンから正式公開になりました。村の人の依頼が37本。★1〜★9まであり、達成するほどAR(アドベンチャーランク)が上がって、手ごわい依頼が開きます', g:['feature'] },
+    { t:'🐾 探検に新しい大型モンスターが4体。地面に潜るウネビ、音もなく飛ぶユキズナ、甲羅で転がるドロマグ、鎌を振るうシダラ。依頼で会えます', g:['feature','monster'] },
+    { t:'⚒️ 探検の装備を強化できるようになりました(最大Lv10)。装備は8シリーズに増え、4つそろえるとそのシリーズだけの力が出ます。強化が進むと見た目も光ります', g:['feature'] },
+    { t:'🔮 探検に、難しい依頼でしか出ない素材と、とても珍しい宝珠が加わりました。同じ大型を狩ると貯まる「狩りの証」とも交換できます', g:['feature'] },
+    { t:'📜 ★4から、体に結晶の生えた手ごわい個体や「調査依頼」が見つかるようになりました。達成すると、装備に付けて力を足せる「宿し珠」が手に入ります', g:['feature'] },
+    { t:'🗓️ 探検に、毎週月曜に替わる特別な依頼が加わりました。その週の初めての達成で、宿し珠3つ・狩りの証10・ダイヤ15がもらえます', g:['feature'] },
+    { t:'🤝 探検の部屋から、リンクで仲間を呼べるようになりました。開いた人はその部屋へ直接入れます。狩りの結果もシェアでき、リンクから同じ依頼に挑めます', g:['feature','multi'] },
+    { t:'🏅 探検の称号が6つ加わりました', g:['feature'] },
+    { t:'🏁 12/28(月)から「毎週の挑戦」が始まります。全員が同じモンスター・同じ相手で点を競い、結果のリンクから誰でもすぐ同じ条件で挑めます。毎週月曜に中身が替わります', g:['feature'] },
+    { t:'🎁 12/28(月)から、1日1回の無料ガチャと、14日以上ぶりに遊んだ人への「おかえり」の贈り物が始まります', g:['feature'] },
+  ]},
   { date:'2026-12-24', items:[
     { t:'👑 段位が12/26のシーズン3から新しくなります。各段位が III→II→I の3段階になり、上がるほど相手の判断が速くなり、走る先を読んで撃ってきます(向きを変えればかわせます)。銀から上は試合ごとに参加RPを払い、落ちそうなときは守りの盾が3回まで守ります。届いた段位ごとに報酬と称号があり、次のシーズンは0からではなく2つ下の段位から始まります。段位の絵は立体の紋章8種になり、上がると結果画面で紋章が割れて次の紋章に変わります。ロビーの段位の札を押すと、必要なRPと報酬の一覧を見られます', g:['feature','balance','av'] },
     { t:'🛬 ソロの始まりで、敵が目の前にいることがなくなりました。いちばん近い敵との間を500→1600以上あけます', g:['solo','balance'] },
@@ -2141,6 +2251,14 @@ const STATE_CHANGES = {
     name:'本気', duration:30, cooldown:120, trigger:'onKill', triggerValue:null,
     effects:{ dmgMult:1.2, dmgTakenMult:0.8, gutsRegenMult:2, speedMult:1.5 },
   },
+  jelly:   { /*@jelly*/
+    name:'余裕', duration:20, cooldown:120, trigger:'hpBelow', triggerValue:0.5,
+    effects:{ dmgTakenMult:1.5, gutsRegenMult:2, speedMult:1.5 },
+  },
+  gorota:  { /*@gorota*/
+    name:'我慢', duration:30, cooldown:120, trigger:'hpBelow', triggerValue:0.3,
+    effects:{ dmgTakenMult:0.5, gutsRegenMult:2, cooldownMult:0.5 },
+  },
   // <<AUTO:STATE_CHANGES>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 
@@ -2186,6 +2304,8 @@ const APTITUDE = {
   centaur: { life:'C', power:'C', wisdom:'B', accuracy:'A', evasion:'D', vitality:'D' }, /*@centaur*/
   narga:   { life:'C', power:'B', wisdom:'E', accuracy:'B', evasion:'D', vitality:'C' }, /*@narga*/
   joker:   { life:'C', power:'C', wisdom:'A', accuracy:'A', evasion:'D', vitality:'D' }, /*@joker*/
+  jelly:   { life:'B', power:'D', wisdom:'A', accuracy:'C', evasion:'D', vitality:'D' }, /*@jelly*/
+  gorota:  { life:'B', power:'B', wisdom:'D', accuracy:'D', evasion:'C', vitality:'A' }, /*@gorota*/
   // <<AUTO:APTITUDE>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 /* 特性の「技を当てたときに相手へ起きること」。
@@ -4073,6 +4193,61 @@ const RAID_EDITIONS = {
     },
     boss: { element:'fire', skinId:'glacies_ssr', name:'氷獄竜グラキエス', lead:'極光の夜、<b>氷獄竜グラキエス</b>が目を覚ました。' },
   },
+  /* 第5回「茸冠の森王モルドレア討伐」(2027-02-01〜02-14)。
+     **HPと報酬の段は第4回と同じ数字の仮置き。** 第4回が終わったら(2027-01-09以降)実績を見て、開幕前に確定する。
+     技の威力は第4回と同じ帯。横に広い根と、足元のきのこで動かす。 */
+  r5: {
+    label: '第5回',
+    startDate: '2027-02-01',
+    durationDays: 14,
+    baseHp: 50000,
+    keyImg: 'images/raid_mordrea.jpg',
+    totalTiers: [
+      { at:   60000, gold:1500, dia:40 },
+      { at:  250000, gold:3000, dia:80, item:'freeTrainTicket', n:3 },
+      { at:  600000, gold:5000, dia:120, item:'moveTicket', n:3 },
+      { at: 1500000, gold:8000, dia:200, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 3000000, gold:15000, dia:400, skin:'mordrea_ssr' },   // 討伐達成: 全員に限定SSR
+    ],
+    personalTiers: [
+      { at:   8000, gold:500,  dia:10 },
+      { at:  32000, gold:1200, dia:20, item:'freeTrainTicket', n:1 },
+      { at:  90000, gold:2500, dia:40, item:'moveTicket', n:1 },
+      { at: 210000, gold:4000, dia:70, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+      { at: 480000, gold:8000, dia:160, items:[{key:'fruit_life',n:1},{key:'accel_elixir',n:1}] },
+    ],
+    repeatPersonal: { step:  200000, gold:1000, dia:30, item:'freeTrainTicket', n:1 },
+    repeatTotal:    { step: 1000000, gold:5000, dia:70, item:'freeTrainTicket', n:5 },
+    exclusiveSkins: [],
+    gacha: { ids:['kintsugi_ssr','hum_ssr','leaf_ssr'], label:'大地の守り手', promoImg:'images/promo_raid_r5.jpg' },
+    // この回だけの特効(RAID_EFFECT_SKINS へ重ねる)
+    effectSkins: {
+      kintsugi_ssr: { dmgDealt:1.5, dmgTaken:0.75, name:'金継ぎの巨神' },
+      hum_ssr:      { dmgDealt:1.3, dmgTaken:0.85, name:'月兎・臼月' },
+    },
+    bossMoves: [
+      { key:'sporeBreath', tier:1, name:'胞子の吐息',   shape:'fan',    range:1950, fanAngleDeg:70, dmg:70, telegraph:1.30, color:'#a98cff',
+        warn:'⚠ 胞子の吐息 — 正面から離れろ！' },
+      { key:'rootSweep',   tier:1, name:'大根の薙ぎ払い', shape:'circle', range:950,  dmg:62, telegraph:1.10, color:'#9fe07a', selfCentered:true,
+        warn:'⚠ 大根の薙ぎ払い — 森王から離れろ！' },
+      { key:'capBomb',     tier:2, name:'きのこ爆弾',   shape:'meteor', range:500,  dmg:82, telegraph:1.50, color:'#c07bff', count:4, bind:{ freezeSec:1.0 },
+        warn:'⚠ きのこ爆弾 — 足元の輪から逃げろ！しびれるぞ！' },
+      { key:'vineLine',    tier:2, name:'蔦の一閃',     shape:'fan',    range:2500, fanAngleDeg:26, dmg:92, telegraph:1.35, color:'#6fe08a',
+        warn:'⚠ 蔦の一閃 — 横へ跳べ！' },
+      { key:'millennium',  tier:3, name:'千年胞子',     shape:'circle', range:2100, dmg:116, telegraph:2.10, color:'#b79cff', selfCentered:true,
+        warn:'☠ 千年胞子 — 全力で外周へ！' },
+      { key:'kingsRoot',   tier:3, name:'森王の怒根',   shape:'fan',    range:2900, fanAngleDeg:160, dmg:138, telegraph:2.10, color:'#d8a24a',
+        warn:'☠ 森王の怒根 — 背後へ回り込め！' },
+    ],
+    map: {
+      glow:'#a98cff',
+      label:'茸冠の森', real3dTerrain:'drift', real3dTheme:'palepale',
+      mountainStyle:'forest', groundColor:'#4f6a3a',
+      previewIcon:'🍄', previewColors:['#2f4a2a','#8f6fd0'],
+      desc:'胞子の舞う森の奥、森王が待ち構える円形の闘技場。逃げ場は狭い。',
+    },
+    boss: { element:'fire', skinId:'mordrea_ssr', name:'茸冠の森王モルドレア', lead:'千年の森の奥で、<b>茸冠の森王モルドレア</b>が立ち上がった。' },
+  },
 };
 // 版は日付で自動選択(開催前後で自動的に切り替わる)。手で固定したいときはここへ id の文字列を書く
 const RAID_EDITION = editionByDate(RAID_EDITIONS, 'r1');
@@ -4237,6 +4412,7 @@ const RAID_EFFECT_SKINS = {
   phoenix_ssr:    { dmgDealt:1.3, dmgTaken:0.85, name:'フェニックス' },
   // <<AUTO:RAID_EFFECT_SKINS>> ここから上へ tools/studio_web.html がレイド特効スキンの行を追記する
 };
+if(RAID_ED.effectSkins) Object.assign(RAID_EFFECT_SKINS, RAID_ED.effectSkins);   // その回だけの特効
 function raidSkinBonus(skinId){ return (skinId && RAID_EFFECT_SKINS[skinId]) || null; }
 /* レイドガチャのピックアップ(=レイド特効スキン)。**複数体を並べられる**
    (スキンガチャの GACHA_PICKUP_SSR_IDS と同じ形。2026-09-04導入)。
@@ -4509,11 +4685,25 @@ const TITLES = [
   { id:'ssr',     name:'強運の持ち主',   cat:'特殊', type:'ssr' },
   { id:'allElem', name:'オールラウンダー', cat:'特殊', type:'allElem' },
   { id:'tutorial', name:'新人モン動', cat:'特殊', type:'tutorial' },
+  // 毎週の挑戦(challenge.js)。週が終わったときの順位で届く
+  { id:'week_champ',  name:'週の覇者', cat:'特殊', type:'challenge' },
+  { id:'week_strong', name:'週の強者', cat:'特殊', type:'challenge' },
+  // 探検(explore_hunt.js の exploreTitleMet)
+  { id:'ex_ar10',  name:'一人前の冒険者', cat:'探検', type:'explore', ar:10 },
+  { id:'ex_ar30',  name:'歴戦の冒険者',   cat:'探検', type:'explore', ar:30 },
+  { id:'ex_ar50',  name:'伝説の冒険者',   cat:'探検', type:'explore', ar:50 },
+  { id:'ex_all',   name:'八頭を知る者',   cat:'探検', type:'explore', all:1 },
+  { id:'ex_forge', name:'極みの武具',     cat:'探検', type:'explore', lv:10 },
+  { id:'ex_king',  name:'王座を越えた者', cat:'探検', type:'explore', quest:['h9a','n9a'] },
   // シーズンの段位(そのシーズンに届いた人だけ。次のシーズンの行を足すときは season を変える)
   { id:'rk3_gold', name:'シーズン3の金', cat:'段位', type:'rankSeason', season:'s3', rank:'gold' },
   { id:'rk3_plat', name:'シーズン3の白金', cat:'段位', type:'rankSeason', season:'s3', rank:'plat' },
   { id:'rk3_dia', name:'シーズン3のダイヤ', cat:'段位', type:'rankSeason', season:'s3', rank:'dia' },
   { id:'rk3_king', name:'シーズン3の覇王', cat:'段位', type:'rankSeason', season:'s3', rank:'king' },
+  { id:'rk4_gold', name:'シーズン4の金', cat:'段位', type:'rankSeason', season:'s4', rank:'gold' },
+  { id:'rk4_plat', name:'シーズン4の白金', cat:'段位', type:'rankSeason', season:'s4', rank:'plat' },
+  { id:'rk4_dia', name:'シーズン4のダイヤ', cat:'段位', type:'rankSeason', season:'s4', rank:'dia' },
+  { id:'rk4_king', name:'シーズン4の覇王', cat:'段位', type:'rankSeason', season:'s4', rank:'king' },
 ];
 // 種族ごとの覇者称号。ELEMENTS に1体足せば称号も自動で増える
 Object.keys(ELEMENTS).forEach(key=>{
@@ -4565,6 +4755,8 @@ function titleCondText(t){
     case 'totalDamage': return `通算${t.n}ダメージ`;
     case 'ssr':         return `SSRスキンを入手`;
     case 'tutorial':    return `チュートリアルを終える`;
+    case 'explore':     return t.ar ? `探検で AR${t.ar} に届く` : t.all ? '探検の大型モンスターをすべて討伐' : t.lv ? `探検の装備を Lv${t.lv} まで強化` : '探検の★9の最後の依頼を2つとも達成';
+    case 'challenge':   return t.id==='week_champ' ? `「毎週の挑戦」で週の1位` : `「毎週の挑戦」で週の2〜3位`;
     case 'rankSeason':  return `${SEASON_EDITIONS[t.season].label}で${RANKS.find(r=>r.id===t.rank).name}に届く`;
     case 'allElem':     return `全モンスターでプレイ`;
     case 'lifetimeLord': return `${ELEMENTS[t.element].label}の累計ミッションをすべて達成`;
@@ -4674,7 +4866,7 @@ function loadDaily(){
   try{
     const d = JSON.parse(localStorage.getItem(DAILY_STORAGE_KEY)) || {};
     return { lastLoginDate: d.lastLoginDate||null, loginDay: d.loginDay||0,
-      missionDate: d.missionDate||null, missions: d.missions||{} };
+      missionDate: d.missionDate||null, missions: d.missions||{}, away: d.away||0 };
   }catch(err){ return { lastLoginDate:null, loginDay:0, missionDate:null, missions:{} }; }
 }
 function saveDaily(d){
@@ -5027,6 +5219,15 @@ const SEASON_EDITIONS = {
     rewards: [...econSideDia(SEASON_REWARDS_BASE24), { skin:'kintsugi_ssr' }],
     prevFinalSkin:'ganon_ssr',   // s3 が始まると自動でガチャ・カタログへ解放される(seasonExclusiveNow)
   },
+  s4: {
+    id:'s4',
+    label:'シーズン4',
+    startDate:'2027-02-01',   // レイド第5回と同時開幕
+    endDate:'2027-02-28',
+    mutators: WEEKDAY_MUTATORS,
+    rewards: [...econSideDia(SEASON_REWARDS_BASE24), { skin:'vitra_ssr' }],
+    prevFinalSkin:'kintsugi_ssr',
+  },
 };
 // 版は日付で自動選択(開催前後で自動的に切り替わる)。手で固定したいときはここへ id の文字列を書く
 const SEASON_EDITION = editionByDate(SEASON_EDITIONS, 's1');
@@ -5089,6 +5290,8 @@ function mutatorBadgeLabels(m){
 ===================================================================== */
 const SEASON_STORAGE_KEY = 'aramon_season_v1';
 const SEASON_ID = SEASON_EDITIONS[SEASON_EDITION].id;   // シーズン識別子
+// まだ始まっていないシーズンの称号は一覧から外す(TITLES_BY_ID には残るので、名前は引ける)
+for(let i = TITLES.length - 1; i >= 0; i--){ const e = SEASON_EDITIONS[TITLES[i].season]; if(e && e.startDate > scheduleToday()) TITLES.splice(i, 1); }
 const SEASON_LABEL = SEASON_EDITIONS[SEASON_EDITION].label; // プレイヤーに見える表示名(「シーズン1」等)。画面側はここだけを読む
 /* SPと受取状況をリセットしたいときに1つ上げる(シーズンの途中でも効く)。
    シーズンの切り替わり(SEASON_IDの変更)でも同じようにリセットされる。
@@ -5213,7 +5416,7 @@ function rankLabel(rp){ const d = rankDivOf(rp); return rankOf(rp).name + (d ? '
 /* 段位の紋章。**画面に段位の絵を出すのは全部この関数。** 絵は tools/rank_bake.mjs が焼いた同じ画角の層を重ねる
    (飾り枠 → 紋章 → 区分の札)。size は CSS の長さか px の数。小さく出す場所は軽い絵(_s)を使う。
    o.div=区分(3/2/1。0や無しは札なし) / o.frame=false で飾り枠なし */
-const RANK_FRAME_SEASONS = { s3:'gold' };   // このシーズンの間、この段位から上に飾り枠が付く
+const RANK_FRAME_SEASONS = { s3:'gold', s4:'gold' };   // このシーズンの間、この段位から上に飾り枠が付く
 function rankEmblemLayers(id, o){
   o = o || {};
   const out = [], from = RANK_FRAME_SEASONS[SEASON_ID], idx = RANKS.findIndex(r=> r.id === id);
@@ -5732,6 +5935,8 @@ const SKIN_CONFIG = {
   centaur: { colors:['black','white','red','blue','yellow'], source:{type:'chroma', hue:190, window:60} }, /*@centaur*/
   narga:   { colors:['white','red','blue','yellow','green'], source:{type:'chroma', hue:275, window:60} }, /*@narga*/
   joker:   { colors:['white','red','blue','yellow','green'], source:{type:'chroma', hue:265, window:60} }, /*@joker*/
+  jelly:   { colors:['black','white','red','yellow','green'], source:{type:'chroma', hue:220, window:75} }, /*@jelly*/
+  gorota:  { colors:['black','white','red','yellow','green'], source:{type:'chroma', hue:210, window:60} }, /*@gorota*/
   // <<AUTO:SKIN_CONFIG>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 // 各モンスターが持てる色スキン(5色)
@@ -5788,8 +5993,15 @@ const SSR_SKINS = {
   glacies_ssr:    { element:'fire', name:'氷獄竜グラキエス', iconImg:'glacies_ssr', playerImg:'glacies_player_ssr', raidClearOnly:true }, /*@glacies_ssr*/
   // 金継ぎの巨神: シーズン3の最終報酬
   kintsugi_ssr:   { element:'rock', name:'金継ぎの巨神', iconImg:'kintsugi_ssr', playerImg:'kintsugi_player_ssr', seasonExclusive:true }, /*@kintsugi_ssr*/
+  // 月兎・臼月: 2027年1月の特集。ハムの最初のSSR
+  hum_ssr:        { element:'hum', name:'月兎・臼月', iconImg:'hum_ssr', playerImg:'hum_player_ssr' }, /*@hum_ssr*/
+  // 玻璃の天使ヴィトラ: シーズン4の最終報酬
+  vitra_ssr:      { element:'ark', name:'玻璃の天使ヴィトラ', iconImg:'vitra_ssr', playerImg:'vitra_player_ssr', seasonExclusive:true }, /*@vitra_ssr*/
+  // 茸冠の森王モルドレア: レイド第5回のボス=討伐報酬。どのガチャ・どのカタログにも出さない
+  mordrea_ssr:    { element:'leaf', name:'茸冠の森王モルドレア', iconImg:'mordrea_ssr', playerImg:'mordrea_player_ssr', raidClearOnly:true }, /*@mordrea_ssr*/
   // <<AUTO:SSR_SKINS>> ここから上へ tools/studio_web.html が新しいSSRスキンの行を追記する
 };
+hideUnreleased(SSR_SKINS);
 
 /* ===== SSRスキン専用メディア(昇格演出・試合中BGM・専用SE・宣伝画像) =====
    スキン1体ぶんの「音と映像」をこの表だけで持つ。ここに1行足せば
@@ -6039,14 +6251,14 @@ function gachaSsrSkinIds(){
   const raidOnly = raidExclusiveSkinIds();
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
+    return isReleased(id) && !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf && !raidOnly.includes(id);
   });
 }
 // レイドガチャ・レイドSSRスキンカタログに出るSSR(シーズンパス報酬と討伐報酬だけを除く)
 function raidGachaSsrSkinIds(){
   return Object.keys(SSR_SKINS).filter(id=>{
     const s = SSR_SKINS[id];
-    return !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf;
+    return isReleased(id) && !seasonExclusiveNow(id) && !s.raidClearOnly && !s.awakenOf;
   });
 }
 /* 覚醒スキンの対応表。**SSR_SKINS の awakenOf から自動で作る**ので、
@@ -6150,9 +6362,17 @@ function gachaPickupOfToday(){
     return { ids:GACHA_PICKUP_SSR_IDS, label:GACHA_PICKUP_LABEL,
              promoImg:GACHA_PICKUP_PROMO_IMG, promoLines:GACHA_PICKUP_PROMO_LINES };
   }
+  // 期間の決まった特集(予定表)があればそれ。無い日は曜日替わり
+  const today = scheduleToday(), feat = SCHEDULE.pickup.find(p=> p.from <= today && today <= p.to);
+  if(feat){
+    const can = gachaSsrSkinIds(), ids = feat.ids.filter(id=> can.includes(id));
+    if(ids.length) return { ids, label:feat.label || null, promoImg:feat.promoImg || null, promoLines:feat.promoLines || null, to:feat.to };
+  }
   const day = new Date().getDay();
   return GACHA_DAILY_PICKUPS[day] || GACHA_DAILY_PICKUPS[0];
 }
+/* 特集の間だけ「1/31まで」のように終わりを出す。曜日替わりの日は null */
+function gachaPickupUntil(){ const t = gachaPickupOfToday().to; return t ? t.slice(5).split('-').map(Number).join('/') + 'まで' : null; }
 function isGachaPickupSsr(id){ return gachaPickupOfToday().ids.indexOf(id) >= 0; }
 function pickGachaSsrSkinId(){
   const ids    = gachaSsrSkinIds();
@@ -6249,7 +6469,10 @@ function disownSkin(skinId){
   for(const el of Object.keys(s.equipped)) if(s.equipped[el]===skinId) delete s.equipped[el];
   saveSkins(s);
 }
-function getEquippedSkin(element){ return loadSkins().equipped[element] || null; }
+function getEquippedSkin(element){
+  if(typeof game!=='undefined' && game && game.challenge) return null;   // 毎週の挑戦は全員が素の姿(SSRの技の威力も乗せない)
+  return loadSkins().equipped[element] || null;
+}
 function setEquippedSkin(element, skinId){
   const s=loadSkins();
   if(skinId) s.equipped[element]=skinId; else delete s.equipped[element];
@@ -6692,7 +6915,7 @@ function matchDifficultyModeOk(isTeam, sub){
      の式をそのまま使う)。 */
 function matchDifficultyApplies(){
   if(typeof game==='undefined' || !game) return false;
-  if(game.trainingRange || game.raid || game.arena) return false;
+  if(game.trainingRange || game.raid || game.arena || game.challenge) return false;   // 毎週の挑戦は全員同じ手応え
   const isMulti = typeof netState!=='undefined' && netState && netState.mode==='multi';
   const isTeam = (typeof isTeamMatch==='function') && isTeamMatch();
   const sub = isTeam ? 'br20' : (isMulti ? 'pvp4' : 'br30');
@@ -7048,6 +7271,8 @@ const EXPLORE_WILD_NATURE = {
   narga:   { temper:'aggressive', style:'kite', fleeHp:0    },
   zan:     { temper:'aggressive', style:'rush', fleeHp:0.15 },
   pixie:   { temper:'docile',     style:'kite', fleeHp:0.45 },
+  jelly:   { temper:'docile',     style:'kite', fleeHp:0.3  }, /*@jelly*/
+  gorota:  { temper:'docile',     style:'rush', fleeHp:0    }, /*@gorota*/
 };
 const EXPLORE_WILD_NATURE_DEFAULT = { temper:'aggressive', style:'kite', fleeHp:0 };
 function exploreWildNature(elKey){ return EXPLORE_WILD_NATURE[elKey] || EXPLORE_WILD_NATURE_DEFAULT; }
@@ -7087,6 +7312,23 @@ const EXPLORE_BOSSES = [
     element:'fire', skinId:'zod_ssr', color:'#c86bff', hp:5200, radius:250, speed:150, dmg:1.5,
     gap:[2.0, 3.2], moves:['swipe','breath','stomp','charge','meteor','rain','nova'], partName:'双角', breakRatio:0.13,
     drops:'boss_gidravers', breakDrops:'break_gidravers', roar:{ pitch:0.5, len:2.6, grit:1.0, heads:2 } },
+  /* 依頼だけに出る4体(questOnly。自由な探検の巣は上の4体のまま)。姿は models/<skinId>.glb、element は素体(技の色と、立体が出るまでの絵) */
+  { id:'uneb', region:'meadow', questOnly:true, name:'ウネビ', title:'大地を泳ぐ千の足',
+    element:'rock', skinId:'uneb', img:'images/explore/boss_uneb.webp', color:'#d8a860', hp:2600, radius:185, speed:165, dmg:1.05,
+    gap:[2.4, 3.6], moves:['burrow','sweep','stomp','charge','quake'], partName:'背の岩板', breakRatio:0.15,
+    drops:'boss_uneb', breakDrops:'break_uneb', roar:{ pitch:0.8, len:1.6, grit:1.0 } },
+  { id:'yukizna', region:'frost', questOnly:true, name:'ユキズナ', title:'音を忘れた白夜の翼',
+    element:'phoenix', skinId:'yukizna', img:'images/explore/boss_yukizna.webp', color:'#bfe4ff', hp:2700, radius:180, speed:190, dmg:1.1,
+    gap:[2.2, 3.4], moves:['glide','plume','gust','breath','whiteout'], partName:'冠羽', breakRatio:0.13,
+    drops:'boss_yukizna', breakDrops:'break_yukizna', roar:{ pitch:1.7, len:1.3, grit:0.15 } },
+  { id:'doromag', region:'volcano', questOnly:true, name:'ドロマグ', title:'火の山を負う者',
+    element:'fire', skinId:'doromag', img:'images/explore/boss_doromag.webp', color:'#ff7a2a', hp:4200, radius:230, speed:90, dmg:1.25,
+    gap:[2.8, 4.0], moves:['erupt','stomp','roll','swipe','nova'], partName:'背の火口', breakRatio:0.16,
+    drops:'boss_doromag', breakDrops:'break_doromag', roar:{ pitch:0.45, len:2.3, grit:0.8 } },
+  { id:'shidara', region:'jungle', questOnly:true, name:'シダラ', title:'蔦の奥の二つの刃',
+    element:'leaf', skinId:'shidara', img:'images/explore/boss_shidara.webp', color:'#8be05a', hp:3300, radius:175, speed:185, dmg:1.2,
+    gap:[2.0, 3.0], moves:['scythe','leap','spores','swipe','reap'], partName:'右の鎌', breakRatio:0.13,
+    drops:'boss_shidara', breakDrops:'break_shidara', roar:{ pitch:1.5, len:1.1, grit:0.6 } },
 ];
 /* ボスの大技。予告(地面の印)→発動の2段。形は4つ:
      fan    = 正面の扇(range=奥行き / fanAngleDeg=開き)
@@ -7104,6 +7346,24 @@ const EXPLORE_BOSS_MOVES = {
   rain:   { name:'流星群',     shape:'meteor', count:6, spread:560, range:90, dmg:32, telegraph:1.40, stagger:0.18, w:2, rageOnly:true },
   charge: { name:'突進',       shape:'charge', length:1250, speed:1500, dmg:44, telegraph:1.05, minDist:320, maxDist:1500, knock:320, w:3, color:'#c8101c', pattern:'arrows' },
   nova:   { name:'大爆発',     shape:'circle', range:950,  dmg:58, telegraph:2.00, maxDist:900, knock:420, w:1, rageOnly:true },
+  /* then = 続けて出す技(間を置かずに予告が出る)。only = ほかの技からつながったときだけ出る。
+     burrow = 地面に潜って相手の足元へ動き、突き上げる(range=突き上げの半径。潜っている間は攻撃が当たらない) */
+  burrow:  { name:'地中からの突き上げ', shape:'burrow', range:300, dmg:42, telegraph:1.55, minDist:200, maxDist:1700, knock:300, w:3, color:'#ff8a2a', then:'burrow2' },
+  burrow2: { name:'地中からの突き上げ', shape:'burrow', range:270, dmg:38, telegraph:1.20, knock:260, color:'#ff8a2a', only:true },
+  sweep:   { name:'胴の薙ぎ払い', shape:'fan',    range:640,  fanAngleDeg:150, dmg:32, telegraph:0.95, maxDist:760, w:3 },
+  quake:   { name:'地鳴り',       shape:'meteor', count:7, spread:620, range:120, dmg:34, telegraph:1.35, stagger:0.14, w:2, rageOnly:true },
+  glide:   { name:'無音の滑空',   shape:'charge', length:1700, speed:2100, dmg:40, telegraph:0.90, minDist:350, maxDist:1700, knock:280, w:3, color:'#4fa8e8', pattern:'arrows', then:'gust' },
+  plume:   { name:'羽の雨',       shape:'meteor', count:6, spread:420, range:85, fall:'feather', dmg:26, telegraph:1.10, stagger:0.12, w:3 },
+  gust:    { name:'羽ばたき',     shape:'fan',    range:760,  fanAngleDeg:80, dmg:28, telegraph:0.85, maxDist:900, knock:260, w:2 },
+  whiteout:{ name:'白夜の吹雪',   shape:'circle', range:820,  dmg:48, telegraph:1.80, maxDist:850, knock:320, w:1, rageOnly:true },
+  erupt:   { name:'噴火',         shape:'meteor', count:5, spread:480, range:130, dmg:38, telegraph:1.45, stagger:0.20, w:3, color:'#ff5a1a' },
+  roll:    { name:'甲羅転がり',   shape:'charge', length:1300, speed:1300, dmg:46, telegraph:1.20, minDist:300, maxDist:1500, knock:340, w:3, color:'#c8101c', pattern:'arrows', then:'roll2' },
+  roll2:   { name:'甲羅転がり',   shape:'charge', length:1300, speed:1450, dmg:42, telegraph:0.80, knock:320, color:'#c8101c', pattern:'arrows', only:true },
+  scythe:  { name:'鎌の二連撃',   shape:'fan',    range:520,  fanAngleDeg:90, dmg:28, telegraph:0.70, maxDist:640, w:4, then:'scythe2' },
+  scythe2: { name:'鎌の二連撃',   shape:'fan',    range:620,  fanAngleDeg:120, dmg:36, telegraph:0.65, only:true },
+  leap:    { name:'跳びかかり',   shape:'charge', length:1000, speed:1900, dmg:40, telegraph:0.75, minDist:300, maxDist:1100, knock:240, w:3, color:'#3f9a2a', pattern:'arrows' },
+  spores:  { name:'眠りの胞子',   shape:'meteor', count:4, spread:300, range:140, fall:'spore', dmg:24, telegraph:1.20, stagger:0.10, w:2, color:'#b8e04a' },
+  reap:    { name:'双鎌の大振り', shape:'fan',    range:900,  fanAngleDeg:170, dmg:52, telegraph:1.50, maxDist:900, knock:260, w:1, rageOnly:true, then:'leap' },
 };
 const EXPLORE_BOSS_NEST_RADIUS    = 650;   // 巣の広さ(岩を空ける・眠って回復する範囲)
 const EXPLORE_BOSS_NEST_OFFSET    = 0.5;   // 巣の既定の位置: 地域の中心からキャンプと反対側へ、地域の半径×この比
@@ -7202,6 +7462,14 @@ const EXPLORE_DROP_TABLES = {
   break_volgreim: { rolls:1, always:[ { key:'boss_scale', n:[1,1] } ], items:[ { key:'volcano_heart', w:1 } ] },
   boss_gidravers: { rolls:4, always:[ { key:'apex_core', n:[1,1] } ],
                     items:[ { key:'life_crystal', w:18 }, { key:'boss_horn', w:22 }, { key:'boss_fang', w:22 }, { key:'boss_scale', w:22 }, { key:'jungle_relic', w:16, n:[2,3] } ] },
+  boss_uneb:  { rolls:3, always:[ { key:'uneb_plate', n:[2,3] } ], items:[ { key:'meadow_fiber', w:45, n:[2,4] }, { key:'meadow_honey', w:35, n:[1,2] }, { key:'uneb_plate', w:20 } ] },
+  break_uneb: { rolls:1, always:[ { key:'uneb_plate', n:[1,1] } ], items:[ { key:'meadow_honey', w:1 } ] },
+  boss_yukizna:  { rolls:3, always:[ { key:'yuki_plume', n:[2,3] } ], items:[ { key:'frost_shard', w:45, n:[2,4] }, { key:'frost_dew', w:35, n:[1,2] }, { key:'yuki_plume', w:20 } ] },
+  break_yukizna: { rolls:1, always:[ { key:'yuki_plume', n:[1,1] } ], items:[ { key:'frost_dew', w:1 } ] },
+  boss_doromag:  { rolls:3, always:[ { key:'doro_shell', n:[2,3] } ], items:[ { key:'volcano_ore', w:45, n:[2,4] }, { key:'volcano_heart', w:35, n:[1,2] }, { key:'doro_shell', w:20 } ] },
+  break_doromag: { rolls:1, always:[ { key:'doro_shell', n:[1,1] } ], items:[ { key:'volcano_heart', w:1 } ] },
+  boss_shidara:  { rolls:3, always:[ { key:'shida_blade', n:[2,3] } ], items:[ { key:'jungle_vine', w:45, n:[2,4] }, { key:'jungle_relic', w:35, n:[1,2] }, { key:'shida_blade', w:20 } ] },
+  break_shidara: { rolls:1, always:[ { key:'shida_blade', n:[1,1] } ], items:[ { key:'jungle_relic', w:1 } ] },
   break_gidravers:{ rolls:1, items:[ { key:'life_crystal', w:35 }, { key:'apex_core', w:15 }, { key:'jungle_relic', w:50, n:[2,3] } ] },
 };
 const EXPLORE_DROP_LEADER_ROLLS   = 1;     // 群れのリーダーは抽選が1回多い
@@ -7212,7 +7480,7 @@ const EXPLORE_REGION_LOOT_COUNT   = 10;    // 各地域
 const EXPLORE_GOLD_BASE           = 30;    // 参加ぶん
 const EXPLORE_GOLD_PER_KILL       = 4;     // 野生を1体倒すごと
 const EXPLORE_GOLD_RETURN_BONUS   = 60;    // 帰還ビーコンで帰ったときの上乗せ
-const EXPLORE_GOLD_PER_RARITY     = { common:2, rare:6, epic:18, legendary:50 };   // 持ち帰った素材1個ごと
+const EXPLORE_GOLD_PER_RARITY     = { common:2, rare:6, epic:18, legendary:50, mythic:200 };   // 持ち帰った素材1個ごと
 const EXPLORE_STASH_STORAGE_KEY   = 'aramon_explore_stash_v1';   // 探検専用の保管(ボス素材など)。アカウント同期する
 
 /* レア度。色は APEX の白・青・紫・金。光の柱・通知・結果画面の枠はすべてここを読む(決め打ちしない) */
@@ -7221,6 +7489,7 @@ const EXPLORE_RARITY = {
   rare:      { label:'レア',       color:'#4fa3ff', order:1 },
   epic:      { label:'エピック',   color:'#b36bff', order:2 },
   legendary: { label:'レジェンド', color:'#ffc93c', order:3 },
+  mythic:    { label:'ミシック',   color:'#ff5470', order:4 },   // ボスごとの宝珠だけ
 };
 
 /* 4つの地域(ベースキャンプを囲む)。**地域の位置・広さ・色のヒントはこの表が正。**
@@ -7242,7 +7511,7 @@ const EXPLORE_REGIONS = [
     wild:['mocchi','suezo','hum','centaur'],
     theme:{ ground:'#6f9a3e', grass:'#8fc44f', fog:'#d8ecc4', sky:'#9fd3ff', accent:'#c8f27a' } },
   { id:'frost',   name:'凍った高地', icon:'❄️', danger:2,
-    wild:['aqua','ark','fox','god'],
+    wild:['aqua','ark','fox','god','jelly','gorota'].filter(isReleased),
     theme:{ ground:'#dfe9f2', grass:'#9fb8c9', fog:'#e8f2fb', sky:'#b9d8f2', accent:'#8fe6ff' } },
   { id:'volcano', name:'火山の峡谷', icon:'🌋', danger:3,
     wild:['fire','phoenix','rock','ogre'],
@@ -7288,6 +7557,35 @@ const EXPLORE_MATERIALS = {
   boss_scale:    { name:'紅蓮の鱗',     icon:'🐉', rarity:'epic',      region:'boss', desc:'炎に焼かれない鱗。工房で装備に使う' },
   boss_fang:     { name:'氷河の牙',     icon:'🦷', rarity:'epic',      region:'boss', desc:'凍てつく牙。工房で装備に使う' },
   apex_core:     { name:'頂点の心核',   icon:'💠', rarity:'legendary', region:'boss', desc:'頂点に立つ者の心臓。最上級の装備に使う' },
+  // 上位(★4〜)・極位(★7〜)・宝珠。落とす相手は EXPLORE_BOSS_MATS、確率は EXPLORE_GEM_CHANCE
+  boss_horn_hi:  { name:'剛角',         icon:'🦴', rarity:'epic',      region:'boss', desc:'上位のガンドレイクの角。鋼より硬い' },
+  boss_fang_hi:  { name:'蒼氷の牙',     icon:'🦷', rarity:'epic',      region:'boss', desc:'上位のガルヴァルクの牙。触れると凍る' },
+  boss_scale_hi: { name:'業火の鱗',     icon:'🐉', rarity:'epic',      region:'boss', desc:'上位のヴォルガルーダの鱗。内側が燃え続ける' },
+  apex_core_hi:  { name:'覇王の心核',   icon:'💠', rarity:'legendary', region:'boss', desc:'上位のゾルディオスの心臓。脈打っている' },
+  boss_horn_ap:  { name:'覇角',         icon:'🦴', rarity:'legendary', region:'boss', desc:'極位のガンドレイクだけが持つ角' },
+  boss_fang_ap:  { name:'極氷の牙',     icon:'🦷', rarity:'legendary', region:'boss', desc:'極位のガルヴァルクだけが持つ牙' },
+  boss_scale_ap: { name:'煉獄の鱗',     icon:'🐉', rarity:'legendary', region:'boss', desc:'極位のヴォルガルーダだけが持つ鱗' },
+  apex_core_ap:  { name:'神威の心核',   icon:'💠', rarity:'legendary', region:'boss', desc:'極位のゾルディオスだけが持つ心臓' },
+  gem_gandrock:  { name:'鋼竜の宝珠',   icon:'🔶', rarity:'mythic',    region:'boss', desc:'ガンドレイクの体の奥で、長い時をかけて育つ珠' },
+  gem_galvark:   { name:'氷牙の宝珠',   icon:'🔷', rarity:'mythic',    region:'boss', desc:'ガルヴァルクの体の奥で、長い時をかけて育つ珠' },
+  gem_volgreim:  { name:'炎翼の宝珠',   icon:'🔴', rarity:'mythic',    region:'boss', desc:'ヴォルガルーダの体の奥で、長い時をかけて育つ珠' },
+  gem_gidravers: { name:'黒獣の宝珠',   icon:'🟣', rarity:'mythic',    region:'boss', desc:'ゾルディオスの体の奥で、長い時をかけて育つ珠' },
+  uneb_plate:   { name:'岩百足の板', icon:'🪨', rarity:'epic', region:'boss', desc:'ウネビの背を覆う岩の板' },
+  uneb_plate_hi: { name:'重ね岩板', icon:'🪨', rarity:'epic', region:'boss', desc:'上位のウネビの背を覆う岩の板' },
+  uneb_plate_ap: { name:'千足の大板', icon:'🪨', rarity:'legendary', region:'boss', desc:'極位のウネビだけが持つ、背を覆う岩の板' },
+  gem_uneb: { name:'地脈の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'ウネビの体の奥で、長い時をかけて育つ珠' },
+  yuki_plume:   { name:'白夜の羽', icon:'🪶', rarity:'epic', region:'boss', desc:'ユキズナの落ちても音のしない羽' },
+  yuki_plume_hi: { name:'無音の羽', icon:'🪶', rarity:'epic', region:'boss', desc:'上位のユキズナの落ちても音のしない羽' },
+  yuki_plume_ap: { name:'極夜の風切羽', icon:'🪶', rarity:'legendary', region:'boss', desc:'極位のユキズナだけが持つ、落ちても音のしない羽' },
+  gem_yukizna: { name:'白夜の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'ユキズナの体の奥で、長い時をかけて育つ珠' },
+  doro_shell:   { name:'火山甲', icon:'🌋', rarity:'epic', region:'boss', desc:'ドロマグのまだ熱い甲羅のかけら' },
+  doro_shell_hi: { name:'溶岩甲', icon:'🌋', rarity:'epic', region:'boss', desc:'上位のドロマグのまだ熱い甲羅のかけら' },
+  doro_shell_ap: { name:'地核の甲', icon:'🌋', rarity:'legendary', region:'boss', desc:'極位のドロマグだけが持つ、まだ熱い甲羅のかけら' },
+  gem_doromag: { name:'火山の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'ドロマグの体の奥で、長い時をかけて育つ珠' },
+  shida_blade:  { name:'蔦の刃', icon:'🗡️', rarity:'epic', region:'boss', desc:'シダラの蔦をひと振りで断つ刃' },
+  shida_blade_hi: { name:'双刃の鎌', icon:'🗡️', rarity:'epic', region:'boss', desc:'上位のシダラの蔦をひと振りで断つ刃' },
+  shida_blade_ap: { name:'幽緑の鎌', icon:'🗡️', rarity:'legendary', region:'boss', desc:'極位のシダラだけが持つ、蔦をひと振りで断つ刃' },
+  gem_shidara: { name:'幽緑の宝珠', icon:'🔮', rarity:'mythic', region:'boss', desc:'シダラの体の奥で、長い時をかけて育つ珠' },
   life_crystal:  { name:'生命の結晶',   icon:'💎', rarity:'legendary', region:'boss', toBag:'fruit_life', desc:'持ち帰ると生命の果実になる' },
 };
 /* 倒した(部位を壊した)相手から、落とし物の表を1つ選ぶ。**何を落とすかの正は EXPLORE_DROP_TABLES。**
@@ -7298,6 +7596,7 @@ function exploreDropTable(ent, kind){
   if(ent.isExploreBoss){
     const def = EXPLORE_BOSSES.find(b=> b.id === ent.exBossId);
     if(!def) return null;
+    if(ent.exStar) return exploreHuntTable(def.id, ent.exStar, kind);   // 依頼の難度★ごとの落とし物
     return EXPLORE_DROP_TABLES[kind === 'break' ? def.breakDrops : def.drops] || null;
   }
   const base = EXPLORE_DROP_TABLES['wild_' + ent.exploreRegion];
@@ -7320,6 +7619,7 @@ function exploreRollDropTable(table){
     let r = Math.random() * total;
     for(const e of items){ r -= (e.w || 0); if(r <= 0){ add(e); break; } }
   }
+  if(table.gem && Math.random() < table.gem.p) add({ key:table.gem.key });   // 宝珠
   return Object.keys(got).map(key=> ({ key, n:got[key] }));
 }
 function exploreMaterialColor(key){
@@ -7413,15 +7713,15 @@ const EXPLORE_CRATE_LOOT = {
 const EXPLORE_CRATE_HEAD = { common:{mat:'common'}, rare:{mat:'rare'}, epic:{mat:'epic'}, legendary:{mat:'legendary'} };
 // 光の柱(落ちている品の上に立つ。遠くから価値が分かる)。高さ・太さはワールド単位
 // 光の柱はレア度で段階的に太く高く(金がいちばん太く、根元に輪)。見ただけで価値の順が分かるように
-const EXPLORE_PILLAR_HEIGHT       = { common:210, rare:320, epic:450, legendary:640 };
+const EXPLORE_PILLAR_HEIGHT       = { common:210, rare:320, epic:450, legendary:640, mythic:900 };
 /* 太さの差は1.5倍まで(金の柱が視界をふさぐ壁になった=批評指摘)。レア度の差は明るさ・周りを舞う粒・根元の輪で付ける */
-const EXPLORE_PILLAR_WIDTH        = { common:11,  rare:12,  epic:14,  legendary:16 };
-const EXPLORE_PILLAR_MIN_PX       = { common:3.4, rare:3.8, epic:4.4, legendary:5.2 };   // 遠くでも柱がこの太さ(画面px)より細くならない(遠景で細く淡い=批評指摘で太らせた)
-const EXPLORE_PILLAR_GLOW         = { common:0.5, rare:0.64, epic:0.8, legendary:0.98 };  // 柱の明るさ
-const EXPLORE_PILLAR_MOTES        = { common:0, rare:2, epic:4, legendary:7 };            // 柱の周りを螺旋に昇る光の粒の数
+const EXPLORE_PILLAR_WIDTH        = { common:11,  rare:12,  epic:14,  legendary:16, mythic:20 };
+const EXPLORE_PILLAR_MIN_PX       = { common:3.4, rare:3.8, epic:4.4, legendary:5.2, mythic:6.4 };   // 遠くでも柱がこの太さ(画面px)より細くならない(遠景で細く淡い=批評指摘で太らせた)
+const EXPLORE_PILLAR_GLOW         = { common:0.5, rare:0.64, epic:0.8, legendary:0.98, mythic:1.15 };  // 柱の明るさ
+const EXPLORE_PILLAR_MOTES        = { common:0, rare:2, epic:4, legendary:7, mythic:10 };            // 柱の周りを螺旋に昇る光の粒の数
 /* 補給箱を開けた瞬間: 中身がレア度の枠付きアイコンになって箱の上に扇形に並び(rise→hold)、そこから地面へ飛ぶ */
 const EXPLORE_CRATE_FAN           = { rise:0.28, hold:0.85, lift:95, gap:44, arc:18 };   // 秒 / 箱の上の高さ・間隔・弧の反り(ワールド単位)
-const EXPLORE_DROP_BADGE          = { common:15, rare:17, epic:20, legendary:25 };   // 落ちている品のしるし(アイコン)の大きさ(ワールド単位の半径)
+const EXPLORE_DROP_BADGE          = { common:15, rare:17, epic:20, legendary:25, mythic:30 };   // 落ちている品のしるし(アイコン)の大きさ(ワールド単位の半径)
 const EXPLORE_DROP_FLOAT          = 34;     // しるしを地面から浮かせる高さ(ワールド単位)
 const EXPLORE_PILLAR_VIEW         = 6500;   // 光の柱が見える距離
 const EXPLORE_PILLAR_RING_DEPTH   = 950;    // これより近いと地面に輪を出す
@@ -7524,14 +7824,21 @@ const EXPLORE_GEAR_STATS = {
   gutsRegenPct: { label:'ガッツ回復',     short:'ガッツ' },
   dmgPct:       { label:'技の威力',       short:'技' },
   snipePct:     { label:'狙撃の威力',     short:'狙撃' },
+  weakPct:      { label:'弱点への威力',   short:'弱点' },
+  breakPct:     { label:'部位の壊しやすさ', short:'破壊' },
+  findPct:      { label:'素材が増える確率', short:'拾い' },
 };
 // セット(同じセットの装備を n 個以上着けると bonus の効果が上乗せされる)。color = アイコンの地色
 const EXPLORE_GEAR_SETS = {
-  scout: { name:'探検者', emblem:'🧭', color:'#c9a36b', bonus:[ { n:3, fx:{ speedPct:0.04 } } ] },
-  horn:  { name:'大角',   emblem:'🦴', color:'#efe3c2', bonus:[ { n:2, fx:{ hpPct:0.05 } }, { n:4, fx:{ dmgTakenPct:-0.06 } } ] },
-  frost: { name:'氷河',   emblem:'❄️', color:'#8fe6ff', bonus:[ { n:2, fx:{ gutsRegenPct:0.10 } }, { n:4, fx:{ snipePct:0.10 } } ] },
-  blaze: { name:'紅蓮',   emblem:'🔥', color:'#ff7a3c', bonus:[ { n:2, fx:{ dmgPct:0.05 } }, { n:3, fx:{ dmgTakenPct:-0.05 } } ] },
-  apex:  { name:'頂点',   emblem:'💠', color:'#ffd84a', bonus:[ { n:2, fx:{ hpPct:0.06, dmgPct:0.04 } }, { n:4, fx:{ snipePct:0.15, dmgTakenPct:-0.08 } } ] },
+  scout: { name:'探検者', emblem:'🧭', color:'#c9a36b', region:'meadow', bonus:[ { n:3, fx:{ speedPct:0.04 }, skill:'forager' } ] },
+  horn:  { name:'大角',   emblem:'🦴', color:'#efe3c2', boss:'gandrock', bonus:[ { n:2, fx:{ hpPct:0.05 } }, { n:4, fx:{ dmgTakenPct:-0.06 }, skill:'steady' } ] },
+  frost: { name:'氷河',   emblem:'❄️', color:'#8fe6ff', boss:'galvark', bonus:[ { n:2, fx:{ gutsRegenPct:0.10 } }, { n:4, fx:{ snipePct:0.10 }, skill:'keen' } ] },
+  blaze: { name:'紅蓮',   emblem:'🔥', color:'#ff7a3c', boss:'volgreim', bonus:[ { n:2, fx:{ dmgPct:0.05 } }, { n:3, fx:{ dmgTakenPct:-0.05 }, skill:'ember' } ] },
+  apex:  { name:'頂点',   emblem:'💠', color:'#ffd84a', boss:'gidravers', bonus:[ { n:2, fx:{ hpPct:0.06, dmgPct:0.04 } }, { n:4, fx:{ snipePct:0.15, dmgTakenPct:-0.08 }, skill:'slayer' } ] },
+  quake:   { name:'地脈', emblem:'🪨', color:'#d8a860', boss:'uneb',    bonus:[ { n:2, fx:{ breakPct:0.15 } }, { n:4, fx:{ hpPct:0.08 }, skill:'breaker' } ] },
+  hush:    { name:'白夜', emblem:'🪶', color:'#bfe4ff', boss:'yukizna', bonus:[ { n:2, fx:{ speedPct:0.04 } }, { n:4, fx:{ snipePct:0.12 }, skill:'silent' } ] },
+  magma:   { name:'火山', emblem:'🌋', color:'#ff7a2a', boss:'doromag', bonus:[ { n:2, fx:{ dmgTakenPct:-0.05 } }, { n:4, fx:{ dmgPct:0.06 }, skill:'fury' } ] },
+  verdant: { name:'幽緑', emblem:'🌿', color:'#8be05a', boss:'shidara', bonus:[ { n:2, fx:{ dmgPct:0.05 } }, { n:4, fx:{ gutsRegenPct:0.10 }, skill:'regrow' } ] },
 };
 const EXPLORE_GEAR = {
   /* 武器の派生の根(補給箱で拾う標準の狙撃銃)。root:true = 工房では作らない・着けない(表の起点として並ぶだけ)。
@@ -7562,11 +7869,31 @@ const EXPLORE_GEAR = {
   apex_head:   { slot:'head',   set:'apex',  rarity:'legendary', name:'頂点の冠',   mats:{ apex_core:1, boss_horn:2, frost_shard:6 },   fx:{ hpPct:0.10, gutsRegenPct:0.08 } },
   apex_body:   { slot:'body',   set:'apex',  rarity:'legendary', name:'頂点の聖鎧', mats:{ apex_core:2, boss_scale:2, volcano_ore:6 },  fx:{ hpPct:0.12, dmgTakenPct:-0.06 } },
   apex_arms:   { slot:'arms',   set:'apex',  rarity:'legendary', name:'頂点の籠手', mats:{ apex_core:1, boss_fang:2, jungle_vine:6 },   fx:{ dmgPct:0.08, speedPct:0.04 } },
+  // 地脈
+  quake_weapon: { slot:'weapon', set:'quake', rarity:'epic', name:'地脈の岩砲', sniper:'quakegun', shape:'rifle', from:'frost_rifle', mats:{ uneb_plate:4, meadow_fiber:6, volcano_ore:3 }, fx:{ snipePct:0.15, breakPct:0.10 } },
+  quake_head:   { slot:'head',   set:'quake', rarity:'epic', name:'地脈の岩兜', mats:{ uneb_plate:2, meadow_fiber:6 }, fx:{ hpPct:0.10 } },
+  quake_body:   { slot:'body',   set:'quake', rarity:'epic', name:'地脈の岩鎧', mats:{ uneb_plate:4, meadow_fiber:6 }, fx:{ hpPct:0.12, dmgTakenPct:-0.03 } },
+  quake_arms:   { slot:'arms',   set:'quake', rarity:'epic', name:'地脈の岩籠手', mats:{ uneb_plate:2, meadow_fiber:4 }, fx:{ breakPct:0.12, dmgPct:0.03 } },
+  // 白夜
+  hush_weapon: { slot:'weapon', set:'hush', rarity:'epic', name:'白夜の翼弓', sniper:'hushbow', shape:'bow', from:'horn_bow', mats:{ yuki_plume:4, frost_shard:6, jungle_vine:3 }, fx:{ snipePct:0.22 } },
+  hush_head:   { slot:'head',   set:'hush', rarity:'epic', name:'白夜の羽冠', mats:{ yuki_plume:2, frost_shard:6 }, fx:{ speedPct:0.03, gutsRegenPct:0.06 } },
+  hush_body:   { slot:'body',   set:'hush', rarity:'epic', name:'白夜の羽衣', mats:{ yuki_plume:4, frost_shard:6 }, fx:{ speedPct:0.05, hpPct:0.05 } },
+  hush_arms:   { slot:'arms',   set:'hush', rarity:'epic', name:'白夜の羽籠手', mats:{ yuki_plume:2, frost_shard:4 }, fx:{ weakPct:0.05, speedPct:0.02 } },
+  // 火山
+  magma_weapon: { slot:'weapon', set:'magma', rarity:'epic', name:'火山の火口砲', sniper:'magmagun', shape:'rifle', from:'longbow', mats:{ doro_shell:4, volcano_ore:6, meadow_fiber:3 }, fx:{ snipePct:0.15, dmgPct:0.04 } },
+  magma_head:   { slot:'head',   set:'magma', rarity:'epic', name:'火山の甲兜', mats:{ doro_shell:2, volcano_ore:6 }, fx:{ hpPct:0.08, dmgTakenPct:-0.02 } },
+  magma_body:   { slot:'body',   set:'magma', rarity:'epic', name:'火山の甲羅鎧', mats:{ doro_shell:4, volcano_ore:6 }, fx:{ hpPct:0.08, dmgTakenPct:-0.07 } },
+  magma_arms:   { slot:'arms',   set:'magma', rarity:'epic', name:'火山の甲籠手', mats:{ doro_shell:2, volcano_ore:4 }, fx:{ dmgPct:0.06 } },
+  // 幽緑
+  verdant_weapon: { slot:'weapon', set:'verdant', rarity:'epic', name:'幽緑の双刃弓', sniper:'verdantbow', shape:'bow', from:'longbow', mats:{ shida_blade:4, jungle_vine:6, frost_shard:3 }, fx:{ snipePct:0.16, weakPct:0.04 } },
+  verdant_head:   { slot:'head',   set:'verdant', rarity:'epic', name:'幽緑の蔦冠', mats:{ shida_blade:2, jungle_vine:6 }, fx:{ gutsRegenPct:0.08, dmgPct:0.03 } },
+  verdant_body:   { slot:'body',   set:'verdant', rarity:'epic', name:'幽緑の蔦鎧', mats:{ shida_blade:4, jungle_vine:6 }, fx:{ hpPct:0.08, gutsRegenPct:0.06 } },
+  verdant_arms:   { slot:'arms',   set:'verdant', rarity:'epic', name:'幽緑の鎌籠手', mats:{ shida_blade:2, jungle_vine:4 }, fx:{ dmgPct:0.07 } },
 };
 
 /* 装備の保管。知らないキー・壊れた値は読み捨てる(表から消した装備を持っていても落ちない) */
 function loadExploreGear(){
-  const out = { owned:[], equip:{} };
+  const out = { owned:[], equip:{}, lv:{}, jw:{} };
   try{
     const d = JSON.parse(localStorage.getItem(EXPLORE_GEAR_STORAGE_KEY)) || {};
     if(Array.isArray(d.owned)) out.owned = d.owned.filter((k, i, a)=> EXPLORE_GEAR[k] && !EXPLORE_GEAR[k].root && a.indexOf(k) === i);
@@ -7575,11 +7902,13 @@ function loadExploreGear(){
       const k = eq[s.id];
       if(k && EXPLORE_GEAR[k] && EXPLORE_GEAR[k].slot === s.id && out.owned.includes(k)) out.equip[s.id] = k;
     }
+    for(const k of out.owned){ const n = Math.floor(Number(d.lv && d.lv[k]) || 1); if(n > 1) out.lv[k] = Math.min(EXPLORE_GEAR_LV_MAX, n);
+      const j = (d.jw && Array.isArray(d.jw[k]) ? d.jw[k] : []).filter(x=> EXPLORE_JEWELS[x]).slice(0, exploreGearSlotsOf(k, n)); if(j.length) out.jw[k] = j; }   // 穴に入れた珠
   }catch(err){}
   return out;
 }
 function saveExploreGear(g){
-  try{ localStorage.setItem(EXPLORE_GEAR_STORAGE_KEY, JSON.stringify({ owned:(g && g.owned) || [], equip:(g && g.equip) || {} })); }catch(err){}
+  try{ localStorage.setItem(EXPLORE_GEAR_STORAGE_KEY, JSON.stringify({ owned:(g && g.owned) || [], equip:(g && g.equip) || {}, lv:(g && g.lv) || {}, jw:(g && g.jw) || {} })); }catch(err){}
   if(typeof accountMarkDirty==='function') accountMarkDirty();
 }
 // 作れるか(足りない素材の一覧も返す)。stash を渡さなければ今の保管を読む
@@ -7619,6 +7948,11 @@ function exploreMaterialSources(key, max){
     return (t.always || []).some(i=> i.key === key) || (t.items || []).some(i=> i.key === key);
   };
   const regName = (id)=>{ const r = (typeof exploreRegion==='function') ? exploreRegion(id) : null; return r ? r.name : ''; };
+  for(const b of EXPLORE_BOSSES){   // 上位・極位の素材と宝珠は、依頼の段で落とす
+    const m = EXPLORE_BOSS_MATS[b.id];
+    if(m.gem === key) out.push(`${b.name}の討伐(★4〜 まれに。極位で出やすい)`);
+    else if(m.high === key || m.apex === key) out.push(`${b.name}の依頼(${m.high === key ? '★4〜' : '★7〜'})`);
+  }
   if(typeof EXPLORE_BOSSES!=='undefined') for(const b of EXPLORE_BOSSES){
     const where = regName(b.region);
     if(inTable(b.drops)) out.push(`${b.name}の討伐${where ? `(${where})` : ''}`);
@@ -7653,6 +7987,26 @@ function exploreCraftGear(key){
   saveExploreGear(gear);
   return true;
 }
+/* 強化できるか。{ lv, max, cost, rows:[{key,need,have}], gold, goldOk, ok } */
+function exploreGearUpCheck(key, gear, stash){
+  const gr = gear || loadExploreGear(), st = stash || loadExploreStash(), lv = gr.lv[key] || 1, cost = exploreGearLvCost(key, lv);
+  const out = { lv, max:exploreGearLvMax(key), cost, rows:[], gold:0, goldOk:true, ok:false };
+  if(!cost || !gr.owned.includes(key)) return out;
+  out.rows = Object.keys(cost.mats).map(k=>({ key:k, need:cost.mats[k], have:st[k] || 0 }));
+  out.gold = cost.gold; out.goldOk = loadWallet().gold >= cost.gold;
+  out.ok = out.goldOk && out.rows.every(r=> r.have >= r.need);
+  return out;
+}
+function exploreUpgradeGear(key){
+  const gear = loadExploreGear(), s = loadExploreStash(), c = exploreGearUpCheck(key, gear, s);
+  if(!c.ok) return false;
+  for(const r of c.rows){ s[r.key] -= r.need; if(!(s[r.key] > 0)) delete s[r.key]; }
+  addWallet(-c.gold, 0);
+  saveExploreStash(s);
+  gear.lv[key] = c.lv + 1;
+  saveExploreGear(gear);
+  return true;
+}
 function exploreEquipGear(key){
   const g = EXPLORE_GEAR[key];
   const gear = loadExploreGear();
@@ -7667,15 +8021,19 @@ function exploreUnequipSlot(slotId){
   saveExploreGear(gear);
 }
 /* 着けている装備の効果の合計(セット効果込み)。**効果の足し算はここ1か所**(工房の表示と試合の適用が同じ数字を読む)。
-   返り値: { fx:{ 効果キー: 合計 }, sets:[{ set, n, active:[bonus…], next:bonus|null }] } */
-function exploreGearTotals(equip){
-  const fx = {};
+   lv = 強化の段 { 装備キー: 段 } / jw = 入れた珠 { 装備キー: [珠] }。省略すると自分の段を読む(協力の仲間のぶんは必ず渡す)
+   返り値: { fx:{ 効果キー: 合計 }, sets:[{ set, n, active:[bonus…], next:bonus|null }], skills:[セットの力] } */
+function exploreGearTotals(equip, lv, jw){
+  const fx = {}, skills = [];
+  if(!lv){ const own = loadExploreGear(); lv = own.lv; jw = own.jw; }
   const add = (src)=>{ for(const k of Object.keys(src || {})) fx[k] = (fx[k] || 0) + src[k]; };
   const count = {};
   for(const s of EXPLORE_GEAR_SLOTS){
     const g = EXPLORE_GEAR[(equip || {})[s.id]];
     if(!g) continue;
-    add(g.fx);
+    const key = equip[s.id];
+    add(exploreGearFxAt(key, lv[key]));
+    for(const j of ((jw && jw[key]) || [])) if(EXPLORE_JEWELS[j]){ add(EXPLORE_JEWELS[j].fx); if(EXPLORE_JEWELS[j].skill) skills.push(EXPLORE_JEWELS[j].skill); }
     count[g.set] = (count[g.set] || 0) + 1;
   }
   const sets = [];
@@ -7683,11 +8041,198 @@ function exploreGearTotals(equip){
     const def = EXPLORE_GEAR_SETS[id];
     if(!def) continue;
     const active = def.bonus.filter(b=> count[id] >= b.n);
-    active.forEach(b=> add(b.fx));
+    active.forEach(b=>{ add(b.fx); if(b.skill) skills.push(b.skill); });
     sets.push({ set:id, n:count[id], active, next: def.bonus.find(b=> count[id] < b.n) || null });
   }
-  return { fx, sets };
+  return { fx, sets, skills };
 }
+/* =====================================================================
+   探検のやり込み: 依頼(クエスト)・難度★・アドベンチャーランク(AR)・装備の強化・図鑑
+   ・**数字はすべてここが正。** 進み具合の保存と判定は explore_hunt.js、画面は explore_hunt_ui.js
+   ・依頼を選ばずに出れば、今までどおりの自由な探検(ボス4体・★なし・素材は基本だけ)
+   ===================================================================== */
+/* 難度。hp/dmg = ボスの体力と威力 / gap = 技の間隔 / tele = 予告の長さ / wild = 野生の体力と威力 / rageHp = 怒る体力の割合
+   ar = 受けられる AR / ap = 1体ぶんの AR の経験 / token = 1体ぶんの狩りの証 / gem = 宝珠が出る確率(討伐。部位破壊はこの半分) */
+const EXPLORE_STARS = [ null,
+  { band:'low',  ar:1,  hp:1.00, dmg:0.80, gap:1.00, tele:1.00, wild:1.00, rageHp:0.50, ap:100, token:1, gem:0 },
+  { band:'low',  ar:3,  hp:1.20, dmg:0.95, gap:1.00, tele:1.00, wild:1.10, rageHp:0.50, ap:130, token:1, gem:0 },
+  { band:'low',  ar:6,  hp:1.45, dmg:1.10, gap:0.95, tele:0.97, wild:1.20, rageHp:0.50, ap:160, token:1, gem:0 },
+  { band:'high', ar:10, hp:2.30, dmg:1.25, gap:0.92, tele:0.94, wild:1.45, rageHp:0.60, ap:220, token:2, gem:0.03 },
+  { band:'high', ar:15, hp:2.70, dmg:1.40, gap:0.90, tele:0.92, wild:1.60, rageHp:0.60, ap:260, token:2, gem:0.035 },
+  { band:'high', ar:20, hp:3.20, dmg:1.55, gap:0.87, tele:0.90, wild:1.75, rageHp:0.60, ap:300, token:2, gem:0.04 },
+  { band:'apex', ar:30, hp:4.50, dmg:1.80, gap:0.84, tele:0.87, wild:2.00, rageHp:0.70, ap:380, token:3, gem:0.06 },
+  { band:'apex', ar:40, hp:5.20, dmg:2.00, gap:0.80, tele:0.85, wild:2.20, rageHp:0.70, ap:440, token:3, gem:0.07 },
+  { band:'apex', ar:50, hp:6.20, dmg:2.20, gap:0.77, tele:0.82, wild:2.40, rageHp:0.70, ap:500, token:3, gem:0.08 },
+];
+const EXPLORE_MULTI_HP = [1, 1, 0.75, 0.62, 0.55];   // 大型を何体も狩る依頼の、1体あたりの体力の倍率(添字=相手の数)
+const EXPLORE_BANDS = {
+  low:  { label:'下位', color:'#7dc8ff' },
+  high: { label:'上位', color:'#ffb347' },
+  apex: { label:'極位', color:'#ff5470' },
+};
+const EXPLORE_AR_MAX      = 99;
+const EXPLORE_AR_BASE     = 100;    // AR1→2 に要る経験
+const EXPLORE_AR_GROW     = 0.25;   // 1つ上がるごとに要る経験が増える割合(BASE に対する)
+const EXPLORE_AR_FREE     = { boss:40, ret:40 };   // 自由な探検: ボス1体 / 無事に帰還
+const EXPLORE_AR_FAIL_K   = 0.3;    // 依頼に失敗しても、倒したボスのぶんはこの割合で入る
+const EXPLORE_AR_ITEM_K   = 0.8;    // 採集の依頼の経験(その★の1体ぶんに対する)
+// AR がこの値で止まる。gate の依頼(昇格)を達成すると、貯まっていた経験ごと先へ進む
+const EXPLORE_AR_GATES    = [ { ar:10, quest:'up1' }, { ar:30, quest:'up2' } ];
+const EXPLORE_QUEST_AFTER_SEC = 25;     // 達成してから帰るまで(落とした物を拾う時間)
+const EXPLORE_QUEST_GOLD_K    = 60;     // 依頼の報酬ゴールド = この値 × ★ × 相手の数
+const EXPLORE_QUEST_FIRST_DIA = { low:10, high:20, apex:30 };   // はじめて達成したときのダイヤ
+/* 依頼。kind: hunt=討伐 / gather=採集(region の素材を n 個) / up=昇格(達成すると AR の上限が外れる)
+   bosses = 相手(この相手だけが出る)/ limit = 制限時間(秒)/ by = 頼んだ人(村の人の役) */
+const EXPLORE_QUESTS = [
+  { id:'n2a', star:2, kind:'hunt', bosses:['uneb'], limit:660, name:'畑の下の足音', by:'農夫', text:'畑のうねが、毎朝場所を変えとる。土の中に何かおるぞ。' },
+  { id:'n3a', star:3, kind:'hunt', bosses:['yukizna'], limit:660, name:'音のない夜', by:'狩人', text:'狩りに出た仲間が、何も聞こえなかったと言っている。それが一番おそろしい。' },
+  { id:'n3b', star:3, kind:'hunt', bosses:['shidara'], limit:720, name:'蔦を刈る者', by:'薬師', text:'薬草の道が、きれいに刈られていたの。人の仕事ではないわ。' },
+  { id:'n3c', star:3, kind:'hunt', bosses:['doromag'], limit:780, name:'歩く火の山', by:'鍛冶屋', text:'山がひとつ増えて、次の日には無くなっていた。あれは山じゃない。' },
+  { id:'n4a', star:4, kind:'hunt', bosses:['uneb'], limit:720, name:'岩板を剥がせ', by:'鍛冶屋', text:'背の板が欲しい。腹を狙うな、背だ。' },
+  { id:'n5a', star:5, kind:'hunt', bosses:['shidara'], limit:780, name:'二つの刃', by:'学者', text:'右の鎌が折れれば、間合いが変わるはずだ。確かめてきてくれないか。' },
+  { id:'n6a', star:6, kind:'hunt', bosses:['yukizna','galvark'], limit:900, name:'白い高地の争い', by:'狩人', text:'狼と梟が、同じ谷を取り合っている。' },
+  { id:'n6b', star:6, kind:'hunt', bosses:['doromag'], limit:840, name:'溶岩の海を渡る', by:'旅商人', text:'火山の道が通れないと商売にならない。山ごと、どけてくれ。' },
+  { id:'n7a', star:7, kind:'hunt', bosses:['uneb'], limit:840, name:'千足の主', by:'農夫', text:'村が沈む前に、頼む。' },
+  { id:'n7b', star:7, kind:'hunt', bosses:['yukizna'], limit:840, name:'極夜', by:'狩人', text:'今夜は風の音すらしない。いるぞ。' },
+  { id:'n8a', star:8, kind:'hunt', bosses:['doromag','shidara'], limit:1020, name:'火と緑', by:'学者', text:'森が燃えている。燃やした者と、守る者。どちらも止めねばならない。' },
+  { id:'n9a', star:9, kind:'hunt', bosses:['uneb','yukizna','doromag','shidara'], limit:1200, name:'もう一つの王座', by:'村長', text:'四頭の王には、対になる四頭がいた。言い伝えは、本当だったのだ。' },
+  { id:'g1a', star:1, kind:'gather', region:'meadow', n:10, limit:480, name:'はじめての採集', by:'薬師', text:'薬を切らしてしまった。草原の盆地で、素材を集めてきてほしい。' },
+  { id:'h1a', star:1, kind:'hunt', bosses:['gandrock'], limit:600, name:'草原の地響き', by:'村長', text:'家が揺れて眠れん。草原で足を踏み鳴らしているやつを、静かにさせてくれ。' },
+  { id:'h1b', star:1, kind:'hunt', bosses:['galvark'], limit:600, name:'凍てつく遠吠え', by:'狩人', text:'高地のほうから、毎晩遠吠えが近づいてくる。村に来る前に頼む。' },
+  { id:'h2a', star:2, kind:'hunt', bosses:['volgreim'], limit:600, name:'火の山の翼', by:'鍛冶屋', text:'鉱石を取りに行けないと、炉に火が入らない。空から来るから気をつけろよ。' },
+  { id:'h2b', star:2, kind:'hunt', bosses:['gandrock'], limit:600, name:'角の折れる音', by:'鍛冶屋', text:'あの角で弓を打ってみたい。頭を狙えば折れるはずだ。' },
+  { id:'g2a', star:2, kind:'gather', region:'frost', n:12, limit:480, name:'氷を溶かすまえに', by:'料理人', text:'高地の氷がないと、冷たい菓子が作れないの。急いで持ってきて。' },
+  { id:'h3a', star:3, kind:'hunt', bosses:['gidravers'], limit:720, name:'密林の黒い影', by:'狩人', text:'双つの頭を見た、という者がいる。ひとりも帰ってきていない場所の話だ。' },
+  { id:'h3b', star:3, kind:'hunt', bosses:['gandrock','galvark'], limit:840, name:'草原と高地の主', by:'村長', text:'二頭が同時に動きだした。両方を止めてほしい。' },
+  { id:'up1', star:3, kind:'up', bosses:['volgreim','gidravers'], limit:900, name:'昇格依頼：上位への門', by:'村長', text:'これをやり遂げた者に、上位の依頼を任せる。炎の翼と、密林の黒獣だ。' },
+  { id:'h4a', star:4, kind:'hunt', bosses:['gandrock'], limit:720, name:'剛角のガンドレイク', by:'鍛冶屋', text:'見ろ、この傷。ふつうの角じゃない。長く生きた個体だ。' },
+  { id:'h4b', star:4, kind:'hunt', bosses:['galvark'], limit:720, name:'蒼氷のガルヴァルク', by:'狩人', text:'足跡が凍ったまま溶けない。前の個体とは別ものと思え。' },
+  { id:'h4c', star:4, kind:'hunt', bosses:['volgreim'], limit:720, name:'業火のヴォルガルーダ', by:'薬師', text:'やけどの薬を、先に渡しておくよ。' },
+  { id:'h5a', star:5, kind:'hunt', bosses:['gidravers'], limit:780, name:'覇王の帰還', by:'村長', text:'倒したはずの黒獣が、より大きくなって戻ってきた。' },
+  { id:'h5b', star:5, kind:'hunt', bosses:['galvark','volgreim'], limit:900, name:'氷と炎', by:'旅商人', text:'両方の素材を高く買う客がいてね。手間は承知のうえさ。' },
+  { id:'g5a', star:5, kind:'gather', region:'jungle', n:16, limit:540, name:'遺跡の忘れ物', by:'学者', text:'石碑の下に古い品が残っている。野生が騒がしいから長居は禁物だ。' },
+  { id:'h6a', star:6, kind:'hunt', bosses:['gandrock'], limit:720, name:'岩を割る者', by:'鍛冶屋', text:'岩場の道がまるごと崩された。腕の見せどころだな。' },
+  { id:'h6b', star:6, kind:'hunt', bosses:['gandrock','galvark','volgreim'], limit:900, name:'三つの縄張り', by:'村長', text:'三頭が縄張りを争っている。巻き込まれる前に、すべて鎮めてくれ。' },
+  { id:'up2', star:6, kind:'up', bosses:['galvark','gidravers'], limit:900, name:'昇格依頼：極位への門', by:'村長', text:'ここから先は、村の誰も見たことがない。行くかどうかは、おぬしが決めよ。' },
+  { id:'h7a', star:7, kind:'hunt', bosses:['gandrock'], limit:780, name:'覇角、立つ', by:'鍛冶屋', text:'あの角を加工できるやつは、この村に一人しかいない。俺だ。' },
+  { id:'h7b', star:7, kind:'hunt', bosses:['galvark'], limit:780, name:'極氷の夜', by:'狩人', text:'息を吸うだけで喉が凍る。長引かせるな。' },
+  { id:'h7c', star:7, kind:'hunt', bosses:['volgreim'], limit:780, name:'煉獄の空', by:'薬師', text:'空が赤いの。夜なのに。' },
+  { id:'h8a', star:8, kind:'hunt', bosses:['gidravers'], limit:840, name:'神威', by:'学者', text:'古い碑文にある名と同じだ。人が挑んだ記録は、ない。' },
+  { id:'h8b', star:8, kind:'hunt', bosses:['volgreim','gandrock'], limit:900, name:'大地と空の果て', by:'旅商人', text:'これを運べたら一生遊んで暮らせる。……君がね。' },
+  { id:'h9a', star:9, kind:'hunt', bosses:['gidravers'], limit:900, name:'頂点のさらに上', by:'村長', text:'もう頼むことは何もない。ただ、おぬしがどこまで行くのかを見たい。' },
+  { id:'h9b', star:9, kind:'hunt', bosses:['gandrock','galvark','volgreim','gidravers'], limit:1200, name:'荒野の王たち', by:'村長', text:'四頭すべてが目を覚ました。これが最後の依頼だ。' },
+].sort((a, b)=> a.star - b.star || (a.kind === 'up') - (b.kind === 'up'));
+function exploreQuest(id){ return EXPLORE_QUESTS.find(q=> q.id === id) || null; }
+/* ボスごとの素材(段ごと)と宝珠。上位・極位の依頼では、落とす物がこの表に替わる(exploreHuntTable) */
+const EXPLORE_BOSS_MATS = {
+  gandrock:  { low:'boss_horn',  high:'boss_horn_hi',  apex:'boss_horn_ap',  gem:'gem_gandrock' },
+  galvark:   { low:'boss_fang',  high:'boss_fang_hi',  apex:'boss_fang_ap',  gem:'gem_galvark' },
+  volgreim:  { low:'boss_scale', high:'boss_scale_hi', apex:'boss_scale_ap', gem:'gem_volgreim' },
+  gidravers: { low:'apex_core',  high:'apex_core_hi',  apex:'apex_core_ap',  gem:'gem_gidravers' },
+  uneb: { low:'uneb_plate', high:'uneb_plate_hi', apex:'uneb_plate_ap', gem:'gem_uneb' },
+  yukizna: { low:'yuki_plume', high:'yuki_plume_hi', apex:'yuki_plume_ap', gem:'gem_yukizna' },
+  doromag: { low:'doro_shell', high:'doro_shell_hi', apex:'doro_shell_ap', gem:'gem_doromag' },
+  shidara: { low:'shida_blade', high:'shida_blade_hi', apex:'shida_blade_ap', gem:'gem_shidara' },
+};
+// 狩りの証との交換(個数)。運が悪くても必ず届くようにする。段の交換は、その段の依頼を受けられるようになってから
+const EXPLORE_TOKEN_COST  = { low:2, high:4, apex:8, gem:36 };
+/* 段つきの落とし物(table と同じ形)。kind = 'kill'(討伐)/ 'break'(部位破壊) */
+function exploreHuntTable(bossId, star, kind){
+  const S = EXPLORE_STARS[star], m = EXPLORE_BOSS_MATS[bossId], b = EXPLORE_BOSSES.find(x=> x.id === bossId);
+  if(!S || !m || !b) return null;
+  if(S.band === 'low') return EXPLORE_DROP_TABLES[kind === 'break' ? b.breakDrops : b.drops] || null;
+  const top = m[S.band], under = S.band === 'apex' ? m.high : m.low;
+  return kind === 'break'
+    ? { rolls:0, always:[ { key:top, n:[1,1] } ], items:[], gem:{ key:m.gem, p:S.gem/2 } }
+    : { rolls:2, always:[ { key:top, n:[1,2] } ], items:[ { key:top, w:45 }, { key:under, w:55, n:[1,2] } ], gem:{ key:m.gem, p:S.gem } };
+}
+/* 装備の強化。lv 1(作ったとき)〜10。部位ごとに1段ぶんの伸びを足す(元の効果はそのまま) */
+const EXPLORE_GEAR_LV_MAX = 10;
+const EXPLORE_GEAR_LV_FX = {
+  weapon: { dmgPct:0.035, snipePct:0.05 },
+  head:   { hpPct:0.02, gutsRegenPct:0.01 },
+  body:   { hpPct:0.025, dmgTakenPct:-0.012 },
+  arms:   { dmgPct:0.015, speedPct:0.004 },
+};
+// 段 lv にするのに要る物(own=そのセットのボスの素材の段ごとの個数 / zako=そのボスの地域の素材 / gold)
+const EXPLORE_GEAR_LV_COST = { 2:{ low:2, zako:4, gold:100 }, 3:{ low:3, zako:6, gold:200 },
+  4:{ high:2, low:2, gold:300 }, 5:{ high:3, zako:6, gold:400 }, 6:{ high:4, zako:8, gold:500 }, 7:{ high:5, gold:700 },
+  8:{ apex:3, high:3, gold:1000 }, 9:{ apex:5, zako:10, gold:1300 }, 10:{ apex:6, gem:1, gold:2000 } };
+const EXPLORE_GEAR_ZAKO = { gandrock:'meadow_fiber', galvark:'frost_shard', volgreim:'volcano_ore', gidravers:'jungle_vine', uneb:'meadow_fiber', yukizna:'frost_shard', doromag:'volcano_ore', shidara:'jungle_vine' };
+function exploreGearLvMax(key){ const g = EXPLORE_GEAR[key], s = g && EXPLORE_GEAR_SETS[g.set]; return !g || g.root ? 1 : s && s.boss ? EXPLORE_GEAR_LV_MAX : 3; }   // 探検者は入門の一式なので3まで
+function exploreGearFxAt(key, lv){
+  const g = EXPLORE_GEAR[key]; if(!g) return {};
+  const n = clamp(Math.floor(lv || 1), 1, exploreGearLvMax(key)) - 1, up = EXPLORE_GEAR_LV_FX[g.slot];
+  if(!n || !up) return g.fx;
+  const fx = { ...g.fx };
+  for(const k in up) fx[k] = (fx[k] || 0) + up[k]*n;
+  return fx;
+}
+// 次の段の材料 { mats:{素材:個数}, gold }。もう上げられなければ null
+function exploreGearLvCost(key, lv){
+  const g = EXPLORE_GEAR[key], to = (lv || 1) + 1, c = EXPLORE_GEAR_LV_COST[to];
+  if(!g || !c || to > exploreGearLvMax(key)) return null;
+  const boss = EXPLORE_GEAR_SETS[g.set].boss, m = EXPLORE_BOSS_MATS[boss], mats = {};
+  if(!m){ mats.meadow_fiber = c.zako + 2; mats.jungle_vine = c.zako; return { mats, gold:c.gold }; }
+  for(const k of ['gem','apex','high','low']) if(c[k]) mats[m[k]] = c[k];
+  if(c.zako) mats[EXPLORE_GEAR_ZAKO[boss]] = c.zako;
+  return { mats, gold:c.gold };
+}
+/* ===== 晶殻(しょうかく)個体 — 体の一部が結晶に覆われた強い個体。b.exVariant='crystal' =====
+   殻(部位)を割るまでは受けるダメージが減り、割ると逆に増える。割れば「曇り珠」を落とす */
+const EXPLORE_CRYSTAL = { name:'晶殻', hp:1.3, dmg:1.1, shell:0.8, open:1.15, ap:1.3 };
+/* 調査依頼 — 上位から、依頼を達成すると見つかることがある自分だけの依頼。1つにつき use 回受けられる。
+   保存の形(短くする): { i:番号, b:主, s:★, v:晶殻か, l:分, f:力尽きてよい回数, r:報酬の枠, u:残り }。協力ではこの形のまま配る */
+const EXPLORE_SURVEY = { max:8, chance:0.65, crystal:0.45, use:3, mins:[8, 10, 12], faints:[1, 2, 3] };
+const EXPLORE_SURVEY_NOTES = ['地面に新しい足跡がある。', '折れた木に、見慣れない結晶が刺さっていた。', '夜のうちに岩の位置が変わっている。', '野生の姿が、どこにも見えない。', '遠くの空が、二度光った。', '水場の水が半分になっている。'];
+/* 宿し珠 — 装備の段が上がると開く穴(EXPLORE_JEWEL_SLOTS)に入れて、効果を自分で組む。付け外しは自由。
+   曇り珠は持ち帰ると磨かれて、下の珠のどれかになる(w = 出やすさ。割合は受付の図鑑に出す) */
+const EXPLORE_JEWEL_SLOTS = [4, 8];   // この段で穴が1つずつ開く
+const EXPLORE_JEWELS = {
+  life:  { name:'命の珠',   icon:'💚', color:'#58d68d', w:14, fx:{ hpPct:0.04 } },
+  guard: { name:'岩の珠',   icon:'🤎', color:'#b08d57', w:14, fx:{ dmgTakenPct:-0.025 } },
+  power: { name:'力の珠',   icon:'❤️', color:'#ff5a5a', w:12, fx:{ dmgPct:0.03 } },
+  aim:   { name:'射手の珠', icon:'🧡', color:'#ffa24a', w:12, fx:{ snipePct:0.06 } },
+  wind:  { name:'風の珠',   icon:'💙', color:'#5cc8ff', w:12, fx:{ speedPct:0.02 } },
+  guts:  { name:'闘志の珠', icon:'💛', color:'#ffd84a', w:12, fx:{ gutsRegenPct:0.06 } },
+  crack: { name:'砕きの珠', icon:'🩶', color:'#c0c8d0', w:10, fx:{ breakPct:0.15 } },
+  eye:   { name:'心眼の珠', icon:'💜', color:'#b86bff', w:7,  fx:{ weakPct:0.05 } },
+  luck:  { name:'拾いの珠', icon:'🤍', color:'#ffffff', w:4,  fx:{ findPct:0.08 } },
+  roar:  { name:'沈黙の珠', icon:'🖤', color:'#5a6472', w:3,  fx:{}, skill:'hushed' },
+};
+function exploreGearSlotsOf(key, lv){ return exploreGearLvMax(key) < EXPLORE_GEAR_LV_MAX ? 0 : EXPLORE_JEWEL_SLOTS.filter(n=> (lv || 1) >= n).length; }
+function exploreRollJewel(){ let r = Math.random()*Object.values(EXPLORE_JEWELS).reduce((s, j)=> s + j.w, 0); for(const k in EXPLORE_JEWELS){ r -= EXPLORE_JEWELS[k].w; if(r <= 0) return k; } return 'life'; }
+/* 週替わりの依頼 — 毎週月曜0時に替わる(表の順に回る)。★は自分が受けられるいちばん上に合わせる(cap まで)。
+   はじめて達成した週は報酬が多い(EXPLORE_WEEKLY_REWARD)。rule: crystal=全員が晶殻 / one=力尽きは1回まで / fast=時間が短い */
+const EXPLORE_WEEKLY = [
+  { name:'晶殻の群れ',     bosses:['gandrock','galvark'], rule:'crystal', limit:900, text:'結晶に覆われた主が、二頭そろって現れた。' },
+  { name:'一度きりの勝負', bosses:['gidravers'],          rule:'one',     limit:900, text:'倒れたら終わり。それでも行くなら、止めはせん。' },
+  { name:'速さくらべ',     bosses:['volgreim'],           rule:'fast',    limit:420, text:'七分で戻れたら、店の珠をやろう。' },
+  { name:'結晶の翼',       bosses:['volgreim','galvark'], rule:'crystal', limit:900, text:'空と雪原の両方で、青い光が見える。' },
+  { name:'地の底から',     bosses:['uneb'],               rule:'one',     limit:780, text:'足元から来る。立ち止まった者から、いなくなる。' },
+  { name:'静かな双翼',     bosses:['yukizna','volgreim'], rule:'crystal', limit:960, text:'音の無い翼と、燃える翼。両方に結晶が生えている。' },
+  { name:'甲羅割り',       bosses:['doromag'],            rule:'fast',    limit:480, text:'八分で火口を割れた者は、まだいない。' },
+  { name:'刃の密林',       bosses:['shidara','gidravers'], rule:'',       limit:1020, text:'密林に、王が二頭いる。' },
+  { name:'王の試し',       bosses:['gandrock','volgreim','gidravers'], rule:'', limit:1080, text:'三頭を続けて。休む間は、ないと思え。' },
+];
+const EXPLORE_WEEKLY_REWARD = { jewels:3, tokens:10, dia:15 };
+const EXPLORE_WEEKLY_START = Date.UTC(2026, 11, 20, 15);   // 2026-12-21(月)0時 JST。この週が表の1つ目
+function exploreWeekNo(t){ return Math.floor(((t == null ? Date.now() : t) - EXPLORE_WEEKLY_START)/6048e5); }
+// 1日のはじめての達成: AR経験と狩りの証が増える
+const EXPLORE_DAILY_K = 2;
+/* セットを揃えると付く力(遊び方が変わる物)。働く所は explore_hunt.js の exploreSkillDmgMult と explore.js */
+const EXPLORE_SKILLS = {
+  forager: { name:'採集上手', text:'拾った素材が、ときどき1つ増える', p:0.2 },
+  hushed:  { name:'沈黙',     text:'咆哮でひるまない' },
+  steady:  { name:'不動',     text:'咆哮でひるまない。体力が半分を切ると受けるダメージ15%減', low:0.5, taken:0.85 },
+  keen:    { name:'見切り',   text:'弱点に当てたダメージが20%増える', weak:1.2 },
+  ember:   { name:'逆襲',     text:'怒っている大型へのダメージが15%増える', rage:1.15 },
+  breaker: { name:'地割り',   text:'部位を壊すと、壊れた相手へのダメージが10%増える', broken:1.1 },
+  silent:  { name:'無音',     text:'野生に気づかれにくい。まだ気づいていない大型への最初の一撃が2倍', aware:0.45, first:2 },
+  fury:    { name:'噴火',     text:'大型の攻撃を受けると、6秒間ダメージが20%増える', sec:6, dmg:1.2 },
+  regrow:  { name:'再生',     text:'体力がゆっくり戻る(1秒に0.4%)', rate:0.004 },
+  slayer:  { name:'覇者',     text:'大型へのダメージが10%増え、弱点ならさらに10%増える', boss:1.1, weak:1.1 },
+};
 /* 着けた装備を体に重ねる(explore_loot.js の exploreDrawWornGear)。位置と大きさは体の矩形(絵の不透明部分)に対する比。
    x = 体の中心からの横(芯の幅に対する比)/ y = 頭のてっぺんからの縦(体の高さに対する比)/ w = 大きさ(芯の幅に対する比)
    core = 芯の幅(翼・尾で横に広い絵でも体の幅で置く。体の高さ×この比を上限にする) */
@@ -7702,7 +8247,7 @@ const EXPLORE_WORN = {
    同じ数なら発動しているセット効果が多い方、それも同じなら表の先(EXPLORE_GEAR_SLOTS の並び)。何も着けていなければ null
    返り値: { set, n, active(発動しているセット効果の数) } */
 function exploreGearMainSet(equip){
-  const tot = exploreGearTotals(equip);
+  const tot = exploreGearTotals(equip, {});
   let best = null;
   for(const r of tot.sets){
     const cand = { set:r.set, n:r.n, active:r.active.length };
@@ -7754,6 +8299,15 @@ const SNIPER_WEAPONS = {
              critMult:1.9, drop:1.8, sway:0.0026, recoil:0.38, hitR:5, tracer:'#9fe6ff', defaultScope:'iron' },
   apexbow: { name:'頂点の魔弾', icon:'🌟', dmg:170, speed:4000, range:4200, mag:4, reloadSec:2.6, cycleSec:1.1,
              critMult:2.1, drop:1.6, sway:0.0024, recoil:0.50, hitR:6, tracer:'#ffe36a', defaultScope:'iron' },
+  // 依頼の大型の素材で作る4つ。重い大筒(岩・火口)か、手数の弓(翼・双刃)か
+  quakegun:{ name:'地脈の岩砲', icon:'🪨', dmg:190, speed:2900, range:3300, mag:3, reloadSec:2.8, cycleSec:1.4,
+             critMult:1.8, drop:2.6, sway:0.0036, recoil:0.60, hitR:8, tracer:'#e8bd78', defaultScope:'iron' },
+  hushbow: { name:'白夜の翼弓', icon:'🪶', dmg:118, speed:3600, range:4000, mag:7, reloadSec:1.9, cycleSec:0.8,
+             critMult:2.1, drop:2.0, sway:0.0022, recoil:0.30, hitR:5, tracer:'#d8eeff', defaultScope:'iron' },
+  magmagun:{ name:'火山の火口砲', icon:'🌋', dmg:215, speed:2700, range:3000, mag:2, reloadSec:2.5, cycleSec:1.5,
+             critMult:1.7, drop:2.8, sway:0.0038, recoil:0.66, hitR:9, tracer:'#ff9a4a', defaultScope:'iron' },
+  verdantbow:{ name:'幽緑の双刃弓', icon:'🌿', dmg:105, speed:3400, range:3500, mag:8, reloadSec:2.0, cycleSec:0.66,
+             critMult:1.9, drop:2.2, sway:0.0028, recoil:0.28, hitR:5, tracer:'#b8f08a', defaultScope:'iron' },
 };
 const SNIPER_NOISE_RANGE        = 5200;  // 銃声が野生・ボスに届く距離(ワールド単位。exploreMakeNoise へ渡す)
 const SNIPER_SCOPES = {

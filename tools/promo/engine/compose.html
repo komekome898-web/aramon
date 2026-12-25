@@ -1,0 +1,38 @@
+<!DOCTYPE html><meta charset="utf-8"><base href="/"><body style="margin:0;background:#000"><script type="module">
+/* 1コマずつ仕上げる: 素材(光の情報つきの映画カット or ゲーム画面) → 縦長なら切り出す → 光・文字・色 → JPEG */
+import * as THREE from '/vendor/three.module.min.js';
+import { Comp } from '/film/comp.js';
+import { Ldr } from '/film/ldr.js';
+import { LOOK, TITLES, tplLook } from '/film/look.js';
+const Q = new URLSearchParams(location.search), W = +Q.get('w'), H = +Q.get('h'), SW = +Q.get('sw'), SH = +Q.get('sh'), TALL = W < H;
+const film = (await import('/spec/' + Q.get('film') + '.js')).default;
+const FT = [['Dela','dela-gothic-one/files/dela-gothic-one-japanese-400-normal'],['DelaL','dela-gothic-one/files/dela-gothic-one-latin-400-normal'],['Mincho','noto-serif-jp/files/noto-serif-jp-japanese-900-normal'],['Url','oswald/files/oswald-latin-600-normal'],['Bebas','bebas-neue/files/bebas-neue-latin-400-normal']];
+await Promise.all(FT.map(async([n,u])=>{ const f = new FontFace(n, `url(/work/fonts/node_modules/@fontsource/${u}.woff2)`); await f.load(); document.fonts.add(f); }));
+if(film.shots){ const { addTemplates } = await import('/film/templates.js'); addTemplates(film, TALL); }
+const r = new THREE.WebGLRenderer({ preserveDrawingBuffer:true, antialias:false }); r.setPixelRatio(1); r.setSize(W, H);
+const c = new Comp(r, W, H), ld = new Ldr(r, SW, SH);
+let t = null;
+const tex = (w, h, buf)=>{ if(!t || t.image.width !== w || t.image.height !== h){ t?.dispose(); t = new THREE.DataTexture(new Uint16Array(w*h*4), w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; } t.image.data = new Uint16Array(buf); t.needsUpdate = true; return t; };
+/* 縦長: 横長の素材から cx を中心に幅 tw(横長の幅に対する割合)を切り出す。高さが余る所は、同じ絵を暗くぼかして敷く */
+const rt = new THREE.WebGLRenderTarget(W, H, { type:THREE.HalfFloatType, minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, depthBuffer:false });
+const cm = new THREE.ShaderMaterial({ depthTest:false, depthWrite:false, toneMapped:false, blending:THREE.NoBlending, uniforms:{ t:{ value:null }, b:{ value:null }, small:{ value:0 }, r:{ value:new THREE.Vector4() } }, vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`precision highp float;varying vec2 v;uniform sampler2D t,b;uniform float small;uniform vec4 r;void main(){
+    if(small>.5){vec3 g=vec3(0.);for(int i=0;i<100;i++){vec2 q=(vec2(mod(float(i),10.),floor(float(i)/10.))-4.5)*vec2(.016,.03);g+=min(texture2D(t,clamp(vec2(r.x+(v.x-.5)*.34,v.y*.8+.1)+q,.001,.999)).rgb,vec3(1.5));}gl_FragColor=vec4(g/100.*.30,1.);return;}
+    vec2 u=vec2(r.x+(v.x-.5)*r.z,.5+(v.y-.5)*r.w);vec4 a=texture2D(t,clamp(u,.001,.999));float e=smoothstep(0.,.035,u.y)*smoothstep(0.,.035,1.-u.y);
+    if(r.w>1.01&&e<1.)a=vec4(mix(texture2D(b,v).rgb,a.rgb,e),1000.);gl_FragColor=a;}` });
+const rs = new THREE.WebGLRenderTarget(16, 18, { type:THREE.HalfFloatType, minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, depthBuffer:false });
+const cs = new THREE.Scene(); cs.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2), cm)); cs.children[0].frustumCulled = false; const cc = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const crop = (src, cut, k, m)=>{ const tw = cut.tw || (W/H)/(SW/SH), h = tw*(SW/SH)/(W/H), q = cut.cx ?? .5, x0 = Array.isArray(q) ? q[0]+(q[1]-q[0])*k*k*(3-2*k) : q, x = Math.max(tw/2, Math.min(1-tw/2, x0));
+  cm.uniforms.t.value = src; cm.uniforms.r.value.set(x, .5, tw, h); if(h > 1.01){ cm.uniforms.b.value = null; cm.uniforms.small.value = 1; r.setRenderTarget(rs); r.render(cs, cc); cm.uniforms.small.value = 0; cm.uniforms.b.value = rs.texture; }
+  r.setRenderTarget(rt); r.setViewport(0, 0, W, H); r.render(cs, cc);
+  const o = {}; for(const n in m || {}) o[n] = Array.isArray(m[n]) ? [(m[n][0]-x)/tw+.5, (m[n][1]-.5)/h+.5, m[n][2]] : m[n]; return { tex:rt.texture, m:o }; };
+/* cut=並びの1行 / f=そのカットの何コマ目か / src=素材の場所 */
+window.cut = async(cut0, f, src, q)=>{ const cut = TALL ? { ...cut0, ...(cut0.tate || {}) } : cut0, s = cut.s + Math.round(f*(cut.sp || 1)), k = f/Math.max(1, cut.n-1);
+  if(cut.k === 'h'){ const [b, m] = await Promise.all([fetch(src + '.bin').then(x=> x.arrayBuffer()), fetch(src + '.json').then(x=> x.json())]); const [w, h] = m._ || [SW, SH]; delete m._;
+    let x = { tex:tex(w, h, b), m }; if(TALL && w > h) x = crop(x.tex, cut, k, m);
+    c.run(x.tex, { shot:cut.src, f:s, n:cut.n, cut, end:film.shots?.[cut.src]?.tpl === 'title' || cut.src === 't1' ? film.end : null }, x.m);
+  }else{ const im = await createImageBitmap(await fetch(src + '.jpg').then(x=> x.blob()), { imageOrientation:'flipY' }); const o = ld.run(im, cut, f); let x = o.tex; if(TALL) x = crop(o.tex, cut, k).tex;
+    c.run(x, { shot:cut.src, f, n:cut.n, cut, cap:1, i:o.i }); im.close(); }
+  return r.domElement.toDataURL('image/jpeg', q); };
+window.ready = true;
+</script>

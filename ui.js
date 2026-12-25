@@ -19,6 +19,8 @@ const TRAIT_DESC = {
   // 「技の威力が高い」の効きは SIGNATURE_MOVES.narga の数字そのもの(倍率ではない)。data.js のコメント参照
   narga:      '技の威力が高い。技命中で相手をどく状態に(10秒間1秒毎に5ダメージ、どくではHPは1残る)', /*@narga*/
   joker:      '技ダメ1.2倍、ダメージの20%ガッツダメージ', /*@joker*/
+  floating:   '水や溶岩の上をそのまま渡れる(遅くならず、溶岩のダメージも受けない)', /*@jelly*/
+  shellguard: '立ち止まっている間、被ダメ0.7倍', /*@gorota*/
   // <<AUTO:TRAIT_DESC>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 function stateTriggerText(sc){
@@ -188,6 +190,7 @@ function stageApply(){
     if(!lobbyStage3D) lobbyStage3D = m3.stage(cv);
     if(lobbyStage3D){
       if(cv.parentNode !== top.host) top.host.appendChild(cv);
+      lobbyStage3D.variant = top.opts.variant || '';   // 'crystal'=探検の強化個体の姿
       r = lobbyStage3D.show(top.key, top.skinId);
     }
   }
@@ -1185,6 +1188,7 @@ function buildLobbyBanner(){
       else if(to==='season'){ document.getElementById('openMissionBtn').click(); missionShowTab('season'); }
       else if(to==='shop') document.getElementById('openShopBtn').click();
       else if(to==='raid') document.getElementById('openRaidBtn').click();
+      else if(to==='gallery') document.getElementById('openGalleryBtn').click();
     });
   });
   lobbyBannerIdx = 0;
@@ -1924,7 +1928,7 @@ const ACCOUNT_CRED_KEY = 'aramon_account_v1';        // 自動ログイン用の
 const ACCOUNT_LOCAL_TS_KEY = 'aramon_account_ts_v1'; // ローカルデータの最終更新時刻
 // サーバーに同期するlocalStorageキー(音量などの端末固有設定は同期しない)。
 // ※このコードはPLAYER_NAME_KEY等の宣言より前に実行されるため、キー名は文字列で直接指定する
-const ACCOUNT_SYNC_KEYS = ['aramon_mastermons_v1','aramon_local_stats_v1','aramon_player_name_v1','aramon_wallet_v1','aramon_bag_v1','aramon_skins_v1','aramon_catalogs_v1','aramon_gachacount_v1','aramon_promo_skingacha_v1','aramon_promo_rockssr_v1','aramon_titles_v1','aramon_daily_v1','aramon_season_v1','aramon_raid_v1','aramon_raidgachacount_v1','aramon_expedition_v1','aramon_rank_v1',
+const ACCOUNT_SYNC_KEYS = ['aramon_mastermons_v1','aramon_local_stats_v1','aramon_player_name_v1','aramon_wallet_v1','aramon_bag_v1','aramon_skins_v1','aramon_catalogs_v1','aramon_gachacount_v1','aramon_promo_skingacha_v1','aramon_promo_rockssr_v1','aramon_titles_v1','aramon_daily_v1','aramon_season_v1','aramon_raid_v1','aramon_raidgachacount_v1','aramon_expedition_v1','aramon_rank_v1','aramon_challenge_v1',
   /* チュートリアルの無料10連を受け取り済みか。**進捗(aramon_tutorial_v1)は端末ごとなので同期しないが、
      こちらは同期する。** ホーム画面に追加するとiOSではlocalStorageが別扱いになり、チュートリアルが
      もう一度出る。そのときに無料10連まで二度もらえてしまうのを防ぐ。 */
@@ -1935,6 +1939,8 @@ const ACCOUNT_SYNC_KEYS = ['aramon_mastermons_v1','aramon_local_stats_v1','aramo
   'aramon_explore_stash_v1',
   // 探検モードの装備(工房で作った物と着けている物。data.js の EXPLORE_GEAR_STORAGE_KEY)
   'aramon_explore_gear_v1',
+  // 探検モードの依頼・AR・狩りの証・図鑑の記録(explore_hunt.js の EXPLORE_HUNT_KEY)
+  'aramon_explore_hunt_v1',
   /* ===== ここから設定系(2026-08-23に追加) =====
      「機種変してログインしたら、感度も音量も全部やり直しになった」への対応。
      **入れる基準は「画面の大きさに関係しない好みか」**。関係しないものだけ入れる。
@@ -2039,6 +2045,7 @@ function rankView(rp){
 /* ロビー右上の段位パネル。**RPが動く経路は updateAccountBar しかない**
    (rankOnMatchEnd が必ず呼ぶ)ので、ここへぶら下げれば更新漏れが起きない。 */
 function updateLobbyRankPanel(){
+  if(typeof updateChallengeEntry === 'function') updateChallengeEntry();   // 挑戦のタイルと無料ガチャの印
   const panel = document.getElementById('lobbyRankPanel');
   if(!panel || typeof rankProgress!=='function') return;
   const rp = loadRank().rp;
@@ -2054,14 +2061,17 @@ function updateLobbyRankPanel(){
 }
 /* 新しいシーズンで最初にロビーへ来たとき、前の段位からどこへ下がって始まるかを1回だけ見せる */
 const RANK_CARRY_SEEN_KEY = 'aramon_rank_carry_seen_v1';
+// ロビーの札は1枚ずつ: 引き継ぎの段位 → おかえり
+function showLobbyCards(){ if(!showRankCarry()) showComebackCard(); }
 function showRankCarry(){
   const r = loadRank();
-  if(!r.from || r.from === RANKS[0].id || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return;
-  try{ if(localStorage.getItem(RANK_CARRY_SEEN_KEY) === SEASON_ID) return; localStorage.setItem(RANK_CARRY_SEEN_KEY, SEASON_ID); }catch(err){ return; }
+  if(!r.from || r.from === RANKS[0].id || (typeof tutorialBlocksPopups === 'function' && tutorialBlocksPopups())) return false;
+  try{ if(localStorage.getItem(RANK_CARRY_SEEN_KEY) === SEASON_ID) return false; localStorage.setItem(RANK_CARRY_SEEN_KEY, SEASON_ID); }catch(err){ return false; }
   const from = RANKS.find(x=> x.id === r.from), v = rankView(r.rp);
   const one = (cap, id, div, name, color, frame)=> `<div class="rkc-one"><small>${cap}</small>${rankEmblemHtml(id, { div, size:'var(--rkc-emb)', small:false, frame })}<b style="color:${color}">${name}</b></div>`;
   document.getElementById('rankCarryBody').innerHTML = one('前のシーズン', from.id, 0, from.name, from.color, false) + '<i class="rkc-arrow"></i>' + one('ここから始まる', v.cur.id, v.div, v.label, v.cur.color);
   lobbyOpenOverlay('rankCarryPopup');
+  return true;
 }
 /* 段位の説明と報酬の画面。数字はすべて data.js の表と計算から読む(ここに数字を書かない)。
    新しい規則の前(RANK_V2=false)も、参加RPと報酬は予告として出す */
@@ -2087,7 +2097,7 @@ function renderRankInfo(){
   }).join('');
 }
 document.getElementById('lobbyRankPanel').addEventListener('click', openRankInfo);
-document.getElementById('rankCarryOkBtn').addEventListener('click', ()=> lobbyCloseOverlay('rankCarryPopup'));
+document.getElementById('rankCarryOkBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('rankCarryPopup'); showComebackCard(); });
 document.getElementById('rankCarryInfoBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('rankCarryPopup'); openRankInfo(); });
 document.getElementById('closeRankInfoBtn').addEventListener('click', ()=> lobbyCloseOverlay('rankInfoOverlay'));
 // アカウント名をランキング表示名として反映する(入力欄は非表示でも値は参照される)
@@ -3138,7 +3148,7 @@ function setGachaMode(mode){
      レイドは日替わりではない(RAID_GACHA_PICKUP_IDSは版で固定)ので変えない。
      新しい要素は足さず、HTML側に既にある札(.gacha-pickup-tag)の文字を差し替えるだけ。 */
   const tagEl = document.querySelector('.gacha-pickup-tag');
-  if(tagEl) tagEl.textContent = raid ? 'PICK UP' : '本日のPICK UP';
+  if(tagEl) tagEl.textContent = raid ? 'PICK UP' : gachaPickupUntil() ? `PICK UP ${gachaPickupUntil()}` : '本日のPICK UP';
   // 開催前は引けない。ボタンとゲージの上に「近日公開」を被せる
   const locked = raid && !raidGachaOpenNow();
   document.getElementById('gachaSoonMask').classList.toggle('hidden', !locked);
@@ -3721,12 +3731,12 @@ function buildGachaOrbs(w,h,cx,cy,diskR){
 function ssrShouldPromote(alreadyOwned){
   return alreadyOwned ? (Math.random()<0.5) : true;
 }
-function doGacha(count){
+function doGacha(count, opts){
   if(gachaAnim.phase!=='idle') return; // 演出中は無効
   if(gachaMode==='raid' && !raidGachaOpenNow()){ pushToast('レイドガチャは近日公開です'); return; }
   // チュートリアルの初回10連だけ無料(この判定は1回読むと消える)
   const tutFree = (typeof tutorialGachaIsFree==='function') && tutorialGachaIsFree(count);
-  const cost = tutFree ? 0 : (count===10 ? GACHA_COST_DIA_TEN : GACHA_COST_DIA_SINGLE);
+  const cost = tutFree || (opts && opts.free) ? 0 : (count===10 ? GACHA_COST_DIA_TEN : GACHA_COST_DIA_SINGLE);
   const w = loadWallet();
   if(w.dia < cost){ pushToast('ダイヤが足りません'); return; }
   w.dia -= cost; saveWallet(w);
@@ -4718,6 +4728,16 @@ function renderDifficultyTabs(show){
   // 説明文は表(MATCH_DIFFICULTIES の note)が正。ここで書き足さない
   if(note) note.textContent = matchDifficulty().note;
 }
+/* 工房のタイル。探検を選んでいるときだけ出す。レイドと毎週の挑戦が両方出ている間は出さない
+   (13個目になると縦に入りきらず左メニューが倍幅になり、中央のモンスターが潰れる。
+   工房へは右上の装備の欄を押しても行ける) */
+function updateForgeTile(){
+  const shown = id=> !document.getElementById(id).classList.contains('hidden');
+  const btn = document.getElementById('openForgeBtn'), on = lobbyMode === 'explore' && !(shown('openRaidBtn') && shown('openChallengeBtn'));
+  if(btn.classList.contains('hidden') !== on) return;
+  btn.classList.toggle('hidden', !on);
+  try{ updateLobbyMenuRows(); }catch(err){}
+}
 function updateModePickPanels(){
   const isRaid = lobbyMode==='raid';
   const isTeam = lobbyMode==='team';
@@ -4735,11 +4755,7 @@ function updateModePickPanels(){
   /* ロビー左の「工房」は探検を選んでいるときだけ出す(探検を遊ばない人のロビーは今までの並びのまま)。
      タイルの数が変わるので、升目の割り当て(updateLobbyMenuRows)を組み直す。
      起動直後の初期化順で升目の側がまだ用意できていないことがあるので、失敗しても止めない */
-  const forgeBtn = document.getElementById('openForgeBtn');
-  if(forgeBtn && forgeBtn.classList.contains('hidden') === isExplore){
-    forgeBtn.classList.toggle('hidden', !isExplore);
-    try{ if(typeof updateLobbyMenuRows==='function') updateLobbyMenuRows(); }catch(err){}
-  }
+  updateForgeTile();
   // ロビーの言葉と右列の段位の欄を探検向けへ差し替える(探検以外では元へ戻す)
   try{ applyLobbyExploreLook(isExplore); }catch(err){}
   // 人数タブ(2〜4人)はシングル>マルチPvPのときだけ
@@ -4956,7 +4972,7 @@ function lobbyRoomTags(){
   const kind = netState.explore ? '探検' : netState.raid ? 'レイドバトル'
     : netState.sub==='br20' ? '20チームバトロワ' : netState.sub==='arena' ? 'バトルアリーナ' : 'マルチPvP';
   const mapKey = netState.isHost ? roomMapPickLabelKey() : roomMapPicks[netState.roomId];
-  const map = netState.explore ? '探検フィールド' : netState.raid ? '竜の火口'
+  const map = netState.explore ? (netState.isHost && exploreHuntPick ? exploreQuestName(exploreHuntPick) : '探検フィールド') : netState.raid ? '竜の火口'
     : mapKey==='random' ? 'マップはランダム' : (mapKey && MAPS[mapKey] ? MAPS[mapKey].label : '');
   return { tags:[kind, map].filter(Boolean),
     img: pickArtLarge(netState.explore ? mapThumbUrl('explore') : netState.raid ? modeThumbUrl('raid') : roomMapImg(mapKey)) };
@@ -5069,6 +5085,7 @@ function lobbyWaitTitle(){
   return '対戦相手を探しています…';
 }
 function updateLobbyWaitState(){
+  document.getElementById('lobbyInviteBtn').classList.toggle('hidden', !(netState.explore && netState.isHost && netState.roomId));   // 探検の部屋を作った人だけ、仲間を呼べる
   const titleEl = document.getElementById('lobbyTitleText');
   if(titleEl) titleEl.textContent = lobbyWaitTitle();
   const humans = Object.keys(netState.humanPlayers||{}).length;
@@ -5592,6 +5609,10 @@ function startGame(opts){
   teamResetState();             // 前の試合(マルチのチーム戦など)のチーム状態を持ち越さない
   arenaResetState();            // 同じくアリーナの状態も持ち越さない
   game.arena = false;           // このソロ入口はアリーナを扱わない
+  // 毎週の挑戦。地形・相手・落とし物が全員同じになる(challenge.js の startChallenge から入る)
+  game.challenge = (opts && opts.challenge) || null;
+  const chal = game.challenge ? challengeInfo(game.challenge) : null;
+  if(chal) game.tutorialMatch = false;
   // ロビーの選択から netState を作り直す(この後ソロへ潰す)
   syncNetStateToLobbyMode();
   /* ここは部屋を使わない入口なので、netState は意図的にソロへ潰す(ソロレイド・射撃訓練場と
@@ -5611,13 +5632,14 @@ function startGame(opts){
   fireBtnHeld=false; joystick.active=false; joystick.nx=0; joystick.ny=0;
   if(typeof setAutoRun==='function') setAutoRun(false); // 試合開始時はオートラン解除
   joyKnobEl.style.transform='translate(0,0)';
-  game.activeMapKey = resolveMapKey();   // 'ランダム'選択時はここで実マップを確定
+  game.activeMapKey = chal ? chal.mapKey : resolveMapKey();   // 'ランダム'選択時はここで実マップを確定
   currentMap = MAPS[game.activeMapKey] || MAPS.wild;
   applyStartPitchForMap();   // マップが決まってから視点の初期角度を決める
-  applyReal3DLayer();
+  applyReal3DLayer(chal ? Date.parse(chal.week)/864e5 : undefined);
   applyFxGlLayer(true);
   // 練習試合は10体しかいないので、全面マップだと出会えない。狭くする(安置の時間短縮も中で効く)
-  applyWorldScale(game.tutorialMatch ? TUTORIAL_MATCH.mapScale : 1);
+  applyWorldScale(game.tutorialMatch ? TUTORIAL_MATCH.mapScale : chal ? CHALLENGE_RULE.mapScale : 1);
+  if(chal) challengeReseed('zone');
   initZone();
   genVolcanoAndLava();
   genWater();
@@ -5632,14 +5654,19 @@ function startGame(opts){
     if(mmData) playerDisplayName = mmData.name;
   }
   // 従来どおり個人戦30体(チュートリアルだけ体数が変わる)
-  const totalEntityCount = game.tutorialMatch ? (1 + TUTORIAL_MATCH.botCount) : 30;
-  const spawnPoints = pickSpawnPointsBatch(totalEntityCount, game.tutorialMatch ? 0 : PLAYER_SPAWN_CLEAR);
+  const totalEntityCount = game.tutorialMatch ? (1 + TUTORIAL_MATCH.botCount) : chal ? (1 + chal.foes.length) : 30;
+  if(chal) challengeReseed('spawn');
+  const spawnPoints = pickSpawnPointsBatch(totalEntityCount, game.tutorialMatch ? 0 : chal ? CHALLENGE_RULE.spawnClear : PLAYER_SPAWN_CLEAR);
+  if(chal) playerDisplayName = getDisplayNameFromInput();
   player = createMonster(game.selectedElement, true, playerDisplayName, { spawnPoint: spawnPoints[0] });
-  applyMastermonToPlayer();
-  applyMatchStartTierBoost();   // ミューテーター「技強化」と技強化チケット(マルチも同じ関数を通す)
+  if(chal) applyMastermonStatsToEntity(player, challengeMastermon(chal.element));   // 全員同じ強さ。日替わりの効果とチケットも使わない
+  else {
+    applyMastermonToPlayer();
+    applyMatchStartTierBoost();   // ミューテーター「技強化」と技強化チケット(マルチも同じ関数を通す)
+  }
   entities.push(player);
   const names = shuffle(BOT_NAMES);
-  const botElements = shuffle(Object.keys(ELEMENTS));
+  const botElements = chal ? chal.foes.map(f=> f.element) : shuffle(Object.keys(ELEMENTS));
   /* 敵botのステータスは、プレイヤーのマスモンレベル±10程度(適正に応じた育ち方)に合わせる。
      **転生していれば、その回数ぶん敵も強くなる**(ステータス上限と基礎値の上昇を敵にも掛ける)。
      転生で自分だけ強くなると手応えが無くなるため。マスモン未選択時はベースのまま。 */
@@ -5654,7 +5681,7 @@ function startGame(opts){
   const botPowerMult = (typeof matchBotPowerMult==='function') ? matchBotPowerMult() : 1;
   if(botPowerMult !== 1) statLimit.total = Math.max(1, Math.round(statLimit.total * botPowerMult));
   // 他の人が育てたマスモンの写し(ゴースト)を何体か混ぜる。取れなければ空配列で従来どおり
-  const ghosts = pickGhostsForMatch(playerMmLevel, playerRebirth);
+  const ghosts = chal ? [] : pickGhostsForMatch(playerMmLevel, playerRebirth);
   for(let i=0;i<totalEntityCount-1;i++){
     const g = ghosts[i] || null;
     const elKey = g ? g.element : botElements[i % botElements.length];
@@ -5668,6 +5695,8 @@ function startGame(opts){
       if(g.skin) bot.skinId = g.skin;
       bot.ghostOwner = g.owner || null;
       bot.ghostOwnerKey = g.srcKey || null;   // るすばん報告の宛先(試合終了時に reportGhostResults が読む)
+    } else if(chal){
+      applyMastermonStatsToEntity(bot, challengeBotMastermon(elKey));
     } else if(playerMmLevel){
       const botLevel = clamp(playerMmLevel + randInt(-10, 10), 1, MASTERMON_LEVEL_CAP);
       applyMastermonStatsToEntity(bot, capMastermonToLimit(syntheticMastermonForLevel(elKey, botLevel, playerRebirth), statLimit));
@@ -5680,7 +5709,8 @@ function startGame(opts){
   }
   // ミューテーター「スポーンアイテム数1.5倍」(非公開中は常に1)
   const mutSpawnMultSolo = (typeof mutatorSpawnMult==='function') ? mutatorSpawnMult() : 1;
-  spawnLoot(Math.round(420 * mutSpawnMultSolo), ZONE_CENTER0, ZONE_PHASES[0].holdRadius*0.95);
+  if(chal) challengeReseed('loot');
+  spawnLoot(chal ? CHALLENGE_RULE.loot : Math.round(420 * mutSpawnMultSolo), ZONE_CENTER0, ZONE_PHASES[0].holdRadius*0.95);
   spawnOasisBonusLoot();
   updateCamera();
 
@@ -6015,6 +6045,7 @@ function updateRaidEntryButton(){
   if(!btn) return;
   // 開催中だけ出す(準備中は開発アカウントだけ)
   btn.classList.toggle('hidden', !raidPlayable(raidMyAccountName()));
+  updateForgeTile();
   // 未受け取りの報酬があるときだけ通知の点を出す(準備中は記録が残らないので出さない)
   const dot = document.getElementById('raidDot');
   if(dot) dot.classList.toggle('hidden', raidRecordsDisabled() || !raidHasClaimable());
@@ -6568,6 +6599,7 @@ function raidShowResult(defeated, dmg, prevBest){
    ===================================================================== */
 const EXPLORE_RESULT_TEXT = {
   return:  { title:'帰還成功',     tone:'win',  sub:()=> '持ち帰った素材をすべて受け取りました' },
+  quest:   { title:'依頼達成',     tone:'win',  sub:()=> '持ち帰った素材と報酬を受け取りました' },
   faint:   { title:'力尽きた',     tone:'lose', sub:(r)=> `力尽きて探検が終わりました。持ち帰れたのは${Math.round(r*100)}%(種類ごとに1個は残る)` },
   timeup:  { title:'時間切れ',     tone:'lose', sub:(r)=> `制限時間になりました。持ち帰れたのは${Math.round(r*100)}%(種類ごとに1個は残る)` },
   hostleft:{ title:'探検終了',     tone:'win',  sub:()=> 'ホストがいなくなったため終わりました。素材はすべて受け取りました' },
@@ -6576,11 +6608,13 @@ const EXPLORE_RESULT_TEXT = {
 // ボスの顔(SSRスキンの絵。無ければ素の種族の絵)
 function exploreBossIconTag(def){
   if(!def) return '';
+  if(def.img) return `<img src="${def.img}" alt="${def.name}">`;
   const url = (def.skinId && typeof skinnedIconDataUrl==='function') ? skinnedIconDataUrl(def.skinId) : null;
   return url ? `<img src="${url}" alt="${def.name}">` : defaultMonsterImgTag(def.element, def.name);
 }
 // 横に持ったスマホの高さ(480px未満)か。工房と結果画面が、入りきらない物を小さな形に替えるのに使う
 function exploreLowScreen(){ return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) * 100 < 480; }
+let exploreResultShare = null;   // シェアに使う結果の材料(依頼を達成したときだけ)
 function exploreShowResult(res){
   const ov = document.getElementById('exploreResultOverlay');
   if(!ov || !res) return;
@@ -6592,6 +6626,20 @@ function exploreShowResult(res){
   document.getElementById('exploreResultTitle').textContent = t.title;
   document.getElementById('exploreResultSub').textContent = t.sub(res.ratio);
   document.getElementById('exploreResultGold').innerHTML = `<span class="exr-gold-label">獲得ゴールド</span><span class="exr-gold-val">+${(res.gold||0).toLocaleString()}</span>`;
+  // 依頼で出たとき: 見出しの下に依頼の名前、右列の頭に AR の伸びと報酬、主役のボタンは「次の依頼へ」
+  const hq = res.hunt && res.hunt.quest;
+  // 使い切った調査依頼は一覧から消えているので、いま終えた依頼そのものから名前を取る
+  if(hq){ const Q = exploreState.quest; document.getElementById('exploreResultSub').textContent = Q ? `★${Q.star} ${Q.q.name}` : exploreQuestName(hq); }
+  document.getElementById('exploreResultHunt').innerHTML = exploreHuntResultHtml(res.hunt);
+  ov.classList.toggle('has-hunt', !!hq);
+  document.getElementById('exploreResultNextBtn').classList.toggle('hidden', !hq);
+  document.getElementById('exploreResultNextBtn').textContent = res.hunt && res.hunt.done ? '次の依頼へ' : 'もう一度挑む';
+  // シェア: 達成したときだけ。絵に使う大型の立ち姿は、押す前に裏で1枚描いておく(buildExploreShare が読む)
+  const shareBoss = hq && res.hunt.done && exploreState.quest ? huntBossDef((exploreState.quest.q.bosses || []).slice(-1)[0]) : null;
+  exploreResultShare = hq && res.hunt.done && exploreState.quest ? res : null;
+  document.getElementById('exploreResultShareBtn').classList.toggle('hidden', !exploreResultShare);
+  document.getElementById('exploreResultShareArt').innerHTML = shareBoss ? monShotImgTag(shareBoss.element, shareBoss.skinId) : '';
+  if(shareBoss) setTimeout(fillMonShots, 1500);
   // ---- 左: 自分のモンスターと記録 ----
   const el = ELEMENTS[res.element] || {};
   const best = res.best && EXPLORE_RARITY[res.best];
@@ -6616,7 +6664,7 @@ function exploreShowResult(res){
     + rec('✨', 'いちばん良い品', best ? `<span class="exr-best" style="--rc:${best.color}">${best.label}</span>` : '<span class="exr-none">なし</span>')
     + rec('🐾', '倒した野生', `${res.kills || 0}体`)
     + rec('⏱', '探索時間', fmtTime(res.timeSec || 0))
-    + rec('💫', '力尽き', `${res.faints || 0}/${EXPLORE_MAX_FAINTS}`, (res.faints||0) >= EXPLORE_MAX_FAINTS ? 'is-bad' : '');
+    + rec('💫', '力尽き', `${res.faints || 0}/${exploreMaxFaints()}`, (res.faints||0) >= exploreMaxFaints() ? 'is-bad' : '');
   // ---- 右: 持ち帰った素材(レア度の色のカード) ----
   const list = document.getElementById('exploreResultList');
   const items = res.items || [];
@@ -6657,13 +6705,13 @@ function exploreShowResult(res){
     // 縦持ち(狭い画面)は右列に大きな札の場所が無いので、同じ中身を見出しの行の小さな札で出す(情報は消さない=R3)
     const chip = document.getElementById('exploreResultTopChip');
     if(chip){
-      chip.classList.toggle('hidden', !(tm && tr && tr.order >= 1));
+      chip.classList.toggle('hidden', !(tm && tr && tr.order >= 1) || ov.classList.contains('has-hunt'));   // 依頼のときは報酬の行に場所を譲る(同じ物が一覧の先頭にある)
       if(tm && tr) chip.style.setProperty('--rc', tr.color);
       chip.innerHTML = (tm && tr) ? `<span class="exr-tc-label">いちばんの収穫</span><span class="exr-tc-main">${exploreItemPic(topIt.key)} ${tm.name} ×${topIt.kept}</span>` : '';
     }
   }
   // ゴールドの内訳(exploreFinish の goldRows。0の行も出す=何で稼げるかが分かる)
-  document.getElementById('exploreResultGoldRows').innerHTML = (res.goldRows || []).map(r=>
+  document.getElementById('exploreResultGoldRows').innerHTML = (res.goldRows || []).filter(r=> r.gold || !hq).map(r=>
     `<div class="exr-grow"><span>${r.label}</span><b>+${(r.gold||0).toLocaleString()}</b></div>`).join('');
   // 工房への導線: 持ち帰った素材で作れるようになった装備を並べ、ボタンにも数を添える(素材→装備の流れを見せる)
   const forgeBtn = document.getElementById('exploreResultForgeBtn');
@@ -6692,7 +6740,7 @@ function exploreShowResult(res){
          作れない物まで並べて、見出しの「3」に札が11枚並んでいた(批評指摘=横持ちのリザルト)。
          今すぐ作れる物が1つも無いときだけ、今回の素材を使う物を「あと少しで作れる」として並べる */
       const shown = n > 0 ? cands.filter(c=> c.ok) : cands;
-      craftEl.classList.toggle('hidden', !shown.length);
+      craftEl.classList.toggle('hidden', !shown.length || (!!hq && exploreLowScreen()));   // 低い画面の依頼の結果は、素材の一覧に縦を譲る(作れる数はボタンに出る)
       craftEl.innerHTML = shown.length ? `<span class="exr-craft-label">${n ? `⚒️ 作れる装備<em>${n}</em>` : '⚒️ あと少しで作れる'}</span>`
         + `<span class="exr-craft-list" id="exploreResultCraftList">${shown.map(c=>
             `<button class="exr-craft-card${c.ok ? ' is-ok' : ''}" data-key="${c.k}">${exploreGearIconHtml(c.k, 'is-mini')}`
@@ -6700,13 +6748,14 @@ function exploreShowResult(res){
           ).join('')}</span>` : '';
     }
     if(forgeBtn){
-      forgeBtn.textContent = n > 0 ? `⚒️ 工房へ(作れる装備 ${n})` : '⚒️ 工房へ';
+      forgeBtn.textContent = n > 0 ? hq ? `⚒️ 工房へ(${n})` : `⚒️ 工房へ(作れる装備 ${n})` : '⚒️ 工房へ';
       forgeBtn.classList.toggle('is-ready', n > 0);
     }
   }
   ov.classList.remove('hidden');
   exploreSnapListRows(list);
   if(exploreFitCraftCards() === false) exploreSnapListRows(list);   // 欄を外したぶん一覧を伸ばし直す
+  if(typeof checkTitleUnlocks==='function') for(const t of checkTitleUnlocks()) pushToast(`称号「${t.name}」を手に入れました`);
   exploreListMoreHint(list);
   list.onscroll = ()=> exploreListMoreHint(list);
   // 竜に着けた装備を重ねる(フィールドと同じ exploreDrawWornGear)
@@ -6761,6 +6810,7 @@ function exploreSnapListRows(list){
 }
 /* 結果画面からロビーへ戻る(raidExit / exitShootingRange と同じ後始末) */
 function exploreExit(){
+  exploreResultShare = null;
   game.started = false; game.over = false;
   exploreResetState();       // HUD・結果画面も閉じる
   joinInProgress = false;
@@ -6777,6 +6827,18 @@ function exploreExit(){
   renderLobbyExplorePanel();   // 前回の持ち帰りを右列へ
 }
 document.getElementById('exploreResultBackBtn').addEventListener('click', exploreExit);
+document.getElementById('exploreResultShareBtn').addEventListener('click', ()=>{
+  const s = exploreResultShare && buildExploreShare(exploreResultShare);
+  if(s) openShareOverlay(s.spec, s.text);
+});
+document.getElementById('lobbyInviteBtn').addEventListener('click', ()=> exploreInviteFriends());   // 共有の画面はタップの中で同期に開く
+// 次の依頼へ: 達成したら薦める依頼を選び直して受付を開く。失敗なら同じ依頼を選んだまま
+document.getElementById('exploreResultNextBtn').addEventListener('click', (e)=>{
+  const done = document.getElementById('exploreResultOverlay').dataset.tone === 'win';
+  exploreExit();
+  if(done) exploreHuntView.sel = undefined;
+  openExploreHunt('quest');
+});
 // 結果画面から工房へ(持ち帰った素材をその場で装備に換える流れ。ロビーへ戻ってから開く)
 document.getElementById('exploreResultForgeBtn').addEventListener('click', ()=>{ exploreExit(); openExploreForge(); });
 document.getElementById('exploreResultCraftable').addEventListener('click', (e)=>{
@@ -6789,7 +6851,7 @@ document.getElementById('exploreResultCraftable').addEventListener('click', (e)=
 /* =====================================================================
    ロビーで探検を選んでいるあいだの表示(バトロワの言葉を出さない)
    ・右列の段位(RP)の欄を、同じ場所・同じ大きさのまま「着けている装備・探検での効果・前回の持ち帰り」へ
-     差し替える(**右列は幅が決まっているので項目は増やさない**。押すと工房)
+     差し替える(**右列は幅が決まっているので項目は増やさない**。押すと狩りの受付)
    出し分けは updateModePickPanels(setLobbyMode の1か所)から呼ぶ
    ===================================================================== */
 function applyLobbyExploreLook(isExplore){
@@ -6799,7 +6861,7 @@ function applyLobbyExploreLook(isExplore){
   if(ex) ex.classList.toggle('hidden', !isExplore);
   if(isExplore) renderLobbyExplorePanel();
 }
-const EXPLORE_LAST_REASON_LABEL = { return:'帰還成功', timeup:'時間切れ', faint:'力尽きた', abandon:'中断', hostleft:'探検終了' };
+const EXPLORE_LAST_REASON_LABEL = { quest:'依頼達成', return:'帰還成功', timeup:'時間切れ', faint:'力尽きた', abandon:'中断', hostleft:'探検終了' };
 function renderLobbyExplorePanel(){
   const ex = document.getElementById('lobbyExplorePanel');
   if(!ex) return;
@@ -6808,18 +6870,18 @@ function renderLobbyExplorePanel(){
   const slots = EXPLORE_GEAR_SLOTS.map(s=> gear.equip[s.id] ? exploreGearIconHtml(gear.equip[s.id], 'is-mini')
     : `<span class="exf-slot-empty" title="${s.label}">＋</span>`).join('');
   const fxTxt = exploreGearFxText(tot.fx);
-  const last = loadExploreLast();
+  const last = exploreHuntPick ? null : loadExploreLast();   // 依頼を選んでいれば、前回の持ち帰りの代わりに依頼を出す
   let lastTxt = '前回の持ち帰り: まだなし';
   if(last){
     const b = last.best && EXPLORE_RARITY[last.best];
     const icons = (last.top || []).map(k=> EXPLORE_MATERIALS[k] ? exploreItemPic(k) : '').join('');
     lastTxt = `前回: ${EXPLORE_LAST_REASON_LABEL[last.reason] || ''} ${icons} ${last.kept || 0}個${b ? ` <b style="color:${b.color}">${b.label}</b>` : ''}`;
   }
-  ex.innerHTML = `<span class="lep-top"><span class="lep-slots">${slots}</span><span class="lep-go">⚒️ 工房</span></span>`
+  ex.innerHTML = `<span class="lep-top"><span class="lep-slots">${slots}</span><span class="lep-go">AR ${exploreArOf(loadExploreHunt()).ar}</span></span>`
     + `<span class="lep-fx">${fxTxt ? '効果 ' + fxTxt : '装備なし・工房で作れます'}</span>`
-    + `<span class="lep-last">${lastTxt}</span>`;
+    + `<span class="lep-last">${exploreHuntPick ? '依頼 ' + exploreQuestName(exploreHuntPick) : lastTxt}</span>`;
 }
-document.getElementById('lobbyExplorePanel').addEventListener('click', ()=> openExploreForge());
+document.getElementById('lobbyExplorePanel').addEventListener('click', ()=> openExploreHunt('quest'));
 
 /* =====================================================================
    探検モードの工房(#exploreForgeOverlay)
@@ -6850,6 +6912,8 @@ function exploreGearStateOf(key, gear, stash){
   if(gear.owned.includes(key)) return 'owned';
   return exploreGearCraftCheck(key, stash, gear).ok ? 'craft' : 'lack';
 }
+// 段の札(持っている物だけ)
+function exploreGearLvText(key, gear){ return gear.owned.includes(key) && exploreGearLvMax(key) > 1 ? `Lv${gear.lv[key] || 1}` : ''; }
 const EXPLORE_GEAR_STATE_LABEL = { equip:'装着中', owned:'所持', craft:'作れる！', lack:'素材不足', root:'箱で拾う' };
 // 割合を「+12%」「−5%」に(0は「±0%」)
 function exploreFmtPct(v){ const r = Math.round((v||0)*100); return r > 0 ? `+${r}%` : r < 0 ? `−${-r}%` : '±0%'; }
@@ -6862,6 +6926,7 @@ function exploreDeltaHtml(stat, d){
 }
 
 function openExploreForge(){
+  exploreForgeState.jewel = null;
   exploreForgeState.busy = false;
   const fx = document.getElementById('exploreForgeFx');
   if(fx){ fx.classList.add('hidden'); fx.innerHTML = ''; }
@@ -6950,15 +7015,29 @@ function _exfKeepMatRows(need, avail){
 }
 /* セット効果は下段のいちばん下に1行だけ(統括の指定)。効いている段があればそれを、
    無ければ次の段(あと何個で届くか)を出す。複数段の内訳は出さない */
+// 段の目盛り(1つ=1段。色は要る素材の段=下位・上位・極位)
+function exploreGearPips(key, gear){
+  const max = exploreGearLvMax(key), lv = gear.owned.includes(key) ? gear.lv[key] || 1 : 0;
+  if(max < 2 || !lv) return '';
+  const col = (n)=>{ const c = EXPLORE_GEAR_LV_COST[n]; return EXPLORE_BANDS[c && c.apex ? 'apex' : c && c.high ? 'high' : 'low'].color; };
+  return `<span class="exf-pips">${Array.from({ length:max }, (_, i)=> `<i class="${i < lv ? 'is-on' : ''}" style="--pc:${col(i + 1)}"></i>`).join('')}</span>`;
+}
+// 足りないボスの素材が出る依頼(いま受けられる物)。工房のボタンから受付へ飛ぶ
+function exploreForgeQuestFor(rows){
+  const h = loadExploreHunt();
+  for(const r of rows) if(r.have < r.need){ const q = exploreQuestFor(r.key, h); if(q) return q; }
+  return null;
+}
+function _exfSkillText(b){ const s = b.skill && EXPLORE_SKILLS[b.skill]; return s ? ` 「${s.name}」${s.text}` : ''; }
 function _exfSetLineHtml(set, nIf){
   if(!set || !set.bonus || !set.bonus.length) return '';
   const active = set.bonus.filter(b=> nIf >= b.n).sort((a, b)=> b.n - a.n)[0];
   const next = !active ? set.bonus.filter(b=> nIf < b.n).sort((a, b)=> a.n - b.n)[0] : null;
   if(active){
-    return `<div class="exf-d-set-line is-on"><span class="exf-d-set-tag">✔ ${set.name}${active.n}セット効果</span><b>${exploreGearFxText(active.fx, false)}</b></div>`;
+    return `<div class="exf-d-set-line is-on"><span class="exf-d-set-tag">✔ ${set.name}${active.n}セット効果</span><b>${exploreGearFxText(active.fx, false)}${_exfSkillText(active)}</b></div>`;
   }
   if(next){
-    return `<div class="exf-d-set-line"><span class="exf-d-set-tag">あと${next.n - nIf}つで${set.name}${next.n}セット</span><b>${exploreGearFxText(next.fx, false)}</b></div>`;
+    return `<div class="exf-d-set-line"><span class="exf-d-set-tag">あと${next.n - nIf}つで${set.name}${next.n}セット</span><b>${exploreGearFxText(next.fx, false)}${_exfSkillText(next)}</b></div>`;
   }
   return '';
 }
@@ -7007,6 +7086,7 @@ function exploreForgeSnapBody(){
 }
 function closeExploreForge(){
   document.getElementById('exploreForgeOverlay').classList.add('hidden');
+  stageReturn(document.getElementById('exploreForgeStage'));   // 借りた立体を返す(返さないとロビーのモンスターが消えたままになる)
   renderLobbyExplorePanel();
 }
 function renderExploreForge(){
@@ -7055,6 +7135,7 @@ function renderExploreForge(){
       const rar = EXPLORE_RARITY[g.rarity] || EXPLORE_RARITY.common;
       html += `<button class="exf-card is-${st}${k===exploreForgeState.sel?' is-sel':''}" data-key="${k}" data-rar="${g.rarity}" style="--rc:${rar.color}">`
         + exploreGearIconHtml(k)
+        + (exploreGearLvText(k, gear) ? `<span class="exf-clv${exploreGearUpCheck(k, gear, stash).ok ? ' is-can' : ''}">${exploreGearLvText(k, gear)}</span>` : '')
         + `<span class="exf-cname">${exploreGearShortName(k)}</span>`
         + `<span class="exf-cstate">${EXPLORE_GEAR_STATE_LABEL[st]}</span></button>`;
     }
@@ -7124,10 +7205,11 @@ function renderExploreForgeDetail(gear, stash){
   document.getElementById('exploreForgeCap').innerHTML = `<b>${st==='equip' ? '着けている姿' : '着けた姿'}</b>`
     + (wearDef ? `<span>${wearDef.emblem} ${wearDef.name} ${wearSet.n}部位</span>` : '');
   stage.innerHTML = `<span class="exf-stage-art">${exploreGearIconHtml(key, 'is-stage')}</span>`
-    + `<span class="exf-stage-text"><span class="exf-d-name">${g.name}</span>`
+    + `<span class="exf-stage-text"><span class="exf-d-name">${g.name}${exploreGearLvText(key, gear) ? `<em class="exf-d-lv">${exploreGearLvText(key, gear)}</em>` : ''}</span>`
     + `<span class="exf-d-meta"><span class="exf-d-rar">${rar.label}</span><span class="exf-d-meta-to">${set.name}セット・${slot ? slot.label : ''}${g.shape ? (g.shape==='bow' ? '・弓' : '・銃') : ''}</span></span>`
     + (from.length ? `<span class="exf-d-from">派生元 ${from.map(f=> EXPLORE_GEAR[f].name).join(' / ')}</span>` : '')
-    + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span></span>`;
+    + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span>${exploreGearPips(key, gear)}</span>${exploreJewelBtnHtml(key, gear)}`;
+  renderForgeJewels(key, gear);
   if(game && game.selectedElement) exploreRenderWornFigure(document.getElementById('exploreForgeFig'), game.selectedElement, { ...gear.equip, [g.slot]: key }, { padX:0.02, top:0.145, bottom:0.10, stage:{ yaw: g.slot === 'weapon' ? 2.55 : -0.42, turn: g.slot === 'weapon' ? 0.2 : 0.35 } });   // 武器は背中に背負うので後ろから見せる
   const needEl = document.getElementById('exploreForgeDNeed');
   const setLineEl = document.getElementById('exploreForgeDSet');
@@ -7135,15 +7217,21 @@ function renderExploreForgeDetail(gear, stash){
     body.innerHTML = `<div class="exf-note">${g.note || ''}</div>`;
     if(needEl) needEl.innerHTML = '';
     if(setLineEl) setLineEl.innerHTML = '';
+    document.getElementById('exploreForgeUpBtn').classList.add('hidden');
+    document.getElementById('exploreForgeGoalBtn').classList.add('hidden');
     btn.className = 'exf-act-btn is-root'; btn.disabled = true; btn.textContent = '補給箱で拾う';
     exploreForgeSnapBody();
     return;
   }
   // ---- 今の装備 → これ(同じ部位)。着けた後の合計 ----
   const cur = gear.equip[g.slot] && gear.equip[g.slot] !== key ? EXPLORE_GEAR[gear.equip[g.slot]] : null;
-  const statKeys = Object.keys(EXPLORE_GEAR_STATS).filter(s=> g.fx[s] || (cur && cur.fx[s]));
+  /* 着けている物は「今の段 → 次の段」、着けていない物は「今の装備 → これ」を比べる */
+  const up = exploreGearUpCheck(key, gear, stash), has = st==='equip' || st==='owned', upCmp = st==='equip' && !!up.cost;
+  const fxB = upCmp ? exploreGearFxAt(key, up.lv + 1) : exploreGearFxAt(key, gear.lv[key]);
+  const fxA = upCmp ? exploreGearFxAt(key, up.lv) : cur ? exploreGearFxAt(gear.equip[g.slot], gear.lv[gear.equip[g.slot]]) : {};
+  const statKeys = Object.keys(EXPLORE_GEAR_STATS).filter(s=> fxA[s] || fxB[s]);
   const cmpRows = statKeys.map(s=>{
-    const a = cur ? (cur.fx[s] || 0) : 0, b = g.fx[s] || 0;
+    const a = fxA[s] || 0, b = fxB[s] || 0;
     return `<div class="exf-cmp"><span>${EXPLORE_GEAR_STATS[s].short}</span><span class="exf-cmp-v">${exploreFmtPct(a)}<i class="exf-arr">→</i><b>${exploreFmtPct(b)}</b></span>${exploreDeltaHtml(s, b - a)}</div>`;
   }).join('');
   const now = exploreGearTotals(gear.equip).fx;
@@ -7158,7 +7246,7 @@ function renderExploreForgeDetail(gear, stash){
      (exploreForgeSnapBody)なので、全素材を丸ごと出してよい。入手先はここが縦持ちで
      いちばん重い部分なので、足りない物だけに絞る(足りている物は表の「作れる!」で分かる)。 */
   const chk = exploreGearCraftCheck(key, stash, gear);
-  const matRows = chk.rows.map(r=>{
+  const matRows = (has ? up.rows : chk.rows).map(r=>{
     const m = EXPLORE_MATERIALS[r.key];
     const mr = EXPLORE_RARITY[m.rarity] || EXPLORE_RARITY.common;
     // 入手先は1件だけ(2件目以降はR3で真っ先に落ちる場所なので、はじめから出さない=常に1件は残る)
@@ -7174,17 +7262,31 @@ function renderExploreForgeDetail(gear, stash){
   // セット効果(着けたら何個になるかで、効く段が変わる)。下段の一番下に1行だけ(統括の指定)
   const eq = { ...gear.equip, [g.slot]: key };
   const nIf = EXPLORE_GEAR_SLOTS.filter(s=> EXPLORE_GEAR[eq[s.id]] && EXPLORE_GEAR[eq[s.id]].set===g.set).length;
-  const needMats = !(st==='equip' || st==='owned');
+  const goldRow = has && up.cost ? `<div class="exf-matrow${up.goldOk ? ' is-ok' : ' is-short'}" style="--mc:#ffd35a"><span class="exf-mat-ico">🪙</span><span class="exf-mat-name">ゴールド</span><span class="exf-mat-n"><b>${up.gold.toLocaleString()}</b></span></div>` : '';
+  const needMats = !has || !!up.cost;
   // 左列=比較(今の装備→これ・着けた後の合計)。右列=必要な素材+入手先(統括の指定=下段2列)
-  const cmpHtml = `<div class="exf-sec-label">${cur ? `今の装備(${exploreGearShortName(gear.equip[g.slot])}) → これ` : '今の装備(空き) → これ'}</div>${cmpRows}`
+  const cmpHtml = `<div class="exf-sec-label">${upCmp ? `強化 Lv${up.lv} → Lv${up.lv + 1}` : cur ? `今の装備(${exploreGearShortName(gear.equip[g.slot])}) → これ` : '今の装備(空き) → これ'}</div>${cmpRows}`
     + `<div class="exf-sec-label">着けた後の探検での合計</div>${totRows}`;
-  const matHtml = needMats ? `<div class="exf-sec-label${st==='lack' ? ' is-short' : ''}">${st==='lack' ? '足りない素材と入手先' : '必要な素材(手持ち/必要)'}</div>${fromRow}${matRows}` : '';
+  const matHtml = needMats ? `<div class="exf-sec-label${st==='lack' ? ' is-short' : ''}">${has ? `Lv${up.lv + 1}への強化に必要` : st==='lack' ? '足りない素材と入手先' : '必要な素材(手持ち/必要)'}</div>${fromRow}${matRows}${goldRow}` : has && up.max > 1 ? '<div class="exf-note">これ以上は強化できません</div>' : '';
   if(needEl) needEl.innerHTML = matHtml;
   body.innerHTML = cmpHtml;
   if(setLineEl) setLineEl.innerHTML = _exfSetLineHtml(set, nIf);
   btn.className = 'exf-act-btn is-' + st;
   btn.disabled = (st==='lack') || exploreForgeState.busy;
   btn.textContent = st==='craft' ? '⚒️ 作る' : st==='lack' ? (chk.fromOk ? '素材が足りません' : '派生元の武器が必要') : st==='owned' ? '装着する' : '外す';
+  /* もう1つのボタン: 強化できる→強化 / 素材が足りず、出る依頼を受けられる→その依頼へ(作る前の装備も同じ) */
+  const ub = document.getElementById('exploreForgeUpBtn'), gb = document.getElementById('exploreForgeGoalBtn');
+  const wantUp = has && !!up.cost, qGo = wantUp && !up.ok ? exploreForgeQuestFor(up.rows) : st==='lack' ? exploreForgeQuestFor(chk.rows) : null;
+  ub.classList.toggle('hidden', !(wantUp || qGo));
+  ub.classList.toggle('is-go', !!qGo);
+  ub.dataset.q = qGo ? qGo.id : '';
+  ub.disabled = !qGo && !up.ok || exploreForgeState.busy;
+  ub.textContent = qGo ? `★${qGo.star}の依頼へ` : up.ok ? `Lv${up.lv + 1}へ強化` : up.goldOk ? '強化の素材不足' : 'ゴールド不足';
+  btn.classList.toggle('is-sub', wantUp);
+  btn.classList.toggle('hidden', st==='lack' && !!qGo);
+  const isGoal = loadExploreGoal() === key;
+  gb.classList.toggle('hidden', has && !up.cost);
+  gb.classList.toggle('is-on', isGoal);
   exploreForgeSnapBody();
 }
 // 作る → 演出 → 「装備する / あとで」を選ぶ(保存は演出の前に済ませる。途中で閉じても作った物は消えない)
@@ -7279,6 +7381,7 @@ document.getElementById('exploreForgeOpenBtn').addEventListener('click', ()=>{
   lobbyCloseOverlay('modePickOverlay');
   openExploreForge();
 });
+document.getElementById('exploreHuntOpenBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('modePickOverlay'); openExploreHunt('quest'); });
 document.getElementById('exploreForgeSlots').addEventListener('click', (e)=>{
   const b = e.target instanceof Element && e.target.closest('.exf-slot');
   if(!b) return;
@@ -7299,6 +7402,41 @@ document.getElementById('exploreForgeList').addEventListener('click', (e)=>{
   const d = document.getElementById('exploreForgeDBody');
   if(d) d.scrollTop = 0;
 });
+document.getElementById('exploreForgeGoalBtn').addEventListener('click', ()=>{
+  const key = exploreForgeState.sel, on = loadExploreGoal() !== key;
+  saveExploreGoal(on ? key : null);
+  pushToast(on ? `目標: ${EXPLORE_GEAR[key].name}。素材が出る依頼に◎が付きます` : '目標を外しました');
+  renderExploreForge();
+});
+document.getElementById('exploreForgeUpBtn').addEventListener('click', (e)=>{
+  const key = exploreForgeState.sel, q = e.currentTarget.dataset.q;
+  if(exploreForgeState.busy) return;
+  if(q){ closeExploreForge(); exploreHuntView.sel = q; openExploreHunt('quest'); return; }
+  const lv0 = loadExploreGear().lv[key] || 1;
+  if(!exploreUpgradeGear(key)) return;
+  exploreForgeState.busy = true;
+  if(typeof updateAccountBar==='function') updateAccountBar();
+  playExploreUpFx(key, lv0, ()=>{ exploreForgeState.busy = false; renderExploreForge(); });
+});
+/* 強化の演出(詳細の欄に重ねる・約1.5秒): 槌で2回 → 光って「Lv n」と伸びた数字。押せばすぐ終わる */
+const EXPLORE_UP_FX_MS = 1700, EXPLORE_UP_FX_REVEAL = 0.62;   // 秒は style.css の .exf-up-* の delay と同じ
+function playExploreUpFx(key, lv0, onEnd){
+  const box = document.getElementById('exploreForgeDetail'), a = exploreGearFxAt(key, lv0), b = exploreGearFxAt(key, lv0 + 1), top = lv0 + 1 === exploreGearLvMax(key);
+  const el = document.createElement('div');
+  el.className = 'exf-up-fx' + (top ? ' is-top' : '');
+  const sparks = Array.from({ length:26 }, (_, i)=>{ const r = -Math.PI*(0.05 + 0.9*Math.random()), d = 40 + Math.random()*110;
+    return `<i class="exf-spark" style="--dx:${(Math.cos(r)*d).toFixed(0)}px;--dy:${(Math.sin(r)*d).toFixed(0)}px;--sd:${(i % 2 ? 0.12 : 0.42).toFixed(2)}s;--ss:${(0.7 + Math.random()).toFixed(2)}"></i>`; }).join('');
+  el.innerHTML = `<div class="exf-up-anvil"><span class="exf-up-art">${exploreGearIconHtml(key, 'is-stage')}</span>${sparks}</div>`
+    + `<div class="exf-up-text"><b><small>Lv</small>${lv0 + 1}</b>${top ? '<em>最高の段に到達</em>' : ''}`
+    + Object.keys(EXPLORE_GEAR_STATS).filter(s=> Math.round((a[s] || 0)*1000) !== Math.round((b[s] || 0)*1000))
+        .map(s=> `<span>${EXPLORE_GEAR_STATS[s].label} ${exploreFmtPct(a[s] || 0)} → <i>${exploreFmtPct(b[s])}</i></span>`).join('') + `</div>`;
+  box.appendChild(el);
+  const T = [setTimeout(()=> playSe('expForgeHit'), 120), setTimeout(()=> playSe('expForgeHit'), 420),
+             setTimeout(()=> playSe(top ? 'expLootLegend' : 'expForgeDone'), EXPLORE_UP_FX_REVEAL*1000)];
+  const end = ()=>{ if(!el.isConnected) return; T.forEach(clearTimeout); el.remove(); onEnd(); };
+  T.push(setTimeout(end, top ? EXPLORE_UP_FX_MS + 900 : EXPLORE_UP_FX_MS));
+  el.addEventListener('click', end);
+}
 document.getElementById('exploreForgeActBtn').addEventListener('click', ()=>{
   const key = exploreForgeState.sel;
   const g = EXPLORE_GEAR[key];
@@ -7391,7 +7529,8 @@ document.getElementById('joinBtn').addEventListener('click', ()=>{
   requestFullscreenSafe();
   requestOrientationLockSafe();
   // 探検モードは同じボタンから探検へ出発する(explore.js)
-  if(lobbyMode==='explore'){ exploreStart(); return; }
+  // (先に受付を開いて依頼を選ぶ。出発は explore_hunt_ui.js の exploreHuntGo)
+  if(lobbyMode==='explore'){ joinInProgress = false; document.getElementById('joinBtn').disabled = false; openExploreHunt('quest'); return; }
   // バトル開始(部屋を使わない入口)。30人バトロワの個人戦専用(チーム戦のソロ出撃は廃止・2026-08-19)
   startGame();
 });
@@ -7887,7 +8026,7 @@ function showResultNow(isWin, placement){
     const hlEl = document.getElementById('resultHighlight');
     if(hlEl){
       let hlText = '';
-      if(!game.raid && typeof pickHighlight==='function'){
+      if(!game.raid && !game.challenge && typeof pickHighlight==='function'){
         const modeKey = statsModeBucket();   // チーム戦はteamバケットを見る(soloの自己ベストで誤発火させない)
         const hlStats = loadLocalStats() || defaultLocalStats();
         const ms = hlStats[modeKey] || {};
@@ -7945,6 +8084,26 @@ function showResultNow(isWin, placement){
   setResultButtonsForRaid(false);
   resultGoPage(0, { instant:true });   // リザルトを出すたびに必ず1枚目から(前の試合のページを持ち越さない)
   document.getElementById('resultScreen').classList.remove('hidden');
+  /* 毎週の挑戦: 点数・目標の報酬・記録は challenge.js。全員同じ強さで戦う別の競技なので、
+     自己ベスト・段位・育成の経験値・ランキングには混ぜない。ミッションとシーズンSPは進む。 */
+  if(game.challenge){
+    dailyOnMatchEnd({ kills: player.kills, isWin: !!isWin });
+    const seasonSp = seasonOnMatchEnd({ kills: player.kills, damage: Math.round(player.damageDealt), isWin: !!isWin });
+    logMatchForAdmin(isWin, placement);
+    const cr = challengeOnMatchEnd(!!isWin);
+    game.challenge = null;   // ロビーへ戻ったら、着ているスキンや難易度は普段どおり
+    if(cr.gained.length) updateAccountBar();
+    document.getElementById('mastermonResultInfo').classList.add('hidden');
+    document.getElementById('mastermonRegisterPrompt').classList.add('hidden');
+    document.getElementById('scoreSubmitStatus').textContent = '';
+    document.getElementById('resultSub').textContent = `毎週の挑戦 ${cr.score.toLocaleString()}点` + (cr.isBest ? '(自己ベスト)' : `(最高 ${cr.best.toLocaleString()}点)`);
+    _rsBadgeSe = renderResultBadges({ kills:0, damage:0, prevBestKills:0, prevBestDamage:0, newTitles:[], elemNewTitles:[], seasonSp, rank:null });
+    renderResultRewards();
+    fitResultScreen();
+    playResultSequence();
+    if(typeof openChallengeResult==='function') openChallengeResult();   // 専用の結果画面(challenge_ui.js)
+    return;
+  }
   // 自己ベスト更新の検出用に、記録前のベストを控えておく(全体＋このモンスター毎)
   const _preCum = titlesCumulativeStats();
   const _prevBestKills = _preCum.bestKills, _prevBestDamage = _preCum.bestDamage;
@@ -8819,7 +8978,10 @@ function renderResultBadges(o){
 /* 1試合ぶんの成績。通常戦とレイドで同じ形にしておく(集計側で分岐を増やさないため)。
    **記録は後から遡れない**ので、増やすならプレイ前に入れる。 */
 function matchOutcomeFields(){
+  const er = window.__aramonErr || { n:0 }, errs = er.n ? { err: er.n, em: er.m } : {};   // 前の記録から今までに出たエラー(無ければ付けない)
+  window.__aramonErr = { n:0, m:'' };
   return {
+    ...errs,
     sec: Math.round(player && player.deathAt ? player.deathAt : matchTime), // 1試合の長さ(秒)
     kills: player ? player.kills : 0,
     dmg: player ? Math.round(player.damageDealt) : 0,
@@ -8941,12 +9103,12 @@ function shareTextUnits(s){
   for(const ch of String(s||'')) n += (ch.charCodeAt(0) < 0x80) ? 1 : 2;
   return n;
 }
-function buildShareText(lines, tags){
+function buildShareText(lines, tags, url){
   const body = (lines||[]).filter(Boolean).map(String);
   const tagLine = [SHARE_TAG].concat(tags||[]).join(' ');
   /* 末尾は【空行 → タグ → PWAの案内 → URL】で全カード共通。**この並びを画面ごとに変えない。**
      URLは必ず最後の行に単独で置く(Xのプレビューが安定する)。 */
-  const tail = ['', tagLine, SHARE_PWA_HINT, SHARE_URL];
+  const tail = ['', tagLine, SHARE_PWA_HINT, url || SHARE_URL];
   // URLはXが一律23文字で数えるので、実文字ぶんは足さず23として見積もる
   const fixed = shareTextUnits(tail.slice(0, -1).join('\n')) + 23 + 2;
   while(body.length > 1 && shareTextUnits(body.join('\n')) + fixed > SHARE_TEXT_MAX_UNITS) body.pop();
@@ -9264,6 +9426,7 @@ function logMatchForAdmin(isWin, placement){
     win: !!isWin,
     place: placement || 0,
     ...matchOutcomeFields(),
+    ...(game.challenge ? { ch: game.challenge, ...(challengeVia ? { via:'link' } : {}) } : {}),   // 毎週の挑戦の週と、リンクから来たか
     ts: Date.now(),
   });
 }
@@ -9274,7 +9437,7 @@ function logExploreForAdmin(res){
   window.__aramonLogMatch({
     name: getDisplayNameFromInput(), map:'explore', mapLabel:'探検',
     element: res.element, elementLabel: el ? el.label : res.element,
-    mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return',
+    mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return' || res.reason==='quest', quest: res.hunt && res.hunt.quest || null, ar: res.hunt ? res.hunt.to.ar : 1,
     ...matchOutcomeFields(),
     sec: Math.round(res.timeSec), kills: res.kills, bosses: res.bosses.length, end: res.reason,
     ts: Date.now(),
@@ -9561,6 +9724,8 @@ function titleConditionMet(t, cum){
     case 'totalDamage': return cum.damage  >= t.n;
     case 'ssr':         return ownsAnySsr();
     case 'rankSeason':  return RANK_V2 && SEASON_ID === t.season && rankIdx(loadRank().top) >= rankIdx(t.rank);
+    case 'challenge':   return typeof loadChallenge==='function' && !!loadChallenge().titles[t.id];
+    case 'explore':     return typeof exploreTitleMet==='function' && exploreTitleMet(t);
     case 'tutorial':    return (typeof tutorialIsDone==='function') && tutorialIsDone();
     case 'allElem':     return Object.keys(ELEMENTS).every(k=> cum.elemPlayed.has(k));
     case 'lifetimeLord': return (typeof lifetimeLordEarned==='function') && lifetimeLordEarned(t.element);
@@ -9606,6 +9771,10 @@ function dailyCheckLogin(){
   const today = dailyTodayStr();
   let granted = null;
   if(d.lastLoginDate !== today){
+    if(d.lastLoginDate){   // 何日ぶりか(おかえりボーナス。challenge.js の comebackBonus)
+      const day = t=>{ const [y,m,dd] = t.split('-').map(Number); return Date.UTC(y, m-1, dd)/864e5; };
+      d.away = Math.max(d.away||0, day(today) - day(d.lastLoginDate));
+    }
     d.loginDay = ((d.loginDay||0) % 7) + 1; // 1..7でループ
     d.lastLoginDate = today;
     const reward = LOGIN_BONUS[d.loginDay];
@@ -9621,7 +9790,7 @@ function dailyCheckLogin(){
 // ロビー画面が表示されたときに呼ぶ。タイトル画面ではなくロビーでポップアップを出すための入口。
 function flushPendingLoginBonusPopup(){
   if(typeof tutorialBlocksPopups==='function' && tutorialBlocksPopups()) return; // チュートリアル中は後回し(保留は消さない)
-  if(!pendingLoginBonusPopup){ showRankCarry(); return; }
+  if(!pendingLoginBonusPopup){ showLobbyCards(); return; }
   const g = pendingLoginBonusPopup;
   pendingLoginBonusPopup = null;
   showLoginBonusPopup(g);
@@ -10015,7 +10184,7 @@ document.getElementById('closeMissionBtn').addEventListener('click', ()=>{
 });
 document.getElementById('loginBonusOkBtn').addEventListener('click', ()=>{
   document.getElementById('loginBonusPopup').classList.add('hidden');
-  showRankCarry();   // 新しいシーズンの最初だけ
+  showLobbyCards();
   updateAccountBar();
 });
 
@@ -12038,12 +12207,14 @@ function describeMoveFeatureText(mv){
   else if(mv.aoeShape==='beams') parts.push(`${mv.beamCount}方向のビームで攻撃`);
   else if(mv.aoeShape==='zigzag') parts.push(`ジグザグ状(幅${mv.zigzagWidth})に攻撃`);
   else if(mv.aoeShape==='fanZigzag') parts.push('扇状かつジグザグに攻撃');
+  else if(mv.aoeShape==='circle') parts.push(`自分のまわり半径${mv.range}に攻撃`);
   // 羅生門: 自分の前に門を出し、範囲最遠から自分へ炎が迫って敵を門の前まで吸い込む(直撃は無い)
   else if(mv.aoeShape==='gate') parts.push(`自分の前に羅生門を出現させ、幅${mv.rectWidth}の範囲最遠から自分へ炎が迫る。触れた敵を門の前まで吸い込む`);
   if(mv.pierce) parts.push('岩や山を貫通して射程いっぱいまで届く');
   if(mv.burst) parts.push(`${mv.burst}連射`);
   if(mv.splash) parts.push(`着弾時に半径${mv.splash}へ爆風`);
-  if(mv.blast) parts.push(`直撃${mv.dmg}+着弾点から半径${mv.blast.radius}へドーム状の爆風${mv.blast.dmg}`);
+  if(mv.blast && mv.blast.linger) parts.push(`直撃${mv.dmg}。着いた所に半径${mv.blast.radius}の泡を${mv.blast.linger.sec}秒残し、触れた敵に${mv.blast.linger.dmg}のダメージと${mv.blast.linger.stunSec}秒のしびれ(${mv.blast.linger.max}個まで)`);
+  else if(mv.blast) parts.push(`直撃${mv.dmg}+着弾点から半径${mv.blast.radius}へドーム状の爆風${mv.blast.dmg}`);
   // 羅生門は「先端」ではなく「門」に届いた瞬間の1回だけなので、通常のendBlast説明とは分ける
   if(mv.aoeShape==='gate' && mv.endBlast) parts.push(`炎が門に届くと半径${mv.endBlast.radius}のドーム状の爆風${mv.endBlast.dmg}でダメージ`);
   else if(mv.endBlast) parts.push(`技の先端に半径${mv.endBlast.radius}の爆風ドーム×${mv.endBlast.count||3}(各${mv.endBlast.dmg})`);
@@ -12057,6 +12228,9 @@ function describeMoveFeatureText(mv){
   if(mv.selfSpeedBuffOnHit) parts.push(`命中時 自分の移動速度${WARM_SHELL_SPEED_BUFF_MULT}倍(${WARM_SHELL_SPEED_BUFF_DURATION}秒間)`);
   if(mv.selfSlowSec) parts.push(`発動後${mv.selfSlowSec}秒間 自分の移動速度が0.5倍になる`);
   if(mv.multiOrb) parts.push('赤青黄緑のオーラ球体を発射');
+  if(mv.selfMove) parts.push('技と一緒に自分も前へ進む移動技');
+  if(mv.linger) parts.push(`${mv.linger.sec}秒残り、中の敵は${mv.linger.every}秒ごとに${mv.linger.dmg}のダメージを受けて遅くなる。中にいる自分は毎秒${mv.linger.heal}回復`);
+  if(mv.trail) parts.push(`通った跡に氷の道が${mv.trail.linger.sec}秒残り、乗った敵は遅くなる`);
   if(!parts.length) parts.push('単体に直撃');
   return parts.join('・');
 }
@@ -12122,7 +12296,7 @@ function buildMastermonMovesHtml(key, opts){
        **炎のダメージは combat.js の kind==='gate' で実際に applyDamage している**ので、
        ここでも合計に入れる(以前は0扱いで、技一覧だけ炎のぶんが抜けていた。2026-08-19) */
     // waveBlast(魔神炎)は間隔と半径の関係上、普通は1発しか当たらないので×countはしない(重複はするが同時に全弾は当たらない前提の表示)
-    const baseDmg = mv.dmg + (mv.blast ? (mv.blast.dmg||0) : 0)
+    const baseDmg = mv.dmg + (mv.blast ? (mv.blast.dmg||0) + (mv.blast.linger ? mv.blast.linger.dmg : 0) : 0)
       + (mv.endBlast ? (mv.endBlast.dmg||0)*(mv.endBlast.count||1) : 0)
       + (mv.waveBlast ? (mv.waveBlast.dmg||0) : 0)
       + (mv.warheads ? ((mv.warheads.dmg||0) + (mv.warheads.blast ? mv.warheads.blast.dmg||0 : 0)) * (mv.warheads.count||1) : 0);
@@ -12132,7 +12306,7 @@ function buildMastermonMovesHtml(key, opts){
     const isBoosted = hasBoost && mv.tier===3;
     const isUp = (stat)=> isBoosted && upStats.has(stat);
     const plainDmg = mvPlain ? Math.round(
-      (mvPlain.dmg + (mvPlain.blast ? (mvPlain.blast.dmg||0) : 0)
+      (mvPlain.dmg + (mvPlain.blast ? (mvPlain.blast.dmg||0) + (mvPlain.blast.linger ? mvPlain.blast.linger.dmg : 0) : 0)
        + (mvPlain.endBlast ? (mvPlain.endBlast.dmg||0)*(mvPlain.endBlast.count||1) : 0)
        + (mvPlain.waveBlast ? (mvPlain.waveBlast.dmg||0) : 0)
        + (mvPlain.warheads ? ((mvPlain.warheads.dmg||0) + (mvPlain.warheads.blast ? mvPlain.warheads.blast.dmg||0 : 0)) * (mvPlain.warheads.count||1) : 0))
@@ -13851,6 +14025,7 @@ function adminMapLabel(r){ return MAPS[r.map] ? MAPS[r.map].label : roomListEsca
 function adminMonLabel(r){ return ELEMENTS[r.element] ? ELEMENTS[r.element].label : roomListEscape(r.elementLabel || r.element || '?'); }
 // モード表示。レイドは別枠だが、ソロ/マルチも記録してあるので括弧で添える
 function adminModeLabel(r){
+  if(r.ch) return '毎週の挑戦';
   if(r.mode==='explore') return r.coop ? '探検(協力)' : '探検';
   // 'team' は2026-08-28以降のログだけ(それ以前のチーム戦はmultiに含まれ区別できない)
   const co = r.mode==='team' ? 'チーム戦' : r.mode==='multi' ? 'マルチ' : 'ソロ';
@@ -14687,6 +14862,14 @@ document.getElementById('closeAdminBtn').addEventListener('click', ()=>{
 ===================================================================== */
 const TITLE_TIPS = ['赤は緑に、緑は黄に、黄は青に、青は赤に強い', '上へ2回はじくと、指を離しても走り続ける', '点線の円が、次の安全圏', '修行チケットを拾うと、上の段階の技が使える', '試合に出すほど、マスモンは強くなる', '遠征に出すと、遊んでいない間も育つ'];   // 読み込みの間に出すひとこと
 const TITLE_MIN_MS = 1900;   // ロゴのスライドイン+光沢を見せる最低時間
+/* ロビーへ初めて入ったときに出す物。挑戦のリンクから来た人は、試合のあとでここを通る */
+function titleLobbyPopups(){
+  if(typeof exploreInviteOpen==='function' && exploreInviteOpen()){ if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); return; }   // 探検の招待のリンクから来た人は、まっすぐその依頼(部屋)へ
+  // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
+  if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
+  if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
+  if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
+}
 function initTitleScreen(){
   const scr = document.getElementById('titleScreen');
   if(!scr) return;
@@ -14731,7 +14914,7 @@ function initTitleScreen(){
       ready = true;
       setTimeout(()=>{
         if(loading) loading.classList.add('hidden');
-        if(tap) tap.classList.remove('hidden');
+        if(tap && !challengeTitleInvite()) tap.classList.remove('hidden');   // 挑戦のリンクから来た人には別の入口
       }, 220);
     });
 
@@ -14745,10 +14928,7 @@ function initTitleScreen(){
     if(window.__aramonTitleGo) window.__aramonTitleGo();
     scr.classList.add('fading');
     document.getElementById('startScreen').classList.remove('hidden');
-    // 初回チュートリアル(未ログイン・未完了の端末だけ)。ポップアップより先に判断する
-    if(typeof tutorialMaybeStart==='function') tutorialMaybeStart();
-    if(typeof maybeFlushPendingPromoPopups==='function') maybeFlushPendingPromoPopups();
-    if(typeof flushPendingLoginBonusPopup==='function') flushPendingLoginBonusPopup(); // ログインボーナスはロビーで出す(タイトルには出さない)
+    titleLobbyPopups();
     setTimeout(()=>{ scr.classList.add('hidden'); }, 660);
   }
   scr.addEventListener('click', enterLobby);
