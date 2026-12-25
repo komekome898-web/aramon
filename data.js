@@ -1476,14 +1476,14 @@ function ssrTier3DmgMult(move, attacker){
 const LOBBY_BANNERS = [
   // 先頭が起動直後に表示される(lobbyBannerIdx=0 から始まる)。新しい順。
   { rar:'SSR', name:'10連💎50は12/25まで', tag:'お知らせ', img:'images/promo_aramon100.jpg', size:'cover', pos:'50% 30%', open:'gacha', from:'2026-12-23', to:'2026-12-25' },
+  { rar:'SSR', name:'月兎・臼月', tag:'新登場・ガチャ', img:'monsters/hum_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2027-01-01', to:'2027-01-15' }, /*@hum_ssr*/
+  { rar:'NEW', name:'ユラギ', tag:'新モンスター', img:'monsters/jelly.png', size:'150%', pos:'50% 20%', open:'gallery', from:'2027-01-23', to:'2027-02-05' },
+  { rar:'NEW', name:'ゴロタ', tag:'新モンスター', img:'monsters/gorota.png', size:'150%', pos:'50% 20%', open:'gallery', from:'2027-02-13', to:'2027-02-26' },
   // レイド第3回「自動道化人形討伐」の告知(2026-09-04)。5件超のため末尾のスエゾー・忍を落とした
   { rar:'SSR', name:'自動道化人形討伐', tag:'レイド', img:'images/promo_raid_s2.jpg', size:'cover', pos:'50% 40%', open:'raid', from:'2026-09-04', to:'2026-09-17' },
   { rar:'SSR', name:'氷獄竜グラキエス討伐', tag:'レイド', img:'images/raid_glacies.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2026-12-26', to:'2027-01-08' },
   { rar:'SSR', name:'金継ぎの巨神', tag:'シーズン3', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2026-12-26', to:'2027-01-31' }, /*@kintsugi_ssr*/
   { rar:'SSR', name:'怨霊の冥王鳥', tag:'ガチャに登場', img:'monsters/ganon_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2026-12-26', to:'2027-01-31' }, /*@ganon_ssr*/
-  { rar:'SSR', name:'月兎・臼月', tag:'新登場・ガチャ', img:'monsters/hum_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2027-01-01', to:'2027-01-15' }, /*@hum_ssr*/
-  { rar:'NEW', name:'ユラギ', tag:'新モンスター', img:'monsters/jelly.png', size:'150%', pos:'50% 20%', open:'gallery', from:'2027-01-23', to:'2027-02-05' },
-  { rar:'NEW', name:'ゴロタ', tag:'新モンスター', img:'monsters/gorota.png', size:'150%', pos:'50% 20%', open:'gallery', from:'2027-02-13', to:'2027-02-26' },
   { rar:'SSR', name:'茸冠の森王討伐', tag:'レイド', img:'images/raid_mordrea.jpg', size:'cover', pos:'50% 30%', open:'raid', from:'2027-02-01', to:'2027-02-14' },
   { rar:'SSR', name:'玻璃の天使ヴィトラ', tag:'シーズン4', img:'monsters/vitra_ssr.png', size:'150%', pos:'50% 20%', open:'season', from:'2027-02-01', to:'2027-02-28' }, /*@vitra_ssr*/
   { rar:'SSR', name:'金継ぎの巨神', tag:'ガチャに登場', img:'monsters/kintsugi_ssr.png', size:'150%', pos:'50% 20%', open:'gacha', from:'2027-02-01', to:'2027-02-28' },
