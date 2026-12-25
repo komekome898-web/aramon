@@ -21,7 +21,7 @@ const FRAMES = +lootSrc.match(/EXPLORE_ITEM_FRAMES = (\d+)/)[1], PX = +lootSrc.m
 const TYPE = { '.js':'text/javascript', '.html':'text/html', '.glb':'model/gltf-binary' };
 const PAGE = `<canvas id=c></canvas><script type=module>
 import * as THREE from '/vendor/three.module.min.js'; import { GLTFLoader } from '/vendor/GLTFLoader.js'; import { makeInstance } from '/mon3d.js';
-import { dressGear, undress, tickGear, gearEnv, kit, helmParts } from '/gear3d.js'; import { itemOf, weaponItem, lootItem, gauntletItem, forgeScene, campScene } from '/tools/explore_items.js'; import { TRAINING, trainingItem, trainingScene } from '/tools/training_items.js'; import { EXPEDITION_IDS, EXPEDITION_FOG, expeditionScene } from '/tools/expedition_scenes.js';
+import { dressGear, undress, tickGear, gearEnv, kit, helmParts } from '/gear3d.js'; import { JEWELS, itemOf, weaponItem, lootItem, gauntletItem, forgeScene, campScene } from '/tools/explore_items.js'; import { TRAINING, trainingItem, trainingScene } from '/tools/training_items.js'; import { EXPEDITION_IDS, EXPEDITION_FOG, expeditionScene } from '/tools/expedition_scenes.js';
 const R = new THREE.WebGLRenderer({ canvas:c, antialias:true, alpha:true, premultipliedAlpha:true, preserveDrawingBuffer:true }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.setClearColor(0, 0);
 const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xdce8ff, 0x6a5240, .9)); const k = new THREE.DirectionalLight(0xfff0da, 2.6), b = new THREE.DirectionalLight(0x9fc4ff, 2.0); k.position.set(-2.4, 3.4, 3.4); b.position.set(2.8, 1.8, -3); s.add(k, b); s.environment = gearEnv(R);
 const cam = new THREE.PerspectiveCamera(20, 1, .1, 60), cut = document.createElement('canvas');
@@ -31,7 +31,7 @@ const make = (key)=> LOOT[key] ? lootItem(LOOT[key]) : SCOPE[key] ? itemOf('scop
 function centre(o){ const B = new THREE.Box3().setFromObject(o, true), S = B.getBoundingSphere(new THREE.Sphere()), C = B.getCenter(new THREE.Vector3()), h = new THREE.Group(), z = B.getSize(new THREE.Vector3()); o.position.sub(C); h.add(o); h.scale.setScalar(2.1/Math.max(z.x, z.y, S.radius*1.05)); return h; }
 const view = (pitch, look = 0)=>{ const d = 2.62/2/Math.tan(10*Math.PI/180); cam.position.set(0, Math.sin(pitch)*d + look, Math.cos(pitch)*d); cam.lookAt(0, look, 0); };
 const grab = (px)=>{ cut.width = cut.height = px; const g = cut.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, px, px); return cut.toDataURL('image/webp', .9); };
-window.training = Object.keys(TRAINING);
+window.jewels = JEWELS; window.training = Object.keys(TRAINING);
 window.icon = (key, px)=>{ const h = centre(TRAINING[key] ? trainingItem(key, s.environment) : make(key)); s.add(h); R.setSize(px*2, px*2, false); view(.22); h.rotation.y = TRAINING[key] ? 0 : -.25; R.render(s, cam); h.removeFromParent(); const u = grab(px); return TRAINING[key] ? trimmed(px) : u; };
 /* まわりの透明な余白を切り落とす(札の中で大きく見せる) */
 const trimmed = (px)=>{ const d = cut.getContext('2d').getImageData(0, 0, px, px).data; let a = px, b = px, c = 0, e = 0; for(let y=0;y<px;y++) for(let x=0;x<px;x++) if(d[(y*px + x)*4 + 3] > 12){ a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); e = Math.max(e, y); }
@@ -59,7 +59,7 @@ const server = http.createServer((q, r)=>{ const p = decodeURIComponent(q.url.sp
 const browser = await chromium.launch({ args:['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), page = await browser.newPage();
 page.on('pageerror', e=> console.log('エラー', e.message)); page.on('console', m=>{ if(m.type() === 'error') console.log(m.text().slice(0, 600)); });
 await page.goto(`http://localhost:${server.address().port}/bake.html`); await page.waitForFunction('window.ok');
-const buf = (u)=> Buffer.from(u.split(',')[1], 'base64'), want = (only === 'forge' || only === 'camp' || /^expedition/.test(only)) ? [] : only === 'training' ? await page.evaluate(()=> training) : only ? only.split(',') : [...ROWS, ...Object.keys(GEAR)].filter(k=> !fresh || !fs.existsSync(path.join(OUT, `ico_${k}.webp`))), made = {};
+const buf = (u)=> Buffer.from(u.split(',')[1], 'base64'), want = (only === 'forge' || only === 'camp' || /^expedition/.test(only)) ? [] : only === 'training' ? await page.evaluate(()=> training) : only ? only.split(',') : [...ROWS, ...Object.keys(GEAR), ...await page.evaluate(()=> jewels)].filter(k=> !fresh || !fs.existsSync(path.join(OUT, `ico_${k}.webp`))), made = {};
 for(const k of want){ const g = GEAR[k]; made[k] = g && !ROWS.includes(k) ? await page.evaluate(([a, b, c, p])=> gear(a, b, c, p), [g.slot, g.set, g.sniper, ICON]) : await page.evaluate(([a, p])=> icon(a, p), [k, only === 'training' ? 256 : ICON]); }
 if(!only){ fs.mkdirSync(OUT, { recursive:true }); for(const k in made) fs.writeFileSync(path.join(OUT, `ico_${k}.webp`), buf(made[k]));
   fs.writeFileSync(path.join(OUT, 'items.webp'), buf(await page.evaluate(([a, f, p])=> strip(a, f, p), [ROWS, FRAMES, PX]))); console.log(`${want.length}枚と items.webp を書きました`); }
