@@ -28,3 +28,11 @@
 - `node tools/explore_sim.mjs`: 1段目だけで、はじめての強化6分・上位0.9時間・極位3.5時間・AR50 7.8時間・はじめてのLv10 8.5時間・全装備Lv10 約17時間(うまく回した場合)。2段目の装備で30時間を超える見込み。
 - 戦う時間(`playtest --only explore --quest h4a --gear horn:3 --near`): ★1=約2分、★9のゾルディオス=約5分。
 - 3人協力は `node tools/explore_coop_test.mjs --end quest`。
+
+## 公開の手順(2026-12-25 夕方の状態)
+- 1〜3段目の決まり・姿・画面がすべて branch `claude/project-thread-z30amc` にそろい、プレオープンの札も外した。`UPDATE_HISTORY` の 12/26 の行も書いてある(公開が27日以降にずれたら日付を直す)。
+- 検査済み: layout_test 10端末(3段の画面込み)、`explore_coop_test --end quest`、playtest(依頼の達成まで)、changelog_check、ops_check。
+- 12/26 0:05 の切り替わりを確かめたら: `git fetch origin main` → main の上へ載せ直す → `sw.js` の番号を main より上に → PR → squash → Pages の成功を確認 → 公開サイトで受付と招待のリンク(q.html)を開いて確かめる → 刷新・3D化のスレッドへ知らせる。
+- 同じ公開に、毎週の挑戦(12/28 開始)・新しい5体(日付で自動)・シーズン4・レイド第5回も入る。
+- 進む速さの見積もり(`explore_sim.mjs`): 上位 0.9時間 / 極位 3.2時間 / AR50 7.4時間 / 全装備 約26時間。
+- 未確認: iPhone 実機の手触り・滑らかさ・共有の画面、招待リンクからの本物の入室。
