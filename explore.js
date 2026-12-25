@@ -2442,7 +2442,7 @@ function exploreBoss3d(e){
   const now = matchTime, st = e.exState, def = exploreBossDef(e), pd = e.exPending;
   const wf = exploreState.rawClock - (e.exWeakFlashAt != null ? e.exWeakFlashAt : -9);
   const b = { state:'', t:0, left:9, k:0, w:0, side:e.exTiltSign || 1, height:exploreBodyHeightRaw(e), floor:-1e6,
-              rage: e.exRage && st !== 'dying' && st !== 'sleep' ? 1 : 0, broken: !!e.exBroken, grey:0, pulse:0, color: def ? def.color : '#ffffff',
+              rage: e.exRage && st !== 'dying' && st !== 'sleep' ? 1 : 0, broken: !!e.exBroken, grey:0, pulse:0, color: def ? def.color : '#ffffff', variant: e.exVariant || '',
               weak: wf >= 0 && wf < 0.3 ? 1 - wf/0.3 : 0, flash: wf >= 0 && wf < 0.32 ? 0 : 0.28 };
   if(st === 'roar'){ b.state = 'roar'; b.t = now - e.exRoarAt; b.left = e.exStateUntil - now; }
   else if(pd && st === 'fight'){

@@ -55,11 +55,11 @@ if(Q.get('sheet')){
   $('ui').remove(); r.setSize(W*C, W*N, false); r.setScissorTest(true); cam.fov = 20; cam.updateProjectionMatrix();
   await load(first).catch(e=> console.warn(e)); low = Q.get('lod') === '1'; meshes.forEach((m, i)=> m.visible = i === (low ? 1 : 0)); if(fur) fur.visible = !low;
   // boss=1: ボスの姿勢と光を見る。動作の名前は roar / windup / stagger / dying / sleep / flee / rage / low / calm
-  const boss = Q.get('boss') ? { root:{ children:[node] }, mat:meshes[0].material, rig } : null; if(boss) dressBoss(boss, first);
+  const boss = Q.get('boss') ? { root:{ children:[node] }, mat:meshes[0].material, rig, lod:meshes } : null, variant = Q.get('cry') ? 'crystal' : ''; if(boss) dressBoss(boss, first);
   const bones = []; node.traverse(o=>{ if(o.isBone) bones.push([o, rig.rest[o.name]]); });
   rows.forEach((R, j)=>{
     for(const o of bones) o[0].position.copy(o[1]);      // 前の行の動きで下がった腰を戻す
-    const g = new MonsterRig(node, node.userData.motion, 1), inp = { speed:R[3] || 0, dir:(R[4] || 0)*Math.PI/180, downed:R[0] === 'downed' && !Q.get('faces') }; g.face = face; if(face){ face.blink = 99; face.look = 99; } if(boss){ boss.rig = g; poseBoss(boss, { state:'', rage:0, weak:0, grey:0, pulse:0 }, 0); }
+    const g = new MonsterRig(node, node.userData.motion, 1), inp = { speed:R[3] || 0, dir:(R[4] || 0)*Math.PI/180, downed:R[0] === 'downed' && !Q.get('faces') }; g.face = face; if(face){ face.blink = 99; face.look = 99; } if(boss){ boss.rig = g; poseBoss(boss, { state:'', rage:0, weak:0, grey:0, pulse:0, variant }, 0); }
     for(let i = 0; i < 40; i++) g.update(1/60, inp);
     if(Q.get('faces')){      // 体は立たせたまま、顔だけをその表情にする
       const f = { act:R[0] && R[0] !== 'hurt' && R[0] !== 'downed' ? { name:R[0], t:0, dur:1 } : null, hurt:R[0] === 'hurt', run:0 };
@@ -67,7 +67,7 @@ if(Q.get('sheet')){
     } else if(R[0] && !boss) g.play(R[0], R[1]);
     let t = 0;
     const loop = Q.get('cycle') ? 1/(g.def.swim ? g.def.swim.hz[1] : g.def.gait.freq[1]) : 1;      // cycle=時刻を「歩き1周のどこか(0-1)」で指定する
-    R[2].forEach((T, i)=>{ T *= loop; const st = Q.get('cycle') ? loop/64 : 1/60; while(!Q.get('faces') && t < T - 1e-6){ g.update(st, inp); t += st; if(boss){ const q = R[0]; poseBoss(boss, { state:/^(rage|low|calm)$/.test(q) ? '' : q, t, left:9, k:t/1.2 % 1, w:1, side:1, rage:q === 'rage' || q === 'low' ? 1 : 0, low:q === 'low', broken:q === 'low' || q === 'stagger', weak:q === 'stagger' ? .6 : 0, grey:q === 'dying' ? .5 : 0, pulse:q === 'windup' ? .25 : 0, color:'#a98cff', floor:-1 }, t); } }
+    R[2].forEach((T, i)=>{ T *= loop; const st = Q.get('cycle') ? loop/64 : 1/60; while(!Q.get('faces') && t < T - 1e-6){ g.update(st, inp); t += st; if(boss){ const q = R[0]; poseBoss(boss, { state:/^(rage|low|calm)$/.test(q) ? '' : q, t, left:9, k:t/1.2 % 1, w:1, side:1, rage:q === 'rage' || q === 'low' ? 1 : 0, low:q === 'low', broken:q === 'low' || q === 'stagger', weak:q === 'stagger' ? .6 : 0, grey:q === 'dying' ? .5 : 0, pulse:q === 'windup' ? .25 : 0, color:'#a98cff', floor:-1, variant }, t); } }
       const X = (one ? j : i)*W, Y = (one ? 0 : N - 1 - j)*W;
       r.setViewport(X, Y, W, W); r.setScissor(X, Y, W, W);
       rage(g); aim((R[5] ?? -40)*Math.PI/180, +(Q.get('el') || .2), +(Q.get('y') || 1.08), +(Q.get('d') || (one ? 7 : 9))); r.render(s, cam); });

@@ -196,7 +196,7 @@ function trimTextures(now){
   up.sort((a, b)=> a.used - b.used);
   for(let n = on.size + up.length - TEX_KEEP; n > 0 && up.length; n--){ const m = up.shift(); m.up = false; for(const t of [m.mat.map, m.mat.normalMap, m.mat.roughnessMap, m.mat.aoMap, m.mat.emissiveMap, ...Object.values(m.tex)]) if(t) t.dispose(); }
 }
-function dispose(it){ undress(it); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); if(it.clear) it.clear.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
+function dispose(it){ undress(it); if(it.cry) it.cry.free(); it.root.removeFromParent(); it.mat.dispose(); if(it.fur) it.fur.material.dispose(); if(it.clear) it.clear.dispose(); it.lod.forEach(m=> m && m.skeleton.dispose()); }
 
 /* ---- 撃った・当たった・走った を動きへ ---- */
 /* 見た目(style)ごとに体の動きが決まっている技。[動き, 続ける秒数の上限]。null=体は動かさない(通った跡など) */

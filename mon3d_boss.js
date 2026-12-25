@@ -8,6 +8,7 @@
    ・座標はすべてモデルの元の形(骨を動かす前)での位置。y=上、z=正面、+x=本人の左。
    ===================================================================== */
 import * as THREE from './vendor/three.module.min.js';
+import { growCrystal, tickCrystal, crystalColor, CRYSTAL_SPOTS } from './mon3d_crystal.js';
 
 /* ボスごとの表。1体足すときはここへ1行。
    top = 頭(角・耳)の先の高さ。体の背(当たりの背)をこの高さに合わせる
@@ -23,6 +24,13 @@ export const BOSS3D = {
   zod_ssr:       { top:2.04, eye:[.071, 1.790, .312], eyeR:.055, lid:[.030, .028, .034], doze:DOZE_BIPED, cut:{ c:[-.42, 1.94, .30], r:.37, o:[-.24, 1.96, .09],  n:[-1, 0, 0] } },   // 大きい角は本人の右だけ
   glacies_ssr:   { top:2.15, eye:[.100, 1.845, .315], eyeR:.050, lid:[.24, .35, .55], doze:DOZE_BIPED, cut:{ c:[0, 9, 0], r:.01, o:[0, 9, 0], n:[0, 1, 0] } },   // レイドだけのボス(部位破壊は無い)
 };
+/* ---- 探検の2段目の大型 ---- */
+Object.assign(BOSS3D, {
+  uneb:    { top:2.05, eye:[.200, 1.718, .875], eyeR:.080, lid:[.20, .10, .09], doze:{ root:[0, -.06, 0], spine:[24, 0, 0], chest:[34, 0, 0], neck:[10, 10, 0], head:[-14, 0, 6], tail1:[0, 16, 0], tail2:[0, 14, 0] }, cut:{ c:[0, .74, -.36], r:.56, o:[0, .60, -.36], n:[0, .95, -.25] } },
+  yukizna: { top:2.30, eye:[.150, 1.700, .370], eyeR:.095, lid:[.62, .70, .86], doze:{ root:[0, -.30, 0], hips:[-4, 0, 0], neck:[16, 0, 0], head:[16, 0, 8], wingA:[0, 16, -44], wingB:[0, 20, -30], wing1:[0, 10, -20], crest1:[-24, 0, -8], crest2:[-20, 0, -4] }, cut:{ c:[-.30, 2.16, .0], r:.42, o:[-.02, 2.02, .06], n:[-.35, .90, 0] } },
+  doromag: { top:1.92, eye:[.170, .985, 1.300], eyeR:.060, lid:[.14, .10, .10], doze:{ root:[0, -.30, 0], neck:[22, 8, 0], head:[4, 0, 6], tail1:[-8, 14, 0] }, cut:{ c:[0, 1.86, -.02], r:.44, o:[0, 1.66, .10], n:[.12, 1, .22] } },
+  shidara: { top:2.10, eye:[.215, 1.935, .550], eyeR:.115, lid:[.06, .16, .10], doze:{ root:[0, -.42, 0], chest:[28, 6, 0], neck:[14, 0, 0], head:[10, 0, 6], arm:[-20, 0, 6], fore:[20, 0, 0], hand:[34, 0, 0] }, cut:{ c:[-.48, 1.12, 1.36], r:.52, o:[-.48, 1.42, 1.40], n:[0, -1, .10] } },
+});
 // 骨の名前が違う体(きのこの冠・根の足)の、弱った姿。crest=冠のきのこ、ear=横の大きいきのこ
 BOSS3D.mordrea_ssr = { top:2.02, eye:[.128, .785, .318], eyeR:.075, lid:[.085, .050, .030],
   doze:{ root:[0, -.10, 0], spine:[12, 0, 0], crest1:[10, 0, 8], ear1:[14, 0, -10], arm:[-26, 0, -20], fore:[-10, 0, 0] },
@@ -42,7 +50,8 @@ export function dressBoss(it, key){
     uPulse:{ value:new THREE.Color(0) }, uTime:{ value:0 }, uFloor:{ value:-1e6 }, uCut:{ value:0 }, uShut:{ value:0 }, uLid:{ value:v(D.lid) },
     uCutC:{ value:v(D.cut.c) }, uCutR:{ value:D.cut.r }, uCutO:{ value:v(D.cut.o) }, uCutN:{ value:v(D.cut.n).normalize() },
   };
-  it.bossDoze = D.doze; it.bossDef = D;
+  Object.assign(u, { uCry:{ value:0 }, uCryC:{ value:new THREE.Color(crystalColor(key)) }, uCryAt:{ value:Array.from({ length:CRYSTAL_SPOTS }, ()=> new THREE.Vector4(0, 9, 0, .01)) } });      // 強化個体
+  it.bossDoze = D.doze; it.bossDef = D; it.bossKey = key;
   const m = it.mat;
   m.side = THREE.DoubleSide;                        // 欠けた断面から中が抜けて見えないように、裏の面も描く
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey();      // 質感(mon3d_surface.js)の上に重ねる
@@ -57,7 +66,8 @@ export function dressBoss(it, key){
       .replace('#include <common>', `#include <common>
 varying vec3 vBind; varying float vWorldY;
 uniform vec3 uEye, uCutC, uCutO, uCutN, uPulse;
-uniform float uEyeR, uRage, uWeak, uGrey, uTime, uFloor, uCut, uCutR, uShut; uniform vec3 uLid;`)
+uniform float uEyeR, uRage, uWeak, uGrey, uTime, uFloor, uCut, uCutR, uShut, uCry; uniform vec3 uLid, uCryC; uniform vec4 uCryAt[${CRYSTAL_SPOTS}];
+float cryH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5); }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 if(vWorldY < uFloor) discard;                       // 倒れたとき、地面の下になった翼を描かない
 float bCut = 9.;
@@ -71,10 +81,20 @@ float bRim = pow(1. - abs(dot(normal, bV)), 2.4);
 outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(.3, .59, .11)))*.72, uGrey);
 outgoingLight += uPulse*(.10 + 1.1*bRim);
 outgoingLight += uRage*bRim*vec3(1.15, .10, .03);
+if(uCry > 0.){      // 結晶に覆われた肌。面ごとに明るさが違い、境目が光る
+  float cm = 0.; for(int i = 0; i < ${CRYSTAL_SPOTS}; i++) cm = max(cm, 1. - distance(vBind, uCryAt[i].xyz)/(uCryAt[i].w*1.55));
+  cm *= smoothstep(.16, .34, distance(vec3(abs(vBind.x), vBind.yz), uEye));      // 顔は覆わない
+  vec3 q = vBind*13.; q += .35*sin(q.yzx*1.7); vec3 c0 = floor(q); float d1 = 9., d2 = 9., id = 0.;
+  if(cm > 0.) for(int x = -1; x < 2; x++) for(int y = -1; y < 2; y++) for(int z = -1; z < 2; z++){ vec3 c = c0 + vec3(x, y, z); float h = cryH(c), d = distance(q, c + vec3(h, fract(h*17.), fract(h*57.))); if(d < d1){ d2 = d1; d1 = d; id = h; } else if(d < d2) d2 = d; }
+  float cIn = smoothstep(.16, .20, cm + .85*(id - .5)*(1. - cm)), cEdge = 1. - smoothstep(.0, .16, d2 - d1);
+  vec3 cC = uCryC*(.10 + .45*fract(id*7.)) + mix(uCryC, vec3(1.), .5)*.35*step(.88, fract(id*7.)) + uCryC*(.75*cEdge*(.7 + .3*sin(uTime*2.2)) + .5*bRim);
+  outgoingLight = mix(outgoingLight, cC, .94*cIn*uCry);
+}
 vec3 bE = vec3(abs(vBind.x), vBind.yz) - uEye;
 float bEye = 1. - smoothstep(uEyeR*.45, uEyeR, length(bE));
 if(uShut > .5) outgoingLight = mix(outgoingLight, uLid*(abs(bE.y + .010 + bE.x*.3) < .006 ? .12 : 1.), smoothstep(0., .35, bEye));   // 眠ると、まぶたを閉じる
 outgoingLight += uRage*bEye*vec3(3.4, .35, .10);
+outgoingLight += uCry*(1. - uShut)*bEye*(uCryC*2.6 + .35);
 float bHead = 1. - smoothstep(.10, .46, length(vec3(vBind.x, vBind.yz - uEye.yz)));
 outgoingLight += uWeak*bHead*(.05 + .75*bRim)*vec3(1.25, .72, .20);
 if(uCut > .5){
@@ -134,6 +154,10 @@ export function poseBoss(it, b, t){
   } else if(b.state === 'sleep'){ sy = 1 + .02*Math.sin(t*1.6); sx = 1 - .01*Math.sin(t*1.6); }
   else if(b.state === 'flee'){ const p = t*3.4; roll = .07 + .08*Math.sin(p); pitch = .08; up = .03*Math.abs(Math.sin(p)); }
   g.rotation.set(pitch, 0, roll, 'YXZ'); g.position.set(side, up, 0); g.scale.set(sx, sy, sx);
+  // 強化個体: 初めて出たときに結晶を生やす。弱って倒れると光が消える
+  const cry = b.variant === 'crystal';
+  if(cry){ const c = growCrystal(it, it.bossKey), w = b.state === 'sleep' ? .35 : 1 - (b.grey || 0)*1.2; c.mesh.visible = true; u.uCryAt.value = c.spots; u.uCry.value = 1 - (b.grey || 0)*.4; tickCrystal(c, t, Math.max(0, w)*(b.rage ? 1.35 : 1)); }
+  else if(it.cry){ it.cry.free(); it.cry = null; u.uCry.value = 0; }
   u.uTime.value = t; u.uRage.value = b.rage*(.75 + .25*Math.sin(t*7)); u.uWeak.value = b.weak; u.uGrey.value = b.grey; u.uCut.value = b.broken || (b.raidBroken && it.bossDef.raidCut) ? 1 : 0;
   u.uPulse.value.set(b.color || '#ffffff').multiplyScalar(b.pulse);
   u.uShut.value = b.state === 'sleep' || (b.state === 'dying' && b.t > .8) ? 1 : 0;
