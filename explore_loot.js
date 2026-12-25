@@ -1814,10 +1814,10 @@ function exploreRenderWornFigure(cv, element, equip, opts){
    掛ける先は既存の倍率(trainDmgTakenMult / trainSpeedMult / trainDmgMult / mastermonGutsRegenMult)なので、
    ダメージ計算・移動・ガッツ回復の側に新しい分岐は要らない。探検のプレイヤーは毎回作り直すので持ち越さない。 */
 // equip を渡すとその装備を掛ける(協力の仲間の分。渡さなければ自分の保存から)
-function exploreApplyGear(p, equip, lv){
+function exploreApplyGear(p, equip, lv, jw){
   if(!p || !game.explore) return null;
-  const gear = equip ? { equip, lv:lv || {} } : loadExploreGear();
-  const tot = exploreGearTotals(gear.equip, gear.lv);
+  const gear = equip ? { equip, lv:lv || {}, jw:jw || {} } : loadExploreGear();
+  const tot = exploreGearTotals(gear.equip, gear.lv, gear.jw);
   const fx = tot.fx;
   if(fx.hpPct){ p.maxHp = Math.round(p.maxHp * (1 + fx.hpPct)); p.hp = p.maxHp; }
   if(fx.dmgTakenPct) p.trainDmgTakenMult = (p.trainDmgTakenMult || 1) * Math.max(0.1, 1 + fx.dmgTakenPct);
@@ -1826,7 +1826,7 @@ function exploreApplyGear(p, equip, lv){
   if(fx.dmgPct) p.trainDmgMult = (p.trainDmgMult || 1) * (1 + fx.dmgPct);
   p.sniperDmgMult = 1 + (fx.snipePct || 0);   // sniper.js が弾の威力に掛ける
   const w = EXPLORE_GEAR[gear.equip.weapon];
-  p.exploreGear = { equip:{ ...gear.equip }, lv:gear.lv, skills:tot.skills, fx, weapon: w ? w.sniper : null };
+  p.exploreGear = { equip:{ ...gear.equip }, lv:gear.lv, jw:gear.jw, skills:tot.skills, fx, weapon: w ? w.sniper : null };
   Object.values(gear.equip).forEach(k=> exploreGearBaked(k));   // 体に重ねる部品の絵を先に作っておく
   // 武器: 狙撃担当の口があるときだけ渡す。知らないキーなら標準の狙撃銃
   if(w && typeof window.sniperGive==='function'){
@@ -1878,7 +1878,7 @@ function exploreIntroSkip(){
   exploreCineZoom(0);
 }
 function exploreFaintStart(){
-  exploreState.card = { kind:'faint', clock:'match', t0:matchTime, n:exploreState.faints, max:EXPLORE_MAX_FAINTS, moved:false };
+  exploreState.card = { kind:'faint', clock:'match', t0:matchTime, n:exploreState.faints, max:exploreMaxFaints(), moved:false };
   exploreCineHud(true);
   // 倒れた瞬間の一瞬のスロー(ボス討伐の間と同じ仕組み。討伐の間が走っていればそちらを優先)
   if(!exploreState.slowmo && !game.exploreCoop) exploreState.slowmo = { t0:performance.now(), S:EXPLORE_FAINT_SLOWMO };
@@ -1890,7 +1890,7 @@ function exploreOutroStart(reason, done){
   // 帰還の札に流す素材(良い物から。items は exploreFinish がレア度の高い順に並べてある)
   const flow = (fin.items || []).filter(it=> it.kept > 0).map(it=> ({ key:it.key, n:it.kept }));
   exploreState.card = { kind:'outro', clock:'real', t0:exploreCineNow(), dur, reason, kept, flow,
-                        n:exploreState.faints, max:EXPLORE_MAX_FAINTS };
+                        n:exploreState.faints, max:exploreMaxFaints() };
   exploreCineHud(true);
   clearTimeout(exploreOutroTimer);
   exploreOutroDone = done;
@@ -2085,7 +2085,7 @@ function exploreCineDraw(){
     const goal = Q ? `依頼 ★${Q.star}「${Q.q.name}」` : `目標：地域の主${bosses.filter(b=> !b.apex).length}体を狩り、頂点${apex ? '「' + apex.name + '」' : ''}に挑む`;
     ctx.globalAlpha = a * clamp((age - 0.3)/0.3, 0, 1);
     _exlCineText(goal, cx, yGoal, fGoal, '#ffffff', 'rgba(0,0,0,0.8)', "'Rajdhani', sans-serif");
-    const rule = `制限時間 ${fmtTime(exploreQuestLimit())} ・ 力尽き${EXPLORE_MAX_FAINTS}回まで ・ ${Q ? exploreQuestGoalText(Q.q) : '帰還ビーコンで持ち帰り'}`;
+    const rule = `制限時間 ${fmtTime(exploreQuestLimit())} ・ 力尽き${exploreMaxFaints()}回まで ・ ${Q ? exploreQuestGoalText(Q.q) : '帰還ビーコンで持ち帰り'}`;
     ctx.globalAlpha = a * clamp((age - 0.55)/0.3, 0, 1);
     _exlCineText(rule, cx, yRule, fRule, '#bff5d2', 'rgba(0,0,0,0.8)', "'Rajdhani', sans-serif");
     ctx.globalAlpha = 1;

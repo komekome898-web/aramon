@@ -471,7 +471,7 @@ function exploreWildAI(b){
     const canNotice = pOk && now >= b.exIgnoreUntil;
     if(canNotice && exploreWildSees(b, p, d)){
       const near = 1 - clamp(d / EXPLORE_WILD_SIGHT_RANGE, 0, 1);
-      b.exAware += dtAi / EXPLORE_WILD_NOTICE_SEC * (1 + near*near*3);
+      b.exAware += dtAi / EXPLORE_WILD_NOTICE_SEC * (1 + near*near*3) * (exploreHasSkill(p, 'silent') ? EXPLORE_SKILLS.silent.aware : 1);
     } else {
       b.exAware -= dtAi / EXPLORE_WILD_FORGET_SEC;
     }
@@ -769,7 +769,7 @@ function exploreIsWeakPointHit(ent, z){
 }
 function exploreSpawnBosses(){
   for(const def of EXPLORE_BOSSES){
-    if(!ELEMENTS[def.element] || !exploreQuestWantsBoss(def.id)) continue;
+    if(!ELEMENTS[def.element] || !exploreQuestWantsBoss(def)) continue;
     const nest = exploreBossNest(def.region);
     if(!nest) continue;
     // 仮のフィールド(配置表に巣が無い)だけ、巣の中の岩・水晶を取り除いて巨体が歩ける広場にする
@@ -789,7 +789,11 @@ function exploreSpawnBosses(){
     const Q = exploreState.quest;
     b.exStar = Q ? Q.star : 0;     // 依頼の難度(体力・威力・間隔・予告・怒る体力。data.js の EXPLORE_STARS)
     b.exStarDef = Q ? Q.S : null;
-    b.maxHp = Math.round(def.hp*(Q ? Q.S.hp : 1)); b.hp = b.maxHp;
+    b.exVariant = Q && Q.q.crystal ? 'crystal' : null;   // 晶殻個体(見た目は mon3d_boss.js)
+    const V = b.exVariant ? EXPLORE_CRYSTAL : null;
+    b.exDmgK = (Q ? Q.S.dmg : 1)*(V ? V.dmg : 1);
+    b.maxHp = Math.round(def.hp*(Q ? Q.S.hp : 1)*(V ? V.hp : 1)); b.hp = b.maxHp;
+    if(V) b.name = `${V.name}の${def.name}`;
     b.guts = 0; b.maxGuts = 0;    // ボスは技をガッツで撃たない(大技は専用の予告→発動)
     b.moveTierUnlocked = 1;
     b.exNestX = sp.x; b.exNestY = sp.y; b.exNestR = nest.r;
@@ -797,7 +801,7 @@ function exploreSpawnBosses(){
     b.hitHeight = exploreBodyHeight(b) + 10;       // 頭まで弾が当たる(combat.js の projHeightHits)
     b.exState = 'dormant'; b.exStateUntil = 0;
     b.exRage = false; b.exFled = false; b.exBroken = false; b.exBreakDmg = 0;
-    b.exPending = null; b.exCharge = null; b.exNextAttackAt = 0; b.exLastMove = null;
+    b.exPending = null; b.exCharge = null; b.exDive = null; b.exChain = null; b.exNextAttackAt = 0; b.exLastMove = null;
     b.exploreLying = false; b.exHpLag = 1; b.exRestUntil = 0;
     b.facingAngle = rand(0, Math.PI*2);
     entities.push(b);
@@ -857,7 +861,7 @@ function exploreBossStartRoar(b, kind){
   b.exRoarAt = now;
   b.exRoarN = (b.exRoarN || 0) + 1;
   b.exStateUntil = now + (kind === 'intro' ? EXPLORE_BOSS_ROAR_SEC : EXPLORE_BOSS_RAGE_ROAR_SEC);
-  b.exPending = null; b.exCharge = null; b.moveWithMoveUntil = 0;
+  b.exPending = null; b.exCharge = null; b.exDive = null; b.exChain = null; b.moveWithMoveUntil = 0;
   b.exploreLying = false;
   b.exploreAsleep = false;
   b.aiTargetPoint = null;
@@ -870,9 +874,9 @@ function exploreBossStartRoar(b, kind){
   if(kind === 'rage') playSe('godRising');
   // 近くで咆哮を浴びると耳をふさぐ(短い鈍足)
   if(!exploreIsGuest()) for(const h of exploreHunters())
-    if(dist(b, h) < EXPLORE_BOSS_ROAR_SLOW_RANGE && !exploreHasSkill(h, 'steady')) h.slowUntil = Math.max(h.slowUntil || 0, now + EXPLORE_BOSS_ROAR_SLOW_SEC);
+    if(dist(b, h) < EXPLORE_BOSS_ROAR_SLOW_RANGE && !exploreHasSkill(h, 'steady') && !exploreHasSkill(h, 'hushed')) h.slowUntil = Math.max(h.slowUntil || 0, now + EXPLORE_BOSS_ROAR_SLOW_SEC);
   if(kind === 'intro'){
-    if(near) exploreBanner('plate', { bossId:b.id, name:def.name, title:def.title, apex:!!def.apex, color:def.color, dur:3.4 });
+    if(near) exploreBanner('plate', { bossId:b.id, name:b.exVariant ? b.name : def.name, title:def.title, apex:!!def.apex, color:def.color, dur:3.4 });
     else pushToast(`⚔️ 仲間が${def.name}と戦い始めた`);
     exploreBossEngaged(b);
     // 視点演出: ボスへ向き直り(背後で咆哮されても必ず見える)・寄り・黒帯・操作ボタンを暗く
@@ -890,7 +894,7 @@ function exploreBossPickMove(b, def, d){
   const pool = [];
   for(const k of def.moves){
     const mv = EXPLORE_BOSS_MOVES[k];
-    if(!mv || (mv.rageOnly && !b.exRage)) continue;
+    if(!mv || mv.only || (mv.rageOnly && !b.exRage)) continue;
     if(mv.minDist != null && d < mv.minDist) continue;
     if(mv.maxDist != null && d > mv.maxDist) continue;
     pool.push({ k, mv, w: (mv.w || 1) * (k === b.exLastMove ? 0.35 : 1) });
@@ -930,6 +934,12 @@ function exploreBossBeginAttack(b, def, t, forceKey){
       const a = rand(0, Math.PI*2), s = i === 0 ? rand(0, 50) : rand(mv.spread*0.35, mv.spread);
       marks.push({ x:t.x + Math.cos(a)*s, y:t.y + Math.sin(a)*s, r:mv.range, fireAt: now + tele + i*(mv.stagger||0) });
     }
+  } else if(mv.shape === 'burrow'){
+    // 潜って相手の行く先の下へ動き、突き上げる。印は出した瞬間の場所で動かない
+    const lead = tele*0.35, p = clearObstaclePoint(t.x + (t.vx || 0)*lead, t.y + (t.vy || 0)*lead, b.radius*0.6);
+    marks.push({ x:p.x, y:p.y, r:mv.range + b.radius*0.35, fireAt:now+tele });
+    b.exDive = { x0:b.x, y0:b.y, x1:p.x, y1:p.y, t0:now, t1:now + tele*0.8 };
+    exploreFxGroundSlam(b, 0.8);
   } else if(mv.shape === 'charge'){
     const ang = angTo(b, t);
     b.facingAngle = ang;
@@ -940,7 +950,7 @@ function exploreBossBeginAttack(b, def, t, forceKey){
     charge = { ang, len };
   }
   b.exPending = { key:pick.k, mv, marks, color, charge, startAt:now, fireAt:now+tele,
-                  dmg: mv.dmg * (def.dmg || 1) * (rage ? rage.dmg : 1) * (S ? S.dmg : 1) };
+                  dmg: mv.dmg * (def.dmg || 1) * (rage ? rage.dmg : 1) * (b.exDmgK || 1) };
   b.exLastMove = pick.k;
   playSe(mv.rageOnly ? 'godRising' : 'spin');
   return true;
@@ -978,10 +988,16 @@ function exploreBossTickPending(b, def){
     }
     done = pend.marks.every(m=> m.fired);
     if(done) playSe('fire');
+  } else if(pend.mv.shape === 'burrow' && now < pend.fireAt){
+    const D = b.exDive;
+    if(D && !exploreIsGuest()){ const u = clamp((now - D.t0 - 0.25)/Math.max(0.1, D.t1 - D.t0 - 0.25), 0, 1); b.x = D.x0 + (D.x1 - D.x0)*u; b.y = D.y0 + (D.y1 - D.y0)*u; b.z = baseTerrainHeightAt(b.x, b.y); }
+    // 土が盛り上がって進む跡
+    if(now >= (b.exDiveFx || 0)){ b.exDiveFx = now + 0.12; exploreDebris(b.x, b.y, 4, 260, 16, b.radius*0.6); }
   } else if(now >= pend.fireAt){
     const m0 = pend.marks[0];
     if(pend.mv.shape === 'fan') exploreBossSpawnAe(b, pend, 'fan', m0.x, m0.y, m0.angle, m0.r);
     else if(pend.mv.shape === 'circle'){ exploreBossSpawnAe(b, pend, 'circle', m0.x, m0.y, 0, m0.r); exploreFxImpact(m0.x, m0.y, pend.color, m0.r); }
+    else if(pend.mv.shape === 'burrow'){ b.exDive = null; exploreBossSpawnAe(b, pend, 'circle', m0.x, m0.y, 0, m0.r); exploreFxImpact(m0.x, m0.y, pend.color, m0.r); exploreFxGroundSlam(b, 1.2); }
     else if(pend.mv.shape === 'charge') exploreBossStartCharge(b, pend);
     if(pend.mv.shape !== 'charge') exploreBossImpactMark(b, pend, m0);
     playSe(pend.mv.shape === 'charge' ? 'whoosh' : (pend.mv.rageOnly ? 'beam' : 'fire'));
@@ -991,6 +1007,8 @@ function exploreBossTickPending(b, def){
   const gap = rand(def.gap[0], def.gap[1]) * (b.exRage ? EXPLORE_BOSS_RAGE.gap : 1) * (b.exStarDef ? b.exStarDef.gap : 1);
   b.exNextAttackAt = now + gap + (b.exCharge ? Math.max(0, b.exCharge.until - now) : 0);
   b.exPending = null;
+  b.exChain = null;
+  if(pend.mv.then && EXPLORE_BOSS_MOVES[pend.mv.then]){ b.exChain = pend.mv.then; b.exNextAttackAt = now + 0.12 + (b.exCharge ? Math.max(0, b.exCharge.until - now) : 0); }   // 続けて出す技
 }
 // 突進。体ごと一直線に走る(移動は既存の moveWithMove の仕組み)。触れたら1回だけ当たって弾き飛ばす
 function exploreBossStartCharge(b, pend){
@@ -1045,7 +1063,7 @@ function exploreBossBreakPart(b, def){
 function exploreBossTopple(b){
   b.exState = 'stagger';
   b.exStateUntil = matchTime + EXPLORE_BOSS_TOPPLE_SEC;
-  b.exPending = null; b.exCharge = null; b.moveWithMoveUntil = 0;
+  b.exPending = null; b.exCharge = null; b.exDive = null; b.exChain = null; b.moveWithMoveUntil = 0;
   b.exploreLying = true;
   b.exPoseAt = matchTime;
   b.exTiltSign = Math.random() < 0.5 ? -1 : 1;
@@ -1061,7 +1079,7 @@ function exploreOnBossFelled(b, killer){
   b.hp = 0;
   b.exState = 'dying';
   b.exStateUntil = now + EXPLORE_BOSS_DYING_SEC;
-  b.exPending = null; b.exCharge = null; b.moveWithMoveUntil = 0;
+  b.exPending = null; b.exCharge = null; b.exDive = null; b.exChain = null; b.moveWithMoveUntil = 0;
   b.exploreLying = true;
   const rec = exploreBossRecord(b);
   if(rec){ rec.defeated = true; if(rec.startAt != null) rec.killSec = now - rec.startAt; }
@@ -1162,7 +1180,7 @@ function exploreUpdateBosses(dt){
         break;
       case 'fight':
         if(playerFarFromNest){
-          b.exState = 'home'; b.exPending = null; b.exCharge = null; b.moveWithMoveUntil = 0;
+          b.exState = 'home'; b.exPending = null; b.exCharge = null; b.exDive = null; b.exChain = null; b.moveWithMoveUntil = 0;
           exploreBossDisengaged(b, 'lost');
           break;
         }
@@ -1174,7 +1192,8 @@ function exploreUpdateBosses(dt){
           }
           if(!b.exRage && b.hp < b.maxHp*exploreBossRageHp(b)){ b.exRage = true; exploreBossStartRoar(b, 'rage'); break; }
           if(now >= b.exNextAttackAt && d < 1700){
-            if(!exploreBossBeginAttack(b, def, exploreCoopAttackTarget(b, p))) b.exNextAttackAt = now + 0.5;
+            const chain = b.exChain; b.exChain = null;
+            if(!exploreBossBeginAttack(b, def, exploreCoopAttackTarget(b, p), chain)) b.exNextAttackAt = now + 0.5;
           }
         }
         exploreBossTickPending(b, def);
@@ -1661,6 +1680,7 @@ function exploreOnDamaged(target, dmg, source, opts){
     }
     return;
   }
+  if(source.isExploreBoss && exploreIsHunter(target)) target.exFuryUntil = matchTime + EXPLORE_SKILLS.fury.sec;   // 「噴火」の力
   if(target.isExploreBoss && byPlayer && target.exState !== 'dying'){
     const def = exploreBossDef(target);
     target.exploreAsleep = false;
@@ -1668,7 +1688,7 @@ function exploreOnDamaged(target, dmg, source, opts){
     // 弱点の数字と「弱点！」は照準の近くに出す(combat.js → exploreWeakPop)。技の弾で頭に当てたら別の音
     if(weak && opts.weakAuto && source.isPlayer) playSe('sniper', { kind:'crit' });
     if(!target.exBroken && def){
-      target.exBreakDmg += dmg * (weak ? 1 : EXPLORE_BOSS_BREAK_BODY_RATIO);
+      target.exBreakDmg += dmg * (weak ? 1 : EXPLORE_BOSS_BREAK_BODY_RATIO) * (1 + ((source.exploreGear && source.exploreGear.fx.breakPct) || 0));
       if(target.exBreakDmg >= def.breakRatio * target.maxHp && target.hp > 0){ exploreBossBreakPart(target, def); return; }
     }
     if(target.exState === 'dormant' || target.exState === 'home') exploreBossStartRoar(target, target.exState === 'home' ? 'wake' : 'intro');
@@ -1684,7 +1704,7 @@ function exploreOnDamaged(target, dmg, source, opts){
 function exploreDamageBlocked(target, source){
   if(!game.explore) return false;
   if(exploreIsHunter(target) && target.exploreInvulnUntil > matchTime) return true;
-  if(target.isExploreBoss && target.exState === 'dying') return true;
+  if(target.isExploreBoss && (target.exState === 'dying' || target.exDive)) return true;   // 倒れた後と、地面に潜っている間
   if(source && source !== target && exploreIsHunter(source) === exploreIsHunter(target)) return true;   // 敵どうし・仲間どうし
   return false;
 }
@@ -2443,6 +2463,7 @@ function exploreBoss3d(e){
   const wf = exploreState.rawClock - (e.exWeakFlashAt != null ? e.exWeakFlashAt : -9);
   const b = { state:'', t:0, left:9, k:0, w:0, side:e.exTiltSign || 1, height:exploreBodyHeightRaw(e), floor:-1e6,
               rage: e.exRage && st !== 'dying' && st !== 'sleep' ? 1 : 0, broken: !!e.exBroken, grey:0, pulse:0, color: def ? def.color : '#ffffff',
+              move: pd ? pd.key : '', dive: e.exDive ? 1 : 0, variant: e.exVariant || '',
               weak: wf >= 0 && wf < 0.3 ? 1 - wf/0.3 : 0, flash: wf >= 0 && wf < 0.32 ? 0 : 0.28 };
   if(st === 'roar'){ b.state = 'roar'; b.t = now - e.exRoarAt; b.left = e.exStateUntil - now; }
   else if(pd && st === 'fight'){
@@ -3320,7 +3341,7 @@ function exploreOnPlayerFaint(p, killer){
   spawnDeath(p.x, p.y, p.z, ELEMENTS[p.element].color);
   const who = (killer && killer !== p) ? displayNameFor(killer) : null;
   pushKillFeed(`${displayNameFor(p)} は力尽きた${who ? `（${who}）` : ''}`);
-  if(exploreState.faints >= EXPLORE_MAX_FAINTS){
+  if(exploreState.faints >= exploreMaxFaints()){
     p.hp = 0;
     exploreFinish('faint');
     return;
@@ -3360,7 +3381,7 @@ function exploreFaintRespawn(p){
   // 帰還ビーコンの方を向いて起き上がる(キャンプに戻ったことが一目で分かる)
   camState.yaw = angTo(sp, exploreState.beacon); p.facingAngle = camState.yaw;
   updateCamera();
-  pushToast(`💫 ベースキャンプへ運ばれた（あと${EXPLORE_MAX_FAINTS - exploreState.faints}回で探検終了）`);
+  pushToast(`💫 ベースキャンプへ運ばれた（あと${exploreMaxFaints() - exploreState.faints}回で探検終了）`);
 }
 
 /* 素材を拾う入口。野生・ボス・補給箱のどこから拾ってもここを通す(数え方と通知を1か所にする)。
@@ -3368,7 +3389,7 @@ function exploreFaintRespawn(p){
 function exploreGainMaterial(key, n, x, y){
   const m = EXPLORE_MATERIALS[key];
   if(!m || !game.explore || game.over) return false;
-  const cnt = Math.max(1, Math.floor(n || 1)) + (m.rarity !== 'mythic' && exploreHasSkill(player, 'forager') && Math.random() < EXPLORE_SKILLS.forager.p ? 1 : 0);
+  const cnt = Math.max(1, Math.floor(n || 1)) + (m.rarity !== 'mythic' && Math.random() < exploreFindChance(player) ? 1 : 0);
   exploreState.bag[key] = (exploreState.bag[key] || 0) + cnt;
   const col = exploreMaterialColor(key);
   if(x != null && y != null) spawnDmgText(x, y, baseTerrainHeightAt(x, y) + 30, `${m.icon} ${m.name}×${cnt}`, col, m.rarity !== 'common');
@@ -3473,6 +3494,7 @@ function updateExplore(dt){
   exploreLootUpdate(dt);     // 補給箱を開ける・品が落ちる・拾う(explore_loot.js)
   exploreUpdateBeacon(dt);
   if(game.over) return;
+  exploreState.tickDt = dt;
   exploreQuestTick();        // 依頼の達成(explore_hunt.js)
   if(game.over) return;
   exploreUpdateHud();

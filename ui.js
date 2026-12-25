@@ -6647,7 +6647,7 @@ function exploreShowResult(res){
     + rec('✨', 'いちばん良い品', best ? `<span class="exr-best" style="--rc:${best.color}">${best.label}</span>` : '<span class="exr-none">なし</span>')
     + rec('🐾', '倒した野生', `${res.kills || 0}体`)
     + rec('⏱', '探索時間', fmtTime(res.timeSec || 0))
-    + rec('💫', '力尽き', `${res.faints || 0}/${EXPLORE_MAX_FAINTS}`, (res.faints||0) >= EXPLORE_MAX_FAINTS ? 'is-bad' : '');
+    + rec('💫', '力尽き', `${res.faints || 0}/${exploreMaxFaints()}`, (res.faints||0) >= exploreMaxFaints() ? 'is-bad' : '');
   // ---- 右: 持ち帰った素材(レア度の色のカード) ----
   const list = document.getElementById('exploreResultList');
   const items = res.items || [];

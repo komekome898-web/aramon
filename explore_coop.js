@@ -96,7 +96,7 @@ function exploreCoopBuild(pack, count){
   const R = Math.round, regIdx = (id)=> EXPLORE_REGIONS.findIndex(r=> r.id === id);
   // 座標は丸めて配り、ホスト自身も同じ値に丸める(持ち場の中心が端末でずれない)
   return {
-    n: nextId, q: exploreState.quest ? exploreState.quest.q.id : null,
+    n: nextId, q: exploreState.quest ? exploreState.quest.q.spec || exploreState.quest.q.id : null,
     b: exploreState.bosses.map(r=>{ r.nestX = R(r.nestX); r.nestY = R(r.nestY); return [r.id, r.nestX, r.nestY]; }),
     w: exploreState.wild.map(w=>{ const e = getEntity(w.id); return [w.id, w.element, regIdx(w.region), R(w.homeX), R(w.homeY), R(e.x), R(e.y), w.leader ? 1 : 0, w.pack]; }),
     c: exploreState.crates.map(c=> [c.id, R(c.x), R(c.y), R(c.angle*100)/100, regIdx(c.region), c.danger, c.rarity]),
@@ -193,7 +193,7 @@ function exploreCoopFaint(p, killer){
   const text = `${displayNameFor(p)} は力尽きた${who ? `（${who}）` : ''}`;
   window.__aramonPushEvent(netState.roomId, { kind:'exploreFaint', ent:p.id, n, text, ts:Date.now() });
   exploreCoopShowFaint(p, n, text);
-  if(n >= EXPLORE_MAX_FAINTS) exploreFinish('faint');
+  if(n >= exploreMaxFaints()) exploreFinish('faint');
 }
 // 全員の画面: 力尽きたことを出す
 function exploreCoopShowFaint(p, n, text){
@@ -205,9 +205,9 @@ function exploreCoopShowFaint(p, n, text){
   p.exploreAsleep = true;
   if(p === player){
     p.hp = Math.min(p.hp, 1);
-    if(n < EXPLORE_MAX_FAINTS) exploreFaintStart();
+    if(n < exploreMaxFaints()) exploreFaintStart();
     playSe('sad');
-  } else pushToast(`💫 仲間が力尽きました（合計${n}/${EXPLORE_MAX_FAINTS}回）`);
+  } else pushToast(`💫 仲間が力尽きました（合計${n}/${exploreMaxFaints()}回）`);
 }
 /* 帰還ビーコン。全員が輪に入ると普段の速さ、半分より多ければゆっくり進む(1人が動けなくても帰れる)。
    進みはホストが決めて配る。帰還すれば輪の外の仲間も全部持ち帰れる */
@@ -254,10 +254,10 @@ function exploreCoopEvent(evt){
 function exploreCoopInput(){
   if(!game.exploreCoop) return null;
   const g = player && player.exploreGear;
-  return { xe: (g && Object.keys(g.equip).length) ? g.equip : null, xl: g ? exploreGearLvOf(g) : null, xg: exploreState.quest ? exploreQuestOwnCount() : null, xi: exploreCoopNet.items };
+  return { xe: (g && Object.keys(g.equip).length) ? g.equip : null, xl: g ? exploreGearWornOf(g, g.lv) : null, xj: g ? exploreGearWornOf(g, g.jw) : null, xg: exploreState.quest ? exploreQuestOwnCount() : null, xi: exploreCoopNet.items };
 }
-// 着けている装備の段だけ
-function exploreGearLvOf(g){ const o = {}; for(const s in g.equip){ const k = g.equip[s]; if(g.lv && g.lv[k] > 1) o[k] = g.lv[k]; } return o; }
+// 着けている装備のぶんだけ抜き出す(段・珠)
+function exploreGearWornOf(g, map){ const o = {}; for(const s in g.equip){ const k = g.equip[s]; if(map && map[k]) o[k] = map[k]; } return o; }
 function exploreCoopReportItem(key){
   const N = exploreCoopNet;
   N.items = N.items.concat([{ s:++N.itemSeq, k:key }]).slice(-EXPLORE_COOP_ITEM_KEEP);
@@ -267,7 +267,8 @@ function exploreCoopApplyInput(ent, inp){
   if(inp.xe && !ent.exploreGear){
     const equip = {};
     for(const s in inp.xe){ const g = EXPLORE_GEAR[inp.xe[s]]; if(g && g.slot === s) equip[s] = inp.xe[s]; }
-    exploreApplyGear(ent, equip, inp.xl || {});
+    const jw = {}; for(const k in inp.xj || {}) jw[k] = Object.values(inp.xj[k]).slice(0, exploreGearSlotsOf(k, (inp.xl || {})[k]));
+    exploreApplyGear(ent, equip, inp.xl || {}, jw);
     hostForceFullNext = true;
   }
   for(const it of Object.values(inp.xi || {})){
@@ -295,7 +296,7 @@ function exploreCoopPackBoss(b){
   const now = matchTime, rec = exploreBossRecord(b) || {}, p = b.exPending;
   const o = { s:b.exState, su:exploreRel(b.exStateUntil || 0, now), rn:b.exRoarN || 0, rk:b.exRoarKind || '',
     ts:b.exTiltSign || 1, tg:b.exTargetId || 0,
-    f:(b.exRage?1:0) | (b.exBroken?2:0) | (b.exFled?4:0) | (rec.engaged?8:0) | (b.exploreAsleep?16:0) | (b.exploreLying?32:0) };
+    f:(b.exRage?1:0) | (b.exBroken?2:0) | (b.exFled?4:0) | (rec.engaged?8:0) | (b.exploreAsleep?16:0) | (b.exploreLying?32:0) | (b.exDive?64:0) };
   if(p) o.p = { k:p.key, a:exploreRel(p.startAt, now), n:Math.round(p.startAt*100), t:exploreRel(p.fireAt, now), c:p.color,
     l:p.charge ? Math.round(p.charge.len) : 0,
     m:p.marks.map(m=>({ x:Math.round(m.x), y:Math.round(m.y), r:Math.round(m.r), t:exploreRel(m.fireAt, now),
@@ -357,7 +358,7 @@ function exploreCoopApplyEntity(ent, a){
 // 仲間の着けた装備(見た目だけ。数字はホストから届く)
 function exploreCoopShowGear(ent, equip){
   const w = EXPLORE_GEAR[equip.weapon];
-  ent.exploreGear = { equip:{ ...equip }, lv:{}, skills:[], fx:{}, weapon: w ? w.sniper : null };
+  ent.exploreGear = { equip:{ ...equip }, lv:{}, jw:{}, skills:[], fx:{}, weapon: w ? w.sniper : null };
   Object.values(equip).forEach(k=> exploreGearBaked(k));
 }
 /* ボスの状態。変わり目では、ひとりのときと同じ関数(咆哮・部位破壊・転倒・討伐)をそのまま呼んで
@@ -368,6 +369,7 @@ function exploreCoopApplyBoss(b, d){
   b.exploreAsleep = !!(f & 16);
   b.exTargetId = d.tg;
   b.exRage = !!(f & 1);
+  b.exDive = (f & 64) ? (b.exDive || { t0:now }) : null;
   b.exFled = !!(f & 4);
   if((f & 2) && !b.exBroken) exploreBossBreakPart(b, def);
   else if(d.s === 'stagger' && prev !== 'stagger') exploreBossTopple(b);
