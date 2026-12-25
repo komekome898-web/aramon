@@ -48,8 +48,13 @@ export const MODELS = {
   phoenix: { scale: 1.05 },
   spark: { scale: 1.1 },
   hum: { scale: 1.15 },   // 耳のぶん体が小さく見えるので大きめ
+  jelly: { scale: 1 },
+  gorota: { scale: 1 },
   // ---- SSRスキン ----
   kintsugi_ssr: { scale: 1 },
+  hum_ssr: { scale: 1 },
+  vitra_ssr: { scale: 1 },
+  mordrea_ssr: { scale: 1 },
   phoenix_ssr: { scale: 1.05 },
   glacies_ssr: { scale: 1.06 },
   zeus_ssr: { scale: 1.08 },
@@ -202,7 +207,7 @@ function readShots(projectiles, areaEffects){
   }
   for(const a of areaEffects){
     if(seenShots.has(a)) continue; seenShots.add(a);
-    const act = STYLE_ACT[a.style]; if(a.ownerId == null || act === null || (!act && a.kind === 'circle')) continue;     // circle は着弾の爆風
+    const act = STYLE_ACT[a.style]; if(a.ownerId == null || act === null || a.style === 'shockBubble' || (!act && a.kind === 'circle')) continue;     // circle は着弾の爆風
     if(act) fresh.set(a.ownerId, { kind:act[0], hold:Math.min(a.life || 1, act[1]), n:act[0] === 'shot' ? 1 : 9 });
     else fresh.set(a.ownerId, { kind:'sp', hold:a.life || 1, n:9 });
   }

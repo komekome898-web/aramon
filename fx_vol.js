@@ -46,7 +46,7 @@ export function volKindFor(o, ownerElement){
   return AREA_KIND[o.kind] || null;
 }
 // 弾の見た目 → 立体の種類。ここに無い弾は従来の描き方
-const STYLE_KIND = { crescent:'crescent', crescentWhite:'crescent', scythe:'crescent', seaSpear:'lance', tornado:'tornado', tornadoAura:'tornado', voidOrb:'orb', strawberry:'berry', godorb:'orb', holy:'lance', requiem:'lance', iceShot:'iceshot' };
+const STYLE_KIND = { crescent:'crescent', crescentWhite:'crescent', scythe:'crescent', seaSpear:'lance', tornado:'tornado', tornadoAura:'tornado', voidOrb:'orb', strawberry:'berry', godorb:'orb', holy:'lance', requiem:'lance', iceShot:'iceshot', shockBubble:'bubbleshot' };
 const ICON_KIND = { '🔥':'fireball', '💧':'water', '☠':'gas', '⚡':'spark', '🍃':'leaf', '🌸':'leaf', '🗡':'blade', '🏹':'blade', '🌱':'crescent', '👊':'fist', '🤚':'palm', '🖐':'palm', '💋':'heart' };
 const RECT_KIND = { '':'beam', sakura:'beam', galaxy:'beam', lava:'wall', crystal:'crystal', zangetsu:'slash', kagune:'tentacle', shinkansen:'train', rollingShell:'roller', ganonHellfire:'darkwall' };
 const AREA_KIND = { beams:'beam', zigzag:'bolt', fanZigzag:'psychic', gate:'gate' };
@@ -54,7 +54,7 @@ const AREA_KIND = { beams:'beam', zigzag:'bolt', fanZigzag:'psychic', gate:'gate
 const AREA_STYLE = { fullMoon:'moon', stainedGlass:'glass', spore:'spore', shockBubble:'bubble', tentacleRain:'rain', abyssLight:'lamp', iceRoll:'iceroll', iceRoad:'iceroad' };
 const FAN_KIND = { jokerPiston:'firearrow', jokerSword:'greatsword' };
 const BLAST_STYLES = new Set(['', 'heartBlast', 'jokerGear', 'jokerFeather']);   // 飾りの絵(ハート・歯車・羽根)は render.js がこの上に描く
-const BALL_KINDS = new Set(['fireball', 'tornado', 'orb', 'lance', 'water', 'gas', 'spark', 'leaf', 'blade', 'crescent', 'fist', 'palm', 'heart', 'berry', 'iceshot']);   // 弾(時刻は試合の時計のまま渡す)
+const BALL_KINDS = new Set(['fireball', 'tornado', 'orb', 'lance', 'water', 'gas', 'spark', 'leaf', 'blade', 'crescent', 'fist', 'palm', 'heart', 'berry', 'iceshot', 'bubbleshot']);   // 弾(時刻は試合の時計のまま渡す)
 
 /* 範囲技の消えぎわ(render.js の fadeAlpha と同じ式) */
 function areaFade(o, t){
@@ -512,6 +512,11 @@ Object.assign(BUILD, {
     const hl = on(Math.atan2(F.cam.y - o.y, F.cam.x - o.x) + .7, .75, .86); F.ray(hl, hl, R*.10, .95*al, 1.6);
     for(let i = 0; i < 4; i++) if(h1(tick + i*7 + id) > .3){ const a = h1(tick*3.1 + i*5 + id)*6.28, b = (h1(tick*1.7 + i*3 + id) - .5)*2; lightning(F, on(a, b, .15), on(a + .5, b*.6, .95), 5, R*.30, 2.4, .95*al, tick*7 + i*13 + id); }
     for(let i = 0; i < 8; i++){ const a = h1(i*3.3 + id), q = (run*.35 + a) % 1, th = i*.785 + run*.6, p = [o.x + Math.cos(th)*R*.7*a, o.y + Math.sin(th)*R*.7*a, g + 6 + R*1.6*q]; F.ray(p, p, 3 + 2.5*a, .7*al*Math.sin(q*3.14), 1.2); }
+  },
+  // 飛んでいくしびれ泡: 着いた所でふくらむ泡(bubble)を小さくした物
+  bubbleshot(o, t, put, g, F){
+    if(o.delay > 0) return; const r = Math.max(12, (o.hitR || 13)*1.5);
+    BUILD.bubble({ id:o.id, x:o.x, y:o.y, range:r, telegraphTime:0, life:99 }, 1 + t % 60, put, (o.z || 0) + 20 - r*.82, Object.assign(Object.create(F), { floor(){} }));
   },
   // 触手しぐれ: 帯いっぱいに、上から触手が降ってしぶきを上げる。1波ぶん
   rain(o, t, put, g, F, view){

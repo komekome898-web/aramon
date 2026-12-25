@@ -9323,6 +9323,7 @@ function updateHUD(){
   if(ve.slowUntil > matchTime) statusHtml += `<span class="status-pill slow">鈍足 ${stSec(ve.slowUntil)}s</span>`;
   // こおりは動けない時間なので、いつ動けるようになるかを残り秒で出す(押しても無反応な間の説明)
   if(ve.freezeUntil > matchTime) statusHtml += `<span class="status-pill freeze">こおり ${stSec(ve.freezeUntil)}s</span>`;
+  if(isShellGuarding(ve)) statusHtml += '<span class="status-pill shell">殻ごもり</span>';
   if(ve.poisonUntil > matchTime) statusHtml += `<span class="status-pill poison">どく ${stSec(ve.poisonUntil)}s</span>`;
   if(statusEl._stSig !== statusHtml){ statusEl._stSig = statusHtml; statusEl.innerHTML = statusHtml; }
   /* 凍結中は自分のFIRE/DASH/技をCSSで無効に見せる(印はbody.self-frozen)。

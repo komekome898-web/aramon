@@ -1164,7 +1164,7 @@ function tryNonHostPlayerFireVisual(dt){
         angle:ang, color:effColor, range: beamRanges ? mv.range : reach, width,
         fanAngleDeg:mv.fanAngleDeg||45, beamCount:mv.beamCount||3, beamSpreadDeg:mv.beamSpreadDeg||40,
         beamRanges, fillSpeed, telegraphTime,
-        spawnAt:matchTime, life: telegraphTime + reach/fillSpeed + 0.25,
+        spawnAt:matchTime, life: areaMoveLife(mv, telegraphTime, reach, fillSpeed), linger: mv.linger||null,
         style:mv.aoeStyle||null, moveAura, auraTint, auraAccent,
         glareEyes: !!mv.glareEyes,   // 睨む眼(ホスト側の buildAe と同じ印)
         glareTint: (seVar && seVar.color) || null,
@@ -1177,7 +1177,8 @@ function tryNonHostPlayerFireVisual(dt){
       if(i===0){
         const ae = buildVisualAe(ang);
         firstLife = ae.life;
-        areaEffects.push(ae);
+        pushLingerArea(ae);
+        startAreaSelfMove(player, mv, ae);
       } else {
         // 2発目以降は発射時刻になってから生成する(ホスト側と同じくpendingAoeCastsで待つ)
         pendingAoeCasts.push({ at: matchTime + i*burstGap, attackerId:player.id, aimAngle:ang, build: buildVisualAe });
@@ -1334,6 +1335,7 @@ function broadcastNewShotsAsHost(){
       beamRanges:ae.beamRanges||null, style:ae.style||null, auraTint:ae.auraTint||null, auraAccent:ae.auraAccent||null, moveAura:ae.moveAura||null,
       glareEyes: ae.glareEyes ? 1 : 0,   // 睨む眼(これが無いと他の人の画面に眼が出ない)
       glareTint: ae.glareTint || null,
+      linger: ae.linger ? { trap:!!ae.linger.trap, max:ae.linger.max||0 } : null,   // 残る範囲(ゲストは罠が割れる見た目と、置ける数だけ使う)
       doorDist:ae.doorDist||0, // 羅生門(kind:'gate')の門の位置。ゲストは自分で遮蔽物の再計算をしないのでそのまま渡す
     });
   }
@@ -1458,7 +1460,8 @@ function spawnVisualShotFromEvent(evt){
       });
     }
   } else if(evt.type==='aoe'){
-    areaEffects.push({
+    pushLingerArea({
+      linger:evt.linger||null,
       hostId:null, ownerId: evt.ownerId!=null ? evt.ownerId : null, kind:evt.kind, x:evt.x, y:evt.y, angle:evt.angle, color:evt.color,
       range:evt.range, width:evt.width, fanAngleDeg:evt.fanAngleDeg, beamCount:evt.beamCount,
       beamSpreadDeg:evt.beamSpreadDeg, spawnAt:matchTime, life:evt.life,
@@ -1843,6 +1846,7 @@ function loop(now){
         computePlayerInput();
         if(player && player.alive){
           resolveMovement(player, dt);
+          noteStanding(player);   // 殻ごもりの表示用(効き目はホスト)
           // 溜まっている補正量(=同じ入力時点で比べたホストとの誤差)を少しずつ消費する。
           // 遅延ぶんは誤差に含まれないので、まっすぐ歩いている間は補正がほぼゼロになり
           // 後ろへ引っ張られない。衝突・ノックバック等で本当にズレた時だけ効く。
@@ -1940,7 +1944,9 @@ function loop(now){
           if(p.life<=0) particles.splice(i,1);
         }
         for(let i=areaEffects.length-1;i>=0;i--){
-          if(matchTime - areaEffects[i].spawnAt > areaEffects[i].life) areaEffects.splice(i,1);
+          const ae = areaEffects[i], elapsed = matchTime - ae.spawnAt;
+          if(elapsed > ae.life) areaEffects.splice(i,1);
+          else if(ae.linger && !ae.lingerDone && elapsed > ae.telegraphTime) updateLinger(ae, elapsed, getEntity(ae.ownerId), true);
         }
         updateHUD();
         sendLocalInputIfMultiplayer(now);

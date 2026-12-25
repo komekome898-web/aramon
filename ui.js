@@ -19,6 +19,8 @@ const TRAIT_DESC = {
   // 「技の威力が高い」の効きは SIGNATURE_MOVES.narga の数字そのもの(倍率ではない)。data.js のコメント参照
   narga:      '技の威力が高い。技命中で相手をどく状態に(10秒間1秒毎に5ダメージ、どくではHPは1残る)', /*@narga*/
   joker:      '技ダメ1.2倍、ダメージの20%ガッツダメージ', /*@joker*/
+  floating:   '水や溶岩の上をそのまま渡れる(遅くならず、溶岩のダメージも受けない)', /*@jelly*/
+  shellguard: '立ち止まっている間、被ダメ0.7倍', /*@gorota*/
   // <<AUTO:TRAIT_DESC>> ここから上へ tools/monster_add.py が新モンスターの行を追記する
 };
 function stateTriggerText(sc){
@@ -12091,12 +12093,14 @@ function describeMoveFeatureText(mv){
   else if(mv.aoeShape==='beams') parts.push(`${mv.beamCount}方向のビームで攻撃`);
   else if(mv.aoeShape==='zigzag') parts.push(`ジグザグ状(幅${mv.zigzagWidth})に攻撃`);
   else if(mv.aoeShape==='fanZigzag') parts.push('扇状かつジグザグに攻撃');
+  else if(mv.aoeShape==='circle') parts.push(`自分のまわり半径${mv.range}に攻撃`);
   // 羅生門: 自分の前に門を出し、範囲最遠から自分へ炎が迫って敵を門の前まで吸い込む(直撃は無い)
   else if(mv.aoeShape==='gate') parts.push(`自分の前に羅生門を出現させ、幅${mv.rectWidth}の範囲最遠から自分へ炎が迫る。触れた敵を門の前まで吸い込む`);
   if(mv.pierce) parts.push('岩や山を貫通して射程いっぱいまで届く');
   if(mv.burst) parts.push(`${mv.burst}連射`);
   if(mv.splash) parts.push(`着弾時に半径${mv.splash}へ爆風`);
-  if(mv.blast) parts.push(`直撃${mv.dmg}+着弾点から半径${mv.blast.radius}へドーム状の爆風${mv.blast.dmg}`);
+  if(mv.blast && mv.blast.linger) parts.push(`直撃${mv.dmg}。着いた所に半径${mv.blast.radius}の泡を${mv.blast.linger.sec}秒残し、触れた敵に${mv.blast.linger.dmg}のダメージと${mv.blast.linger.stunSec}秒のしびれ(${mv.blast.linger.max}個まで)`);
+  else if(mv.blast) parts.push(`直撃${mv.dmg}+着弾点から半径${mv.blast.radius}へドーム状の爆風${mv.blast.dmg}`);
   // 羅生門は「先端」ではなく「門」に届いた瞬間の1回だけなので、通常のendBlast説明とは分ける
   if(mv.aoeShape==='gate' && mv.endBlast) parts.push(`炎が門に届くと半径${mv.endBlast.radius}のドーム状の爆風${mv.endBlast.dmg}でダメージ`);
   else if(mv.endBlast) parts.push(`技の先端に半径${mv.endBlast.radius}の爆風ドーム×${mv.endBlast.count||3}(各${mv.endBlast.dmg})`);
@@ -12110,6 +12114,9 @@ function describeMoveFeatureText(mv){
   if(mv.selfSpeedBuffOnHit) parts.push(`命中時 自分の移動速度${WARM_SHELL_SPEED_BUFF_MULT}倍(${WARM_SHELL_SPEED_BUFF_DURATION}秒間)`);
   if(mv.selfSlowSec) parts.push(`発動後${mv.selfSlowSec}秒間 自分の移動速度が0.5倍になる`);
   if(mv.multiOrb) parts.push('赤青黄緑のオーラ球体を発射');
+  if(mv.selfMove) parts.push('技と一緒に自分も前へ進む移動技');
+  if(mv.linger) parts.push(`${mv.linger.sec}秒残り、中の敵は${mv.linger.every}秒ごとに${mv.linger.dmg}のダメージを受けて遅くなる。中にいる自分は毎秒${mv.linger.heal}回復`);
+  if(mv.trail) parts.push(`通った跡に氷の道が${mv.trail.linger.sec}秒残り、乗った敵は遅くなる`);
   if(!parts.length) parts.push('単体に直撃');
   return parts.join('・');
 }
@@ -12175,7 +12182,7 @@ function buildMastermonMovesHtml(key, opts){
        **炎のダメージは combat.js の kind==='gate' で実際に applyDamage している**ので、
        ここでも合計に入れる(以前は0扱いで、技一覧だけ炎のぶんが抜けていた。2026-08-19) */
     // waveBlast(魔神炎)は間隔と半径の関係上、普通は1発しか当たらないので×countはしない(重複はするが同時に全弾は当たらない前提の表示)
-    const baseDmg = mv.dmg + (mv.blast ? (mv.blast.dmg||0) : 0)
+    const baseDmg = mv.dmg + (mv.blast ? (mv.blast.dmg||0) + (mv.blast.linger ? mv.blast.linger.dmg : 0) : 0)
       + (mv.endBlast ? (mv.endBlast.dmg||0)*(mv.endBlast.count||1) : 0)
       + (mv.waveBlast ? (mv.waveBlast.dmg||0) : 0)
       + (mv.warheads ? ((mv.warheads.dmg||0) + (mv.warheads.blast ? mv.warheads.blast.dmg||0 : 0)) * (mv.warheads.count||1) : 0);
@@ -12185,7 +12192,7 @@ function buildMastermonMovesHtml(key, opts){
     const isBoosted = hasBoost && mv.tier===3;
     const isUp = (stat)=> isBoosted && upStats.has(stat);
     const plainDmg = mvPlain ? Math.round(
-      (mvPlain.dmg + (mvPlain.blast ? (mvPlain.blast.dmg||0) : 0)
+      (mvPlain.dmg + (mvPlain.blast ? (mvPlain.blast.dmg||0) + (mvPlain.blast.linger ? mvPlain.blast.linger.dmg : 0) : 0)
        + (mvPlain.endBlast ? (mvPlain.endBlast.dmg||0)*(mvPlain.endBlast.count||1) : 0)
        + (mvPlain.waveBlast ? (mvPlain.waveBlast.dmg||0) : 0)
        + (mvPlain.warheads ? ((mvPlain.warheads.dmg||0) + (mvPlain.warheads.blast ? mvPlain.warheads.blast.dmg||0 : 0)) * (mvPlain.warheads.count||1) : 0))

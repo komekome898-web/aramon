@@ -766,7 +766,8 @@ function isInOasisZone(x,y){
   return false;
 }
 // 地形による移動速度倍率(海/川/オアシスの中では移動が遅くなる)
-function terrainSpeedMult(x,y){
+function terrainSpeedMult(x,y,m){
+  if(m && ELEMENTS[m.element].floats) return 1;   // 特性「浮遊」
   if(isInWater(x,y)) return WATER_SPEED_MULT;
   if(isInOasisZone(x,y)) return OASIS_SPEED_MULT;
   return 1;
