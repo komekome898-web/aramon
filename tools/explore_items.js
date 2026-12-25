@@ -96,6 +96,15 @@ export const ITEMS = {
   gem_galvark: ()=> orb(0x6fd8ff, 0x0a78e0, 0xe8f6ff),
   gem_volgreim: ()=> orb(0xff5a3a, 0xd01400, 0x7a1c14),
   gem_gidravers: ()=> orb(0xc98bff, 0x6a14e0, 0x2a1c38),
+  gem_uneb: ()=> orb(0xe8b45a, 0x8a5a14, 0x9a8f7a),
+  gem_yukizna: ()=> orb(0xdff2ff, 0x5f8fd8, 0xffffff),
+  gem_doromag: ()=> orb(0xff7a1e, 0xb02a00, 0x2c2624),
+  gem_shidara: ()=> orb(0x9cff5a, 0x1f8a2a, 0xd8c79a),
+  /* ---- 依頼の大型4体の素材(素・上位・極位)。k=0/1/2 で同じ仲間のまま豪華になる ---- */
+  uneb_plate: ()=> unebPlate(0), uneb_plate_hi: ()=> unebPlate(1), uneb_plate_ap: ()=> unebPlate(2),
+  yuki_plume: ()=> yukiPlume(0), yuki_plume_hi: ()=> yukiPlume(1), yuki_plume_ap: ()=> yukiPlume(2),
+  doro_shell: ()=> doroShell(0), doro_shell_hi: ()=> doroShell(1), doro_shell_ap: ()=> doroShell(2),
+  shida_blade: ()=> shidaBlade(0), shida_blade_hi: ()=> shidaBlade(1), shida_blade_ap: ()=> shidaBlade(2),
   /* ---- 拾い物(回復のびんとガッツ飴は loot3d.js の形をそのまま使う) ---- */
   scope: (k = 2)=>{ const d = std(0x2a2f37, { metalness:.85, roughness:.32 }), R = .30 + k*.035, l = 1.25 + k*.07, g = G(mesh(new THREE.CylinderGeometry(.22, .22, l, 28), d, 0, 0, 0, 0, 0, Math.PI/2), mesh(new THREE.CylinderGeometry(R, .22, .34, 32), d, l/2, 0, 0, 0, 0, -Math.PI/2), mesh(new THREE.CylinderGeometry(R, R, .30, 32), d, l/2 + .3, 0, 0, 0, 0, Math.PI/2), mesh(new THREE.CylinderGeometry(.30, .30, .36, 32), d, -l/2 - .1, 0, 0, 0, 0, Math.PI/2),
       mesh(new THREE.CylinderGeometry(R*.88, R*.88, .02, 32), std(0x5cc8ff, { emissive:0x2a86ff, emissiveIntensity:.7, roughness:.05, metalness:.4 }), l/2 + .46, 0, 0, 0, 0, Math.PI/2), mesh(new THREE.TorusGeometry(R, .03, 8, 36), gold(), l/2 + .44, 0, 0, 0, Math.PI/2), mesh(new THREE.CylinderGeometry(.13, .13, .18, 18), d, 0, .28, 0), mesh(new THREE.CylinderGeometry(.13, .13, .18, 18), d, 0, 0, .28, Math.PI/2)); for(const x of [-.35, .35]) g.add(mesh(new THREE.BoxGeometry(.14, .34, .26), d, x, -.30, 0)); return tilt(g, .18, -.85, .12); },
@@ -104,6 +113,42 @@ export function weaponItem(kind, set, env){ ENV = env; const g = new THREE.Group
 /* 素材の色替え(金と光る筋はそのまま)。em を渡すと光っている部分もその色にする */
 function refine(g, c1, c2, em){ let i = 0; g.traverse(o=>{ const m = o.material; if(!m || m.metalness > .9) return; const lit = m.emissive && m.emissive.getHex() && m.emissiveIntensity > .4; if(lit && em == null) return;
   const n = m.clone(); if(lit){ if(m.color.getHex() !== 0xffffff) n.color.setHex(c1); n.emissive.setHex(em); } else n.color.setHex(i++ % 2 ? c2 : c1); o.material = n; }); return g; }
+/* 角ばった板。外形 pts(時計回り)を厚み d で起こし、bend で手前へ反らせる */
+function slab(pts, d, bend = .3, bev = .06){ const s = new THREE.Shape(V2(pts)), e = new THREE.ExtrudeGeometry(s, { depth:d, bevelEnabled:true, bevelSize:bev, bevelThickness:bev, bevelSegments:2, steps:1 }), p = e.attributes.position;
+  for(let i=0;i<p.count;i++) p.setZ(i, p.getZ(i) - bend*p.getX(i)*p.getX(i)); e.computeVertexNormals(); return e; }
+/* ウネビの背の岩板: 苔むした岩を段に重ねる。上位=水晶の棘、極位=黒い岩に金の地脈 */
+function unebPlate(k){ const g = G(), st = std([0xa39a86, 0x8d8a86, 0x35302e][k], { roughness:.92, flatShading:true }), s2 = std([0x857b66, 0x6f6c6c, 0x4a4038][k], { roughness:.95, flatShading:true }), moss = std(0x6f9440, { roughness:1 }), lit = std(0xffc24a, { emissive:0xff9a10, emissiveIntensity:1.5 });
+  const P = [[-.78, -.42], [-.52, -.66], [.50, -.66], [.80, -.38], [.66, .20], [.30, .44], [-.34, .42], [-.70, .16]];
+  for(let i=0;i<3;i++){ const m = mesh(slab(P.map(([x, y])=> [x*(1 - i*.13) + jit(.04), y*(1 - i*.10) + jit(.04)]), .13, .28), i % 2 ? s2 : st, 0, -.36 + i*.40, .26 - i*.22, -.38); g.add(m); }
+  if(k < 2) for(let i=0;i<34;i++){ const x = jit(.62), r = i % 3, e = new THREE.SphereGeometry(.07 + rnd()*.07, 7, 5); e.scale(1.2, .5, 1); g.add(mesh(e, moss, x, -.02 + r*.40 + jit(.05), .32 - r*.22 - .24*x*x)); }
+  for(const [x, h, r] of [[0, .62, 0], [-.36, .46, .3], [.36, .46, -.3]]) g.add(mesh(k ? crystal(h*(k > 1 ? 1.5 : 1.2), .13, 5) : new THREE.ConeGeometry(.12, h, 5).translate(0, h/2, 0), k > 1 ? lit : k ? glass(0xd8f0e4, { emissive:0x6fc0a0, emissiveIntensity:.35 }) : s2, x, .70, -.20, -.3, 0, r));
+  if(k > 1) for(const [y, z] of [[-.30, .50], [.10, .28]]) for(const q of [-1, 1]) g.add(mesh(tube([[q*.04, y - .22, z + .02, .028], [q*.20, y - .06, z - .01, .034], [q*.36, y - .12, z - .03, .026], [q*.60, y + .06, z - .10, .004]], 16, 6), lit));
+  return tilt(g, .10, -.42, .06); }
+/* ユキズナの羽: 上位=2枚、極位=夜の色の羽に光る縁 */
+function yukiPlume(k){ const g = G(), one = (dark, sc)=>{ const q = G(mesh(tube([[0, -1.15, 0, .04], [.03, -.3, .03, .034], [.05, .5, .12, .02], [0, 1.08, .26, .005]], 20, 8), std(dark ? 0xbfd4ff : 0xf2f6ff, dark ? { emissive:0x7fa8ff, emissiveIntensity:.9 } : { roughness:.4 }))), c = dark ? [0x1c2658, 0x2f438f, 0x86b4ff] : [0xffffff, 0xe6effb, 0x7d93cf];
+    const W = c.map((v, i)=> std(v, dark && i > 1 ? { emissive:0x4f86ff, emissiveIntensity:.8 } : { roughness:.7 }));
+    for(let i=0;i<48;i++) for(const s of [-1, 1]){ const t = i/47, y = -.62 + t*1.62, l = (s > 0 ? .34 : .50)*Math.sin(Math.PI*Math.min(1, .16 + t*.82))**.55; q.add(mesh(tube([[0, y, .04 + t*.18, .030], [s*l*.55, y + .10, .07 + t*.18, .032], [s*l, y + .30, .02 + t*.18, .004]], 6, 5), W[t > .86 ? 2 : i % 8 < 2 ? 2 : i % 2])); }
+    q.scale.setScalar(sc); return q; };
+  const a = one(k > 1, 1); g.add(a); if(k){ const b = one(false, .82); b.rotation.z = .62; b.position.set(-.18, -.12, -.16); g.add(b); if(k > 1){ const c = one(false, .82); c.rotation.z = -.62; c.position.set(.18, -.12, -.16); g.add(c); } }
+  if(k){ g.add(mesh(new THREE.TorusGeometry(.12, .045, 8, 24), gold(), 0, -.80, .02, Math.PI/2)); for(const [x, y, h] of [[-.16, -.86, .42], [.16, -.86, .36], [0, -.90, .50]]) g.add(mesh(crystal(h, .09), glass(0x9fe4ff, { emissive:0x2fa8f0, emissiveIntensity:.5 }), x, y, .08, .5, 0, -x*4)); }
+  return tilt(g, 0, .2, k > 1 ? 0 : -.38); }
+/* ドロマグの甲羅: 六角の厚い板の割れ目に溶岩。上位=火が多い、極位=芯が白く燃える火口 */
+function doroShell(k){ const g = G(), st = std([0x4a4340, 0x38302e, 0x1e1a20][k], { roughness:.88, flatShading:true }), L = k > 1 ? std(0xffd070, { emissive:0xff6a10, emissiveIntensity:1.8 }) : lava(), hexa = (r)=> Array.from({ length:6 }, (_, i)=>{ const a = i/6*Math.PI*2 + .5; return [Math.cos(a)*r*(1 + jit(.07)), Math.sin(a)*r*(1 + jit(.07))]; });
+  g.add(mesh(slab(hexa(.98), .10, .22, .05), L, 0, 0, -.12)); const n = 6;
+  for(let i=0;i<n;i++){ const a = i/n*Math.PI*2 + .5 + Math.PI/n, x = Math.cos(a)*.62, y = Math.sin(a)*.62, q = mesh(slab([[-.30, -.24], [-.10, -.36], [.24, -.33], [.40, -.10], [.38, .20], [.12, .36], [-.22, .28]].map(([u, v])=> [u*(k ? .88 : .94) + jit(.03), v*(k ? .88 : .94) + jit(.03)]), .20 + rnd()*.10, .12, .05), i % 2 ? st : std([0x5d544f, 0x4a403c, 0x2a2430][k], { roughness:.9, flatShading:true }), x, y, .02 - .1*(x*x)); q.rotation.set(-.22*Math.sin(a), .22*Math.cos(a), a); g.add(q); }
+  for(let i=0;i<3;i++){ const r = [.46, .36, .26][i]; g.add(mesh(new THREE.CylinderGeometry(r*.82, r, .20, 7), i % 2 ? std(0x5a4f48, { roughness:.9, flatShading:true }) : st, 0, 0, .16 + i*.17, Math.PI/2, i*.5, 0)); }
+  g.add(mesh(new THREE.CylinderGeometry(.17, .17, .06, 14), L, 0, 0, .60, Math.PI/2)); if(k) for(let i=0;i<(k > 1 ? 7 : 5);i++){ const a = i*1.26 + .3; g.add(mesh(tube([[Math.cos(a)*.15, Math.sin(a)*.15, .60, .05], [Math.cos(a)*.34, Math.sin(a)*.34, .40, .045], [Math.cos(a)*.52, Math.sin(a)*.52, .20, .03]], 10, 6), L)); }
+  if(k > 1) for(let i=0;i<6;i++){ const a = i/6*Math.PI*2 + .5; g.add(mesh(new THREE.ConeGeometry(.11, .50, 5), L, Math.cos(a)*1.10, Math.sin(a)*1.10, -.05, 0, 0, a - Math.PI/2)); }
+  return tilt(g, -.42, -.42, 0); }
+/* シダラの鎌: 蔦の巻いた刃。上位=2枚、極位=緑に光る刃 */
+function shidaBlade(k){ const g = G(), one = ()=>{ const q = G(), out = [], inn = []; for(let i=0;i<=16;i++){ const t = i/16, a = 2.5 - t*2.15; out.push([Math.cos(a)*.92, Math.sin(a)*1.02 - .1]); const w = .42*Math.sin(Math.PI*(.18 + t*.82))**.8; inn.push([Math.cos(a)*(.92 - w), Math.sin(a)*(1.02 - w) - .1]); }
+    const ap = k > 1, blade = std(ap ? 0x2f6b3a : 0xe4d3a8, { roughness:.28, metalness:ap ? .5 : .15 }), edge = std(ap ? 0xb8ff6a : 0xfff6dc, ap ? { emissive:0x6aff2a, emissiveIntensity:1.4 } : { roughness:.2 }), grn = std(0x3f8a3a, { roughness:.6 }), vine = std(0x6d5130, { roughness:.9 });
+    q.add(mesh(slab([...out, ...inn.reverse()], .05, .05, .035), blade), mesh(tube(inn.reverse().map(([x, y], i)=> [x, y, .03, .032*Math.sin(Math.PI*Math.min(1, .12 + i/16*.88)) + .003]), 40, 6), edge));
+    for(let i=2;i<9;i++) q.add(mesh(new THREE.ConeGeometry(.045, .20, 5), blade, out[i][0]*1.07, (out[i][1] + .1)*1.07 - .1, .03, 0, 0, 2.5 - i/16*2.15 - Math.PI/2));
+    q.add(mesh(tube([[-.72, .55, .03, .20], [-.80, .15, .03, .19], [-.72, -.40, .03, .15], [-.56, -.92, .03, .10]], 20, 12, .02), grn), mesh(tube(Array.from({ length:12 }, (_, i)=> [-.74 + Math.cos(i*1.3)*.21 + i*.012, .5 - i*.12, .03 + Math.sin(i*1.3)*.21, .035]), 60, 6), vine));
+    for(const [x, y, r] of [[-.95, .10, 1.2], [-.52, -.20, -1.1], [-.86, -.55, 1.5]]) q.add(mesh(leaf(.42, .24, .5), std(0x6fb84a), x, y, .20, .2, 0, r)); return q; };
+  const a = one(); g.add(a); if(k){ const b = one(); b.scale.x = -1; a.position.set(.62, 0, .06); b.position.set(-.62, 0, -.20); a.rotation.z = -.16; b.rotation.z = .16; g.add(b); const pk = std(0xff7ac0, k > 1 ? { emissive:0xff3aa0, emissiveIntensity:.7 } : {}); for(let i=0;i<5;i++){ const t = i/5*Math.PI*2; g.add(mesh(leaf(.42, .28, .4), pk, 0, -.55, .28, .7*Math.cos(t), 0, t)); } g.add(mesh(new THREE.SphereGeometry(.11, 12, 8), gold(), 0, -.55, .34)); }
+  return tilt(g, .05, -.2, k ? 0 : -.12); }
 /* 宝珠: 中が渦巻いて光る珠を、主の爪がつかんでいる */
 function orb(c, em, claw){ const g = G(), m = std(claw, { roughness:.35, metalness:.2 });
   g.add(mesh(new THREE.SphereGeometry(.70, 48, 32), glass(em, { emissive:c, emissiveIntensity:.32, opacity:.80, envMapIntensity:.55 }), 0, .16, 0), mesh(new THREE.SphereGeometry(.26, 24, 16), std(0xffffff, { emissive:c, emissiveIntensity:1.5 }), 0, .16, 0));

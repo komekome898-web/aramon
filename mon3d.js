@@ -226,7 +226,7 @@ function step(it, e, dt, unit, shot, now){
   const raw = dt > 0 ? Math.hypot(dx, dy)/dt : 0, sp = raw > 1600 ? it.speed || 0 : raw;
   it.speed = (it.speed || 0) + (sp - (it.speed || 0))*Math.min(1, dt*12);
   if(raw > 12 && raw < 1600) it.moveA = Math.atan2(dy, dx);
-  if(shot){
+  if(shot && !(it.actLock > now)){
     it.rig.play(shot.kind === 'sp' ? 'sp' : shot.n > 1 ? 'burst' : 'shot', shot.kind === 'sp' && !shot.n ? 0 : shot.hold + (shot.n > 1 && shot.kind !== 'sp' ? .35 : 0));
   }
   if((e.hitFlash || 0) > (it.flash || 0) + .02) it.rig.play('hurt'); it.flash = e.hitFlash || 0;

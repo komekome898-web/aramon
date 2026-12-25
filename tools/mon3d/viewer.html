@@ -55,7 +55,9 @@ if(Q.get('sheet')){
   $('ui').remove(); r.setSize(W*C, W*N, false); r.setScissorTest(true); cam.fov = 20; cam.updateProjectionMatrix();
   await load(first).catch(e=> console.warn(e)); low = Q.get('lod') === '1'; meshes.forEach((m, i)=> m.visible = i === (low ? 1 : 0)); if(fur) fur.visible = !low;
   // boss=1: ボスの姿勢と光を見る。動作の名前は roar / windup / stagger / dying / sleep / flee / rage / low / calm
-  const boss = Q.get('boss') ? { root:{ children:[node] }, mat:meshes[0].material, rig, lod:meshes } : null, variant = Q.get('cry') ? 'crystal' : ''; if(boss) dressBoss(boss, first);
+  // 技の id(sweep / roll / burrow など)も書ける。1.2秒までが予告、そのあと放つ
+  const MV3D = /^(burrow|sweep|quake|glide|plume|gust|whiteout|erupt|roll|scythe|reap|leap|spores)2?$/;
+  const boss = Q.get('boss') ? { root:{ children:[node], position:{ y:0 }, scale:{ y:1 } }, mat:meshes[0].material, rig, lod:meshes } : null, variant = Q.get('cry') ? 'crystal' : ''; if(boss) dressBoss(boss, first);
   const bones = []; node.traverse(o=>{ if(o.isBone) bones.push([o, rig.rest[o.name]]); });
   rows.forEach((R, j)=>{
     for(const o of bones) o[0].position.copy(o[1]);      // 前の行の動きで下がった腰を戻す
@@ -67,7 +69,7 @@ if(Q.get('sheet')){
     } else if(R[0] && !boss) g.play(R[0], R[1]);
     let t = 0;
     const loop = Q.get('cycle') ? 1/(g.def.swim ? g.def.swim.hz[1] : g.def.gait.freq[1]) : 1;      // cycle=時刻を「歩き1周のどこか(0-1)」で指定する
-    R[2].forEach((T, i)=>{ T *= loop; const st = Q.get('cycle') ? loop/64 : 1/60; while(!Q.get('faces') && t < T - 1e-6){ g.update(st, inp); t += st; if(boss){ const q = R[0]; poseBoss(boss, { state:/^(rage|low|calm)$/.test(q) ? '' : q, t, left:9, k:t/1.2 % 1, w:1, side:1, rage:q === 'rage' || q === 'low' ? 1 : 0, low:q === 'low', broken:q === 'low' || q === 'stagger', weak:q === 'stagger' ? .6 : 0, grey:q === 'dying' ? .5 : 0, pulse:q === 'windup' ? .25 : 0, color:'#a98cff', floor:-1, variant }, t); } }
+    R[2].forEach((T, i)=>{ T *= loop; const st = Q.get('cycle') ? loop/64 : 1/60; while(!Q.get('faces') && t < T - 1e-6){ g.update(st, inp); t += st; if(boss){ const q = R[0]; const mv = MV3D.test(q), fire = 1.2; poseBoss(boss, { state:mv ? (t < fire ? 'windup' : '') : /^(rage|low|calm)$/.test(q) ? '' : q, move:mv && t < fire ? q : '', dive:/^burrow/.test(q) && t > .1 && t < fire ? 1 : 0, charging:/^roll/.test(q) && t > fire ? 1 : 0, t, left:9, k:mv ? Math.min(1, t/1.2) : t/1.2 % 1, w:1, side:1, rage:q === 'rage' || q === 'low' ? 1 : 0, low:q === 'low', broken:q === 'low' || q === 'stagger', weak:q === 'stagger' ? .6 : 0, grey:q === 'dying' ? .5 : 0, pulse:q === 'windup' ? .25 : 0, color:'#a98cff', floor:-1, variant }, t); } }
       const X = (one ? j : i)*W, Y = (one ? 0 : N - 1 - j)*W;
       r.setViewport(X, Y, W, W); r.setScissor(X, Y, W, W);
       rage(g); aim((R[5] ?? -40)*Math.PI/180, +(Q.get('el') || .2), +(Q.get('y') || 1.08), +(Q.get('d') || (one ? 7 : 9))); r.render(s, cam); });
