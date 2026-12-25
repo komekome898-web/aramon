@@ -29,6 +29,9 @@
 - 戦う時間(`playtest --only explore --quest h4a --gear horn:3 --near`): ★1=約2分、★9のゾルディオス=約5分。
 - 3人協力は `node tools/explore_coop_test.mjs --end quest`。
 
+## 公開済み(2026-12-26 0:15ごろ、PR #541、v925)
+- 公開サイトで、受付・招待のリンク(q.html)・ページのエラーなしを確かめた。毎週の挑戦・5体・シーズン4・レイド第5回も同じ公開に入った(日付で自動に出る)。
+
 ## 公開の手順(2026-12-25 夕方の状態)
 - 1〜3段目の決まり・姿・画面がすべて branch `claude/project-thread-z30amc` にそろい、プレオープンの札も外した。`UPDATE_HISTORY` の 12/26 の行も書いてある(公開が27日以降にずれたら日付を直す)。
 - 検査済み: layout_test 10端末(3段の画面込み)、`explore_coop_test --end quest`、playtest(依頼の達成まで)、changelog_check、ops_check。
