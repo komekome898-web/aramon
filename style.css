@@ -6697,6 +6697,120 @@ html.narrow-screen .exf-lower{ gap:6px; }
 .exf-act-btn.is-owned{ color:#062e18; background:linear-gradient(180deg,#b6ffd4,#3fdc8a); border-color:#3fdc8a; }
 .exf-act-btn:disabled{ opacity:0.5; cursor:default; box-shadow:none; }
 
+/* =====================================================================
+   狩りの受付(#exploreHuntOverlay。explore_hunt_ui.js)
+   R1 画面いっぱい。見出しは決まった高さ、残りを「★の列|依頼|説明」で分ける
+   R2 送れるのは ★の列・依頼の一覧・説明・交換・図鑑の中だけ。見出し・タブ・出発は外
+   R3 縦が足りないとき: 説明(指で送る)→ 一覧(指で送る)。出発とタブは削らない
+   色: --bc=段(下位は青・上位は橙・極位は紅)や主の色 / --rc=レア度。選んでいる物だけ黄色の枠
+   ===================================================================== */
+#exploreHuntOverlay{ padding:0; }
+.mastermon-confirm-box.eh-box{ position:relative; width:100%; max-width:none; height:100%; max-height:none; overflow:hidden; border:0; border-radius:0;
+  display:flex; flex-direction:column; gap:8px; text-align:left; padding:8px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  background:linear-gradient(180deg, rgba(9,12,14,0.80), rgba(9,12,14,0.93) 40%), url(images/explore/camp_bg.webp) center / cover, #0c1012; }
+.eh-head{ flex:0 0 auto; min-width:0; min-height:var(--tap-pick); display:flex; align-items:center; gap:12px; padding-right:var(--overlay-close-gap); }
+.eh-title{ flex:0 0 auto; font-family:'Russo One',sans-serif; font-size:19px; white-space:nowrap; color:#fff; }
+.eh-ar{ flex:0 1 220px; min-width:0; display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-dim); white-space:nowrap; }
+.eh-ar-n{ flex:0 0 auto; font-family:'Russo One',sans-serif; font-size:20px; line-height:1; color:#fff; }
+.eh-ar-n i{ font-style:normal; font-size:11px; margin-right:3px; color:#7dffb0; }
+.eh-ar-bar{ flex:1 1 60px; min-width:24px; height:6px; border-radius:3px; background:rgba(255,255,255,0.14); overflow:hidden; }
+.eh-ar-bar i{ display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#3fdc8a,#b6ffd4); }
+.eh-ar-next{ flex:0 0 auto; font-size:11px; }
+.eh-token{ flex:0 0 auto; font-family:'Share Tech Mono',monospace; font-size:15px; color:#fff; white-space:nowrap; }
+.eh-token i{ font-style:normal; font-family:'Rajdhani',sans-serif; font-size:11px; margin-right:5px; color:var(--ink-dim); }
+.eh-tabs{ flex:0 0 auto; margin-left:auto; display:flex; gap:4px; }
+.eh-tabs button{ min-height:var(--tap-pick); flex-shrink:0; padding:0 13px; border:0; border-bottom:3px solid transparent; background:none; cursor:pointer;
+  font-family:'Rajdhani',sans-serif; font-weight:800; font-size:14px; color:var(--ink-dim); white-space:nowrap; }
+.eh-tabs button.active{ color:#fff; border-bottom-color:var(--amber); }
+.eh-body{ flex:1 1 auto; min-height:0; }
+.eh-quests{ display:grid; grid-template-columns:86px minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:10px; }
+.eh-stars, .eh-list, .eh-detail, .eh-trade, .eh-books{ position:relative; min-height:0; min-width:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.eh-stars{ display:flex; flex-direction:column; gap:4px; padding-right:2px; }
+.eh-star{ --bc:#fff; flex:0 0 auto; min-height:var(--tap-pick); padding:3px 8px; cursor:pointer; text-align:left; color:var(--ink);
+  display:flex; flex-direction:column; justify-content:center; border:1px solid transparent; border-left:4px solid var(--bc); border-radius:3px 8px 8px 3px; background:rgba(255,255,255,0.06); }
+.eh-star b{ font-family:'Russo One',sans-serif; font-size:15px; font-weight:400; line-height:18px; color:var(--bc); }
+.eh-star small{ font-size:11px; line-height:14px; color:var(--ink-dim); white-space:nowrap; }
+.eh-star.is-sel{ border-color:var(--amber); border-left-color:var(--bc); background:rgba(255,255,255,0.14); }
+.eh-star.is-lock{ opacity:0.55; }
+.eh-list{ display:flex; flex-direction:column; gap:6px; padding-right:2px; }
+.eh-quest{ flex:0 0 auto; min-height:58px; display:flex; align-items:center; gap:10px; padding:5px 10px 5px 6px; cursor:pointer; text-align:left; color:var(--ink);
+  border:1px solid var(--surf-line); border-radius:9px; background:var(--surf-row); }
+.eh-quest.is-sel{ border-color:var(--amber); background:linear-gradient(90deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05)); }
+.eh-quest.is-up{ background:linear-gradient(90deg, rgba(255,84,112,0.30), rgba(255,84,112,0.05)); }
+.eh-quest.is-lock{ opacity:0.6; }
+.eh-faces{ flex:0 0 auto; display:flex; width:78px; }
+.eh-face{ --bc:#7dffb0; flex:0 0 auto; width:46px; height:46px; border-radius:50%; overflow:hidden; border:2px solid var(--bc); background:#10161a; display:flex; align-items:center; justify-content:center; }
+.eh-face img{ width:100%; height:100%; object-fit:contain; }
+.eh-faces.n2 .eh-face + .eh-face, .eh-faces.n3 .eh-face + .eh-face, .eh-faces.n4 .eh-face + .eh-face{ margin-left:-16px; }
+.eh-faces.n3 .eh-face, .eh-faces.n4 .eh-face{ width:36px; height:36px; } .eh-faces.n4 .eh-face + .eh-face{ margin-left:-22px; }
+.eh-face.is-item .ex-pic{ width:78%; height:78%; }
+.eh-qmain{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.eh-qmain b{ font-size:14px; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.eh-qmain small{ font-size:11px; line-height:15px; color:var(--ink-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.eh-qtag{ flex:0 0 auto; font-size:11px; font-weight:800; color:var(--ink-dim); }
+.eh-qtag.is-done{ color:#7dffb0; }
+.eh-free{ padding:14px; font-size:13px; line-height:1.8; color:var(--ink); }
+.eh-right{ min-height:0; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.eh-detail{ flex:1 1 auto; display:flex; flex-direction:column; gap:7px; padding:10px 12px; border-radius:10px; background:rgba(8,11,13,0.72); }
+.eh-detail > *{ flex:0 0 auto; }
+.eh-d-name{ font-size:17px; font-weight:800; line-height:1.3; color:#fff; }
+.eh-d-name em{ display:block; font-style:normal; font-size:12px; color:var(--bc); }
+.eh-d-meta{ display:flex; flex-wrap:wrap; gap:2px 14px; font-size:12px; font-weight:700; color:#dfeee6; }
+.eh-d-text{ font-size:12px; line-height:1.65; color:var(--ink-dim); }
+.eh-d-text i{ font-style:normal; margin-left:6px; white-space:nowrap; color:#cfd8d3; }
+.eh-rew{ display:grid; grid-template-columns:repeat(4, auto); justify-content:space-between; gap:6px; padding:6px 0; border-top:1px solid var(--surf-line); border-bottom:1px solid var(--surf-line); }
+.eh-rew span{ display:flex; flex-direction:column; min-width:0; }
+.eh-rew small{ font-size:11px; color:var(--ink-dim); white-space:nowrap; }
+.eh-rew b{ font-size:14px; color:#fff; white-space:nowrap; }
+.eh-rew .is-first b{ color:#8fe6ff; } .eh-rew .is-got b{ font-size:12px; color:var(--ink-dim); }
+.eh-sec{ font-size:11px; font-weight:700; color:var(--ink-dim); }
+.eh-mats{ display:flex; flex-direction:column; gap:4px; }
+.eh-mat{ --rc:#fff; display:flex; align-items:center; gap:8px; min-width:0; padding:3px 8px 3px 4px; border-left:3px solid var(--rc); background:rgba(255,255,255,0.05); }
+.eh-mat .ex-pic{ flex:0 0 auto; width:28px; height:28px; }
+.eh-mat > span{ min-width:0; display:flex; flex-direction:column; }
+.eh-mat b{ font-size:12px; line-height:16px; color:var(--rc); } .eh-mat small{ font-size:11px; line-height:14px; color:var(--ink-dim); }
+.eh-mat.is-gem{ background:linear-gradient(90deg, rgba(255,84,112,0.20), rgba(255,84,112,0.03)); }
+.eh-go{ flex:0 0 auto; min-height:var(--tap-main); flex-shrink:0; border:0; border-radius:9px; cursor:pointer; font-family:'Rajdhani',sans-serif; font-weight:800; font-size:16px; color:#062e18; background:linear-gradient(180deg,#b6ffd4,#3fdc8a); }
+.eh-go:disabled{ color:var(--ink-dim); background:rgba(255,255,255,0.10); }
+.eh-note{ font-size:12px; line-height:1.6; color:var(--ink-dim); padding-bottom:8px; }
+.eh-tgrid{ display:grid; grid-template-columns:minmax(0,1.1fr) repeat(4, minmax(0,1fr)); gap:6px; }
+.eh-thead{ display:flex; align-items:center; gap:7px; min-width:0; font-size:12px; font-weight:800; color:#fff; }
+.eh-thead .eh-face{ width:38px; height:38px; }
+.eh-tcell{ --rc:#fff; min-width:0; min-height:54px; flex-shrink:0; display:flex; align-items:center; gap:6px; padding:4px 6px; cursor:pointer; text-align:left; color:var(--ink);
+  border:1px solid var(--surf-line); border-top:2px solid var(--rc); border-radius:8px; background:var(--surf-row); }
+.eh-tcell .ex-pic{ flex:0 0 auto; width:28px; height:28px; }
+.eh-tcell span{ min-width:0; display:flex; flex-direction:column; }
+.eh-tcell b{ font-size:12px; line-height:15px; color:#fff; } .eh-tcell small{ font-size:11px; line-height:14px; color:var(--ink-dim); }
+.eh-tcell.is-can{ border-color:#7dffb0; border-top-color:var(--rc); } .eh-tcell.is-can small{ color:#7dffb0; }
+.eh-tcell.is-lock .ex-pic{ filter:grayscale(1) brightness(0.6); }
+.eh-books{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; align-content:start; }
+.eh-book{ --bc:#fff; min-width:0; display:grid; grid-template-columns:76px minmax(0,1fr); column-gap:10px; row-gap:3px; padding:8px 10px; border-radius:10px; border-left:4px solid var(--bc); background:rgba(8,11,13,0.74); }
+.eh-b-face{ grid-row:1 / 4; height:76px; display:flex; align-items:center; justify-content:center; }
+.eh-b-face img{ max-width:100%; max-height:100%; object-fit:contain; }
+.eh-book.is-new .eh-b-face img{ filter:brightness(0) opacity(0.6); }
+.eh-b-name{ font-size:14px; font-weight:800; color:#fff; } .eh-b-name small{ margin-left:8px; font-size:11px; color:var(--bc); }
+.eh-b-rec{ display:flex; flex-wrap:wrap; gap:2px 12px; font-size:11px; color:var(--ink-dim); } .eh-b-rec b{ margin-left:4px; font-size:13px; color:#fff; }
+.eh-b-mats{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:2px 8px; }
+.eh-brow{ --rc:#fff; min-width:0; display:flex; align-items:center; gap:4px; font-size:11px; }
+.eh-brow .ex-pic{ flex:0 0 auto; width:20px; height:20px; } .eh-brow b{ min-width:0; color:var(--rc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .eh-brow small{ margin-left:auto; flex:0 0 auto; font-size:11px; color:var(--ink-dim); }
+/* 結果画面の AR と報酬 */
+.exr-hunt{ flex:0 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.exr-hunt:empty{ display:none; }
+.exr-hunt .eh-ar{ flex:0 0 auto; width:210px; max-width:100%; }
+.exr-hunt .eh-ar.is-up .eh-ar-n, .exr-hunt .eh-ar.is-up .eh-ar-next{ color:#7dffb0; }
+.eh-rtags{ display:flex; gap:10px; font-size:11px; font-weight:700; color:#dfeee6; white-space:nowrap; overflow:hidden; }
+.eh-rtags .is-dia{ color:#8fe6ff; } .eh-rtags .is-open{ color:#ffb347; } .eh-rtags .is-best{ color:#7dffb0; }
+/* 工房: 装備の段と強化 */
+.exf-clv{ position:absolute; left:4px; top:3px; font-family:'Share Tech Mono',monospace; font-size:11px; line-height:13px; padding:0 4px; border-radius:3px; color:#fff; background:rgba(0,0,0,0.6); }
+.exf-clv.is-can{ color:#062e18; background:#7dffb0; }
+.exf-d-lv{ font-style:normal; font-size:14px; margin-left:8px; color:#7dffb0; }
+.exf-d-actions{ display:flex; gap:8px; }
+.exf-act-btn.is-sub{ flex:0 1 34%; }
+.exf-act-btn.is-up{ color:#2a1402; background:linear-gradient(180deg,#ffe0a8,#ff9a3c); border-color:#ff9a3c; }
+.exf-act-btn.is-up:disabled{ color:var(--ink-dim); background:rgba(255,255,255,0.08); border-color:var(--surf-line); }
+.exf-card.is-leveled{ animation:exfLeveled .7s ease-out; }
+@keyframes exfLeveled{ 0%{ filter:brightness(2.4); } 100%{ filter:none; } }
+
 /* ---- 完成の演出(箱の中に重ねる)。時刻は ui.js の EXPLORE_FORGE_FX_REVEAL(1.45秒)・EXPLORE_FORGE_FX_CHOICE(2.05秒)と同じ ---- */
 .exf-fx{ --rc:#ffc93c; position:absolute; inset:0; z-index:5; }
 .exf-fx.hidden{ display:none; }

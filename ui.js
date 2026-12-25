@@ -1938,6 +1938,8 @@ const ACCOUNT_SYNC_KEYS = ['aramon_mastermons_v1','aramon_local_stats_v1','aramo
   'aramon_explore_stash_v1',
   // 探検モードの装備(工房で作った物と着けている物。data.js の EXPLORE_GEAR_STORAGE_KEY)
   'aramon_explore_gear_v1',
+  // 探検モードの依頼・AR・狩りの証・図鑑の記録(explore_hunt.js の EXPLORE_HUNT_KEY)
+  'aramon_explore_hunt_v1',
   /* ===== ここから設定系(2026-08-23に追加) =====
      「機種変してログインしたら、感度も音量も全部やり直しになった」への対応。
      **入れる基準は「画面の大きさに関係しない好みか」**。関係しないものだけ入れる。
@@ -4969,7 +4971,7 @@ function lobbyRoomTags(){
   const kind = netState.explore ? '探検' : netState.raid ? 'レイドバトル'
     : netState.sub==='br20' ? '20チームバトロワ' : netState.sub==='arena' ? 'バトルアリーナ' : 'マルチPvP';
   const mapKey = netState.isHost ? roomMapPickLabelKey() : roomMapPicks[netState.roomId];
-  const map = netState.explore ? '探検フィールド' : netState.raid ? '竜の火口'
+  const map = netState.explore ? (netState.isHost && exploreHuntPick ? exploreQuestName(exploreHuntPick) : '探検フィールド') : netState.raid ? '竜の火口'
     : mapKey==='random' ? 'マップはランダム' : (mapKey && MAPS[mapKey] ? MAPS[mapKey].label : '');
   return { tags:[kind, map].filter(Boolean),
     img: pickArtLarge(netState.explore ? mapThumbUrl('explore') : netState.raid ? modeThumbUrl('raid') : roomMapImg(mapKey)) };
@@ -6595,6 +6597,7 @@ function raidShowResult(defeated, dmg, prevBest){
    ===================================================================== */
 const EXPLORE_RESULT_TEXT = {
   return:  { title:'帰還成功',     tone:'win',  sub:()=> '持ち帰った素材をすべて受け取りました' },
+  quest:   { title:'依頼達成',     tone:'win',  sub:()=> '持ち帰った素材と報酬を受け取りました' },
   faint:   { title:'力尽きた',     tone:'lose', sub:(r)=> `力尽きて探検が終わりました。持ち帰れたのは${Math.round(r*100)}%(種類ごとに1個は残る)` },
   timeup:  { title:'時間切れ',     tone:'lose', sub:(r)=> `制限時間になりました。持ち帰れたのは${Math.round(r*100)}%(種類ごとに1個は残る)` },
   hostleft:{ title:'探検終了',     tone:'win',  sub:()=> 'ホストがいなくなったため終わりました。素材はすべて受け取りました' },
@@ -6619,6 +6622,7 @@ function exploreShowResult(res){
   document.getElementById('exploreResultTitle').textContent = t.title;
   document.getElementById('exploreResultSub').textContent = t.sub(res.ratio);
   document.getElementById('exploreResultGold').innerHTML = `<span class="exr-gold-label">獲得ゴールド</span><span class="exr-gold-val">+${(res.gold||0).toLocaleString()}</span>`;
+  document.getElementById('exploreResultHunt').innerHTML = exploreHuntResultHtml(res.hunt);
   // ---- 左: 自分のモンスターと記録 ----
   const el = ELEMENTS[res.element] || {};
   const best = res.best && EXPLORE_RARITY[res.best];
@@ -6816,7 +6820,7 @@ document.getElementById('exploreResultCraftable').addEventListener('click', (e)=
 /* =====================================================================
    ロビーで探検を選んでいるあいだの表示(バトロワの言葉を出さない)
    ・右列の段位(RP)の欄を、同じ場所・同じ大きさのまま「着けている装備・探検での効果・前回の持ち帰り」へ
-     差し替える(**右列は幅が決まっているので項目は増やさない**。押すと工房)
+     差し替える(**右列は幅が決まっているので項目は増やさない**。押すと狩りの受付)
    出し分けは updateModePickPanels(setLobbyMode の1か所)から呼ぶ
    ===================================================================== */
 function applyLobbyExploreLook(isExplore){
@@ -6826,7 +6830,7 @@ function applyLobbyExploreLook(isExplore){
   if(ex) ex.classList.toggle('hidden', !isExplore);
   if(isExplore) renderLobbyExplorePanel();
 }
-const EXPLORE_LAST_REASON_LABEL = { return:'帰還成功', timeup:'時間切れ', faint:'力尽きた', abandon:'中断', hostleft:'探検終了' };
+const EXPLORE_LAST_REASON_LABEL = { quest:'依頼達成', return:'帰還成功', timeup:'時間切れ', faint:'力尽きた', abandon:'中断', hostleft:'探検終了' };
 function renderLobbyExplorePanel(){
   const ex = document.getElementById('lobbyExplorePanel');
   if(!ex) return;
@@ -6835,18 +6839,18 @@ function renderLobbyExplorePanel(){
   const slots = EXPLORE_GEAR_SLOTS.map(s=> gear.equip[s.id] ? exploreGearIconHtml(gear.equip[s.id], 'is-mini')
     : `<span class="exf-slot-empty" title="${s.label}">＋</span>`).join('');
   const fxTxt = exploreGearFxText(tot.fx);
-  const last = loadExploreLast();
+  const last = exploreHuntPick ? null : loadExploreLast();   // 依頼を選んでいれば、前回の持ち帰りの代わりに依頼を出す
   let lastTxt = '前回の持ち帰り: まだなし';
   if(last){
     const b = last.best && EXPLORE_RARITY[last.best];
     const icons = (last.top || []).map(k=> EXPLORE_MATERIALS[k] ? exploreItemPic(k) : '').join('');
     lastTxt = `前回: ${EXPLORE_LAST_REASON_LABEL[last.reason] || ''} ${icons} ${last.kept || 0}個${b ? ` <b style="color:${b.color}">${b.label}</b>` : ''}`;
   }
-  ex.innerHTML = `<span class="lep-top"><span class="lep-slots">${slots}</span><span class="lep-go">⚒️ 工房</span></span>`
+  ex.innerHTML = `<span class="lep-top"><span class="lep-slots">${slots}</span><span class="lep-go">AR ${exploreArOf(loadExploreHunt()).ar}</span></span>`
     + `<span class="lep-fx">${fxTxt ? '効果 ' + fxTxt : '装備なし・工房で作れます'}</span>`
-    + `<span class="lep-last">${lastTxt}</span>`;
+    + `<span class="lep-last">${exploreHuntPick ? '依頼 ' + exploreQuestName(exploreHuntPick) : lastTxt}</span>`;
 }
-document.getElementById('lobbyExplorePanel').addEventListener('click', ()=> openExploreForge());
+document.getElementById('lobbyExplorePanel').addEventListener('click', ()=> openExploreHunt('quest'));
 
 /* =====================================================================
    探検モードの工房(#exploreForgeOverlay)
@@ -6877,6 +6881,8 @@ function exploreGearStateOf(key, gear, stash){
   if(gear.owned.includes(key)) return 'owned';
   return exploreGearCraftCheck(key, stash, gear).ok ? 'craft' : 'lack';
 }
+// 段の札(持っている物だけ)
+function exploreGearLvText(key, gear){ return gear.owned.includes(key) && exploreGearLvMax(key) > 1 ? `Lv${gear.lv[key] || 1}` : ''; }
 const EXPLORE_GEAR_STATE_LABEL = { equip:'装着中', owned:'所持', craft:'作れる！', lack:'素材不足', root:'箱で拾う' };
 // 割合を「+12%」「−5%」に(0は「±0%」)
 function exploreFmtPct(v){ const r = Math.round((v||0)*100); return r > 0 ? `+${r}%` : r < 0 ? `−${-r}%` : '±0%'; }
@@ -6977,15 +6983,16 @@ function _exfKeepMatRows(need, avail){
 }
 /* セット効果は下段のいちばん下に1行だけ(統括の指定)。効いている段があればそれを、
    無ければ次の段(あと何個で届くか)を出す。複数段の内訳は出さない */
+function _exfSkillText(b){ const s = b.skill && EXPLORE_SKILLS[b.skill]; return s ? ` 「${s.name}」${s.text}` : ''; }
 function _exfSetLineHtml(set, nIf){
   if(!set || !set.bonus || !set.bonus.length) return '';
   const active = set.bonus.filter(b=> nIf >= b.n).sort((a, b)=> b.n - a.n)[0];
   const next = !active ? set.bonus.filter(b=> nIf < b.n).sort((a, b)=> a.n - b.n)[0] : null;
   if(active){
-    return `<div class="exf-d-set-line is-on"><span class="exf-d-set-tag">✔ ${set.name}${active.n}セット効果</span><b>${exploreGearFxText(active.fx, false)}</b></div>`;
+    return `<div class="exf-d-set-line is-on"><span class="exf-d-set-tag">✔ ${set.name}${active.n}セット効果</span><b>${exploreGearFxText(active.fx, false)}${_exfSkillText(active)}</b></div>`;
   }
   if(next){
-    return `<div class="exf-d-set-line"><span class="exf-d-set-tag">あと${next.n - nIf}つで${set.name}${next.n}セット</span><b>${exploreGearFxText(next.fx, false)}</b></div>`;
+    return `<div class="exf-d-set-line"><span class="exf-d-set-tag">あと${next.n - nIf}つで${set.name}${next.n}セット</span><b>${exploreGearFxText(next.fx, false)}${_exfSkillText(next)}</b></div>`;
   }
   return '';
 }
@@ -7082,6 +7089,7 @@ function renderExploreForge(){
       const rar = EXPLORE_RARITY[g.rarity] || EXPLORE_RARITY.common;
       html += `<button class="exf-card is-${st}${k===exploreForgeState.sel?' is-sel':''}" data-key="${k}" data-rar="${g.rarity}" style="--rc:${rar.color}">`
         + exploreGearIconHtml(k)
+        + (exploreGearLvText(k, gear) ? `<span class="exf-clv${exploreGearUpCheck(k, gear, stash).ok ? ' is-can' : ''}">${exploreGearLvText(k, gear)}</span>` : '')
         + `<span class="exf-cname">${exploreGearShortName(k)}</span>`
         + `<span class="exf-cstate">${EXPLORE_GEAR_STATE_LABEL[st]}</span></button>`;
     }
@@ -7151,7 +7159,7 @@ function renderExploreForgeDetail(gear, stash){
   document.getElementById('exploreForgeCap').innerHTML = `<b>${st==='equip' ? '着けている姿' : '着けた姿'}</b>`
     + (wearDef ? `<span>${wearDef.emblem} ${wearDef.name} ${wearSet.n}部位</span>` : '');
   stage.innerHTML = `<span class="exf-stage-art">${exploreGearIconHtml(key, 'is-stage')}</span>`
-    + `<span class="exf-stage-text"><span class="exf-d-name">${g.name}</span>`
+    + `<span class="exf-stage-text"><span class="exf-d-name">${g.name}${exploreGearLvText(key, gear) ? `<em class="exf-d-lv">${exploreGearLvText(key, gear)}</em>` : ''}</span>`
     + `<span class="exf-d-meta"><span class="exf-d-rar">${rar.label}</span><span class="exf-d-meta-to">${set.name}セット・${slot ? slot.label : ''}${g.shape ? (g.shape==='bow' ? '・弓' : '・銃') : ''}</span></span>`
     + (from.length ? `<span class="exf-d-from">派生元 ${from.map(f=> EXPLORE_GEAR[f].name).join(' / ')}</span>` : '')
     + `<span class="exf-d-state is-${st}">${EXPLORE_GEAR_STATE_LABEL[st]}</span></span>`;
@@ -7162,15 +7170,20 @@ function renderExploreForgeDetail(gear, stash){
     body.innerHTML = `<div class="exf-note">${g.note || ''}</div>`;
     if(needEl) needEl.innerHTML = '';
     if(setLineEl) setLineEl.innerHTML = '';
+    document.getElementById('exploreForgeUpBtn').classList.add('hidden');
     btn.className = 'exf-act-btn is-root'; btn.disabled = true; btn.textContent = '補給箱で拾う';
     exploreForgeSnapBody();
     return;
   }
   // ---- 今の装備 → これ(同じ部位)。着けた後の合計 ----
   const cur = gear.equip[g.slot] && gear.equip[g.slot] !== key ? EXPLORE_GEAR[gear.equip[g.slot]] : null;
-  const statKeys = Object.keys(EXPLORE_GEAR_STATS).filter(s=> g.fx[s] || (cur && cur.fx[s]));
+  /* 着けている物は「今の段 → 次の段」、着けていない物は「今の装備 → これ」を比べる */
+  const up = exploreGearUpCheck(key, gear, stash), has = st==='equip' || st==='owned', upCmp = st==='equip' && !!up.cost;
+  const fxB = upCmp ? exploreGearFxAt(key, up.lv + 1) : exploreGearFxAt(key, gear.lv[key]);
+  const fxA = upCmp ? exploreGearFxAt(key, up.lv) : cur ? exploreGearFxAt(gear.equip[g.slot], gear.lv[gear.equip[g.slot]]) : {};
+  const statKeys = Object.keys(EXPLORE_GEAR_STATS).filter(s=> fxA[s] || fxB[s]);
   const cmpRows = statKeys.map(s=>{
-    const a = cur ? (cur.fx[s] || 0) : 0, b = g.fx[s] || 0;
+    const a = fxA[s] || 0, b = fxB[s] || 0;
     return `<div class="exf-cmp"><span>${EXPLORE_GEAR_STATS[s].short}</span><span class="exf-cmp-v">${exploreFmtPct(a)}<i class="exf-arr">→</i><b>${exploreFmtPct(b)}</b></span>${exploreDeltaHtml(s, b - a)}</div>`;
   }).join('');
   const now = exploreGearTotals(gear.equip).fx;
@@ -7185,7 +7198,7 @@ function renderExploreForgeDetail(gear, stash){
      (exploreForgeSnapBody)なので、全素材を丸ごと出してよい。入手先はここが縦持ちで
      いちばん重い部分なので、足りない物だけに絞る(足りている物は表の「作れる!」で分かる)。 */
   const chk = exploreGearCraftCheck(key, stash, gear);
-  const matRows = chk.rows.map(r=>{
+  const matRows = (has ? up.rows : chk.rows).map(r=>{
     const m = EXPLORE_MATERIALS[r.key];
     const mr = EXPLORE_RARITY[m.rarity] || EXPLORE_RARITY.common;
     // 入手先は1件だけ(2件目以降はR3で真っ先に落ちる場所なので、はじめから出さない=常に1件は残る)
@@ -7201,17 +7214,23 @@ function renderExploreForgeDetail(gear, stash){
   // セット効果(着けたら何個になるかで、効く段が変わる)。下段の一番下に1行だけ(統括の指定)
   const eq = { ...gear.equip, [g.slot]: key };
   const nIf = EXPLORE_GEAR_SLOTS.filter(s=> EXPLORE_GEAR[eq[s.id]] && EXPLORE_GEAR[eq[s.id]].set===g.set).length;
-  const needMats = !(st==='equip' || st==='owned');
+  const goldRow = has && up.cost ? `<div class="exf-matrow${up.goldOk ? ' is-ok' : ' is-short'}" style="--mc:#ffd35a"><span class="exf-mat-ico">🪙</span><span class="exf-mat-name">ゴールド</span><span class="exf-mat-n"><b>${up.gold.toLocaleString()}</b></span></div>` : '';
+  const needMats = !has || !!up.cost;
   // 左列=比較(今の装備→これ・着けた後の合計)。右列=必要な素材+入手先(統括の指定=下段2列)
-  const cmpHtml = `<div class="exf-sec-label">${cur ? `今の装備(${exploreGearShortName(gear.equip[g.slot])}) → これ` : '今の装備(空き) → これ'}</div>${cmpRows}`
+  const cmpHtml = `<div class="exf-sec-label">${upCmp ? `強化 Lv${up.lv} → Lv${up.lv + 1}` : cur ? `今の装備(${exploreGearShortName(gear.equip[g.slot])}) → これ` : '今の装備(空き) → これ'}</div>${cmpRows}`
     + `<div class="exf-sec-label">着けた後の探検での合計</div>${totRows}`;
-  const matHtml = needMats ? `<div class="exf-sec-label${st==='lack' ? ' is-short' : ''}">${st==='lack' ? '足りない素材と入手先' : '必要な素材(手持ち/必要)'}</div>${fromRow}${matRows}` : '';
+  const matHtml = needMats ? `<div class="exf-sec-label${st==='lack' ? ' is-short' : ''}">${has ? `Lv${up.lv + 1}への強化に必要` : st==='lack' ? '足りない素材と入手先' : '必要な素材(手持ち/必要)'}</div>${fromRow}${matRows}${goldRow}` : has && up.max > 1 ? '<div class="exf-note">これ以上は強化できません</div>' : '';
   if(needEl) needEl.innerHTML = matHtml;
   body.innerHTML = cmpHtml;
   if(setLineEl) setLineEl.innerHTML = _exfSetLineHtml(set, nIf);
   btn.className = 'exf-act-btn is-' + st;
   btn.disabled = (st==='lack') || exploreForgeState.busy;
   btn.textContent = st==='craft' ? '⚒️ 作る' : st==='lack' ? (chk.fromOk ? '素材が足りません' : '派生元の武器が必要') : st==='owned' ? '装着する' : '外す';
+  const ub = document.getElementById('exploreForgeUpBtn');
+  ub.classList.toggle('hidden', !(has && up.cost));
+  ub.disabled = !up.ok || exploreForgeState.busy;
+  ub.textContent = up.ok ? `Lv${up.lv + 1}へ強化` : up.goldOk ? '強化の素材不足' : 'ゴールド不足';
+  btn.classList.toggle('is-sub', has && !!up.cost);
   exploreForgeSnapBody();
 }
 // 作る → 演出 → 「装備する / あとで」を選ぶ(保存は演出の前に済ませる。途中で閉じても作った物は消えない)
@@ -7306,6 +7325,7 @@ document.getElementById('exploreForgeOpenBtn').addEventListener('click', ()=>{
   lobbyCloseOverlay('modePickOverlay');
   openExploreForge();
 });
+document.getElementById('exploreHuntOpenBtn').addEventListener('click', ()=>{ lobbyCloseOverlay('modePickOverlay'); openExploreHunt('quest'); });
 document.getElementById('exploreForgeSlots').addEventListener('click', (e)=>{
   const b = e.target instanceof Element && e.target.closest('.exf-slot');
   if(!b) return;
@@ -7325,6 +7345,17 @@ document.getElementById('exploreForgeList').addEventListener('click', (e)=>{
   renderExploreForge();
   const d = document.getElementById('exploreForgeDBody');
   if(d) d.scrollTop = 0;
+});
+document.getElementById('exploreForgeUpBtn').addEventListener('click', ()=>{
+  const key = exploreForgeState.sel;
+  if(exploreForgeState.busy || !exploreUpgradeGear(key)) return;
+  const gear = loadExploreGear(), top = gear.lv[key] === exploreGearLvMax(key);
+  playSe('expForgeHit'); setTimeout(()=> playSe(top ? 'expLootLegend' : 'expForgeDone'), 260);
+  pushToast(`${EXPLORE_GEAR[key].name}が Lv${gear.lv[key]} になりました`);
+  if(typeof updateAccountBar==='function') updateAccountBar();
+  renderExploreForge();
+  const c = document.querySelector('#exploreForgeList .exf-card.is-sel');
+  if(c){ c.classList.remove('is-leveled'); void c.offsetWidth; c.classList.add('is-leveled'); }
 });
 document.getElementById('exploreForgeActBtn').addEventListener('click', ()=>{
   const key = exploreForgeState.sel;
@@ -7418,7 +7449,8 @@ document.getElementById('joinBtn').addEventListener('click', ()=>{
   requestFullscreenSafe();
   requestOrientationLockSafe();
   // 探検モードは同じボタンから探検へ出発する(explore.js)
-  if(lobbyMode==='explore'){ exploreStart(); return; }
+  // (先に受付を開いて依頼を選ぶ。出発は explore_hunt_ui.js の exploreHuntGo)
+  if(lobbyMode==='explore'){ joinInProgress = false; document.getElementById('joinBtn').disabled = false; openExploreHunt('quest'); return; }
   // バトル開始(部屋を使わない入口)。30人バトロワの個人戦専用(チーム戦のソロ出撃は廃止・2026-08-19)
   startGame();
 });
@@ -9325,7 +9357,7 @@ function logExploreForAdmin(res){
   window.__aramonLogMatch({
     name: getDisplayNameFromInput(), map:'explore', mapLabel:'探検',
     element: res.element, elementLabel: el ? el.label : res.element,
-    mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return',
+    mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return' || res.reason==='quest', quest: res.hunt && res.hunt.quest || null, ar: res.hunt ? res.hunt.to.ar : 1,
     ...matchOutcomeFields(),
     sec: Math.round(res.timeSec), kills: res.kills, bosses: res.bosses.length, end: res.reason,
     ts: Date.now(),

@@ -32,6 +32,12 @@ const SHOTS = [
   ['gacha',    click('openGachaBtn')],
   ['shop',     click('openShopBtn')],
   ['bag',      click('openBagBtn')],
+  // 探検の受付(依頼・交換・図鑑)と工房の強化
+  ['hunt1', `localStorage.removeItem('aramon_explore_hunt_v1');exploreHuntView.sel=undefined;openExploreHunt('quest')`],
+  ['hunt4', `saveExploreHunt({ pts:6000, tokens:44, clr:{up1:1,h1a:3,h4a:1}, book:{ gandrock:{ k:18, br:9, st:4, t:154 }, galvark:{ k:6, br:3, st:3, t:201 } } });exploreHuntView.sel='h5b';openExploreHunt('quest')`],
+  ['hunttrade', `saveExploreHunt({ pts:6000, tokens:44, clr:{up1:1,h1a:3,h4a:1}, book:{ gandrock:{ k:18, br:9, st:4, t:154 }, galvark:{ k:6, br:3, st:3, t:201 } } });openExploreHunt('trade')`],
+  ['huntbook', `saveExploreHunt({ pts:6000, tokens:44, clr:{up1:1,h1a:3,h4a:1}, book:{ gandrock:{ k:18, br:9, st:4, t:154 }, galvark:{ k:6, br:3, st:3, t:201 } } });openExploreHunt('book')`],
+  ['forgeup', `saveExploreStash({ boss_horn:5, boss_horn_hi:4, meadow_fiber:20 });addWallet(5000,0);saveExploreGear({ owned:['horn_bow','horn_head','horn_body','horn_arms'], equip:{ weapon:'horn_bow', head:'horn_head', body:'horn_body', arms:'horn_arms' }, lv:{ horn_body:4, horn_bow:3 } });exploreForgeState.sel='horn_body';openExploreForge()`],
   // 段位。RPを入れて各画面を撮る(rankup* は昇格の演出を、指定した時刻で止めて撮る)
   ['rkinfo',  `saveRank({...loadRank(), rp:1120, best:'plat'});updateAccountBar();openRankInfo()`],
   ['chmain', `openChallengeScreen()`, 7000],   // 毎週の挑戦は --date 2026-12-29 を付けて撮る

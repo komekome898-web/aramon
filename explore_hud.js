@@ -260,7 +260,14 @@ function exploreObjectives(){
     hunt.text = '大型モンスター討伐';
     hunt.sub = 'すべて討伐した';
   }
-  const gather = { id:'gather', icon:'◈', text:'素材を集める', count:`${Math.min(bag, EXPLORE_OBJ_MATERIAL_GOAL)}/${EXPLORE_OBJ_MATERIAL_GOAL}`,
+  const Q = st.quest, qp = Q ? exploreQuestProgress() : null, qg = !!Q && Q.q.kind === 'gather';
+  if(Q){
+    hunt.done = Q.done;
+    if(!engaged && !qg){ hunt.text = Q.q.name; hunt.count = `${qp.n}/${qp.of}`; }
+    if(Q.done) hunt.sub = `達成！ 帰るまで${Math.max(0, Math.ceil(Q.doneAt + EXPLORE_QUEST_AFTER_SEC - matchTime))}秒`;
+  }
+  const gather = qg ? { id:'gather', icon:'◈', text:Q.q.name, count:`${Math.min(qp.n, qp.of)}/${qp.of}`, done:Q.done, sub: Q.done ? hunt.sub : `${exploreRegion(Q.q.region).name}の補給箱と野生から` }
+    : { id:'gather', icon:'◈', text:'素材を集める', count:`${Math.min(bag, EXPLORE_OBJ_MATERIAL_GOAL)}/${EXPLORE_OBJ_MATERIAL_GOAL}`,
     done: bag >= EXPLORE_OBJ_MATERIAL_GOAL, sub:`持ち物 ${bag}個 ・ 補給箱や野生から` };
   const ret = { id:'return', icon:'⇪', text: hold > 0 ? '帰還中' : 'ビーコンで帰還',
     count: hold > 0 ? `${Math.max(0, EXPLORE_BEACON_HOLD_SEC*(1-hold)).toFixed(1)}秒` : exploreHudDist(beaconD),
@@ -271,7 +278,8 @@ function exploreObjectives(){
   if(hold > 0) prio = 'return';
   else if(engaged) prio = 'hunt';
   else if(urgent) prio = 'return';
-  else if(!hunt.done) prio = 'hunt';
+  else if(qg) prio = 'gather';
+  else if(!hunt.done || Q) prio = 'hunt';
   else if(!gather.done) prio = 'gather';
   else prio = 'return';
   return { rows:[hunt, gather, ret], prio, left, bag, engaged };
@@ -1013,7 +1021,7 @@ function exploreHudBossBand(){
   for(let i=1;i<10;i++) g.fillRect(cx + barW*i/10 - 0.5, by + bh*0.4, 1, bh*0.6);
   g.restore();
   g.fillStyle = 'rgba(255,214,120,0.95)';   // 怒り(50%)・逃走(20%)の目安
-  for(const t of [EXPLORE_BOSS_RAGE_HP, EXPLORE_BOSS_FLEE_HP]) g.fillRect(cx + barW*t - 0.75, by - 2, 1.5, bh + 4);
+  for(const t of [exploreBossRageHp(b), EXPLORE_BOSS_FLEE_HP]) g.fillRect(cx + barW*t - 0.75, by - 2, 1.5, bh + 4);
   cx += barW + gap;
   // 残り%
   g.font = "bold 11px 'Share Tech Mono', monospace";

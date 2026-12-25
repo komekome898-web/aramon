@@ -550,6 +550,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="pick-label"><span id="exploreModeHead">広いフィールドを探検して素材を集める(1人用)</span></div>
         <div class="team-size-note" id="exploreModeNote">4つの地域で野生モンスターを倒して素材を集め、ベースキャンプの帰還ビーコンで持ち帰ります。力尽きるのは3回まで。制限時間があります。<br>いまはプレオープン中です。遊んだ感想をもとに調整していきます</div>
         <!-- 工房(持ち帰ったボス素材で探検用の装備を作る)。ロビー左の「工房」と同じ入口 -->
+        <button id="exploreHuntOpenBtn" class="raid-go-btn exf-open-btn">依頼を選ぶ</button>
         <button id="exploreForgeOpenBtn" class="raid-go-btn exf-open-btn">⚒️ 工房で装備を作る</button>
       </div>
       <div id="multiOptions" class="hidden">
@@ -576,6 +577,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         <div class="exr-sub" id="exploreResultSub"></div>
       </div>
       <div class="exr-topchip hidden" id="exploreResultTopChip"></div>
+      <div class="exr-hunt" id="exploreResultHunt"></div>
       <div class="exr-gold-total" id="exploreResultGold"></div>
     </div>
     <div class="exr-body">
@@ -601,6 +603,25 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <!-- 探検モードの工房(鍛冶屋)。中身は ui.js の renderExploreForge(表は data.js の EXPLORE_GEAR)。
      見出し・装着スロット・「作る」ボタンはスクロールの外。装備の表(#exploreForgeList。行=セット・列=部位)と
      詳細の本文(#exploreForgeDBody)だけが送れる(R2)。削る順は style.css の工房の見出しに書く(R3) -->
+<!-- 探検の受付(依頼・素材の交換・図鑑)。中身は explore_hunt_ui.js -->
+<div id="exploreHuntOverlay" class="mastermon-confirm-overlay hidden">
+  <div class="mastermon-confirm-box eh-box" id="exploreHuntBox">
+    <button id="exploreHuntCloseBtn" class="overlay-close-btn" aria-label="閉じる">✕</button>
+    <div class="eh-head">
+      <div class="eh-title">狩りの受付</div>
+      <div class="eh-ar" id="exploreHuntAr"></div>
+      <div class="eh-token" id="exploreHuntToken"></div>
+      <div class="eh-tabs" id="exploreHuntTabs"><button data-tab="quest">依頼</button><button data-tab="trade">交換</button><button data-tab="book">図鑑</button><button id="exploreHuntForgeBtn">工房</button></div>
+    </div>
+    <div class="eh-body eh-quests" id="exploreHunt_quest">
+      <div class="eh-stars" id="exploreHuntStars"></div>
+      <div class="eh-list" id="exploreHuntList"></div>
+      <div class="eh-right"><div class="eh-detail" id="exploreHuntDetail"></div><button id="exploreHuntGoBtn" class="eh-go">出発</button></div>
+    </div>
+    <div class="eh-body eh-trade hidden" id="exploreHunt_trade"></div>
+    <div class="eh-body eh-books hidden" id="exploreHunt_book"></div>
+  </div>
+</div>
 <div id="exploreForgeOverlay" class="mastermon-confirm-overlay hidden">
   <div class="mastermon-confirm-box exp-forge-box" id="exploreForgeBox">
     <button id="exploreForgeCloseBtn" class="overlay-close-btn">✕</button>
@@ -624,7 +645,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
         </div>
         <!-- セット効果は下段の一番下に1行だけ(統括の指定)。入らなければ丸ごと省く -->
         <div class="exf-d-set" id="exploreForgeDSet"></div>
-        <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button></div>
+        <div class="exf-d-actions" id="exploreForgeDActions"><button id="exploreForgeActBtn" class="exf-act-btn">作る</button><button id="exploreForgeUpBtn" class="exf-act-btn is-up hidden">強化</button></div>
       </div>
     </div>
     <!-- 作ったときの演出(槌→火花→完成の光→「装備する/あとで」)。箱の中に重ねて出す -->
@@ -2178,6 +2199,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script src="explore_hud.js"></script>
 <!-- 探検モードの3人協力(敵の相手選び・状態の配信・力尽きと帰還)。explore*.js の後 -->
 <script src="explore_coop.js"></script>
+<script src="explore_hunt.js"></script>
 <!-- 技ごとのVFXの注文書。render.jsが window.__aramonFxMoves を読むので先に置く -->
 <script src="fx_moves.js"></script>
 <script src="render.js"></script>
@@ -2193,6 +2215,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script src="challenge.js"></script>
 <!-- 毎週の挑戦の画面(入口・結果・リンクから来た人) -->
 <script src="challenge_ui.js"></script>
+<script src="explore_hunt_ui.js"></script>
 <!-- 初回チュートリアル。ui.jsの関数を呼ぶので必ずその後ろ -->
 <script src="tutorial.js"></script>
 <!-- リアルマップ(テスト)のWebGL描画。ESモジュールなので window.__aramonReal3D 経由で使う -->

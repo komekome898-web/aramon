@@ -193,6 +193,10 @@ const PANELS = [
      「すべて」(一覧が一番長い)と「武器・素材不足」(詳細に素材の行が並ぶ)の2つを見る */
   { id:'exploreForgeOverlay', name:'工房', open:[{call:['__exploreTestForge','all','apex_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'exploreForgeOverlay', name:'工房(武器・素材不足)', open:[{call:['__exploreTestForge','weapon','apex_bow']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
+  /* 狩りの受付(探検の依頼・交換・図鑑)。開き方は __exploreTestHunt(下で定義。進み具合を決まった中身にしてから開く) */
+  ...[['quest','h9b','依頼'],['quest',null,'自由な探検'],['trade','h9b','交換'],['book','h9b','図鑑']].map(([t, q, n])=>
+    ({ id:'exploreHuntOverlay', name:`狩りの受付(${n})`, open:[{call:['__exploreTestHunt', t, q]}], noScroll:['exploreHuntOverlay','exploreHuntBox'] })),
+  { id:'exploreForgeOverlay', name:'工房(強化)', open:[{call:['__exploreTestForge','all','horn_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'ganonPromoOverlay', name:'ガノン記念ポップ',    open:[{call:['showGanonPromoPopup']}], noScroll:['ganonPromoOverlay'] },
   /* レイド入口。「部屋を作る」の2行化(注釈付き)で .raid-actions が見切れないかを見る。
      開き方は __raidTestOpen(上で定義)。中身の一覧(#raidScroll)だけがスクロールしてよい。 */
@@ -701,6 +705,12 @@ for(const dev of DEVICES){
       saveExploreGear({ owned:['scout_head','horn_body','horn_arms'], equip:{ head:'scout_head', body:'horn_body', arms:'horn_arms' } });
       exploreForgeState.filter = filter || 'all'; exploreForgeState.sel = sel || null;
       openExploreForge();
+    };
+    window.__exploreTestHunt = (tab, sel)=>{
+      if(typeof openExploreHunt!=='function') return;
+      saveExploreHunt({ pts:60000, tokens:128, clr:{ up1:1, up2:1, h1a:3, h9a:1 }, book:{ gandrock:{ k:128, br:97, st:9, t:154 }, galvark:{ k:14, br:3, st:6, t:201 } } });
+      exploreHuntView.sel = sel;
+      openExploreHunt(tab);
     };
     window.__exploreTestMap = ()=>{
       if(typeof exploreStart!=='function' || typeof exploreOpenMap!=='function') return;

@@ -41,7 +41,7 @@ function exploreItemInfo(key){
 }
 /* 素材・拾い物の立体の絵(tools/explore_bake.mjs が焼いた images/explore/items.webp)。縦=この並び、横=向き。
    並び・枚数・1マスの画素を変えたら必ず焼き直す(ツールもここを読む) */
-const EXPLORE_ITEM_ROWS = ['meadow_fiber','meadow_honey','meadow_plume','frost_shard','frost_dew','frost_hide','volcano_ore','volcano_heart','jungle_vine','jungle_relic','boss_horn','boss_scale','boss_fang','apex_core','life_crystal','heal_s','heal_m','heal_l','guts','longbow','scope2x','scope4x','scope8x'];
+const EXPLORE_ITEM_ROWS = ['meadow_fiber','meadow_honey','meadow_plume','frost_shard','frost_dew','frost_hide','volcano_ore','volcano_heart','jungle_vine','jungle_relic','boss_horn','boss_scale','boss_fang','apex_core','life_crystal','boss_horn_hi','boss_fang_hi','boss_scale_hi','apex_core_hi','boss_horn_ap','boss_fang_ap','boss_scale_ap','apex_core_ap','gem_gandrock','gem_galvark','gem_volgreim','gem_gidravers','heal_s','heal_m','heal_l','guts','longbow','scope2x','scope4x','scope8x'];
 const EXPLORE_ITEM_FRAMES = 16, EXPLORE_ITEM_PX = 112;
 let _exploreItemSheet = null;
 /* キャンバスへ立体の品を貼る。turn=向き(0〜1で1周)。まだ読めていなければ絵文字 */
@@ -1487,7 +1487,7 @@ function explorePlayerGrey(e){
 function explorePlayerTint(e, img, L){
   if(!img || !L) return;
   const cd = exploreState.card;
-  if(e === player && cd && cd.kind === 'outro' && cd.reason === 'return'){
+  if(e === player && cd && cd.kind === 'outro' && exploreIsHome(cd.reason)){
     /* 帰還: 光の柱の中で体が薄く光る。真っ白に飛んでいた(批評指摘)ので、上限を大きく下げて
        輪郭が最後まで見えるようにする(0.8秒で立ち上がった後は穏やかに息づく程度で留める) */
     const age = exploreCineNow() - cd.t0;
@@ -1814,10 +1814,10 @@ function exploreRenderWornFigure(cv, element, equip, opts){
    掛ける先は既存の倍率(trainDmgTakenMult / trainSpeedMult / trainDmgMult / mastermonGutsRegenMult)なので、
    ダメージ計算・移動・ガッツ回復の側に新しい分岐は要らない。探検のプレイヤーは毎回作り直すので持ち越さない。 */
 // equip を渡すとその装備を掛ける(協力の仲間の分。渡さなければ自分の保存から)
-function exploreApplyGear(p, equip){
+function exploreApplyGear(p, equip, lv){
   if(!p || !game.explore) return null;
-  const gear = equip ? { equip } : loadExploreGear();
-  const tot = exploreGearTotals(gear.equip);
+  const gear = equip ? { equip, lv:lv || {} } : loadExploreGear();
+  const tot = exploreGearTotals(gear.equip, gear.lv);
   const fx = tot.fx;
   if(fx.hpPct){ p.maxHp = Math.round(p.maxHp * (1 + fx.hpPct)); p.hp = p.maxHp; }
   if(fx.dmgTakenPct) p.trainDmgTakenMult = (p.trainDmgTakenMult || 1) * Math.max(0.1, 1 + fx.dmgTakenPct);
@@ -1826,7 +1826,7 @@ function exploreApplyGear(p, equip){
   if(fx.dmgPct) p.trainDmgMult = (p.trainDmgMult || 1) * (1 + fx.dmgPct);
   p.sniperDmgMult = 1 + (fx.snipePct || 0);   // sniper.js が弾の威力に掛ける
   const w = EXPLORE_GEAR[gear.equip.weapon];
-  p.exploreGear = { equip:{ ...gear.equip }, fx, weapon: w ? w.sniper : null };
+  p.exploreGear = { equip:{ ...gear.equip }, lv:gear.lv, skills:tot.skills, fx, weapon: w ? w.sniper : null };
   Object.values(gear.equip).forEach(k=> exploreGearBaked(k));   // 体に重ねる部品の絵を先に作っておく
   // 武器: 狙撃担当の口があるときだけ渡す。知らないキーなら標準の狙撃銃
   if(w && typeof window.sniperGive==='function'){
@@ -1886,7 +1886,7 @@ function exploreFaintStart(){
 function exploreOutroStart(reason, done){
   const fin = exploreState.finished || {};
   const kept = (fin.items || []).reduce((s, it)=> s + it.kept, 0);
-  const dur = reason === 'return' ? EXPLORE_OUTRO_RETURN_SEC : EXPLORE_OUTRO_SEC;
+  const dur = exploreIsHome(reason) ? EXPLORE_OUTRO_RETURN_SEC : EXPLORE_OUTRO_SEC;
   // 帰還の札に流す素材(良い物から。items は exploreFinish がレア度の高い順に並べてある)
   const flow = (fin.items || []).filter(it=> it.kept > 0).map(it=> ({ key:it.key, n:it.kept }));
   exploreState.card = { kind:'outro', clock:'real', t0:exploreCineNow(), dur, reason, kept, flow,
@@ -2081,10 +2081,11 @@ function exploreCineDraw(){
     const placeW = ctx.measureText(place).width;
     const bosses = (typeof EXPLORE_BOSSES!=='undefined') ? EXPLORE_BOSSES : [];
     const apex = bosses.find(b=> b.apex);
-    const goal = `目標：地域の主${bosses.filter(b=> !b.apex).length}体を狩り、頂点${apex ? '「' + apex.name + '」' : ''}に挑む`;
+    const Q = exploreState.quest;
+    const goal = Q ? `依頼 ★${Q.star}「${Q.q.name}」` : `目標：地域の主${bosses.filter(b=> !b.apex).length}体を狩り、頂点${apex ? '「' + apex.name + '」' : ''}に挑む`;
     ctx.globalAlpha = a * clamp((age - 0.3)/0.3, 0, 1);
     _exlCineText(goal, cx, yGoal, fGoal, '#ffffff', 'rgba(0,0,0,0.8)', "'Rajdhani', sans-serif");
-    const rule = `制限時間 ${fmtTime(EXPLORE_TIME_LIMIT)} ・ 力尽き${EXPLORE_MAX_FAINTS}回まで ・ 帰還ビーコンで持ち帰り`;
+    const rule = `制限時間 ${fmtTime(exploreQuestLimit())} ・ 力尽き${EXPLORE_MAX_FAINTS}回まで ・ ${Q ? exploreQuestGoalText(Q.q) : '帰還ビーコンで持ち帰り'}`;
     ctx.globalAlpha = a * clamp((age - 0.55)/0.3, 0, 1);
     _exlCineText(rule, cx, yRule, fRule, '#bff5d2', 'rgba(0,0,0,0.8)', "'Rajdhani', sans-serif");
     ctx.globalAlpha = 1;
@@ -2147,12 +2148,13 @@ function exploreCineDraw(){
   } else if(c.kind === 'outro'){
     const T = {
       return:  { t:'帰還成功',   c0:'#fff6c8', c1:'#ffd35a', c2:'#c77a12', glow:'rgba(255,200,80,0.8)', sub:(c)=> `持ち帰った素材 ${c.kept}個` },
+      quest:   { t:'依頼達成',   c0:'#fff6c8', c1:'#ffd35a', c2:'#c77a12', glow:'rgba(255,200,80,0.8)', sub:(c)=> `持ち帰った素材 ${c.kept}個` },
       timeup:  { t:'時間切れ',   c0:'#ffe7c8', c1:'#ff9a3c', c2:'#9a4a0c', glow:'rgba(255,140,60,0.7)', sub:(c)=> `持ち帰れるのは半分(種類ごとに1個は残る)` },
       faint:   { t:'力尽きた',   c0:'#ffd0c4', c1:'#ff5a44', c2:'#a4160c', glow:'rgba(255,40,20,0.8)', sub:(c)=> `${c.n} / ${c.max} ・ 探検終了(持ち帰れるのは半分)` },
       hostleft:{ t:'探検終了',   c0:'#e6ecf2', c1:'#a9b8c6', c2:'#56626e', glow:'rgba(160,190,220,0.5)', sub:(c)=> `ホストが離れました ・ 持ち帰った素材 ${c.kept}個` },
       abandon: { t:'探検を中断', c0:'#e6ecf2', c1:'#a9b8c6', c2:'#56626e', glow:'rgba(160,190,220,0.5)', sub:(c)=> `持ち帰れるのは半分` },
     }[c.reason] || null;
-    const ret = c.reason === 'return';
+    const ret = exploreIsHome(c.reason);
     if(ret) _exlReturnBeam(age);
     if(c.reason === 'faint' && age < EXPLORE_FAINT_SEQ.fall + 0.3) _exlFaintEdge(clamp(1 - age/(EXPLORE_FAINT_SEQ.fall + 0.3), 0, 1), age);
     if(T){
@@ -2272,7 +2274,7 @@ function _exlFaintEdge(k, age){
    柱の形は _exlBeamGeom が1か所で決める(画面の論理px。足元 q0 から画面の上の縁 q1 まで) */
 function _exlReturnCard(){
   const cd = exploreState.card;
-  return (cd && cd.kind === 'outro' && cd.reason === 'return') ? cd : null;
+  return (cd && cd.kind === 'outro' && exploreIsHome(cd.reason)) ? cd : null;
 }
 function _exlBeamGeom(age){
   const p = player;

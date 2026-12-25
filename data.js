@@ -7417,7 +7417,7 @@ const EXPLORE_REGION_LOOT_COUNT   = 10;    // 各地域
 const EXPLORE_GOLD_BASE           = 30;    // 参加ぶん
 const EXPLORE_GOLD_PER_KILL       = 4;     // 野生を1体倒すごと
 const EXPLORE_GOLD_RETURN_BONUS   = 60;    // 帰還ビーコンで帰ったときの上乗せ
-const EXPLORE_GOLD_PER_RARITY     = { common:2, rare:6, epic:18, legendary:50 };   // 持ち帰った素材1個ごと
+const EXPLORE_GOLD_PER_RARITY     = { common:2, rare:6, epic:18, legendary:50, mythic:200 };   // 持ち帰った素材1個ごと
 const EXPLORE_STASH_STORAGE_KEY   = 'aramon_explore_stash_v1';   // 探検専用の保管(ボス素材など)。アカウント同期する
 
 /* レア度。色は APEX の白・青・紫・金。光の柱・通知・結果画面の枠はすべてここを読む(決め打ちしない) */
@@ -7426,6 +7426,7 @@ const EXPLORE_RARITY = {
   rare:      { label:'レア',       color:'#4fa3ff', order:1 },
   epic:      { label:'エピック',   color:'#b36bff', order:2 },
   legendary: { label:'レジェンド', color:'#ffc93c', order:3 },
+  mythic:    { label:'ミシック',   color:'#ff5470', order:4 },   // ボスごとの宝珠だけ
 };
 
 /* 4つの地域(ベースキャンプを囲む)。**地域の位置・広さ・色のヒントはこの表が正。**
@@ -7493,6 +7494,19 @@ const EXPLORE_MATERIALS = {
   boss_scale:    { name:'紅蓮の鱗',     icon:'🐉', rarity:'epic',      region:'boss', desc:'炎に焼かれない鱗。工房で装備に使う' },
   boss_fang:     { name:'氷河の牙',     icon:'🦷', rarity:'epic',      region:'boss', desc:'凍てつく牙。工房で装備に使う' },
   apex_core:     { name:'頂点の心核',   icon:'💠', rarity:'legendary', region:'boss', desc:'頂点に立つ者の心臓。最上級の装備に使う' },
+  // 上位(★4〜)・極位(★7〜)・宝珠。落とす相手は EXPLORE_BOSS_MATS、確率は EXPLORE_GEM_CHANCE
+  boss_horn_hi:  { name:'剛角',         icon:'🦴', rarity:'epic',      region:'boss', desc:'上位のガンドレイクの角。鋼より硬い' },
+  boss_fang_hi:  { name:'蒼氷の牙',     icon:'🦷', rarity:'epic',      region:'boss', desc:'上位のガルヴァルクの牙。触れると凍る' },
+  boss_scale_hi: { name:'業火の鱗',     icon:'🐉', rarity:'epic',      region:'boss', desc:'上位のヴォルガルーダの鱗。内側が燃え続ける' },
+  apex_core_hi:  { name:'覇王の心核',   icon:'💠', rarity:'legendary', region:'boss', desc:'上位のゾルディオスの心臓。脈打っている' },
+  boss_horn_ap:  { name:'覇角',         icon:'🦴', rarity:'legendary', region:'boss', desc:'極位のガンドレイクだけが持つ角' },
+  boss_fang_ap:  { name:'極氷の牙',     icon:'🦷', rarity:'legendary', region:'boss', desc:'極位のガルヴァルクだけが持つ牙' },
+  boss_scale_ap: { name:'煉獄の鱗',     icon:'🐉', rarity:'legendary', region:'boss', desc:'極位のヴォルガルーダだけが持つ鱗' },
+  apex_core_ap:  { name:'神威の心核',   icon:'💠', rarity:'legendary', region:'boss', desc:'極位のゾルディオスだけが持つ心臓' },
+  gem_gandrock:  { name:'鋼竜の宝珠',   icon:'🔶', rarity:'mythic',    region:'boss', desc:'ガンドレイクの体の奥で、長い時をかけて育つ珠' },
+  gem_galvark:   { name:'氷牙の宝珠',   icon:'🔷', rarity:'mythic',    region:'boss', desc:'ガルヴァルクの体の奥で、長い時をかけて育つ珠' },
+  gem_volgreim:  { name:'炎翼の宝珠',   icon:'🔴', rarity:'mythic',    region:'boss', desc:'ヴォルガルーダの体の奥で、長い時をかけて育つ珠' },
+  gem_gidravers: { name:'黒獣の宝珠',   icon:'🟣', rarity:'mythic',    region:'boss', desc:'ゾルディオスの体の奥で、長い時をかけて育つ珠' },
   life_crystal:  { name:'生命の結晶',   icon:'💎', rarity:'legendary', region:'boss', toBag:'fruit_life', desc:'持ち帰ると生命の果実になる' },
 };
 /* 倒した(部位を壊した)相手から、落とし物の表を1つ選ぶ。**何を落とすかの正は EXPLORE_DROP_TABLES。**
@@ -7503,6 +7517,7 @@ function exploreDropTable(ent, kind){
   if(ent.isExploreBoss){
     const def = EXPLORE_BOSSES.find(b=> b.id === ent.exBossId);
     if(!def) return null;
+    if(ent.exStar) return exploreHuntTable(def.id, ent.exStar, kind);   // 依頼の難度★ごとの落とし物
     return EXPLORE_DROP_TABLES[kind === 'break' ? def.breakDrops : def.drops] || null;
   }
   const base = EXPLORE_DROP_TABLES['wild_' + ent.exploreRegion];
@@ -7525,6 +7540,7 @@ function exploreRollDropTable(table){
     let r = Math.random() * total;
     for(const e of items){ r -= (e.w || 0); if(r <= 0){ add(e); break; } }
   }
+  if(table.gem && Math.random() < table.gem.p) add({ key:table.gem.key });   // 宝珠
   return Object.keys(got).map(key=> ({ key, n:got[key] }));
 }
 function exploreMaterialColor(key){
@@ -7618,15 +7634,15 @@ const EXPLORE_CRATE_LOOT = {
 const EXPLORE_CRATE_HEAD = { common:{mat:'common'}, rare:{mat:'rare'}, epic:{mat:'epic'}, legendary:{mat:'legendary'} };
 // 光の柱(落ちている品の上に立つ。遠くから価値が分かる)。高さ・太さはワールド単位
 // 光の柱はレア度で段階的に太く高く(金がいちばん太く、根元に輪)。見ただけで価値の順が分かるように
-const EXPLORE_PILLAR_HEIGHT       = { common:210, rare:320, epic:450, legendary:640 };
+const EXPLORE_PILLAR_HEIGHT       = { common:210, rare:320, epic:450, legendary:640, mythic:900 };
 /* 太さの差は1.5倍まで(金の柱が視界をふさぐ壁になった=批評指摘)。レア度の差は明るさ・周りを舞う粒・根元の輪で付ける */
-const EXPLORE_PILLAR_WIDTH        = { common:11,  rare:12,  epic:14,  legendary:16 };
-const EXPLORE_PILLAR_MIN_PX       = { common:3.4, rare:3.8, epic:4.4, legendary:5.2 };   // 遠くでも柱がこの太さ(画面px)より細くならない(遠景で細く淡い=批評指摘で太らせた)
-const EXPLORE_PILLAR_GLOW         = { common:0.5, rare:0.64, epic:0.8, legendary:0.98 };  // 柱の明るさ
-const EXPLORE_PILLAR_MOTES        = { common:0, rare:2, epic:4, legendary:7 };            // 柱の周りを螺旋に昇る光の粒の数
+const EXPLORE_PILLAR_WIDTH        = { common:11,  rare:12,  epic:14,  legendary:16, mythic:20 };
+const EXPLORE_PILLAR_MIN_PX       = { common:3.4, rare:3.8, epic:4.4, legendary:5.2, mythic:6.4 };   // 遠くでも柱がこの太さ(画面px)より細くならない(遠景で細く淡い=批評指摘で太らせた)
+const EXPLORE_PILLAR_GLOW         = { common:0.5, rare:0.64, epic:0.8, legendary:0.98, mythic:1.15 };  // 柱の明るさ
+const EXPLORE_PILLAR_MOTES        = { common:0, rare:2, epic:4, legendary:7, mythic:10 };            // 柱の周りを螺旋に昇る光の粒の数
 /* 補給箱を開けた瞬間: 中身がレア度の枠付きアイコンになって箱の上に扇形に並び(rise→hold)、そこから地面へ飛ぶ */
 const EXPLORE_CRATE_FAN           = { rise:0.28, hold:0.85, lift:95, gap:44, arc:18 };   // 秒 / 箱の上の高さ・間隔・弧の反り(ワールド単位)
-const EXPLORE_DROP_BADGE          = { common:15, rare:17, epic:20, legendary:25 };   // 落ちている品のしるし(アイコン)の大きさ(ワールド単位の半径)
+const EXPLORE_DROP_BADGE          = { common:15, rare:17, epic:20, legendary:25, mythic:30 };   // 落ちている品のしるし(アイコン)の大きさ(ワールド単位の半径)
 const EXPLORE_DROP_FLOAT          = 34;     // しるしを地面から浮かせる高さ(ワールド単位)
 const EXPLORE_PILLAR_VIEW         = 6500;   // 光の柱が見える距離
 const EXPLORE_PILLAR_RING_DEPTH   = 950;    // これより近いと地面に輪を出す
@@ -7732,11 +7748,11 @@ const EXPLORE_GEAR_STATS = {
 };
 // セット(同じセットの装備を n 個以上着けると bonus の効果が上乗せされる)。color = アイコンの地色
 const EXPLORE_GEAR_SETS = {
-  scout: { name:'探検者', emblem:'🧭', color:'#c9a36b', bonus:[ { n:3, fx:{ speedPct:0.04 } } ] },
-  horn:  { name:'大角',   emblem:'🦴', color:'#efe3c2', bonus:[ { n:2, fx:{ hpPct:0.05 } }, { n:4, fx:{ dmgTakenPct:-0.06 } } ] },
-  frost: { name:'氷河',   emblem:'❄️', color:'#8fe6ff', bonus:[ { n:2, fx:{ gutsRegenPct:0.10 } }, { n:4, fx:{ snipePct:0.10 } } ] },
-  blaze: { name:'紅蓮',   emblem:'🔥', color:'#ff7a3c', bonus:[ { n:2, fx:{ dmgPct:0.05 } }, { n:3, fx:{ dmgTakenPct:-0.05 } } ] },
-  apex:  { name:'頂点',   emblem:'💠', color:'#ffd84a', bonus:[ { n:2, fx:{ hpPct:0.06, dmgPct:0.04 } }, { n:4, fx:{ snipePct:0.15, dmgTakenPct:-0.08 } } ] },
+  scout: { name:'探検者', emblem:'🧭', color:'#c9a36b', region:'meadow', bonus:[ { n:3, fx:{ speedPct:0.04 }, skill:'forager' } ] },
+  horn:  { name:'大角',   emblem:'🦴', color:'#efe3c2', boss:'gandrock', bonus:[ { n:2, fx:{ hpPct:0.05 } }, { n:4, fx:{ dmgTakenPct:-0.06 }, skill:'steady' } ] },
+  frost: { name:'氷河',   emblem:'❄️', color:'#8fe6ff', boss:'galvark', bonus:[ { n:2, fx:{ gutsRegenPct:0.10 } }, { n:4, fx:{ snipePct:0.10 }, skill:'keen' } ] },
+  blaze: { name:'紅蓮',   emblem:'🔥', color:'#ff7a3c', boss:'volgreim', bonus:[ { n:2, fx:{ dmgPct:0.05 } }, { n:3, fx:{ dmgTakenPct:-0.05 }, skill:'ember' } ] },
+  apex:  { name:'頂点',   emblem:'💠', color:'#ffd84a', boss:'gidravers', bonus:[ { n:2, fx:{ hpPct:0.06, dmgPct:0.04 } }, { n:4, fx:{ snipePct:0.15, dmgTakenPct:-0.08 }, skill:'slayer' } ] },
 };
 const EXPLORE_GEAR = {
   /* 武器の派生の根(補給箱で拾う標準の狙撃銃)。root:true = 工房では作らない・着けない(表の起点として並ぶだけ)。
@@ -7771,7 +7787,7 @@ const EXPLORE_GEAR = {
 
 /* 装備の保管。知らないキー・壊れた値は読み捨てる(表から消した装備を持っていても落ちない) */
 function loadExploreGear(){
-  const out = { owned:[], equip:{} };
+  const out = { owned:[], equip:{}, lv:{} };
   try{
     const d = JSON.parse(localStorage.getItem(EXPLORE_GEAR_STORAGE_KEY)) || {};
     if(Array.isArray(d.owned)) out.owned = d.owned.filter((k, i, a)=> EXPLORE_GEAR[k] && !EXPLORE_GEAR[k].root && a.indexOf(k) === i);
@@ -7780,11 +7796,12 @@ function loadExploreGear(){
       const k = eq[s.id];
       if(k && EXPLORE_GEAR[k] && EXPLORE_GEAR[k].slot === s.id && out.owned.includes(k)) out.equip[s.id] = k;
     }
+    for(const k of out.owned){ const n = Math.floor(Number(d.lv && d.lv[k]) || 1); if(n > 1) out.lv[k] = Math.min(EXPLORE_GEAR_LV_MAX, n); }
   }catch(err){}
   return out;
 }
 function saveExploreGear(g){
-  try{ localStorage.setItem(EXPLORE_GEAR_STORAGE_KEY, JSON.stringify({ owned:(g && g.owned) || [], equip:(g && g.equip) || {} })); }catch(err){}
+  try{ localStorage.setItem(EXPLORE_GEAR_STORAGE_KEY, JSON.stringify({ owned:(g && g.owned) || [], equip:(g && g.equip) || {}, lv:(g && g.lv) || {} })); }catch(err){}
   if(typeof accountMarkDirty==='function') accountMarkDirty();
 }
 // 作れるか(足りない素材の一覧も返す)。stash を渡さなければ今の保管を読む
@@ -7824,6 +7841,11 @@ function exploreMaterialSources(key, max){
     return (t.always || []).some(i=> i.key === key) || (t.items || []).some(i=> i.key === key);
   };
   const regName = (id)=>{ const r = (typeof exploreRegion==='function') ? exploreRegion(id) : null; return r ? r.name : ''; };
+  for(const b of EXPLORE_BOSSES){   // 上位・極位の素材と宝珠は、依頼の段で落とす
+    const m = EXPLORE_BOSS_MATS[b.id];
+    if(m.gem === key) out.push(`${b.name}の討伐(★4〜 まれに。極位で出やすい)`);
+    else if(m.high === key || m.apex === key) out.push(`${b.name}の依頼(${m.high === key ? '★4〜' : '★7〜'})`);
+  }
   if(typeof EXPLORE_BOSSES!=='undefined') for(const b of EXPLORE_BOSSES){
     const where = regName(b.region);
     if(inTable(b.drops)) out.push(`${b.name}の討伐${where ? `(${where})` : ''}`);
@@ -7858,6 +7880,26 @@ function exploreCraftGear(key){
   saveExploreGear(gear);
   return true;
 }
+/* 強化できるか。{ lv, max, cost, rows:[{key,need,have}], gold, goldOk, ok } */
+function exploreGearUpCheck(key, gear, stash){
+  const gr = gear || loadExploreGear(), st = stash || loadExploreStash(), lv = gr.lv[key] || 1, cost = exploreGearLvCost(key, lv);
+  const out = { lv, max:exploreGearLvMax(key), cost, rows:[], gold:0, goldOk:true, ok:false };
+  if(!cost || !gr.owned.includes(key)) return out;
+  out.rows = Object.keys(cost.mats).map(k=>({ key:k, need:cost.mats[k], have:st[k] || 0 }));
+  out.gold = cost.gold; out.goldOk = loadWallet().gold >= cost.gold;
+  out.ok = out.goldOk && out.rows.every(r=> r.have >= r.need);
+  return out;
+}
+function exploreUpgradeGear(key){
+  const gear = loadExploreGear(), s = loadExploreStash(), c = exploreGearUpCheck(key, gear, s);
+  if(!c.ok) return false;
+  for(const r of c.rows){ s[r.key] -= r.need; if(!(s[r.key] > 0)) delete s[r.key]; }
+  addWallet(-c.gold, 0);
+  saveExploreStash(s);
+  gear.lv[key] = c.lv + 1;
+  saveExploreGear(gear);
+  return true;
+}
 function exploreEquipGear(key){
   const g = EXPLORE_GEAR[key];
   const gear = loadExploreGear();
@@ -7872,15 +7914,17 @@ function exploreUnequipSlot(slotId){
   saveExploreGear(gear);
 }
 /* 着けている装備の効果の合計(セット効果込み)。**効果の足し算はここ1か所**(工房の表示と試合の適用が同じ数字を読む)。
-   返り値: { fx:{ 効果キー: 合計 }, sets:[{ set, n, active:[bonus…], next:bonus|null }] } */
-function exploreGearTotals(equip){
-  const fx = {};
+   lv = 強化の段 { 装備キー: 段 }。省略すると自分の段を読む(協力の仲間のぶんは必ず渡す)
+   返り値: { fx:{ 効果キー: 合計 }, sets:[{ set, n, active:[bonus…], next:bonus|null }], skills:[セットの力] } */
+function exploreGearTotals(equip, lv){
+  const fx = {}, skills = [];
+  if(!lv) lv = loadExploreGear().lv;
   const add = (src)=>{ for(const k of Object.keys(src || {})) fx[k] = (fx[k] || 0) + src[k]; };
   const count = {};
   for(const s of EXPLORE_GEAR_SLOTS){
     const g = EXPLORE_GEAR[(equip || {})[s.id]];
     if(!g) continue;
-    add(g.fx);
+    add(exploreGearFxAt((equip || {})[s.id], lv[(equip || {})[s.id]]));
     count[g.set] = (count[g.set] || 0) + 1;
   }
   const sets = [];
@@ -7888,11 +7932,134 @@ function exploreGearTotals(equip){
     const def = EXPLORE_GEAR_SETS[id];
     if(!def) continue;
     const active = def.bonus.filter(b=> count[id] >= b.n);
-    active.forEach(b=> add(b.fx));
+    active.forEach(b=>{ add(b.fx); if(b.skill) skills.push(b.skill); });
     sets.push({ set:id, n:count[id], active, next: def.bonus.find(b=> count[id] < b.n) || null });
   }
-  return { fx, sets };
+  return { fx, sets, skills };
 }
+/* =====================================================================
+   探検のやり込み: 依頼(クエスト)・難度★・アドベンチャーランク(AR)・装備の強化・図鑑
+   ・**数字はすべてここが正。** 進み具合の保存と判定は explore_hunt.js、画面は explore_hunt_ui.js
+   ・依頼を選ばずに出れば、今までどおりの自由な探検(ボス4体・★なし・素材は基本だけ)
+   ===================================================================== */
+/* 難度。hp/dmg = ボスの体力と威力 / gap = 技の間隔 / tele = 予告の長さ / wild = 野生の体力と威力 / rageHp = 怒る体力の割合
+   ar = 受けられる AR / ap = 1体ぶんの AR の経験 / token = 1体ぶんの狩りの証 / gem = 宝珠が出る確率(討伐。部位破壊はこの半分) */
+const EXPLORE_STARS = [ null,
+  { band:'low',  ar:1,  hp:1.00, dmg:1.00, gap:1.00, tele:1.00, wild:1.00, rageHp:0.50, ap:100, token:1, gem:0 },
+  { band:'low',  ar:3,  hp:1.15, dmg:1.10, gap:1.00, tele:1.00, wild:1.10, rageHp:0.50, ap:130, token:1, gem:0 },
+  { band:'low',  ar:6,  hp:1.30, dmg:1.20, gap:0.95, tele:0.97, wild:1.20, rageHp:0.50, ap:160, token:1, gem:0 },
+  { band:'high', ar:10, hp:1.65, dmg:1.40, gap:0.92, tele:0.94, wild:1.45, rageHp:0.60, ap:220, token:2, gem:0.03 },
+  { band:'high', ar:15, hp:1.90, dmg:1.55, gap:0.90, tele:0.92, wild:1.60, rageHp:0.60, ap:260, token:2, gem:0.035 },
+  { band:'high', ar:20, hp:2.15, dmg:1.70, gap:0.87, tele:0.90, wild:1.75, rageHp:0.60, ap:300, token:2, gem:0.04 },
+  { band:'apex', ar:30, hp:2.60, dmg:1.95, gap:0.84, tele:0.87, wild:2.00, rageHp:0.70, ap:380, token:3, gem:0.06 },
+  { band:'apex', ar:40, hp:2.95, dmg:2.15, gap:0.80, tele:0.85, wild:2.20, rageHp:0.70, ap:440, token:3, gem:0.07 },
+  { band:'apex', ar:50, hp:3.30, dmg:2.35, gap:0.77, tele:0.82, wild:2.40, rageHp:0.70, ap:500, token:3, gem:0.08 },
+];
+const EXPLORE_BANDS = {
+  low:  { label:'下位', color:'#7dc8ff' },
+  high: { label:'上位', color:'#ffb347' },
+  apex: { label:'極位', color:'#ff5470' },
+};
+const EXPLORE_AR_MAX      = 99;
+const EXPLORE_AR_BASE     = 100;    // AR1→2 に要る経験
+const EXPLORE_AR_GROW     = 0.25;   // 1つ上がるごとに要る経験が増える割合(BASE に対する)
+const EXPLORE_AR_FREE     = { boss:40, ret:40 };   // 自由な探検: ボス1体 / 無事に帰還
+const EXPLORE_AR_FAIL_K   = 0.3;    // 依頼に失敗しても、倒したボスのぶんはこの割合で入る
+const EXPLORE_AR_ITEM_K   = 0.8;    // 採集の依頼の経験(その★の1体ぶんに対する)
+// AR がこの値で止まる。gate の依頼(昇格)を達成すると、貯まっていた経験ごと先へ進む
+const EXPLORE_AR_GATES    = [ { ar:10, quest:'up1' }, { ar:30, quest:'up2' } ];
+const EXPLORE_QUEST_AFTER_SEC = 25;     // 達成してから帰るまで(落とした物を拾う時間)
+const EXPLORE_QUEST_GOLD_K    = 60;     // 依頼の報酬ゴールド = この値 × ★ × 相手の数
+const EXPLORE_QUEST_FIRST_DIA = { low:10, high:20, apex:30 };   // はじめて達成したときのダイヤ
+/* 依頼。kind: hunt=討伐 / gather=採集(region の素材を n 個) / up=昇格(達成すると AR の上限が外れる)
+   bosses = 相手(この相手だけが出る)/ limit = 制限時間(秒)/ by = 頼んだ人(村の人の役) */
+const EXPLORE_QUESTS = [
+  { id:'g1a', star:1, kind:'gather', region:'meadow', n:10, limit:480, name:'はじめての採集', by:'薬師', text:'薬を切らしてしまった。草原の盆地で、素材を集めてきてほしい。' },
+  { id:'h1a', star:1, kind:'hunt', bosses:['gandrock'], limit:600, name:'草原の地響き', by:'村長', text:'家が揺れて眠れん。草原で足を踏み鳴らしているやつを、静かにさせてくれ。' },
+  { id:'h1b', star:1, kind:'hunt', bosses:['galvark'], limit:600, name:'凍てつく遠吠え', by:'狩人', text:'高地のほうから、毎晩遠吠えが近づいてくる。村に来る前に頼む。' },
+  { id:'h2a', star:2, kind:'hunt', bosses:['volgreim'], limit:600, name:'火の山の翼', by:'鍛冶屋', text:'鉱石を取りに行けないと、炉に火が入らない。空から来るから気をつけろよ。' },
+  { id:'h2b', star:2, kind:'hunt', bosses:['gandrock'], limit:600, name:'角の折れる音', by:'鍛冶屋', text:'あの角で弓を打ってみたい。頭を狙えば折れるはずだ。' },
+  { id:'g2a', star:2, kind:'gather', region:'frost', n:12, limit:480, name:'氷を溶かすまえに', by:'料理人', text:'高地の氷がないと、冷たい菓子が作れないの。急いで持ってきて。' },
+  { id:'h3a', star:3, kind:'hunt', bosses:['gidravers'], limit:720, name:'密林の黒い影', by:'狩人', text:'双つの頭を見た、という者がいる。ひとりも帰ってきていない場所の話だ。' },
+  { id:'h3b', star:3, kind:'hunt', bosses:['gandrock','galvark'], limit:840, name:'草原と高地の主', by:'村長', text:'二頭が同時に動きだした。両方を止めてほしい。' },
+  { id:'up1', star:3, kind:'up', bosses:['volgreim','gidravers'], limit:900, name:'昇格依頼：上位への門', by:'村長', text:'これをやり遂げた者に、上位の依頼を任せる。炎の翼と、密林の黒獣だ。' },
+  { id:'h4a', star:4, kind:'hunt', bosses:['gandrock'], limit:720, name:'剛角のガンドレイク', by:'鍛冶屋', text:'見ろ、この傷。ふつうの角じゃない。長く生きた個体だ。' },
+  { id:'h4b', star:4, kind:'hunt', bosses:['galvark'], limit:720, name:'蒼氷のガルヴァルク', by:'狩人', text:'足跡が凍ったまま溶けない。前の個体とは別ものと思え。' },
+  { id:'h4c', star:4, kind:'hunt', bosses:['volgreim'], limit:720, name:'業火のヴォルガルーダ', by:'薬師', text:'やけどの薬を、先に渡しておくよ。' },
+  { id:'h5a', star:5, kind:'hunt', bosses:['gidravers'], limit:780, name:'覇王の帰還', by:'村長', text:'倒したはずの黒獣が、より大きくなって戻ってきた。' },
+  { id:'h5b', star:5, kind:'hunt', bosses:['galvark','volgreim'], limit:900, name:'氷と炎', by:'旅商人', text:'両方の素材を高く買う客がいてね。手間は承知のうえさ。' },
+  { id:'g5a', star:5, kind:'gather', region:'jungle', n:16, limit:540, name:'遺跡の忘れ物', by:'学者', text:'石碑の下に古い品が残っている。野生が騒がしいから長居は禁物だ。' },
+  { id:'h6a', star:6, kind:'hunt', bosses:['gandrock'], limit:720, name:'岩を割る者', by:'鍛冶屋', text:'岩場の道がまるごと崩された。腕の見せどころだな。' },
+  { id:'h6b', star:6, kind:'hunt', bosses:['gandrock','galvark','volgreim'], limit:900, name:'三つの縄張り', by:'村長', text:'三頭が縄張りを争っている。巻き込まれる前に、すべて鎮めてくれ。' },
+  { id:'up2', star:6, kind:'up', bosses:['galvark','gidravers'], limit:900, name:'昇格依頼：極位への門', by:'村長', text:'ここから先は、村の誰も見たことがない。行くかどうかは、おぬしが決めよ。' },
+  { id:'h7a', star:7, kind:'hunt', bosses:['gandrock'], limit:780, name:'覇角、立つ', by:'鍛冶屋', text:'あの角を加工できるやつは、この村に一人しかいない。俺だ。' },
+  { id:'h7b', star:7, kind:'hunt', bosses:['galvark'], limit:780, name:'極氷の夜', by:'狩人', text:'息を吸うだけで喉が凍る。長引かせるな。' },
+  { id:'h7c', star:7, kind:'hunt', bosses:['volgreim'], limit:780, name:'煉獄の空', by:'薬師', text:'空が赤いの。夜なのに。' },
+  { id:'h8a', star:8, kind:'hunt', bosses:['gidravers'], limit:840, name:'神威', by:'学者', text:'古い碑文にある名と同じだ。人が挑んだ記録は、ない。' },
+  { id:'h8b', star:8, kind:'hunt', bosses:['volgreim','gandrock'], limit:900, name:'大地と空の果て', by:'旅商人', text:'これを運べたら一生遊んで暮らせる。……君がね。' },
+  { id:'h9a', star:9, kind:'hunt', bosses:['gidravers'], limit:900, name:'頂点のさらに上', by:'村長', text:'もう頼むことは何もない。ただ、おぬしがどこまで行くのかを見たい。' },
+  { id:'h9b', star:9, kind:'hunt', bosses:['gandrock','galvark','volgreim','gidravers'], limit:1200, name:'荒野の王たち', by:'村長', text:'四頭すべてが目を覚ました。これが最後の依頼だ。' },
+];
+function exploreQuest(id){ return EXPLORE_QUESTS.find(q=> q.id === id) || null; }
+/* ボスごとの素材(段ごと)と宝珠。上位・極位の依頼では、落とす物がこの表に替わる(exploreHuntTable) */
+const EXPLORE_BOSS_MATS = {
+  gandrock:  { low:'boss_horn',  high:'boss_horn_hi',  apex:'boss_horn_ap',  gem:'gem_gandrock' },
+  galvark:   { low:'boss_fang',  high:'boss_fang_hi',  apex:'boss_fang_ap',  gem:'gem_galvark' },
+  volgreim:  { low:'boss_scale', high:'boss_scale_hi', apex:'boss_scale_ap', gem:'gem_volgreim' },
+  gidravers: { low:'apex_core',  high:'apex_core_hi',  apex:'apex_core_ap',  gem:'gem_gidravers' },
+};
+// 狩りの証との交換(個数)。運が悪くても必ず届くようにする。段の交換は、その段の依頼を受けられるようになってから
+const EXPLORE_TOKEN_COST  = { low:2, high:4, apex:8, gem:36 };
+/* 段つきの落とし物(table と同じ形)。kind = 'kill'(討伐)/ 'break'(部位破壊) */
+function exploreHuntTable(bossId, star, kind){
+  const S = EXPLORE_STARS[star], m = EXPLORE_BOSS_MATS[bossId], b = EXPLORE_BOSSES.find(x=> x.id === bossId);
+  if(!S || !m || !b) return null;
+  if(S.band === 'low') return EXPLORE_DROP_TABLES[kind === 'break' ? b.breakDrops : b.drops] || null;
+  const top = m[S.band], under = S.band === 'apex' ? m.high : m.low;
+  return kind === 'break'
+    ? { rolls:0, always:[ { key:top, n:[1,1] } ], items:[], gem:{ key:m.gem, p:S.gem/2 } }
+    : { rolls:2, always:[ { key:top, n:[1,2] } ], items:[ { key:top, w:45 }, { key:under, w:55, n:[1,2] } ], gem:{ key:m.gem, p:S.gem } };
+}
+/* 装備の強化。lv 1(作ったとき)〜10。部位ごとに1段ぶんの伸びを足す(元の効果はそのまま) */
+const EXPLORE_GEAR_LV_MAX = 10;
+const EXPLORE_GEAR_LV_FX = {
+  weapon: { dmgPct:0.035, snipePct:0.05 },
+  head:   { hpPct:0.02, gutsRegenPct:0.01 },
+  body:   { hpPct:0.025, dmgTakenPct:-0.012 },
+  arms:   { dmgPct:0.015, speedPct:0.004 },
+};
+// 段 lv にするのに要る物(own=そのセットのボスの素材の段ごとの個数 / zako=そのボスの地域の素材 / gold)
+const EXPLORE_GEAR_LV_COST = { 2:{ low:2, zako:4, gold:100 }, 3:{ low:3, zako:6, gold:200 },
+  4:{ high:2, low:2, gold:300 }, 5:{ high:3, zako:6, gold:400 }, 6:{ high:4, zako:8, gold:500 }, 7:{ high:5, gold:700 },
+  8:{ apex:3, high:3, gold:1000 }, 9:{ apex:5, zako:10, gold:1300 }, 10:{ apex:6, gem:1, gold:2000 } };
+const EXPLORE_GEAR_ZAKO = { gandrock:'meadow_fiber', galvark:'frost_shard', volgreim:'volcano_ore', gidravers:'jungle_vine' };
+function exploreGearLvMax(key){ const g = EXPLORE_GEAR[key], s = g && EXPLORE_GEAR_SETS[g.set]; return !g || g.root ? 1 : s && s.boss ? EXPLORE_GEAR_LV_MAX : 3; }   // 探検者は入門の一式なので3まで
+function exploreGearFxAt(key, lv){
+  const g = EXPLORE_GEAR[key]; if(!g) return {};
+  const n = clamp(Math.floor(lv || 1), 1, exploreGearLvMax(key)) - 1, up = EXPLORE_GEAR_LV_FX[g.slot];
+  if(!n || !up) return g.fx;
+  const fx = { ...g.fx };
+  for(const k in up) fx[k] = (fx[k] || 0) + up[k]*n;
+  return fx;
+}
+// 次の段の材料 { mats:{素材:個数}, gold }。もう上げられなければ null
+function exploreGearLvCost(key, lv){
+  const g = EXPLORE_GEAR[key], to = (lv || 1) + 1, c = EXPLORE_GEAR_LV_COST[to];
+  if(!g || !c || to > exploreGearLvMax(key)) return null;
+  const boss = EXPLORE_GEAR_SETS[g.set].boss, m = EXPLORE_BOSS_MATS[boss], mats = {};
+  if(!m){ mats.meadow_fiber = c.zako + 2; mats.jungle_vine = c.zako; return { mats, gold:c.gold }; }
+  for(const k of ['gem','apex','high','low']) if(c[k]) mats[m[k]] = c[k];
+  if(c.zako) mats[EXPLORE_GEAR_ZAKO[boss]] = c.zako;
+  return { mats, gold:c.gold };
+}
+/* セットを揃えると付く力(遊び方が変わる物)。働く所は explore_hunt.js の exploreSkillDmgMult と explore.js */
+const EXPLORE_SKILLS = {
+  forager: { name:'採集上手', text:'拾った素材が、ときどき1つ増える', p:0.2 },
+  steady:  { name:'不動',     text:'咆哮でひるまない。体力が半分を切ると受けるダメージ15%減', low:0.5, taken:0.85 },
+  keen:    { name:'見切り',   text:'弱点に当てたダメージが20%増える', weak:1.2 },
+  ember:   { name:'逆襲',     text:'怒っている大型へのダメージが15%増える', rage:1.15 },
+  slayer:  { name:'覇者',     text:'大型へのダメージが10%増え、弱点ならさらに10%増える', boss:1.1, weak:1.1 },
+};
 /* 着けた装備を体に重ねる(explore_loot.js の exploreDrawWornGear)。位置と大きさは体の矩形(絵の不透明部分)に対する比。
    x = 体の中心からの横(芯の幅に対する比)/ y = 頭のてっぺんからの縦(体の高さに対する比)/ w = 大きさ(芯の幅に対する比)
    core = 芯の幅(翼・尾で横に広い絵でも体の幅で置く。体の高さ×この比を上限にする) */
@@ -7907,7 +8074,7 @@ const EXPLORE_WORN = {
    同じ数なら発動しているセット効果が多い方、それも同じなら表の先(EXPLORE_GEAR_SLOTS の並び)。何も着けていなければ null
    返り値: { set, n, active(発動しているセット効果の数) } */
 function exploreGearMainSet(equip){
-  const tot = exploreGearTotals(equip);
+  const tot = exploreGearTotals(equip, {});
   let best = null;
   for(const r of tot.sets){
     const cand = { set:r.set, n:r.n, active:r.active.length };
