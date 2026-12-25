@@ -2079,7 +2079,7 @@ function exploreCineDraw(){
     ctx.globalAlpha = a * clamp(age/0.3, 0, 1);
     _exlCineText(place, cx, yPlace, fPlace, '#bff5d2', 'rgba(0,0,0,0.8)', "'Rajdhani', sans-serif");
     const placeW = ctx.measureText(place).width;
-    const bosses = (typeof EXPLORE_BOSSES!=='undefined') ? EXPLORE_BOSSES : [];
+    const bosses = (typeof EXPLORE_BOSSES!=='undefined') ? EXPLORE_BOSSES.filter(b=> !b.questOnly) : [];
     const apex = bosses.find(b=> b.apex);
     const Q = exploreState.quest;
     const goal = Q ? `依頼 ★${Q.star}「${Q.q.name}」` : `目標：地域の主${bosses.filter(b=> !b.apex).length}体を狩り、頂点${apex ? '「' + apex.name + '」' : ''}に挑む`;

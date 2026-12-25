@@ -6606,6 +6606,7 @@ const EXPLORE_RESULT_TEXT = {
 // ボスの顔(SSRスキンの絵。無ければ素の種族の絵)
 function exploreBossIconTag(def){
   if(!def) return '';
+  if(def.img) return `<img src="${imgSrcFor(def.img)}" alt="${def.name}">`;
   const url = (def.skinId && typeof skinnedIconDataUrl==='function') ? skinnedIconDataUrl(def.skinId) : null;
   return url ? `<img src="${url}" alt="${def.name}">` : defaultMonsterImgTag(def.element, def.name);
 }

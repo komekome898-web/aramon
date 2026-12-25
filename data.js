@@ -7850,22 +7850,22 @@ const EXPLORE_GEAR = {
   apex_body:   { slot:'body',   set:'apex',  rarity:'legendary', name:'頂点の聖鎧', mats:{ apex_core:2, boss_scale:2, volcano_ore:6 },  fx:{ hpPct:0.12, dmgTakenPct:-0.06 } },
   apex_arms:   { slot:'arms',   set:'apex',  rarity:'legendary', name:'頂点の籠手', mats:{ apex_core:1, boss_fang:2, jungle_vine:6 },   fx:{ dmgPct:0.08, speedPct:0.04 } },
   // 地脈
-  quake_weapon: { slot:'weapon', set:'quake', rarity:'epic', name:'地脈の岩弓', sniper:'hornbow', shape:'bow', from:'horn_bow', mats:{ uneb_plate:4, meadow_fiber:6, volcano_ore:3 }, fx:{ snipePct:0.15, breakPct:0.10 } },
+  quake_weapon: { slot:'weapon', set:'quake', rarity:'epic', name:'地脈の岩砲', sniper:'quakegun', shape:'rifle', from:'frost_rifle', mats:{ uneb_plate:4, meadow_fiber:6, volcano_ore:3 }, fx:{ snipePct:0.15, breakPct:0.10 } },
   quake_head:   { slot:'head',   set:'quake', rarity:'epic', name:'地脈の岩兜', mats:{ uneb_plate:2, meadow_fiber:6 }, fx:{ hpPct:0.10 } },
   quake_body:   { slot:'body',   set:'quake', rarity:'epic', name:'地脈の岩鎧', mats:{ uneb_plate:4, meadow_fiber:6 }, fx:{ hpPct:0.12, dmgTakenPct:-0.03 } },
   quake_arms:   { slot:'arms',   set:'quake', rarity:'epic', name:'地脈の岩籠手', mats:{ uneb_plate:2, meadow_fiber:4 }, fx:{ breakPct:0.12, dmgPct:0.03 } },
   // 白夜
-  hush_weapon: { slot:'weapon', set:'hush', rarity:'epic', name:'白夜の静銃', sniper:'glacier', shape:'rifle', from:'frost_rifle', mats:{ yuki_plume:4, frost_shard:6, jungle_vine:3 }, fx:{ snipePct:0.22 } },
+  hush_weapon: { slot:'weapon', set:'hush', rarity:'epic', name:'白夜の翼弓', sniper:'hushbow', shape:'bow', from:'horn_bow', mats:{ yuki_plume:4, frost_shard:6, jungle_vine:3 }, fx:{ snipePct:0.22 } },
   hush_head:   { slot:'head',   set:'hush', rarity:'epic', name:'白夜の羽冠', mats:{ yuki_plume:2, frost_shard:6 }, fx:{ speedPct:0.03, gutsRegenPct:0.06 } },
   hush_body:   { slot:'body',   set:'hush', rarity:'epic', name:'白夜の羽衣', mats:{ yuki_plume:4, frost_shard:6 }, fx:{ speedPct:0.05, hpPct:0.05 } },
   hush_arms:   { slot:'arms',   set:'hush', rarity:'epic', name:'白夜の羽籠手', mats:{ yuki_plume:2, frost_shard:4 }, fx:{ weakPct:0.05, speedPct:0.02 } },
   // 火山
-  magma_weapon: { slot:'weapon', set:'magma', rarity:'epic', name:'火山の火口弓', sniper:'hornbow', shape:'bow', from:'longbow', mats:{ doro_shell:4, volcano_ore:6, meadow_fiber:3 }, fx:{ snipePct:0.15, dmgPct:0.04 } },
+  magma_weapon: { slot:'weapon', set:'magma', rarity:'epic', name:'火山の火口砲', sniper:'magmagun', shape:'rifle', from:'longbow', mats:{ doro_shell:4, volcano_ore:6, meadow_fiber:3 }, fx:{ snipePct:0.15, dmgPct:0.04 } },
   magma_head:   { slot:'head',   set:'magma', rarity:'epic', name:'火山の甲兜', mats:{ doro_shell:2, volcano_ore:6 }, fx:{ hpPct:0.08, dmgTakenPct:-0.02 } },
   magma_body:   { slot:'body',   set:'magma', rarity:'epic', name:'火山の甲羅鎧', mats:{ doro_shell:4, volcano_ore:6 }, fx:{ hpPct:0.08, dmgTakenPct:-0.07 } },
   magma_arms:   { slot:'arms',   set:'magma', rarity:'epic', name:'火山の甲籠手', mats:{ doro_shell:2, volcano_ore:4 }, fx:{ dmgPct:0.06 } },
   // 幽緑
-  verdant_weapon: { slot:'weapon', set:'verdant', rarity:'epic', name:'幽緑の蔦銃', sniper:'glacier', shape:'rifle', from:'longbow', mats:{ shida_blade:4, jungle_vine:6, frost_shard:3 }, fx:{ snipePct:0.16, weakPct:0.04 } },
+  verdant_weapon: { slot:'weapon', set:'verdant', rarity:'epic', name:'幽緑の双刃弓', sniper:'verdantbow', shape:'bow', from:'longbow', mats:{ shida_blade:4, jungle_vine:6, frost_shard:3 }, fx:{ snipePct:0.16, weakPct:0.04 } },
   verdant_head:   { slot:'head',   set:'verdant', rarity:'epic', name:'幽緑の蔦冠', mats:{ shida_blade:2, jungle_vine:6 }, fx:{ gutsRegenPct:0.08, dmgPct:0.03 } },
   verdant_body:   { slot:'body',   set:'verdant', rarity:'epic', name:'幽緑の蔦鎧', mats:{ shida_blade:4, jungle_vine:6 }, fx:{ hpPct:0.08, gutsRegenPct:0.06 } },
   verdant_arms:   { slot:'arms',   set:'verdant', rarity:'epic', name:'幽緑の鎌籠手', mats:{ shida_blade:2, jungle_vine:4 }, fx:{ dmgPct:0.07 } },
@@ -8278,6 +8278,15 @@ const SNIPER_WEAPONS = {
              critMult:1.9, drop:1.8, sway:0.0026, recoil:0.38, hitR:5, tracer:'#9fe6ff', defaultScope:'iron' },
   apexbow: { name:'頂点の魔弾', icon:'🌟', dmg:170, speed:4000, range:4200, mag:4, reloadSec:2.6, cycleSec:1.1,
              critMult:2.1, drop:1.6, sway:0.0024, recoil:0.50, hitR:6, tracer:'#ffe36a', defaultScope:'iron' },
+  // 依頼の大型の素材で作る4つ。重い大筒(岩・火口)か、手数の弓(翼・双刃)か
+  quakegun:{ name:'地脈の岩砲', icon:'🪨', dmg:190, speed:2900, range:3300, mag:3, reloadSec:2.8, cycleSec:1.4,
+             critMult:1.8, drop:2.6, sway:0.0036, recoil:0.60, hitR:8, tracer:'#e8bd78', defaultScope:'iron' },
+  hushbow: { name:'白夜の翼弓', icon:'🪶', dmg:118, speed:3600, range:4000, mag:7, reloadSec:1.9, cycleSec:0.8,
+             critMult:2.1, drop:2.0, sway:0.0022, recoil:0.30, hitR:5, tracer:'#d8eeff', defaultScope:'iron' },
+  magmagun:{ name:'火山の火口砲', icon:'🌋', dmg:215, speed:2700, range:3000, mag:2, reloadSec:2.5, cycleSec:1.5,
+             critMult:1.7, drop:2.8, sway:0.0038, recoil:0.66, hitR:9, tracer:'#ff9a4a', defaultScope:'iron' },
+  verdantbow:{ name:'幽緑の双刃弓', icon:'🌿', dmg:105, speed:3400, range:3500, mag:8, reloadSec:2.0, cycleSec:0.66,
+             critMult:1.9, drop:2.2, sway:0.0028, recoil:0.28, hitR:5, tracer:'#b8f08a', defaultScope:'iron' },
 };
 const SNIPER_NOISE_RANGE        = 5200;  // 銃声が野生・ボスに届く距離(ワールド単位。exploreMakeNoise へ渡す)
 const SNIPER_SCOPES = {

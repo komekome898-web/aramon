@@ -778,7 +778,10 @@ function exploreSpawnBosses(){
       crystalObstacles = crystalObstacles.filter(c=> Math.hypot(c.x-nest.x, c.y-nest.y) > nest.r + c.radius);
     }
     // 巣の中で平らな所に立たせる(尾根の上に立つと見上げても顔がHUDの裏に入る=批評指摘)
-    const sp = exploreFlatSpot(nest.x, nest.y, nest.r*0.6, def.radius);
+    // 同じ地域の主が先に居るとき(同じ巣を取り合う依頼)は、反対側に立たせる
+    const rival = entities.find(m=> m.isExploreBoss && m.exploreRegion === def.region);
+    const away = rival ? Math.atan2(nest.y - rival.y, nest.x - rival.x) : 0, off = rival ? nest.r*0.65 : 0;
+    const sp = exploreFlatSpot(nest.x + Math.cos(away)*off, nest.y + Math.sin(away)*off, nest.r*(rival ? 0.3 : 0.6), def.radius);
     const b = createMonster(def.element, false, def.name, { spawnPoint:sp });
     b.isExploreBoss = true;
     b.exBossId = def.id;
