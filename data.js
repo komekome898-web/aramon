@@ -8044,6 +8044,7 @@ const EXPLORE_STARS = [ null,
   { band:'apex', ar:40, hp:5.20, dmg:2.00, gap:0.80, tele:0.85, wild:2.20, rageHp:0.70, ap:440, token:3, gem:0.07 },
   { band:'apex', ar:50, hp:6.20, dmg:2.20, gap:0.77, tele:0.82, wild:2.40, rageHp:0.70, ap:500, token:3, gem:0.08 },
 ];
+const EXPLORE_MULTI_HP = [1, 1, 0.75, 0.62, 0.55];   // 大型を何体も狩る依頼の、1体あたりの体力の倍率(添字=相手の数)
 const EXPLORE_BANDS = {
   low:  { label:'下位', color:'#7dc8ff' },
   high: { label:'上位', color:'#ffb347' },

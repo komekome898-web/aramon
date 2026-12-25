@@ -795,7 +795,7 @@ function exploreSpawnBosses(){
     b.exVariant = Q && Q.q.crystal ? 'crystal' : null;   // 晶殻個体(見た目は mon3d_boss.js)
     const V = b.exVariant ? EXPLORE_CRYSTAL : null;
     b.exDmgK = (Q ? Q.S.dmg : 1)*(V ? V.dmg : 1);
-    b.maxHp = Math.round(def.hp*(Q ? Q.S.hp : 1)*(V ? V.hp : 1)); b.hp = b.maxHp;
+    b.maxHp = Math.round(def.hp*(Q ? Q.S.hp*(EXPLORE_MULTI_HP[(Q.q.bosses || []).length] || 0.55) : 1)*(V ? V.hp : 1)); b.hp = b.maxHp;
     if(V) b.name = `${V.name}の${def.name}`;
     b.guts = 0; b.maxGuts = 0;    // ボスは技をガッツで撃たない(大技は専用の予告→発動)
     b.moveTierUnlocked = 1;
