@@ -41,7 +41,7 @@ function exploreItemInfo(key){
 }
 /* 素材・拾い物の立体の絵(tools/explore_bake.mjs が焼いた images/explore/items.webp)。縦=この並び、横=向き。
    並び・枚数・1マスの画素を変えたら必ず焼き直す(ツールもここを読む) */
-const EXPLORE_ITEM_ROWS = ['meadow_fiber','meadow_honey','meadow_plume','frost_shard','frost_dew','frost_hide','volcano_ore','volcano_heart','jungle_vine','jungle_relic','boss_horn','boss_scale','boss_fang','apex_core','life_crystal','boss_horn_hi','boss_fang_hi','boss_scale_hi','apex_core_hi','boss_horn_ap','boss_fang_ap','boss_scale_ap','apex_core_ap','gem_gandrock','gem_galvark','gem_volgreim','gem_gidravers','heal_s','heal_m','heal_l','guts','longbow','scope2x','scope4x','scope8x'];
+const EXPLORE_ITEM_ROWS = ['meadow_fiber','meadow_honey','meadow_plume','frost_shard','frost_dew','frost_hide','volcano_ore','volcano_heart','jungle_vine','jungle_relic','boss_horn','boss_scale','boss_fang','apex_core','life_crystal','boss_horn_hi','boss_fang_hi','boss_scale_hi','apex_core_hi','boss_horn_ap','boss_fang_ap','boss_scale_ap','apex_core_ap','gem_gandrock','gem_galvark','gem_volgreim','gem_gidravers','uneb_plate','yuki_plume','doro_shell','shida_blade','uneb_plate_hi','yuki_plume_hi','doro_shell_hi','shida_blade_hi','uneb_plate_ap','yuki_plume_ap','doro_shell_ap','shida_blade_ap','gem_uneb','gem_yukizna','gem_doromag','gem_shidara','heal_s','heal_m','heal_l','guts','longbow','scope2x','scope4x','scope8x'];
 const EXPLORE_ITEM_FRAMES = 16, EXPLORE_ITEM_PX = 112;
 let _exploreItemSheet = null;
 /* キャンバスへ立体の品を貼る。turn=向き(0〜1で1周)。まだ読めていなければ絵文字 */
