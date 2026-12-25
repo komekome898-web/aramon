@@ -593,6 +593,68 @@ MOTIONS.pestle = { ...MOTIONS.chubby, floor: { shot: .75, burst: .75, melee: .75
     };
   })() };
 
+/* ===== 探検の大型だけの体つき ===== */
+/* 大亀: 重い四つ足。甲羅は揺らさず、脚をゆっくり大きく運ぶ。技は首と前脚で */
+MOTIONS.tortoise = { ...MOTIONS.quad,
+  stance: { root: [0, -.02, 0], neck: [-2, 0, 0], head: [2, 0, 0], tail1: [2, 0, 0] },
+  run: { root: [0, -.03, 0], neck: [10, 0, 0], head: [-8, 0, 0], tail1: [6, 0, 0] },
+  gait: { stride: .30, lift: .15, bob: .030, sway: 3.5, width: .97, armSwing: 0, freq: [.62, 1.05], gallop: 1.5, order: { L:[0, 0], R:[.5, .5], fL:[.75, .68], fR:[.25, .18] } },
+  downed: { root: [0, -.34, 0], hips: [0, 0, 7], neck: [26, 12, 0], head: [8, 0, 0], tail1: [-14, 0, 0] },
+  acts: { ...eased(MOTIONS.quad.acts, { hips:.4, spine:.35, chest:.35, neck:.8 }),
+    sp: { dur: 1.3, hold: true, keys: [       // 噴火: 前脚で立ち上がってから甲羅ごと叩きつけ、背の火口を前へ向ける
+      [.18, { root: [0, .06, -.12], hips: [-17, 0, 0], neck: [-10, 0, 0], head: [-8, 0, 0], jaw: [26, 0, 0], tail1: [12, 0, 0] }, 'out'],
+      [.33, { root: [0, -.13, .10], hips: [13, 0, 0], neck: [-14, 0, 0], head: [-14, 0, 0], jaw: [38, 0, 0], tail1: [16, 0, 0] }, 'in'],
+      [.46, { root: [0, -.10, .08], hips: [16, 0, 0], neck: [-18, 0, 0], jaw: [34, 0, 0] }, 'back'], [.78, { root: [0, -.09, .07], hips: [14, 0, 0], neck: [-14, 0, 0], jaw: [24, 0, 0] }, 's'],
+    ] },
+    melee: { dur: .7, keys: [
+      [.20, { root: [0, .02, -.10], hips: [-9, 0, 0], neck: [-12, 14, 0], head: [-4, 10, 6] }, 'out'], [.42, { root: [0, -.07, .22], hips: [7, 0, 0], neck: [16, -14, 0], head: [-10, -10, -8], jaw: [34, 0, 0] }, 'out'], [.66, { root: [0, -.03, .10], neck: [8, -6, 0], jaw: [6, 0, 0] }, 's'],
+    ] },
+  } };
+/* 大梟: 体を起こして音もなく飛ぶ。羽ばたきはゆっくり深く、走る(滑空)ときは体を寝かせて翼を張る */
+MOTIONS.owl = { ...MOTIONS.bird,
+  stance: { hips: [6, 0, 0], neck: [-4, 0, 0], thigh: [14, 0, 0], shin: [10, 0, 0], foot: [16, 0, 0], tail1: [6, 0, 0] },
+  run: { root: [0, .02, .04], hips: [44, 0, 0], spine: [6, 0, 0], neck: [-24, 0, 0], head: [-26, 0, 0], thigh: [36, 0, 0], shin: [24, 0, 0], tail1: [14, 0, 0], tail2: [8, 0, 0], crest1: [-26, 0, -6], crest2: [-20, 0, -4] },
+  gait: { ...MOTIONS.bird.gait, sway: 1 },
+  flap: { ...MOTIONS.bird.flap, idle: .9, calm: .9, run: .55, hz: [.62, 1.15], bob: .10, wing: { y:14, a:32, a0:-22, b:17, b0:-8, c:22, c0:-4 } },
+  acts: { ...MOTIONS.bird.acts,
+    roar: { dur: 2, keys: [[.18, { hips: [12, 0, 0], neck: [8, 0, 0], wingA: [0, 24, -20], crest1: [-20, 0, -8] }, 's'], [.36, { root: [0, .10, 0], hips: [-12, 0, 0], neck: [-6, 0, 0], jaw: [30, 0, 0], wingA: [0, -22, 24], wingB: [0, -8, 10], crest1: [14, 0, 12], crest2: [12, 0, 16] }, 'back'], [.76, { root: [0, .08, 0], hips: [-10, 0, 0], jaw: [26, 0, 0], wingA: [0, -20, 20], crest1: [12, 0, 10], crest2: [10, 0, 14] }, 's']] },
+  } };
+/* 大百足: 鎌首をもたげ、脚を前から後ろへ波のように運ぶ(legs)。胴は左右にうねる */
+MOTIONS.centipede = { ...MOTIONS.crawler,
+  stance: { neck: [2, 0, 0] }, run: { root: [0, -.02, 0], spine: [5, 0, 0], chest: [9, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0] },
+  gait: { ...MOTIONS.crawler.gait, wave: 3.5, sway: 5, freq: [1.2, 2.2], slither: 15, ripple: { swing: 20, lift: 15, lag: .82 } },
+  downed: { root: [0, -.10, 0], spine: [22, 0, 6], chest: [30, 0, 0], neck: [16, 10, 0], head: [10, 0, 0], tail1: [0, 14, 0] },
+  acts: { ...MOTIONS.crawler.acts,
+    sp: { dur: 1.25, hold: true, keys: [       // 突き上げ: 縮んでから鎌首を真上へ伸ばし、あごを打ち合わせて落ちてくる
+      [.16, { root: [0, -.10, -.06], spine: [10, 0, 0], chest: [16, 0, 0], neck: [-8, 0, 0], head: [-6, 0, 0], claw: [0, 26, 0] }, 'out'],
+      [.34, { root: [0, .22, .02], spine: [-16, 0, 0], chest: [-20, 0, 0], neck: [-14, 0, 0], head: [-18, 0, 0], jaw: [30, 0, 0], claw: [0, 34, 0], tail1: [8, 0, 0] }, 'back'],
+      [.52, { root: [0, -.08, .26], spine: [18, 0, 0], chest: [24, 0, 0], neck: [6, 0, 0], head: [-22, 0, 0], jaw: [20, 0, 0], claw: [0, -20, 0] }, 'in'], [.80, { root: [0, -.05, .18], spine: [12, 0, 0], chest: [16, 0, 0], head: [-14, 0, 0], claw: [0, 10, 0] }, 's'],
+    ] },
+    melee: { dur: .8, keys: [       // 薙ぎ払い: 上半身を大きくひねって振りぬく
+      [.22, { spine: [4, 26, 0], chest: [2, 30, 0], neck: [0, 14, 0], claw: [0, 28, 0], tail1: [0, -18, 0] }, 'out'], [.48, { root: [0, -.05, .14], spine: [10, -28, 0], chest: [12, -34, 0], neck: [4, -14, 0], claw: [0, -14, 0], tail1: [0, 26, 0], tail2: [0, 16, 0] }, 'out'], [.72, { spine: [6, -14, 0], chest: [6, -18, 0], tail1: [0, 12, 0] }, 's'],
+    ] },
+  } };
+/* 大蟷螂: 4本の脚は四つ足の歩き、ひざは外と上へ張る(knee)。鎌(hand)は arm・fore で構える。腕を下げる向きが rx+ */
+MOTIONS.mantis = { ...MOTIONS.quad,
+  stance: { root: [0, -.02, 0], chest: [-3, 0, 0] },
+  run: { root: [0, -.06, 0], hips: [5, 0, 0], chest: [10, 0, 0], neck: [-8, 0, 0], head: [-6, 0, 0], hand: [22, 0, 0], tail1: [6, 0, 0] },
+  gait: { stride: .42, lift: .20, bob: .025, sway: 3, width: .96, armSwing: 5, freq: [1.5, 2.7], gallop: 2, order: { L:[0, 0], R:[.5, .5], fL:[.5, .5], fR:[0, 0] }, knee: [.75, .85, .30], slither: 3 },
+  flap: { idle: 0, calm: 0, every: 5, bout: 0, run: 0, hz: [7, 9], wing: { y:0, a:16, a0:26, b:6, b0:4, c:0, c0:0 }, bob: .01, act: { sp:1, roar:1, dash:1.1, joy:.7, angry:.8 } },
+  downed: { root: [0, -.48, 0], hips: [0, 0, 10], chest: [34, 8, 0], neck: [18, 0, 0], arm: [-26, 0, 10], fore: [26, 0, 0], hand: [30, 0, 0] },
+  acts: { ...eased(MOTIONS.quad.acts, { hips:.35, spine:.5 }),
+    shot: { dur: .5, keys: [[.12, { root: [0, .01, -.08], chest: [-10, 0, 0], fore: [-16, 0, 0], hand: [-34, 0, 0] }, 'out'], [.30, { root: [0, -.03, .16], chest: [10, 0, 0], arm: [-34, 0, 0], fore: [26, 0, 0], hand: [34, 0, 0], head: [-8, 0, 0], jaw: [24, 0, 0] }, 'out'], [.56, { root: [0, -.02, .09], chest: [6, 0, 0], arm: [-20, 0, 0], fore: [16, 0, 0], hand: [24, 0, 0] }, 's']] },
+    melee: { dur: .8, keys: [       // 鎌の連撃: 右、左
+      [.12, { chest: [-8, -14, 0], armR: [-20, 0, -10], foreR: [-24, 0, 0], handR: [-46, 0, 0] }, 'out'], [.28, { root: [0, -.04, .16], chest: [12, 16, 0], head: [-8, -10, 0], armR: [-44, 0, 8], foreR: [40, 0, 0], handR: [40, 0, 0], armL: [-16, 0, 8], foreL: [-22, 0, 0], handL: [-44, 0, 0] }, 'out'],
+      [.42, { chest: [2, 16, 0], armL: [-20, 0, 10], foreL: [-26, 0, 0], handL: [-48, 0, 0] }, 's'], [.58, { root: [0, -.05, .24], chest: [14, -16, 0], head: [-8, 10, 0], armL: [-46, 0, -8], foreL: [42, 0, 0], handL: [42, 0, 0] }, 'out'], [.78, { root: [0, -.02, .10], chest: [6, -6, 0], armL: [-20, 0, 0], foreL: [18, 0, 0], handL: [22, 0, 0] }, 's'],
+    ] },
+    sp: { dur: 1.3, hold: true, keys: [       // 羽を開いて鎌を高く広げ、両方いっぺんに振り下ろす
+      [.20, { root: [0, .07, -.12], hips: [-8, 0, 0], chest: [-20, 0, 0], neck: [6, 0, 0], arm: [-34, 0, 34], fore: [-26, 0, 12], hand: [-58, 0, 0], jaw: [18, 0, 0], tail1: [16, 0, 0] }, 'out'], [.34, { root: [0, .09, -.10], hips: [-8, 0, 0], chest: [-22, 0, 0], arm: [-38, 0, 38], fore: [-28, 0, 12], hand: [-64, 0, 0], jaw: [26, 0, 0], tail1: [18, 0, 0] }, 's'],
+      [.46, { root: [0, -.12, .28], hips: [6, 0, 0], chest: [26, 0, 0], neck: [-10, 0, 0], head: [-12, 0, 0], arm: [-46, 0, -10], fore: [44, 0, 0], hand: [36, 0, 0], jaw: [34, 0, 0] }, 'in'], [.78, { root: [0, -.09, .20], chest: [20, 0, 0], neck: [-8, 0, 0], arm: [-36, 0, -6], fore: [34, 0, 0], hand: [30, 0, 0], jaw: [14, 0, 0] }, 's'],
+    ] },
+    dash: { dur: .6, keys: [[.14, { root: [0, -.20, -.06], chest: [8, 0, 0] }, 'out'], [.42, { root: [0, .30, .30], hips: [-10, 0, 0], chest: [6, 0, 0], arm: [-30, 0, 16], fore: [10, 0, 0], hand: [-30, 0, 0] }, 'out'], [.74, { root: [0, -.10, .16], chest: [12, 0, 0], hand: [26, 0, 0] }, 'in']] },
+    roar: { dur: 2, keys: [[.16, { root: [0, -.08, 0], chest: [12, 0, 0], hand: [14, 0, 0] }, 's'], [.34, { root: [0, .08, -.04], hips: [-8, 0, 0], chest: [-20, 0, 0], neck: [4, 0, 0], jaw: [34, 0, 0], arm: [-22, 0, 40], fore: [-18, 0, 14], hand: [-46, 0, 0], ear1: [-16, 0, 14], tail1: [18, 0, 0] }, 'back'], [.76, { root: [0, .07, -.04], hips: [-7, 0, 0], chest: [-18, 0, 0], jaw: [30, 0, 0], arm: [-20, 0, 36], fore: [-16, 0, 12], hand: [-42, 0, 0], tail1: [16, 0, 0] }, 's']] },
+  } };
+
 const c2w = (p)=> Math.cos(p*2);
 
 /* 都華咲。待機では左右の高さが違う猫の手を保ち、走りと技では肘を下げる。 */
@@ -926,6 +988,7 @@ export class MonsterRig {
     this.off = [0, 0, 0];
     this.t = seed*7.31 % 10; this.phase = seed*.37 % 1;
     this.run = 0; this.vx = 0; this.vz = 1; this.act = null; this.hurt = null;
+    this.many = Object.keys(this.bones).filter(b=> /^lg\d+[LR]$/.test(b)).sort();
     this.tail = Object.keys(this.bones).filter(b=> /^tail\d+$/.test(b)).sort();
     this.lag = this.tail.map(()=> ({ y:0, v:0 })); this.flap = { amp:0, ph:seed % 6.28 };
     // 脚。四つ足は前脚の骨に f が付く(fthighL など)。飛ぶ型は足を地面に置かない
@@ -986,6 +1049,7 @@ export class MonsterRig {
 
     if(g.hop){ const w = Math.min(1, run*2.2); this.off[1] += (Math.abs(Math.sin(ph*.5))*g.hop*(.4 + .6*run) - .05)*w; const q = Math.max(0, .35 - Math.abs(Math.sin(ph*.5)))*w; this.add('spine', [q*60, 0, 0], 1); this.add('head', [-q*50, 0, 0], 1); }
     if(g.wave) for(const [i, b] of ['chest', 'spine', 'hips', 'tail1', 'tail2'].entries()) this.add(b, [Math.sin(ph + i*1.25)*g.wave*(b === 'hips' ? .3 : 1)*run, Math.sin(ph*.5 + i*.9)*3*run, 0], 1);
+    if(g.ripple) for(const [i, b] of this.many.entries()){ const w = ph - (i >> 1)*g.ripple.lag + (i & 1)*Math.PI, q = t*1.3 - (i >> 1)*.7, m = i & 1 ? -1 : 1, p = this.pose[b]; p[1] += m*(Math.sin(w)*g.ripple.swing*run + Math.sin(q)*2.5*idle); p[2] += m*(Math.max(0, Math.cos(w))*g.ripple.lift*run + Math.max(0, Math.sin(q))*3*idle); }      // 百足の脚: 左右交互に、前から後ろへ波を送る
     this.add('orbit', [0, t*46 % 360, 0], 1);      // 体のまわりを回り続ける物
     this.add('lid', [Math.max(0, 1 - Math.abs(t % 3.7 - .12)/.12)*78, 0, 0], 1);      // まばたき
     this.add('crest1', [br*3 + c2w(ph)*10*run, 0, sw*5*idle + Math.sin(ph)*7*run], 1); this.add('crest2', [Math.sin(t*2.1 - .8)*3, 0, Math.sin(t*.83 - .7)*5*idle + Math.sin(ph - .8)*7*run], 1);
@@ -1119,7 +1183,7 @@ export class MonsterRig {
       v2.subVectors(v0, v1);
       const reach = (L.l1 + L.l2)*.995, d = clamp(v2.length(), Math.abs(L.l1 - L.l2)*1.05, reach); v2.normalize();
       const ca = clamp((L.l1*L.l1 + d*d - L.l2*L.l2)/(2*L.l1*d), -1, 1), sa = Math.sqrt(1 - ca*ca);
-      v3.set(L.s === 'L' ? .22 : -.22, 0, L.f ? -1 : 1).addScaledVector(v2, -v3.dot(v2)).normalize();
+      (g.knee ? v3.set(L.s === 'L' ? g.knee[0] : -g.knee[0], g.knee[1], L.f ? g.knee[2] : -g.knee[2]) : v3.set(L.s === 'L' ? .22 : -.22, 0, L.f ? -1 : 1)).addScaledVector(v2, -v3.dot(v2)).normalize();
       v4.copy(v2).multiplyScalar(ca).addScaledVector(v3, sa);                 // 太ももの向き
       const thigh = this.bones[L.f+'thigh'+L.s], shin = this.bones[L.f+'shin'+L.s], foot = this.bones[L.f+'foot'+L.s], toe = this.bones[L.f+'toe'+L.s];
       q0.setFromUnitVectors(L.d1, v4);                                        // 太ももの向き(全体から見た)

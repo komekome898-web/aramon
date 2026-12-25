@@ -57,6 +57,11 @@ TABLE = {
     'ark': 'halo|sprout|stalk|flower|wing|petal|tail=leaf; .*=fur:.022',
     'gorota': 'shell|crystal|helm|tail|ball=ice; claw=ice; eyes=wet; arm=ice@blue; body|ear=skin; head=skin; .*=skin',
     'god': 'mask|rays=gold; collar=gold@gold; .*=cloth',
+    # ---- 探検の大型 ----
+    'doromag': 'eyes=gem; horns|nails=horn; cone|plates=rock; head|jaw=horn@pale; .*=rock',
+    'yukizna': 'eyes=gem; crown=ice; talon|beak=horn; .*=feather',
+    'uneb': 'eyes=gem; fang=horn; plate=rock; moss=leaf; .*=horn',
+    'shidara': 'eyes=gem; blade|spine=horn; wing=leaf; vine|flower=leaf; .*=leaf',
     'jelly': 'lamp|bead=glow; eyes=wet; .*=wet',
     'joker': 'blade|shaft=metal; jewel=gem; mask|nose=horn; collar|mantle|coat|cuff=gold@gold; .*=cloth',
     'fox': 'tail|ears|fluff=fur:.040; hair|bangs|locks=hair; lamp=silk; geta=wood; leaf=leaf; dress|collar|hem=cloth; arm|legs=cloth; .*=skin',

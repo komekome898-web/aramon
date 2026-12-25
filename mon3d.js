@@ -50,6 +50,11 @@ export const MODELS = {
   hum: { scale: 1.15 },   // 耳のぶん体が小さく見えるので大きめ
   jelly: { scale: 1 },
   gorota: { scale: 1 },
+  // ---- 探検の大型(試合には出ない) ----
+  uneb: { scale: 1 },
+  yukizna: { scale: 1 },
+  doromag: { scale: 1 },
+  shidara: { scale: 1 },
   // ---- SSRスキン ----
   kintsugi_ssr: { scale: 1 },
   hum_ssr: { scale: 1 },
