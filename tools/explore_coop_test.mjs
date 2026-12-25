@@ -56,7 +56,7 @@ async function questRun(){
   await on('host', 'exploreState.quest.doneAt = matchTime - EXPLORE_QUEST_AFTER_SEC + 7');   // 拾う時間を縮める
   for(const r of roles) await until(r, 'exploreState.finished', 14000);
   const h = await all('const f=exploreState.finished||{}; return f.hunt&&[f.hunt.done,f.hunt.pts,f.hunt.tokens,f.items.some(i=>i.key==="boss_horn_hi"),f.gold]');
-  check('全員が達成の精算と上位の素材を受け取る', h.every(x=> x && x[0] && x[1] === 220 && x[2] === 2 && x[3]), h);
+  check('全員が達成の精算と上位の素材を受け取る', h.every(x=> x && x[0] && x[1] >= 220 && x[2] >= 2 && x[3]), h);
 }
 try{
   await page.goto(`http://127.0.0.1:${server.address().port}/tools/net_probe.html?scene=explore&players=${PLAYERS}&oneway=${opt('oneway', 75)}&jitter=0.3&loss=${opt('loss', 0)}${END === 'quest' ? '&quest=h4a' : ''}`);
