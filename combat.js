@@ -251,7 +251,7 @@ function fireMove(attacker, target, move){
         fanAngleDeg:move.fanAngleDeg||45, beamCount:move.beamCount||3, beamSpreadDeg:move.beamSpreadDeg||40,
         // telegraphTime: 技ごとに変えたい(超特急ワームライナー「俺、参上」は0.6秒でレールを敷く)ので
         // move側の指定を優先し、無指定の技は従来どおり0.18秒に落ちる
-        fillSpeed: Math.max(200, effProjSpeed||900), telegraphTime: move.telegraphTime!=null ? move.telegraphTime : 0.18,
+        fillSpeed: Math.max(200, effProjSpeed||900), telegraphTime: move.telegraphTime!=null ? move.telegraphTime : 0.18, read: moveIsRead(move),
         spawnAt:matchTime, hitIds:new Set(), resolved:false, style:move.aoeStyle||null, moveAura, auraTint, auraAccent,
         selfSpeedBuffOnHit: move.selfSpeedBuffOnHit||false, // 命中で自分の移動速度が上がる技(ワームtier3等)。適用はapplySelfSpeedBuffOnHit
         gutsDrain: move.gutsDrainRatio||0, // 技単位のガッツ削り
@@ -599,6 +599,132 @@ function selfHitFxGate(){
   lastSelfHitFxAt = matchTime;
   return true;
 }
+/* 読み合い(数字は data.js の READ_RULE)。強い範囲技(opts.read)が当たる瞬間に1回呼ばれる。true=受けない */
+function readDodgeHit(target, source, opts){
+  if(!source || source===target) return false;
+  if(target.readSafeFrom === source.id && target.readSafeUntil > matchTime) return true;
+  if(!(opts && opts.read)) return false;
+  const R = READ_RULE;
+  if(!target.isPlayer){
+    // 相手の回避は割合で決める。見切りの褒美(威力・ガッツ)は人だけのもの
+    if(target.dashCooldown > 0 || Math.random() >= readBotDodgeRate() || !startEntityDash(target)) return false;
+    readDodgeDone(target, source, false);
+    return true;
+  }
+  const age = matchTime - target.lastDashAt;
+  if(!(age >= 0 && age <= R.evade)) return false;
+  readDodgeCredit(target, source, age);
+  return true;
+}
+function readDodgeCredit(target, source, age){
+  const R = READ_RULE, just = age <= R.just && target.readDash !== target.lastDashAt;   // 1回のDASHで見切りは1回
+  if(just){
+    target.readDash = target.lastDashAt;
+    target.readJustUntil = matchTime + R.buffSec;
+    target.guts = Math.min(target.maxGuts, target.guts + R.guts);
+  }
+  readDodgeDone(target, source, just);
+}
+/* DASHを押した瞬間の判定。**届く直前に押すと、当たる前に範囲の外へ出てしまい「見切り」にならない**ので、
+   いまの場所に範囲の縁が届くまでの秒数でここで決める。範囲の中を走り抜けた場合は当たる瞬間の判定が拾う */
+function dashReadDodge(p){
+  if(p !== player || (netState.mode==='multi' && !netState.isHost)) return;
+  for(const ae of areaEffects){
+    if(!(ae.read || ae.exploreBossAttack) || ae.ownerId === p.id || ae.kind==='gate' || ae.hitIds.has(p.id)) continue;
+    const by = getEntity(ae.ownerId); if(!by || sameTeam(by, p)) continue;
+    const o = { id:ae.ownerId, x:ae.x, y:ae.y, z:ae.z }, sp = ae.beamSpreadDeg*Math.PI/180, n = ae.beamCount;
+    const inside = ae.kind==='circle' ? dist(ae, p) < ae.range + p.radius
+      : (ae.kind==='fan' || ae.kind==='fanZigzag') ? hitTestFan(o, p, ae.angle, ae.range, (ae.fanAngleDeg||45)*Math.PI/360)
+      : ae.beamRanges ? ae.beamRanges.some((r, i)=> hitTestRect(o, p, ae.angle + (n>1 ? (i/(n-1)-0.5)*sp : 0), r, ae.width/2))
+      : hitTestRect(o, p, ae.angle, ae.range, ae.width/2);
+    if(!inside) continue;
+    const left = (dist(ae, p) - p.radius)/ae.fillSpeed + ae.telegraphTime - (matchTime - ae.spawnAt);
+    if(left < 0 || left > READ_RULE.evade) continue;
+    if(ae.read) readDodgeCredit(p, by, left);
+    else { ae.hitIds.add(p.id); exploreDodgeCredit(p, left); }
+  }
+}
+function readDodgeDone(target, source, just){
+  target.readSafeFrom = source.id; target.readSafeUntil = matchTime + READ_RULE.safeSec;
+  if(target===player){ player.readDodges = (player.readDodges||0) + 1; if(just) player.readJusts = (player.readJusts||0) + 1; }
+  if(target===player || source===player) dodgeShow(target, just);
+}
+// 避けた・見切ったの見せ方。探検の見切り(explore.js)も同じ物を使う
+function dodgeShow(p, just){
+  spawnDmgText(p.x, p.y, (p.z || 0) + 26, just ? '見切り！' : '回避', just ? '#8fe6ff' : '#d5dde6', just);
+  if(!just) return;
+  const fx = window.__aramonFxGl;
+  if(fx && fx.isActive && fx.isActive()){
+    fx.ring({ x:p.x, y:p.y, r0:p.radius*0.8, r1:p.radius*5, life:0.45, color:[0.55, 0.9, 1], width:9, bright:0.9 });
+    fx.burst({ x:p.x, y:p.y, z:(p.z || 0) + 24, count:14, speed:420, elev:0.5, elevSpread:0.9, r:0.6, g:0.92, b:1, bright:0.8, life:0.4, size0:12 });
+  }
+  if(p !== player) return;
+  playSe('jakiin');
+  if(typeof fxPunch==='function') fxPunch(0.3);
+  try{ localStorage.setItem('aramon_dodge_tip_v1', '99'); }catch(err){}   // もう覚えたので、案内は出さない
+}
+/* ===== 強い範囲技の「ため」 =====
+   撃つ人の readWind に控え、時間が来たら従来どおり fireMove を呼ぶだけ(技の中身・通信・効果音は何も変えない)。
+   ための間に倒される・凍る・ダウンすると不発。待ち時間は押した時から始まっている */
+function readWindStart(m, target, move){
+  const mv = skinTier3Move(move, m), sec = readWindupSec(mv);
+  if(!(sec > 0)) return false;
+  m.readWind = { at:matchTime + sec, from:matchTime, sec, move, mv, target };
+  readWindAim(m);
+  return true;
+}
+// いまの狙い。人は向いている向き、相手は動いた先の場所
+function readWindAim(m){
+  const w = m.readWind;
+  if(m.isPlayer) w.target = { x:m.x + Math.cos(m.facingAngle)*1000, y:m.y + Math.sin(m.facingAngle)*1000 };
+  w.angle = angTo(m, w.target);
+  if(!m.isPlayer) lockMoveFacing(m, w.angle, 0.1);
+}
+// 予告の線を描くための範囲(当たり判定は持たない)。描画の drawSingleAreaEffect がそのまま描ける形
+function readWindArea(m){
+  const w = m.readWind, mv = w.mv, hb = ELEMENTS[m.element].hitboxMult || 1;
+  // 届く距離は当たり判定と同じ(岩や崖で短くなる)。放射状の技は1本ずつ
+  const n = mv.beamCount||3, sp = (mv.beamSpreadDeg||40)*Math.PI/180;
+  const beamRanges = mv.aoeShape==='beams' ? Array.from({ length:n }, (_, i)=> moveReachDistance(mv, m.x, m.y, w.angle + (n>1 ? (i/(n-1)-0.5)*sp : 0))) : undefined;
+  return { beamRanges, ownerId:m.id, kind:mv.aoeShape, x:m.x, y:m.y, z:m.z, angle:w.angle, range:beamRanges ? mv.range : moveReachDistance(mv, m.x, m.y, w.angle),
+    color:getMoveEffectColor(mv, m), width:(mv.rectWidth||mv.beamWidth||mv.zigzagWidth||0)*hb,
+    fanAngleDeg:mv.fanAngleDeg||45, beamCount:mv.beamCount||3, beamSpreadDeg:mv.beamSpreadDeg||40, doorDist:mv.gateDist||0,
+    fillSpeed:Math.max(200, effectiveProjSpeed(m, mv)||900), telegraphTime:99, life:99, spawnAt:w.from, style:null, resolved:true };
+}
+function updateReadWind(){
+  for(const m of entities){
+    const w = m.readWind;
+    if(!w) continue;
+    if(!m.alive || m.freezeUntil > matchTime || entityDowned(m)){ m.readWind = null; continue; }
+    if(!m.isPlayer && w.target.alive === false) w.target = { x:w.target.x, y:w.target.y, z:w.target.z };
+    readWindAim(m);
+    if(m !== player && !w.warned) readWarnPlayer(readWindArea(m), w.at - matchTime);   // 狙いが動くので、向いた瞬間に知らせる
+    if(matchTime >= w.at){ m.readWind = null; fireMove(m, w.target, w.move); }
+  }
+}
+/* 自分が強い範囲技の届く場所にいるときの知らせ(ための間に1回)。音・DASHボタンの光・最初の数回だけ一言 */
+function readWarnPlayer(ae, wait){
+  if(!player || ae.ownerId===player.id || !player.alive) return;
+  const d = dist(ae, player), span = ae.beamRanges ? Math.max(...ae.beamRanges) : ae.range;
+  if(d > span + player.radius) return;
+  if(ae.kind!=='circle'){
+    const a = angTo(ae, player) - ae.angle, off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    const half = (ae.kind==='fan' || ae.kind==='fanZigzag') ? (ae.fanAngleDeg||45)*Math.PI/360 : ae.kind==='beams' ? (ae.beamSpreadDeg||40)*Math.PI/360 : 0;
+    if(off > half + Math.atan2((ae.width||0)/2 + player.radius*2, Math.max(1, d))) return;
+  }
+  const by = getEntity(ae.ownerId); if(by && by.readWind) by.readWind.warned = true;
+  player.readWarnUntil = matchTime + wait + 0.18 + d/ae.fillSpeed;
+  playSe('readWarn');
+  dodgeTip();
+}
+let dodgeTipFor = null;   // 案内は1試合に1回まで
+function dodgeTip(){
+  if(dodgeTipFor === player) return;
+  dodgeTipFor = player;
+  let n = 0;
+  try{ n = +localStorage.getItem('aramon_dodge_tip_v1') || 0; if(n < READ_RULE.tipMax) localStorage.setItem('aramon_dodge_tip_v1', String(n + 1)); }catch(err){}
+  if(n < READ_RULE.tipMax) pushToast(`当たる直前にDASHで「見切り」！ ${READ_RULE.buffSec}秒強くなる`);
+}
 function applyDamage(target, dmg, source, opts){
   if(!target.alive) return;
   // レイドでは味方どうしの攻撃は当たらない(ボスが絡む攻撃だけが通る)。
@@ -608,6 +734,7 @@ function applyDamage(target, dmg, source, opts){
   if(teamFriendlyFireBlocked(target, source)) return;
   // 探検モード: 復活直後の無敵と、野生どうしの同士討ち無し(explore.js。探検以外では常に false)
   if(exploreDamageBlocked(target, source)) return;
+  if(readDodgeHit(target, source, opts)) return;   // 対人戦の読み合い: 強い範囲技を直前のDASHで避けた
   if(game.explore && exploreDodgeHit(target, dmg, source, opts)) return;   // 大型の攻撃を直前のDASHで避けた(見切り)
   // 探検モード: ボスへの命中の高さ(opts.hitZ。範囲技は体の半分)で弱点かを決める(explore.js)
   if(game.explore) opts = exploreResolveHit(target, source, opts);
@@ -668,6 +795,8 @@ function applyDamage(target, dmg, source, opts){
     else if(auraResult==='dis') finalDmg *= AURA_DIS_MULT;
   }
   if(matchAura && source && getMonsterAura(source)===matchAura) finalDmg *= AURA_MATCH_MULT; // オーラ一致
+  if(source && source.readJustUntil > matchTime) finalDmg *= READ_RULE.buff;   // 読み合い: 見切った後の3秒
+  if(opts && opts.read) finalDmg *= (source && READ_RULE.dmgBy[source.element]) || READ_RULE.dmg;   // 避けられるようになった分
   // 探検モード: 弱点(opts.weakPoint)・転倒・眠りの倍率(explore.js。弱点の倍率を掛けるのはここ1か所)
   if(game.explore) finalDmg *= exploreDmgTakenMult(target, source, opts);
   if(game.challenge && target === player && source && source !== player) finalDmg *= challengeHurtMult();   // 毎週の挑戦(challenge.js)
@@ -2279,7 +2408,7 @@ function tryFire(m){
   if(m.guts < effectiveGutsCost(m, mv)) return;
   const d = dist(m,t);
   if(d > mv.range) return;
-  fireMove(m, t, mv);
+  if(!readWindStart(m, t, mv)) fireMove(m, t, mv);
   m.fireCooldown = effectiveCooldown(m, mv);
 }
 function tryPlayerFire(dt){
@@ -2308,7 +2437,7 @@ function tryPlayerFire(dt){
     fireMove(player, best, mv);
   } else {
     const aim = { x: player.x+Math.cos(player.facingAngle)*1000, y: player.y+Math.sin(player.facingAngle)*1000 };
-    fireMove(player, aim, mv);
+    if(!readWindStart(player, aim, mv)) fireMove(player, aim, mv);
   }
   player.fireCooldown = effectiveCooldown(player, mv);
 }
@@ -2890,6 +3019,7 @@ function update(dt){
     if(p.life<=0) particles.splice(i,1);
   }
 
+  updateReadWind();   // 強い範囲技のため
   updateAreaEffects(dt);
   updatePendingAoeCasts();
 
@@ -2949,7 +3079,7 @@ function updateAreaEffects(dt){
           ae.hitIds.add(ent.id);
           // 発注者依頼(2026-08-12): 引き寄せだけでなく、炎に触れた瞬間にもダメージを入れる
           applyDamage(ent, ae.dmg, owner, { moveAura: ae.moveAura, gutsDrain: ae.gutsDrain||0, hitSe: ae.hitSe, healRatio: ae.healRatio||0,
-                                            lifestealMult: ae.lifestealMult||1 });
+                                            lifestealMult: ae.lifestealMult||1, read: ae.read });
           ent.pulledUntil = ae.gateArriveAt;
           ent.pulledX = doorX; ent.pulledY = doorY;
           ent.pulledSpeed = ae.fillSpeed; // 炎と同じ速さで引き寄せる(門に炎が届くのとちょうど同時に到着する)
@@ -2979,7 +3109,7 @@ function updateAreaEffects(dt){
           if(hitTestRect(origin, ent, beamAngle, curReach, ae.width/2)){
             ae.hitIds.add(key);
             applyDamage(ent, ae.dmg, owner, { moveAura: ae.moveAura, gutsDrain: ae.gutsDrain||0, hitSe: ae.hitSe, healRatio: ae.healRatio||0,
-                                              lifestealMult: ae.lifestealMult||1 });
+                                              lifestealMult: ae.lifestealMult||1, read: ae.read });
             spawnHit(ent.x, ent.y, ent.z, ae.color);
           }
         }
@@ -3003,7 +3133,7 @@ function updateAreaEffects(dt){
           ae.hitIds.add(ent.id);
           const dmgMult = closeRangeDmgMult(ae.closeBonusMax, dist(origin, ent), ae.range); // 命中距離が短いほど威力アップ(デュラハン)
           applyDamage(ent, ae.dmg*dmgMult, owner, { moveAura: ae.moveAura, gutsDrain: ae.gutsDrain||0, hitSe: ae.hitSe, healRatio: ae.healRatio||0,
-                                            lifestealMult: ae.lifestealMult||1 });
+                                            lifestealMult: ae.lifestealMult||1, read: ae.read });
           if(!(game.explore && ent.exDodgedAt === matchTime)) spawnHit(ent.x, ent.y, ent.z, ae.color);
           // レイドボスの拘束技(第3回「羽の舞踏」等): 命中した相手の動きを封じる。
           // 凍結は既存のfreezeUntil(アクア属性と同じ変数)に乗せるので、状態を新設しない

@@ -1732,6 +1732,11 @@ function exploreDodgeHit(target, dmg, source, opts){
   const slack = late ? D.coopSlack : 0;   // 遅い回線の人は知らせがさらに遅れるので、遅い側だけ広げる
   const age = (late ? late + D.coopLag : matchTime) - target.lastDashAt;
   if(!(age >= -slack && age <= D.evade)) return false;
+  exploreDodgeCredit(target, age);
+  return true;
+}
+function exploreDodgeCredit(target, age){
+  const D = EXPLORE_DODGE;
   target.exDodgedAt = matchTime;
   if(target.exDodgeDash !== target.lastDashAt){   // 1回の DASH で決まるのは1回だけ(続けて降る技を何発避けても増えない)
     target.exDodgeDash = target.lastDashAt;
@@ -1770,26 +1775,12 @@ function exploreDodgeFlush(){
 }
 function exploreDodgeShow(p, just){
   if(p === player){ exploreState.dodges = (exploreState.dodges || 0) + 1; if(just) exploreState.justs = (exploreState.justs || 0) + 1; }
-  spawnDmgText(p.x, p.y, (p.z || 0) + 26, just ? '見切り！' : '回避', just ? '#8fe6ff' : '#d5dde6', just);
-  if(!just) return;
-  const fx = exploreFxLayer();
-  if(fx){
-    fx.ring({ x:p.x, y:p.y, r0:p.radius*0.8, r1:p.radius*5, life:0.45, color:[0.55, 0.9, 1], width:9, bright:0.9 });
-    fx.burst({ x:p.x, y:p.y, z:(p.z || 0) + 24, count:14, speed:420, elev:0.5, elevSpread:0.9, r:0.6, g:0.92, b:1, bright:0.8, life:0.4, size0:12 });
-  }
-  if(p !== player) return;
-  playSe('jakiin');
-  if(typeof fxPunch==='function') fxPunch(0.3);
-  if(!game.exploreCoop && !exploreState.slowmo) exploreState.slowmo = { t0:performance.now(), S:EXPLORE_DODGE.slow };   // 協力は時計を共有しているので遅くしない
-  try{ localStorage.setItem('aramon_dodge_tip_v1', '99'); }catch(err){}   // もう覚えたので、案内は出さない
+  dodgeShow(p, just);   // 絵と音は対人戦と同じ(combat.js)
+  if(just && p === player && !game.exploreCoop && !exploreState.slowmo) exploreState.slowmo = { t0:performance.now(), S:EXPLORE_DODGE.slow };   // 協力は時計を共有しているので遅くしない
 }
 // 大型の予告が自分に向いたとき、見切りのやり方を一言だけ(最初の数回。一度決めたら出さない)
 function exploreDodgeTip(b){
-  if(exploreState.dodgeTipped || !player || !player.alive || dist(b, player) > 1400) return;
-  exploreState.dodgeTipped = true;
-  let n = 0;
-  try{ n = +localStorage.getItem('aramon_dodge_tip_v1') || 0; if(n < EXPLORE_DODGE.tipMax) localStorage.setItem('aramon_dodge_tip_v1', String(n + 1)); }catch(err){}
-  if(n < EXPLORE_DODGE.tipMax) pushToast('攻撃が当たる直前にDASHで「見切り」！ 3秒間ダメージが増えます');
+  if(player && player.alive && dist(b, player) < 1400) dodgeTip();
 }
 function exploreDamageBlocked(target, source){
   if(!game.explore) return false;

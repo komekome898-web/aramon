@@ -6824,6 +6824,51 @@ function drawGlareEyesFx(ae, fillDist, fadeAlpha){
   ctx.drawImage(img, p.x - w/2, p.y - h/2, w, h);
   ctx.restore();
 }
+/* 強い範囲技のため(combat.js の readWindStart)。範囲の線+時間とともに濃くなる面で「どこへ・いつ」を見せ、
+   撃つ体には光が集まる。敵の技で自分が範囲に入っていれば赤、それ以外は技の色 */
+function drawReadWind(g, m){
+  const w = m.readWind; if(!w) return;
+  const k = clamp((matchTime - w.from)/w.sec, 0, 1);
+  const danger = m !== player && player && player.alive && player.readWarnUntil > matchTime && w.warned;
+  const col = danger ? '#ff5a4a' : g.color;
+  const a = 0.08 + 0.24*k*k;
+  /* 技は自分を越えてカメラの後ろまで伸びるので、そのままだと線が1本も描けない(投影できない点が混ざる)。
+     描ける長さまで手前で切る */
+  const paint = (make, len)=>{
+    for(let L = len, i = 0; i < 14 && L > 30; i++, L *= 0.86){
+      const pts = make(L);
+      if(pts){ fillShape(pts, col, a); strokeDashedShape(pts, col, 0.45 + 0.5*k); return; }
+    }
+  };
+  const flat = (list)=>{ const out = []; for(const [x, y] of list){ const q = projectGround(x, y); if(!q) return null; out.push(q); } return out; };
+  const at = (t, L)=> [g.x + Math.cos(t)*L, g.y + Math.sin(t)*L];
+  const band = (t, half)=> (L)=>{   // 長い帯は地面の起伏に沿わせるため、縦に刻む
+    const fx = Math.cos(t), fy = Math.sin(t), a = [], b = [];
+    for(let i=0;i<=6;i++){ const d = L*i/6; a.push([g.x + fx*d - fy*half, g.y + fy*d + fx*half]); b.unshift([g.x + fx*d + fy*half, g.y + fy*d - fx*half]); }
+    return flat(a.concat(b));
+  };
+  const half = Math.max(20, g.width/2);
+  if(g.kind==='circle') paint(L=> flat(Array.from({ length:28 }, (_, i)=> at(i/28*Math.PI*2, L))), g.range);
+  else if(g.kind==='fan' || g.kind==='fanZigzag'){
+    const h = g.fanAngleDeg*Math.PI/360;
+    paint(L=> flat([[g.x, g.y]].concat(Array.from({ length:13 }, (_, i)=> at(g.angle - h + 2*h*i/12, L)))), g.range);
+  } else if(g.kind==='beams'){
+    const n = g.beamCount, sp = g.beamSpreadDeg*Math.PI/180;
+    for(let b=0;b<n;b++) paint(band(g.angle + (n>1 ? (b/(n-1)-0.5)*sp : 0), half), g.beamRanges[b]);
+  } else paint(band(g.angle, half), g.range);
+  // 体へ集まる光(縮む輪が2つ)
+  const c = project(m.x, m.y, (m.z||0) + 20);
+  if(!c) return;
+  const R = m.radius*c.scale;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for(let i=0;i<2;i++){
+    const t = (k*1.6 + i*0.5) % 1;
+    ctx.globalAlpha = 0.85*t; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 3.2*c.scale);
+    ctx.beginPath(); ctx.arc(c.x, c.y, R*(3 - 2.1*t), 0, Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+}
 /* 範囲技1つぶんの描画。**眼は技の絵の上へ重ねたいので、中身を描き切ってから足す。** */
 function drawSingleAreaEffect(ae){
   drawSingleAreaEffectBody(ae);
@@ -8033,6 +8078,12 @@ function render(){
     if(areaEffectOccluded(ae)) continue;
     const p = areaEffectAnchor(ae); if(p) drawables.push({kind:'ae', obj:ae, p});
   }
+  // 強い範囲技のため(まだ当たらない。範囲の線と、満ちていく色だけ)
+  for(const m of entities){
+    if(!m.readWind || !m.alive) continue;
+    const g = readWindArea(m), p = areaEffectAnchor(g);
+    if(p && !areaEffectOccluded(g)) drawables.push({kind:'readWind', obj:g, ent:m, p});
+  }
   for(const r of rocks){
     const fade = obstacleVisible(r.x, r.y, (r.height||r.radius)*0.5);
     if(fade <= 0) continue;
@@ -8126,6 +8177,7 @@ function render(){
       else if(d.kind==='crystal'){ if(real3dActive) eraseObstacle(d.obj,d.p,'crystal'); else drawCrystal(d.obj,d.p); }
       else if(d.kind==='village') eraseVillagePart(d.obj);
       else if(d.kind==='ae') drawSingleAreaEffect(d.obj);
+      else if(d.kind==='readWind') drawReadWind(d.obj, d.ent);
       else drawParticle(d.obj,d.p);
     }catch(err){ reportDrawError(err); }
     if(faded) ctx.globalAlpha = 1;
@@ -9320,7 +9372,7 @@ function updateHUD(){
      「いつ終わるのか分からない」不揃いだった。やけどは被ダメ1.5倍と重いので特に要る。
      幅が伸びても#statusIconsはflex-wrapで折り返す。 */
   const stSec = (until)=> Math.max(0, Math.ceil(until - matchTime));
-  if(ve.exJustUntil > matchTime) statusHtml += `<span class="status-pill just">見切り ${stSec(ve.exJustUntil)}s</span>`;
+  if(Math.max(ve.exJustUntil||0, ve.readJustUntil||0) > matchTime) statusHtml += `<span class="status-pill just">見切り ${stSec(Math.max(ve.exJustUntil||0, ve.readJustUntil||0))}s</span>`;
   if(ve.burnUntil > matchTime) statusHtml += `<span class="status-pill burn">やけど ${stSec(ve.burnUntil)}s</span>`;
   if(ve.slowUntil > matchTime) statusHtml += `<span class="status-pill slow">鈍足 ${stSec(ve.slowUntil)}s</span>`;
   // こおりは動けない時間なので、いつ動けるようになるかを残り秒で出す(押しても無反応な間の説明)
@@ -9333,6 +9385,8 @@ function updateHUD(){
      ボタンだけ生きていると「押せるのに何も起きない」に見える。
      ダウン中のbody.self-downedと同じ流儀だが、あちらのupdateSquadPanelはチーム戦以外で
      早期returnするので、個人戦でも毎フレーム通るここ(凍結の判定と同じ場所)で付け外しする。 */
+  // 強い範囲技が自分へ向いている間、DASHボタンを光らせる(押しどきの合図)
+  document.body.classList.toggle('read-warn', !!(player && player.alive && player.readWarnUntil > matchTime && player.dashCooldown <= 0));
   document.body.classList.toggle('self-frozen',
     !!(game.started && !game.over && !spectating && player && player.freezeUntil > matchTime));
 

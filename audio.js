@@ -272,7 +272,7 @@ function ensureProvidedSeBuffers(){
 
 // ===== SE =====
 // 同じSEの最低再生間隔(秒)。連打・毎フレーム呼び出しでの音割れ防止
-const SE_MIN_GAP = { bossStep:0.16, bossSlam:0.18, tap:0.05, cardSwipe:0.07, jakiin:0.25, train:0.3, pickup:0.1, fire:0.06, hitTaken:0.12, noGuts:0.5, kill:0.15, fanfare:1.5, sad:1.5,
+const SE_MIN_GAP = { bossStep:0.16, bossSlam:0.18, tap:0.05, cardSwipe:0.07, jakiin:0.25, readWarn:0.35, train:0.3, pickup:0.1, fire:0.06, hitTaken:0.12, noGuts:0.5, kill:0.15, fanfare:1.5, sad:1.5,
   hitDealt:0.07, miss:0.2, zoneWarn:2, sniper:0.03,
   fireRoar:0.3, iceCrack:0.3, tornado:0.3, spin:0.25, beam:0.3, whoosh:0.2, bell:0.3, chupiin:1, shuwaa:1.5, godRising:0.8, zashu:0.6, ssrJackpot:0.9, zeusTier3:0.8,
   chocoSummon:1.5, chocoVanish:0.8, chocoHit:0.5, titleStart:1.2,

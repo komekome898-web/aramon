@@ -1523,6 +1523,7 @@ const CHANGELOG_TAGS = [
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
   { date:'2026-12-31', items:[
+    { t:'👁️ ソロの試合で、強い範囲技に「ため」が付きました。自分に向くと合図の音が鳴り、DASHが光ります。当たる直前にDASHを押すと「見切り」。技を受けず、3秒間あたえるダメージが1.3倍になり、ガッツも20戻ります。相手もときどき避けます', g:['solo','balance','feature'] },
     { t:'⚡ 探検に「見切り」が加わりました。大型の攻撃が当たる直前にDASHを押すと、攻撃を受けません。ぎりぎりで決めると、3秒間あたえるダメージが1.3倍になり、ガッツも20戻ります', g:['feature','balance'] },
     { t:'🎯 探検の依頼に失敗したとき、討伐まであとどれだけだったかが出ます。「もう一度挑む」を押すと、受付に戻らず同じ依頼がすぐ始まります。毎週の挑戦では、自己ベストの同じ時間との点差が試合中に見えます', g:['feature','solo'] },
     { t:'🔥 探検に「猛者」が加わりました。一度達成した討伐の依頼で選べます。大型の体力は2倍、攻撃は1.5倍。かわりにAR経験は1.8倍、狩りの証と宝珠の出る割合は2倍です。3人の協力でも遊べます', g:['feature','solo','multi'] },
@@ -6956,6 +6957,32 @@ function rookieRule(){
 }
 function rookieTakenMult(){ const r = rookieRule(); return r ? r.taken : 1; }
 
+/* ===== 読み合い(対人戦)。強い範囲技は「ため」が見えてから届き、当たる直前のDASHで見切れる =====
+   発注者採用 2026-12-31。まずソロだけ(マルチ・催し・毎週の挑戦・練習試合には効かない)。
+   ・対象は tier3 の範囲技。windup=押してから範囲が広がり始めるまでの秒数(技に決めた予告のほうが長ければそちら)
+   ・**ための間は狙いも場所も撃つ側について動き、最後の予告(技ごとの telegraphTime)で決まる。**
+     最初に固定すると細い技だけ当たらなくなる(自動対戦の実測: 天河天翔の与ダメが86%減)
+   ・dmg=相手が避けるようになった分の埋め合わせ(node tools/duel_sim.mjs で前と揃う値。
+     dmgBy=細くて遅い技だけ個別に。各300体ほどで平均順位の差は1以内)
+   ・evade/just/buffSec/buff/guts は探検の見切り(EXPLORE_DODGE)と同じ手触りにする
+   ・safeSec=一度見切った相手から、同じ技の続き(先端の爆風など)を受けない秒数
+   ・botDodge=相手が避ける割合(はじめての数試合と「やさしい」では避けない) */
+const READ_RULE = { on:true, windup:0.45, dmg:1.15, dmgBy:{ aqua:1.3, spark:1.3 }, evade:0.35, just:0.18, buffSec:3, buff:1.3, guts:20, safeSec:0.6,
+                    botDodge:{ normal:0.12, hard:0.25 }, tipMax:3 };
+function readMatchOn(){
+  return READ_RULE.on && typeof game!=='undefined' && !!game && !game.tutorialMatch && !game.explore
+      && !(typeof netState!=='undefined' && netState && netState.mode==='multi') && matchDifficultyApplies();
+}
+function moveIsRead(move){ return !!move && move.tier===3 && !!move.aoeShape && readMatchOn(); }
+// ための秒数(技そのものの予告より前に足す分)。0=すぐ撃つ
+function readWindupSec(move){
+  return moveIsRead(move) ? Math.max(0, READ_RULE.windup - (move.telegraphTime!=null ? move.telegraphTime : 0.18)) : 0;
+}
+function readBotDodgeRate(){
+  if(rookieRule() || matchDifficulty().botThinkMult > 1) return 0;
+  return READ_RULE.botDodge[matchDifficultyId()] || 0;
+}
+
 /* ===== 手加減の倍率(チュートリアルの練習試合と難易度をまとめた1つの入口) =====
    練習試合(tutorialMatch)の間だけは**掛け算にせず、手加減が強いほう(=より弱いbot)**を採る。
    掛けると 0.6×0.6=0.36 と、どちらの設計値でもない別物になるうえ、
@@ -7112,7 +7139,7 @@ const GLOSSARY = [
   { id:'dash', cat:'battle', icon:'💨', term:'ダッシュ',
     desc:()=> `右下のDASHで短い距離を一気に移動する(通常の${DASH_SPEED_MULT}倍の速さ)。`
             + `技をよけるときと、安置へ急ぐときの両方に使える。`
-            + `探検では、大型の攻撃が当たる直前に押すと「見切り」。攻撃を受けず、${EXPLORE_DODGE.buffSec}秒間ダメージが${EXPLORE_DODGE.dmg}倍になり、ガッツも戻る。` },
+            + `ソロの強い範囲技と、探検の大型の攻撃は、当たる直前に押すと「見切り」。攻撃を受けず、${READ_RULE.buffSec}秒間ダメージが${READ_RULE.buff}倍になり、ガッツも戻る。` },
   { id:'down', cat:'battle', icon:'🩹', term:'ダウンと蘇生',
     desc:()=> `チーム戦だけの仕組み。HPが尽きても一度は「ダウン」で踏みとどまり、這って動ける`
             + `(移動は${Math.round(TEAM_DOWN_SPEED_MULT*100)}%・被ダメ${TEAM_DOWN_DMG_TAKEN_MULT}倍)。`
@@ -8099,7 +8126,7 @@ const EXPLORE_STARS = [ null,
    buffSec/dmg=見切った後、大型へ与えるダメージが増える秒数と倍率 / guts=戻るガッツ /
    coopWait=協力の仲間の分だけ、当たりを確定するまで待つ秒数(DASH の知らせが届くのを待つ) / coopLag=その知らせの遅れの見込み / coopSlack=遅い回線の人のぶんの広げ幅
    (実測: 知らせの遅れは片道75msで約0.18秒、150msで約0.33秒) */
-const EXPLORE_DODGE = { evade:0.35, just:0.18, buffSec:3, dmg:1.3, guts:20, coopWait:0.4, coopLag:0.2, coopSlack:0.18, slow:{ scale:0.35, holdSec:0.12, easeSec:0.2 }, tipMax:3 };
+const EXPLORE_DODGE = { evade:0.35, just:0.18, buffSec:3, dmg:1.3, guts:20, coopWait:0.4, coopLag:0.2, coopSlack:0.18, slow:{ scale:0.35, holdSec:0.12, easeSec:0.2 } };
 /* 猛者 — 一度達成した討伐の依頼を、自分で選んで難しくする(発注者採用 2026-12-31)。★の数字への倍率。
    ねらい: 育った人には今の★が簡単(実際の記録で109回中108回成功)だが、一律に強くすると育っていない人が★4で止まるため。
    hp/dmg/gap=大型の強さ / ap・token・gem=AR経験・狩りの証・宝珠の確率 / gold=依頼のゴールド / dia=はじめて達成したときのダイヤ(ふつうの初達成への倍率) */
