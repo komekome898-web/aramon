@@ -95,7 +95,7 @@ function exploreHudStart(){
 }
 // 結果画面へ移るとき(exploreFinish)。HUDを隠すだけ
 function exploreHudHide(){
-  ['expObjPanel','expRegionCard','expBossCanvas'].forEach(id=>{ const el = exploreHudEl(id); if(el) el.classList.add('hidden'); });
+  ['expObjPanel','expRegionCard','expBossCanvas','expRunPanel'].forEach(id=>{ const el = exploreHudEl(id); if(el) el.classList.add('hidden'); });
   exploreCloseMap();
   exploreHudMoveBuffsBack();   // #hpPanelの中(他モードの元の置き場所)へ戻す
   const hud = exploreHudEl('hud');
@@ -152,7 +152,7 @@ function exploreHudBand(){
    exploreHudObstacles(古い名前。座標だけ)と exploreHudRects(id付き。他担当が読む公開の口)が両方これを読む
    ―― 同じ一覧を2か所に書かない(第4周: exploreHudRects に回転ボタン・FIRE/DASH が抜けていて、
    ルート担当が打ち切りになった後の補給箱の札がそこへ乗った)。 */
-const EXPLORE_HUD_RECT_IDS = ['topLeft','topRight','expObjPanel','exploreHud','joystickBase','movePanel','fireBtn','dashBtn','turnLeftBtn','turnRightBtn'];
+const EXPLORE_HUD_RECT_IDS = ['expRunPanel','topLeft','topRight','expObjPanel','exploreHud','joystickBase','movePanel','fireBtn','dashBtn','turnLeftBtn','turnRightBtn'];
 /* 画面の上の方にあるHUDの欄(自分の欄・ミニマップ・目標パネル)。キャンバスの座標の矩形の配列。
    キャンバスに描く札・咆哮の文字はここにも重ねない(DOMの欄の下に潜って読めなくなる) */
 const _expHudObs = { at:-1, v:[] };
@@ -238,8 +238,9 @@ function exploreObjectives(){
   const bag = exploreBagCount();
   const beacon = st.beacon;
   const beaconD = (p && beacon) ? Math.hypot(beacon.x - p.x, beacon.y - p.y) : 0;
+  const fight = exploreRunFighting();   // 連戦の最中は、失う物が「上乗せ」だけになる
   const lastLife = st.faints >= exploreMaxFaints() - 1;
-  const urgent = left <= EXPLORE_OBJ_RETURN_WARN_SEC || lastLife;
+  const urgent = !fight && !(st.quest && st.quest.done) && (left <= EXPLORE_OBJ_RETURN_WARN_SEC || lastLife);
   const hold = st.beaconInside ? Math.min(1, st.beaconHold / EXPLORE_BEACON_HOLD_SEC) : 0;
   const def = target ? EXPLORE_BOSSES.find(d=> d.id === target.rec.bossId) : null;
   const reg = target ? exploreRegion(target.rec.region) : null;
@@ -264,7 +265,10 @@ function exploreObjectives(){
   if(Q){
     hunt.done = Q.done;
     if(!engaged && !qg){ hunt.text = Q.q.name; hunt.count = `${qp.n}/${qp.of}`; }
-    if(Q.done) hunt.sub = `達成！ 帰るまで${Math.max(0, Math.ceil(Q.doneAt + EXPLORE_QUEST_AFTER_SEC - matchTime))}秒`;
+    if(Q.run && Q.run.st === 'fight'){ hunt.done = false; if(!engaged){ hunt.text = `連戦 ${Q.run.i + 1}体目`; hunt.count = ''; } }
+    else if(Q.run && Q.run.st === 'rest') hunt.sub = `次の大型まで${Math.max(0, Math.ceil(Q.run.until - matchTime))}秒`;
+    else if(Q.run) hunt.sub = `達成！ 帰るまで${Math.max(0, Math.ceil(Q.run.until - matchTime))}秒`;
+    else if(Q.done) hunt.sub = `達成！ 帰るまで${Math.max(0, Math.ceil(Q.doneAt + EXPLORE_QUEST_AFTER_SEC - matchTime))}秒`;
   }
   const gather = qg ? { id:'gather', icon:'◈', text:Q.q.name, count:`${Math.min(qp.n, qp.of)}/${qp.of}`, done:Q.done, sub: Q.done ? hunt.sub : `${exploreRegion(Q.q.region).name}の補給箱と野生から` }
     : { id:'gather', icon:'◈', text:'素材を集める', count:`${Math.min(bag, EXPLORE_OBJ_MATERIAL_GOAL)}/${EXPLORE_OBJ_MATERIAL_GOAL}`,
@@ -273,7 +277,7 @@ function exploreObjectives(){
     count: hold > 0 ? `${Math.max(0, EXPLORE_BEACON_HOLD_SEC*(1-hold)).toFixed(1)}秒` : exploreHudDist(beaconD),
     done:false, urgent, hold, x: beacon ? beacon.x : null, y: beacon ? beacon.y : null,
     sub: (game.exploreCoop && exploreState.coopIn > 0) ? `輪の中 ${exploreState.coopIn}/${exploreState.coopAll}人${exploreState.coopIn < exploreState.coopAll ? '(全員そろうと速い)' : ''}`
-      : hold > 0 ? '輪の中にとどまる' : (urgent ? (lastLife ? 'あと1回力尽きると半分しか持ち帰れない' : '時間切れだと半分しか持ち帰れない') : 'いつでも全部持ち帰れる') };
+      : hold > 0 ? '輪の中にとどまる' : (urgent ? (fight ? '帰ると連戦の上乗せを失う' : st.quest && st.quest.done ? 'いつでも全部持ち帰れる' : lastLife ? 'あと1回力尽きると半分しか持ち帰れない' : '時間切れだと半分しか持ち帰れない') : 'いつでも全部持ち帰れる') };
   let prio = 'hunt';
   if(hold > 0) prio = 'return';
   else if(engaged) prio = 'hunt';
@@ -399,8 +403,31 @@ function exploreKillFeedLayout(){
 }
 
 /* 毎フレーム(updateExplore から)。DOMは中身が変わったときだけ書く */
+/* 連戦の札 — 依頼を達成した後、帰るか次の大型と戦うかを選ぶ(決まりは explore_hunt.js の exploreRun*)。
+   動きながら選べるよう画面は止めない。置き場所は方位バー(と1行の目標)の下の中央 */
+function exploreRunPanelUpdate(){
+  const el = exploreHudEl('expRunPanel'), Q = exploreState.quest, R = Q && Q.run;
+  if(!el) return;
+  const on = !!(R && R.st === 'offer' && !(R.choice && R.all < 2) && !exploreState.finished && !exploreState.banners.some(b=> b.kind === 'hunt'));   // 討伐完了の札が消えてから
+  el.classList.toggle('hidden', !on);
+  if(!on) return;
+  el.style.top = (exploreHudBand().bottom + (_expHud.obj.strip ? 22*(_expHud.k || 1) + 8 : 8)) + 'px';
+  const sig = [R.i, R.next, R.choice, R.yes, R.all].join();
+  if(_expHud.runSig !== sig || !el.dataset.sig){
+    _expHud.runSig = sig; el.dataset.sig = '1';
+    const now = exploreRunGain(Q, R.i), win = exploreRunGain(Q, R.i + 1), def = EXPLORE_BOSSES.find(b=> b.id === R.next);
+    exploreHudEl('expRunTitle').textContent = `連戦${R.i + 1}体目 ${def.name}`;
+    exploreHudEl('expRunGain').textContent = `勝つと上乗せ AR+${win.pts} 証+${win.tokens} 金+${win.gold}`;
+    exploreHudEl('expRunLoss').textContent = R.choice ? `みんなの返事を待っています ${R.yes}/${R.all}人` : (R.i ? `負けると今の上乗せ(AR+${now.pts} 証+${now.tokens})を失う` : '負けても依頼の報酬と素材は残る');
+    exploreHudEl('expRunBtns').classList.toggle('is-wait', !!R.choice);
+  }
+  const s = String(Math.max(0, Math.ceil(R.until - matchTime))), t = exploreHudEl('expRunSec');
+  if(t.textContent !== s) t.textContent = s;
+}
+['expRunHome','expRunGo'].forEach((id, i)=>{ const b = document.getElementById(id); if(b) b.addEventListener('click', ()=>{ playSe('tap'); exploreRunChoose(i ? 1 : 2); }); });
 function exploreUpdateHud(){
   if(!game.explore) return;
+  exploreRunPanelUpdate();
   const panel = exploreHudEl('expObjPanel');
   const O = _expHud.obj;
   const nowR = performance.now();

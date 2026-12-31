@@ -385,6 +385,7 @@ const SCROLL_LOCK_EXEMPT_IDS = [
   "exploreResultOverlay",   // 探検モードの結果(持ち帰った素材の一覧がスクロールする)
   "exploreHuntOverlay",     // 探検の受付(★の列・依頼の一覧・説明・交換・図鑑がスクロールする)
   "exploreForgeOverlay",    // 探検モードの工房(装備の一覧と詳細の本文がスクロールする)
+  "expRunPanel",            // 探検の連戦の札(試合中に「帰る/続けて狩る」を押す)
   "expMapOverlay",          // 探検モードの全体地図(試合中に開く。押すと閉じる)
 ];
 /* 1本のセレクタにまとめておく(呼ばれるたびに組み直さない)。

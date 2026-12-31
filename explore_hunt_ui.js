@@ -362,6 +362,7 @@ function exploreHuntResultHtml(r){
   if(r.first) tags.push(`<span class="is-dia">${r.quest === 'wk' ? '今週はじめて' : r.tough ? '猛者の初達成' : '初達成'} 💎+${r.dia}</span>`);
   if(r.daily) tags.push('<span class="is-best">今日はじめて 2倍</span>');
   if(r.survey) tags.push(`<span class="is-open">調査依頼「${exploreSurveyQuest(r.survey).name}」を発見</span>`);
+  if(r.run) tags.push(r.run.lost ? `<span class="is-lost">連戦に失敗 上乗せ${r.run.n ? `(${r.run.n}体分)` : ''}なし</span>` : `<span class="is-best">連戦${r.run.n}体 AR+${r.run.pts}</span>`);
   if(r.tokens) tags.push(`<span>狩りの証 +${r.tokens}</span>`);
   if(r.best.length) tags.push(`<span class="is-best">最短記録</span>`);
   if(r.first && r.done && r.kind === 'hunt' && !r.tough) tags.push('<span class="is-tough">猛者に挑めます</span>');

@@ -783,36 +783,43 @@ function exploreSpawnBosses(){
     const rival = entities.find(m=> m.isExploreBoss && m.exploreRegion === def.region);
     const away = rival ? Math.atan2(nest.y - rival.y, nest.x - rival.x) : 0, off = rival ? nest.r*0.65 : 0;
     const sp = exploreFlatSpot(nest.x + Math.cos(away)*off, nest.y + Math.sin(away)*off, nest.r*(rival ? 0.3 : 0.6), def.radius);
-    const b = createMonster(def.element, false, def.name, { spawnPoint:sp });
-    b.isExploreBoss = true;
-    b.exBossId = def.id;
-    b.exploreRegion = def.region;
-    b.skinId = def.skinId;        // 見た目は既存のSSRスキン(歩行コマもそのスキンのもの)
-    b.radius = def.radius;
-    b.speed = def.speed;
-    const Q = exploreState.quest;
-    b.exStar = Q ? Q.star : 0;     // 依頼の難度(体力・威力・間隔・予告・怒る体力。data.js の EXPLORE_STARS)
-    b.exStarDef = Q ? Q.S : null;
-    b.exVariant = Q && Q.q.crystal ? 'crystal' : null;   // 晶殻個体(見た目は mon3d_boss.js)
-    const V = b.exVariant ? EXPLORE_CRYSTAL : null;
-    b.exDmgK = (Q ? Q.S.dmg : 1)*(V ? V.dmg : 1);
-    b.maxHp = Math.round(def.hp*(Q ? Q.S.hp*(EXPLORE_MULTI_HP[(Q.q.bosses || []).length] || 0.55) : 1)*(V ? V.hp : 1)); b.hp = b.maxHp;
-    if(V) b.name = `${V.name}の${def.name}`;
-    b.guts = 0; b.maxGuts = 0;    // ボスは技をガッツで撃たない(大技は専用の予告→発動)
-    b.moveTierUnlocked = 1;
-    b.exNestX = sp.x; b.exNestY = sp.y; b.exNestR = nest.r;
-    b.weakPoint = { ...EXPLORE_BOSS_WEAK_POINT };   // 狙撃担当との約束(data.js の EXPLORE_BOSS_WEAK_POINT)
-    b.hitHeight = exploreBodyHeight(b) + 10;       // 頭まで弾が当たる(combat.js の projHeightHits)
-    b.exState = 'dormant'; b.exStateUntil = 0;
-    b.exRage = false; b.exFled = false; b.exBroken = false; b.exBreakDmg = 0;
-    b.exPending = null; b.exCharge = null; b.exDive = null; b.exChain = null; b.exNextAttackAt = 0; b.exLastMove = null;
-    b.exploreLying = false; b.exHpLag = 1; b.exRestUntil = 0;
-    b.facingAngle = rand(0, Math.PI*2);
-    entities.push(b);
-    if(window.__aramonMon3D) window.__aramonMon3D.preload(def.skinId);   // 近づいてから絵→立体と入れ替わらないように、先に読んでおく
-    exploreState.bosses.push({ id:b.id, bossId:def.id, region:def.region, nestX:sp.x, nestY:sp.y,
-                               engaged:false, broken:false, defeated:false });
+    exploreAddBoss(def, sp, nest.r, def.region);
   }
+}
+// 大型を1体置く。run=連戦の相手 / id=ホストが決めた番号(協力のゲスト)
+function exploreAddBoss(def, sp, nestR, region, run, id){
+  const b = createMonster(def.element, false, def.name, { spawnPoint:sp });
+  b.isExploreBoss = true;
+  b.exBossId = def.id;
+  b.exploreRegion = region;
+  b.skinId = def.skinId;        // 見た目は既存のSSRスキン(歩行コマもそのスキンのもの)
+  b.radius = def.radius;
+  b.speed = def.speed;
+  const Q = exploreState.quest;
+  b.exStar = Q ? Q.star : 0;     // 依頼の難度(体力・威力・間隔・予告・怒る体力。data.js の EXPLORE_STARS)
+  b.exStarDef = Q ? Q.S : null;
+  b.exVariant = Q && Q.q.crystal && !run ? 'crystal' : null;   // 晶殻個体(見た目は mon3d_boss.js)
+  const V = b.exVariant ? EXPLORE_CRYSTAL : null;
+  b.exDmgK = (Q ? Q.S.dmg : 1)*(V ? V.dmg : 1);
+  b.maxHp = Math.round(def.hp*(Q ? Q.S.hp*(run ? 1 : EXPLORE_MULTI_HP[(Q.q.bosses || []).length] || 0.55) : 1)*(V ? V.hp : 1)); b.hp = b.maxHp;
+  if(V) b.name = `${V.name}の${def.name}`;
+  b.guts = 0; b.maxGuts = 0;    // ボスは技をガッツで撃たない(大技は専用の予告→発動)
+  b.moveTierUnlocked = 1;
+  b.exNestX = sp.x; b.exNestY = sp.y; b.exNestR = nestR;
+  b.weakPoint = { ...EXPLORE_BOSS_WEAK_POINT };   // 狙撃担当との約束(data.js の EXPLORE_BOSS_WEAK_POINT)
+  b.hitHeight = exploreBodyHeight(b) + 10;       // 頭まで弾が当たる(combat.js の projHeightHits)
+  b.exState = 'dormant'; b.exStateUntil = 0;
+  b.exRage = false; b.exFled = false; b.exBroken = false; b.exBreakDmg = 0;
+  b.exPending = null; b.exCharge = null; b.exDive = null; b.exChain = null; b.exNextAttackAt = 0; b.exLastMove = null;
+  b.exploreLying = false; b.exHpLag = 1; b.exRestUntil = 0;
+  b.facingAngle = rand(0, Math.PI*2);
+  if(run && game.exploreCoop){ b.maxHp = Math.round(b.maxHp*EXPLORE_COOP_HP[clamp(Q.men || 1, 1, EXPLORE_COOP_HP.length) - 1].boss); b.hp = b.maxHp; }
+  if(id) b.id = id;
+  entities.push(b);
+  if(window.__aramonMon3D) window.__aramonMon3D.preload(def.skinId);   // 近づいてから絵→立体と入れ替わらないように、先に読んでおく
+  exploreState.bosses.push({ id:b.id, bossId:def.id, region, nestX:sp.x, nestY:sp.y,
+                             engaged:false, broken:false, defeated:false, run:!!run });
+  return b;
 }
 // 巣の中(中心から r 以内)で、体の大きさの範囲の高さの差がいちばん小さく、低い所
 function exploreFlatSpot(cx, cy, r, rad){
@@ -3650,6 +3657,7 @@ function exploreFinish(reason){
   if(reason === 'return') goldRows.push({ label:'帰還ボーナス', gold:EXPLORE_GOLD_RETURN_BONUS });
   const hunt = exploreHuntSettle(reason);   // AR・証・図鑑・依頼の報酬
   if(hunt.gold) goldRows.push({ label:'依頼の報酬', gold:hunt.gold });
+  if(hunt.run && !hunt.run.lost) goldRows.push({ label:`連戦の上乗せ(${hunt.run.n}体)`, gold:hunt.run.gold });
   const gold = goldRows.reduce((s,r)=> s + r.gold, 0);
   if(gold > 0) addWallet(gold, 0);
   if(typeof updateAccountBar==='function') updateAccountBar();

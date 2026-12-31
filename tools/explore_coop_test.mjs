@@ -6,7 +6,7 @@
      node tools/explore_coop_test.mjs                    … 帰還まで(3人・片道75ms)
      node tools/explore_coop_test.mjs --end faint        … 力尽き3回で終わる
      node tools/explore_coop_test.mjs --end hostleft     … ホストが途中でやめる
-     node tools/explore_coop_test.mjs --end quest        … 依頼(★4)を達成して全員が報酬を受け取る(--quest 'h4a!' で猛者)
+     node tools/explore_coop_test.mjs --end quest        … 依頼(★4)を達成して全員が報酬を受け取る(--quest 'h4a!' で猛者 / --chain で連戦も)
      node tools/explore_coop_test.mjs --end silence      … ホストの通信が止まる
      node tools/explore_coop_test.mjs --players 2 --oneway 150 --loss 0.05 */
 import fs from 'fs';
@@ -43,6 +43,23 @@ const until = async (role, src, ms = 8000)=>{ const t = Date.now(); while(Date.n
 const same = (a)=> a.every(x=> JSON.stringify(x) === JSON.stringify(a[0]));
 
 /* 依頼: 相手だけが出る・★の体力・装備の段がホストに届く・達成して全員が達成の精算を受ける */
+async function chainRun(){
+  for(const r of roles) check(`${r}: 連戦を選ぶ札が出る`, await until(r, `exploreState.quest.run&&exploreState.quest.run.st==='offer'`));
+  await on('host', 'exploreRunChoose(1)'); await page.waitForTimeout(700);
+  check('全員がそろうまで始まらない', await on('host', `return exploreState.quest.run.st==='offer'`), await on('guest', 'return [exploreState.quest.run.yes,exploreState.quest.run.all]'));
+  for(const r of gs) await on(r, 'exploreRunChoose(1)');
+  check('全員が選ぶと決まる', await until('host', `exploreState.quest.run.st==='rest'`));
+  await on('host', 'exploreHunters().forEach(h=>{ h.hp = h.maxHp*0.3; }); exploreState.quest.run.until = matchTime + 0.5');
+  for(const r of roles) check(`${r}: 次の大型が出る`, await until(r, `exploreState.quest.run.st==='fight'&&getEntity(exploreState.quest.run.id)`));
+  await page.waitForTimeout(600);
+  const b = await all('const r=exploreState.quest.run,b=getEntity(r.id); return [r.id,b.exBossId,b.maxHp,Math.round(b.exNestX),exploreState.bosses.length,exploreMaxFaints()]');
+  check('次の大型が全員で同じ・力尽きは1回まで', same(b), b[0]);
+  check('体力が半分戻る', await on('host', 'return exploreHunters().every(h=> h.hp >= h.maxHp*0.7)'));
+  await on('host', `const b=getEntity(exploreState.quest.run.id); applyDamage(b, b.maxHp*3, entities.find(e=>e.netPlayerId==='p_guest'), {})`);
+  for(const r of roles) check(`${r}: 勝つともう一度選べる`, await until(r, `exploreState.quest.run.st==='offer'&&exploreState.quest.run.i===1&&!exploreState.quest.run.choice`));
+  await on(gs[0], 'exploreRunChoose(2)');
+  check('1人が帰ると連戦は終わり', await until('host', `exploreState.quest.run.st==='end'`));
+}
 async function questRun(){
   const q = await all('const Q=exploreState.quest; return [Q&&Q.q.id+(Q.q.tough?"!":""), Q&&Q.star, exploreState.bosses.map(r=>r.bossId), getEntity(exploreState.bosses[0].id).maxHp, Math.round(exploreState.endsAt/60)]');
   check('同じ依頼・同じ相手', same(q) && q[0][0] === QUEST && q[0][2].length === 1, q[0]);
@@ -53,9 +70,12 @@ async function questRun(){
   check('相手が戦い始める', await until('guest', `['roar','fight'].includes(getEntity(exploreState.bosses[0].id).exState)`, 10000));
   await on('host', `const b=getEntity(exploreState.bosses[0].id); applyDamage(b, b.maxHp*3, entities.find(e=>e.netPlayerId==='p_guest'), {});`);
   for(const r of roles) check(`${r}: 達成になる`, await until(r, 'exploreState.quest.done', 8000));
-  await on('host', 'exploreState.quest.doneAt = matchTime - EXPLORE_QUEST_AFTER_SEC + 7');   // 拾う時間を縮める
+  if(args.includes('--chain')) await chainRun();   // 連戦: 全員が選ぶと次が出る。1人が帰ると終わる
+  await page.waitForTimeout(2500);
+  await on('host', 'exploreState.quest.run.until = matchTime + 5');   // 拾う時間を縮める
   for(const r of roles) await until(r, 'exploreState.finished', 14000);
   const h = await all('const f=exploreState.finished||{}; return f.hunt&&[f.hunt.done,f.hunt.pts,f.hunt.tokens,f.items.some(i=>i.key==="boss_horn_hi"),f.gold]');
+  if(args.includes('--chain')) check('連戦の上乗せを全員が受け取る', (await all('const r=exploreState.finished.hunt.run; return !!r&&!r.lost&&r.n===1&&r.pts>0')).every(Boolean));
   check('全員が達成の精算と上位の素材を受け取る', h.every(x=> x && x[0] && x[1] >= 220 && x[2] >= 2 && x[3]), h);
 }
 try{

@@ -217,6 +217,7 @@ const PANELS = [
   /* 探検の全体地図(試合中にミニマップをタップで開く)。押す物は✕だけ・スクロールは無い。
      開き方は __exploreTestMap(下で定義。探検を始めてから本物の exploreOpenMap を呼ぶ)。
      **試合を始めるので必ずこの表の最後に置く**(後ろの画面の検査に試合のHUDが混ざらないように) */
+  { id:'expRunPanel', name:'探検の連戦の札', open:[{call:['__exploreTestRun']}], noScroll:['expRunPanel'] },
   { id:'expMapOverlay', name:'探検の全体地図', open:[{call:['__exploreTestMap']}], noScroll:['expMapOverlay'] },
 ];
 
@@ -721,6 +722,12 @@ for(const dev of DEVICES){
         sn:9, jw:{ life:2, guard:12, power:3 }, sv:[{ i:7, b:'doromag', s:9, v:1, l:8, f:1, r:4, u:2 }, { i:8, b:'shidara', s:5, v:0, l:12, f:3, r:1, u:3 }] });
       exploreHuntView.sel = tab === 'book' ? undefined : sel; exploreHuntView.book = sel === 'jewel' ? 'jewel' : null;
       openExploreHunt(tab);
+    };
+    window.__exploreTestRun = ()=>{   // 依頼を達成して、連戦を選ぶところ
+      if(!game.selectedElement) game.selectedElement = 'fire';
+      document.getElementById('startScreen').classList.add('hidden');
+      exploreHuntPick = 'h4a'; exploreStart(); exploreQuestDone(matchTime);
+      Object.assign(exploreState.quest.run, { i:2, until:matchTime + 999 }); exploreUpdateHud();
     };
     window.__exploreTestMap = ()=>{
       if(typeof exploreStart!=='function' || typeof exploreOpenMap!=='function') return;
