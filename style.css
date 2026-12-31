@@ -6222,6 +6222,16 @@ html.narrow-screen #expObjPanel{ width:calc(188px * var(--k)); }
 body.sniper-ads #exploreHud, body.sniper-ads #expRegionCard, body.sniper-ads #expBossCanvas{ opacity:0.3; }
 /* 目標パネルは構えている間は隠す: 縦持ちでスコープの距離の札(RANGE/SHOT/名前)と重なって両方読めなかった
    (狙撃の批評9巡目)。構えを解けばすぐ戻る。薄くするだけだと文字が札の後ろに透けて残る */
+/* 連戦の札。中央の上。横幅は両わきのミニマップと体力の間に入る大きさ */
+#expRunPanel{ position:absolute; left:50%; transform:translateX(-50%); z-index:7; box-sizing:border-box; width:min(300px, calc(46 * var(--vw))); padding:7px 10px 8px;
+  background:rgba(6,14,18,0.86); border:1px solid var(--surf-line); border-top:3px solid #7dffb0; border-radius:8px; color:#eafff3; font-size:12px; line-height:16px; }
+.exp-run-head{ display:flex; justify-content:space-between; gap:8px; font-size:14px; line-height:19px; } .exp-run-head b{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.exp-run-head span{ flex:0 0 auto; font-variant-numeric:tabular-nums; color:#7dffb0; font-weight:800; } .exp-run-gain{ color:#ffe08a; font-weight:800; } .exp-run-loss{ color:#c6d6cf; }
+.exp-run-btns{ display:flex; gap:8px; margin-top:6px; } .exp-run-btns.is-wait{ display:none; }
+.exp-run-btns button{ flex:1 1 0; flex-shrink:0; min-height:var(--tap-pick); border-radius:8px; border:1px solid var(--surf-line); background:var(--surf-row); color:#eafff3; font-size:14px; font-weight:800; }
+.exp-run-btns #expRunGo{ background:var(--amber); color:#1c1400; }
+.eh-rtags .is-lost{ color:#ff9d84; }
+body.sniper-ads #expRunPanel, body.explore-cine #expRunPanel{ visibility:hidden; }
 body.sniper-ads #expObjPanel{ visibility:hidden; }
 /* ボス登場・討伐の視点演出(body.explore-cine。explore.js が付け外し)の間は、黒帯の上下に透けないよう
    下の操作系(スティック・技の欄・FIRE・DASH・回転の矢印・狙撃)と目標パネル・通知・ボスの帯も消す */
@@ -6855,7 +6865,7 @@ button.eh-quest, button.eh-goal{ cursor:pointer; }
 .eh-rtags span{ white-space:nowrap; animation:exrItemIn .3s ease-out 1.2s both; } .eh-rtags .is-goal{ color:#ffd35a; }
 .exr-full.has-hunt .exr-topfind{ display:none; }
 .exr-actions .exr-back-btn.is-next{ flex:1 1 auto; padding:0 12px; } .has-hunt .exr-actions #exploreResultBackBtn{ color:var(--ink); background:rgba(20,24,28,0.85); border-color:var(--surf-line); box-shadow:none; }
-.exr-actions .hidden{ display:none; } .has-hunt .exr-actions button{ white-space:nowrap; } .has-hunt .exr-actions button:not(.is-next){ padding:0 18px; }
+.exr-actions .hidden{ display:none; } .has-hunt .exr-actions button{ white-space:nowrap; } .has-hunt .exr-actions button:not(.is-next){ padding:0 11px; }
 .exr-item[data-rar="mythic"]{ box-shadow:0 0 18px -2px var(--rc), inset 0 0 20px -6px var(--rc); background:linear-gradient(90deg, rgba(255,60,96,0.38), rgba(255,60,96,0.06)); }
 .exr-item[data-rar="mythic"]::after{ content:''; position:absolute; top:0; bottom:0; left:0; width:35%; pointer-events:none; background:linear-gradient(100deg, transparent, rgba(255,225,230,0.55), transparent); animation:exrGoldSweep 2s ease-in-out .3s infinite; }
 .eh-rtags .is-dia{ color:#8fe6ff; } .eh-rtags .is-open{ color:#ffb347; } .eh-rtags .is-best{ color:#7dffb0; }

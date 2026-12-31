@@ -861,6 +861,13 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     </div>
     <div class="exp-obj-rows" id="expObjRows"></div>
   </div>
+  <!-- 連戦の札(依頼を達成した後、帰るか次の大型と戦うかを選ぶ)。explore_hud.js の exploreRunPanelUpdate -->
+  <div id="expRunPanel" class="hidden">
+    <div class="exp-run-head"><b id="expRunTitle"></b><span id="expRunSec">25</span></div>
+    <div class="exp-run-gain" id="expRunGain"></div>
+    <div class="exp-run-loss" id="expRunLoss"></div>
+    <div class="exp-run-btns" id="expRunBtns"><button id="expRunHome">帰る</button><button id="expRunGo">続けて狩る</button></div>
+  </div>
   <div id="expRegionCard" class="hidden">
     <div class="exp-rc-kicker" id="expRegionKicker">エリア</div>
     <div class="exp-rc-name" id="expRegionName">-</div>

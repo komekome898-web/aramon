@@ -9445,7 +9445,7 @@ function logExploreForAdmin(res){
     element: res.element, elementLabel: el ? el.label : res.element,
     mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return' || res.reason==='quest', quest: res.hunt && res.hunt.quest ? res.hunt.quest + (res.hunt.tough ? '!' : '') : null, ar: res.hunt ? res.hunt.to.ar : 1,
     ...matchOutcomeFields(),
-    sec: Math.round(res.timeSec), kills: res.kills, bosses: res.bosses.length, end: res.reason, faints: res.faints, dodge: exploreState.dodges || 0, just: exploreState.justs || 0,
+    sec: Math.round(res.timeSec), kills: res.kills, bosses: res.bosses.length, end: res.reason, faints: res.faints, ...(exploreState.runLog ? { run:exploreState.runLog + (res.hunt && res.hunt.run ? (res.hunt.run.lost ? 'x' : 'o') + res.hunt.run.n : '') } : {}), dodge: exploreState.dodges || 0, just: exploreState.justs || 0,
     ts: Date.now(),
   });
 }

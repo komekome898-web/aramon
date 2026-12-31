@@ -139,12 +139,12 @@ function exploreQuestGoalText(q){
 // 依頼を試合へ載せる(exploreStart / exploreCoopBuild が、敵を置く前に呼ぶ)
 function exploreQuestBegin(id){
   const q = exploreFindQuest(id);
-  exploreState.quest = q ? { q, star:q.star, S:exploreQuestS(q), done:false, doneAt:0, n:0 } : null;
+  exploreState.quest = q ? { q, star:q.star, S:exploreQuestS(q), done:false, doneAt:0, clearSec:0, n:0, run:null } : null;
 }
 // このボスを出すか。依頼のときは相手だけ(採集の依頼では出ない)
 function exploreQuestWantsBoss(def){ const Q = exploreState.quest; return Q ? (Q.q.bosses || []).includes(def.id) : !def.questOnly; }
 // 力尽きてよい回数
-function exploreMaxFaints(){ const Q = exploreState.quest; return Q && Q.q.faints || EXPLORE_MAX_FAINTS; }
+function exploreMaxFaints(){ const Q = exploreState.quest; if(exploreRunFighting()) return Q.run.f0 + 1; return Q && Q.q.faints || EXPLORE_MAX_FAINTS; }
 function exploreQuestLimit(){ return exploreState.quest ? exploreState.quest.q.limit : EXPLORE_TIME_LIMIT; }
 // 採集の依頼で数える素材か
 function exploreQuestCounts(key){
@@ -157,7 +157,8 @@ function exploreQuestProgress(){
   const Q = exploreState.quest;
   if(!Q) return null;
   if(Q.q.kind === 'gather') return { n:game.exploreCoop ? Q.n : exploreQuestOwnCount(), of:Math.round(Q.q.n*(1 + 0.6*((Q.men || 1) - 1))) };
-  return { n:exploreState.bosses.filter(r=> r.defeated).length, of:exploreState.bosses.length };
+  const own = exploreState.bosses.filter(r=> !r.run);   // 連戦の相手は依頼の数に入れない
+  return { n:own.filter(r=> r.defeated).length, of:own.length };
 }
 // 毎フレーム(updateExplore)。達成したら少し待ってから帰る
 function exploreQuestTick(){
@@ -168,16 +169,109 @@ function exploreQuestTick(){
     if(Q.q.kind === 'gather') Q.n = exploreQuestOwnCount() + entities.reduce((s, e)=> s + (e.isRemoteHuman ? e.exGather || 0 : 0), 0);
     const p = exploreQuestProgress();
     if(p.of > 0 && p.n >= p.of) exploreQuestDone(matchTime);
-  } else if(matchTime >= Q.doneAt + EXPLORE_QUEST_AFTER_SEC) exploreFinish('quest');
+  } else if(Q.run) exploreRunTick(Q);
+  else if(matchTime >= Q.doneAt + EXPLORE_QUEST_AFTER_SEC) exploreFinish('quest');
+}
+/* ===== 連戦(数字は data.js の EXPLORE_RUN)=====
+   Q.run = { st, i, next, until, f0, id, choice, yes, all }
+     st: 'offer'=選んでいる / 'rest'=次が来るのを待つ / 'fight'=戦っている / 'end'=全部倒した(25秒後に帰る)
+     i=倒した数(=受け取れる上乗せの数) / next=次の相手 / until=その段の終わり / f0=始めたときの力尽き回数
+   ソロとホストが進め、ゲストは届いた値を写すだけ(exploreRunApply) */
+function exploreRunFighting(){ const Q = exploreState.quest; return !!(Q && Q.run && Q.run.st === 'fight' && !exploreState.finished); }
+function exploreRunNext(Q){
+  const seen = exploreState.bosses.map(r=> r.bossId);
+  const ok = EXPLORE_BOSSES.filter(b=> ELEMENTS[b.element] && EXPLORE_QUESTS.some(q=> q.star <= Q.star && (q.bosses || []).includes(b.id)));   // その★までの依頼に出る相手だけ
+  const fresh = ok.filter(b=> !seen.includes(b.id)), list = fresh.length ? fresh : ok.filter(b=> b.id !== seen[seen.length - 1]);
+  return list.length ? list[Math.floor(Math.random()*list.length)].id : null;
+}
+function exploreRunOffer(Q, i){
+  const next = i < EXPLORE_RUN.mult.length ? exploreRunNext(Q) : null;
+  Q.run = { st:next ? 'offer' : 'end', i, next, until:matchTime + EXPLORE_QUEST_AFTER_SEC, f0:0, id:0, choice:0, yes:0, all:1 };
+  for(const p of exploreHunters()) p.exRunVote = null;
+  if(next && window.__aramonMon3D) window.__aramonMon3D.preload(EXPLORE_BOSSES.find(b=> b.id === next).skinId);
+}
+// 上乗せの中身。n体ぶん倒したときの合計
+function exploreRunGain(Q, n){
+  const k = EXPLORE_RUN.mult.slice(0, n).reduce((s, m)=> s + m, 0);
+  return { pts:Math.round(Q.S.ap*k), tokens:Math.round(Q.S.token*k), gold:Math.round(EXPLORE_QUEST_GOLD_K*Q.star*(Q.q.tough ? EXPLORE_TOUGH.gold : 1)*k) };
+}
+// 選ぶ(1=続ける 2=帰る)。協力は全員が「続ける」で決まり、1人でも「帰る」なら帰る
+function exploreRunChoose(v){
+  const Q = exploreState.quest, R = Q && Q.run;
+  if(!R || R.st !== 'offer' || R.choice) return;
+  R.choice = v;
+  exploreState.runLog = (exploreState.runLog || '') + (v === 1 ? 'g' : 'h');
+  if(!exploreIsGuest()) player.exRunVote = [R.i, v];
+}
+function exploreRunTick(Q){
+  const R = Q.run;
+  if(R.st === 'offer'){
+    const hs = exploreHunters().filter(p=> !p.exGone), v = hs.map(p=> p.exRunVote && p.exRunVote[0] === R.i ? p.exRunVote[1] : 0);
+    R.all = hs.length; R.yes = v.filter(x=> x === 1).length;
+    if(v.includes(2)) R.st = 'end';
+    else if(R.yes === R.all){ R.st = 'rest'; }
+    else if(matchTime >= R.until) exploreFinish('quest');
+    exploreState.endsAt = Math.max(exploreState.endsAt, R.until + 5);
+  } else if(R.st === 'rest'){
+    if(matchTime >= R.until) exploreRunStart(Q);
+  } else if(R.st === 'fight'){
+    const rec = exploreState.bosses.find(r=> r.id === R.id);
+    if(rec && rec.defeated) exploreRunOffer(Q, R.i + 1), exploreState.endsAt = Q.run.until + 5;
+    else if(matchTime >= R.until) exploreFinish('quest');   // 時間切れ(上乗せを失う。判定は exploreHuntSettle)
+  } else if(matchTime >= R.until) exploreFinish('quest');
+}
+// 次の大型を出す(ホスト・ソロ)
+function exploreRunStart(Q){
+  const R = Q.run, def = EXPLORE_BOSSES.find(b=> b.id === R.next), hs = exploreHunters();
+  const c = hs.find(p=> !p.exploreAsleep) || player, from = exploreState.beacon || c, a0 = Math.atan2(from.y - c.y, from.x - c.x);
+  // 近くの平らな所。フィールドの中へ向けて置く
+  let sp = null;
+  for(let i = 0; i < 8 && !sp; i++){
+    const a = a0 + (i % 2 ? 1 : -1)*Math.ceil(i/2)*0.7, x = clamp(c.x + Math.cos(a)*EXPLORE_RUN.dist, 600, WORLD.w - 600), y = clamp(c.y + Math.sin(a)*EXPLORE_RUN.dist, 600, WORLD.h - 600);
+    if(dist(c, { x, y }) > EXPLORE_RUN.dist*0.7) sp = exploreFlatSpot(x, y, 260, def.radius);
+  }
+  if(!sp) sp = exploreFlatSpot(c.x + EXPLORE_RUN.dist*0.6, c.y, 200, def.radius);
+  const b = exploreAddBoss(def, sp, 900, (exploreRegionAt(sp.x, sp.y) || { id:def.region }).id, true);
+  R.st = 'fight'; R.id = b.id; R.until = matchTime + EXPLORE_RUN.limit; R.f0 = exploreState.faints;
+  exploreState.endsAt = R.until;
+  for(const p of hs) if(p.alive && !p.exploreAsleep){ p.hp = Math.min(p.maxHp, p.hp + p.maxHp*EXPLORE_RUN.heal); p.guts = p.maxGuts; }
+  exploreRunShowStart(def);
+}
+function exploreRunShowStart(def){
+  exploreState.hudSig = '';
+  exploreBanner('info', { text:`${def.name}が現れた！ 1回でも力尽きると上乗せを失います`, color:'#ffd35a', dur:3.5 });
+  playSe('jakiin');
+}
+// 上乗せを受け取れるか、失ったか。連戦をしていなければ null
+function exploreRunResult(Q){
+  const R = Q && Q.run;
+  if(!R || (!R.i && R.st !== 'fight')) return null;
+  return { n:R.i, lost:R.st === 'fight', ...exploreRunGain(Q, R.i) };
+}
+// 協力: 配る値と、受け取る側
+function exploreRunPack(){
+  const R = exploreState.quest.run; if(!R) return null;
+  const rec = R.id ? exploreState.bosses.find(r=> r.id === R.id) : null;
+  return { s:R.st, i:R.i, b:R.next || '', u:exploreRel(R.until, matchTime), f:R.f0, y:R.yes, a:R.all, e:rec ? [R.id, rec.nestX, rec.nestY] : null };
+}
+function exploreRunApply(o){
+  const Q = exploreState.quest; if(!Q || !o) return;
+  const old = Q.run, same = old && old.i === o.i;
+  const R = Q.run = { st:o.s, i:o.i, next:o.b || null, until:matchTime + o.u, f0:o.f, id:o.e ? o.e[0] : 0, choice:same ? old.choice : 0, yes:o.y, all:o.a };
+  if(o.e && !exploreState.bosses.some(r=> r.id === o.e[0])){
+    const def = EXPLORE_BOSSES.find(b=> b.id === o.b);
+    if(def){ const b = exploreAddBoss(def, { x:o.e[1], y:o.e[2] }, 900, (exploreRegionAt(o.e[1], o.e[2]) || { id:def.region }).id, true, o.e[0]); if(b) exploreRunShowStart(def); }
+  } else if(!same && R.next && window.__aramonMon3D) window.__aramonMon3D.preload(EXPLORE_BOSSES.find(b=> b.id === R.next).skinId);
 }
 function exploreQuestDone(at){
   const Q = exploreState.quest;
   if(!Q || Q.done) return;
-  Q.done = true; Q.doneAt = at;
+  Q.done = true; Q.doneAt = at; Q.clearSec = Math.round(at);
+  if(Q.q.kind === 'hunt' && !exploreIsGuest()) exploreRunOffer(Q, 0);
   exploreState.endsAt = Math.max(exploreState.endsAt, at + EXPLORE_QUEST_AFTER_SEC + 5);   // 時間ぎりぎりの達成でも拾う時間を残す
   exploreState.hudSig = '';
   // 討伐の札と重ならないように少し遅らせる
-  setTimeout(()=>{ if(game.explore && !game.over) exploreBanner('info', { text:`依頼達成！ ${EXPLORE_QUEST_AFTER_SEC}秒後に帰ります。落とし物を拾おう`, color:'#7dffb0', dur:4 }); }, Q.q.kind === 'gather' ? 0 : 5200);
+  setTimeout(()=>{ if(game.explore && !game.over) exploreBanner('info', { text:Q.run ? '依頼達成！ 落とし物を拾って、帰るか続けるかを選ぼう' : `依頼達成！ ${EXPLORE_QUEST_AFTER_SEC}秒後に帰ります。落とし物を拾おう`, color:'#7dffb0', dur:4 }); }, Q.q.kind === 'gather' ? 0 : 5200);
 }
 // 達成後に帰るとき、まだ拾っていない素材も持ち帰る
 function exploreQuestSweep(){
@@ -230,6 +324,7 @@ function exploreHuntSettle(reason){
     b.k++; if(r.broken) b.br++;
     if(Q && Q.star > b.st) b.st = Q.star;
     if(sec > 0 && (!b.t || sec < b.t)){ if(b.t) best.push(r.bossId); b.t = sec; }
+    if(r.run) continue;   // 連戦の相手の報酬は上乗せ(下の run)
     pts += S ? S.ap : EXPLORE_AR_FREE.boss;
     tokens += S ? S.token : 1;
   }
@@ -243,7 +338,7 @@ function exploreHuntSettle(reason){
         const v = h.sv.find(x=> x.i === Q.q.spec.i && x.b === Q.q.spec.b);   // 協力で人の調査に付いていったときは減らない
         if(v && (!game.exploreCoop || netState.isHost) && --v.u <= 0) h.sv = h.sv.filter(x=> x !== v);
       } else if(kind === 'weekly'){
-        const w = h.wk || (h.wk = { n:exploreWeekNo(), c:0, t:0 }), sec = Math.round(matchTime - EXPLORE_QUEST_AFTER_SEC);
+        const w = h.wk || (h.wk = { n:exploreWeekNo(), c:0, t:0 }), sec = Q.clearSec;
         if(!w.c){ first = true; dia = EXPLORE_WEEKLY_REWARD.dia; tokens += EXPLORE_WEEKLY_REWARD.tokens; for(let i = 0; i < EXPLORE_WEEKLY_REWARD.jewels; i++) jewels.push(exploreRollJewel()); }
         w.c++; if(!w.t || sec < w.t) w.t = sec;
       } else {
@@ -253,18 +348,20 @@ function exploreHuntSettle(reason){
         h.clr[Q.q.id] = (h.clr[Q.q.id] || 0) + 1;
       }
       for(let i = 0; i < (Q.q.jewels || 0); i++) jewels.push(exploreRollJewel());
-      if(Q.q.crystal){ pts *= EXPLORE_CRYSTAL.ap; for(const r of felled) if(r.broken) jewels.push(exploreRollJewel()); }
+      if(Q.q.crystal){ pts *= EXPLORE_CRYSTAL.ap; for(const r of felled) if(r.broken && !r.run) jewels.push(exploreRollJewel()); }
       if(h.day !== today){ h.day = today; daily = true; pts *= EXPLORE_DAILY_K; tokens *= EXPLORE_DAILY_K; }
       if(S.gem && h.sv.length < EXPLORE_SURVEY.max && Math.random() < EXPLORE_SURVEY.chance){ survey = exploreNewSurvey(h, Q.star, felled.map(r=> r.bossId)); h.sv.push(survey); }
       for(const j of jewels) h.jw[j] = (h.jw[j] || 0) + 1;
     }
   } else if(reason === 'return') pts += EXPLORE_AR_FREE.ret;
+  const run = done ? exploreRunResult(Q) : null;
+  if(run && !run.lost){ pts += run.pts; tokens += run.tokens; }
   pts = Math.round(pts);
   h.pts += pts; h.tokens += tokens;
   saveExploreHunt(h);
   if(dia) addWallet(0, dia);
   const a1 = exploreArOf(h);
-  return { quest:Q ? Q.q.id : null, tough:!!(Q && Q.q.tough), kind:Q ? Q.q.kind : null, star:Q ? Q.star : 0, near, done, first, daily, jewels, survey, dia, gold, pts, tokens, from:a0, to:a1, best,
+  return { quest:Q ? Q.q.id : null, tough:!!(Q && Q.q.tough), kind:Q ? Q.q.kind : null, star:Q ? Q.star : 0, near, run, done, first, daily, jewels, survey, dia, gold, pts, tokens, from:a0, to:a1, best,
            opened:EXPLORE_QUESTS.filter(q=> !open0.includes(q.id) && exploreQuestUsable(q, h)).map(q=> q.id) };
 }
 
@@ -323,7 +420,7 @@ function exploreInviteFriends(){
 /* 結果のシェア。openShareOverlay(s.spec, s.text) に渡す。res = 結果画面の材料(res.hunt がある依頼の結果だけ) */
 function buildExploreShare(res){
   const H = res.hunt, Q = exploreState.quest, q = Q && Q.q; if(!H || !q) return null;
-  const names = (q.bosses || []).map(id=> EXPLORE_BOSSES.find(b=> b.id === id)), main = names[names.length - 1], sec = Math.round(matchTime - EXPLORE_QUEST_AFTER_SEC);
+  const names = (q.bosses || []).map(id=> EXPLORE_BOSSES.find(b=> b.id === id)), main = names[names.length - 1], sec = Q.clearSec;
   const time = q.kind !== 'gather' && sec > 0 ? fmtTime(sec) : null, band = EXPLORE_BANDS[Q.S.band];
   const art = main ? exploreShareArt(main) : null;
   const spec = {

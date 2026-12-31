@@ -257,7 +257,8 @@ function exploreCoopEvent(evt){
 function exploreCoopInput(){
   if(!game.exploreCoop) return null;
   const g = player && player.exploreGear;
-  return { xe: (g && Object.keys(g.equip).length) ? g.equip : null, xl: g ? exploreGearWornOf(g, g.lv) : null, xj: g ? exploreGearWornOf(g, g.jw) : null, xg: exploreState.quest ? exploreQuestOwnCount() : null, xi: exploreCoopNet.items };
+  const R = exploreState.quest && exploreState.quest.run;
+  return { xv: R && R.choice ? [R.i, R.choice] : null, xe: (g && Object.keys(g.equip).length) ? g.equip : null, xl: g ? exploreGearWornOf(g, g.lv) : null, xj: g ? exploreGearWornOf(g, g.jw) : null, xg: exploreState.quest ? exploreQuestOwnCount() : null, xi: exploreCoopNet.items };
 }
 // 着けている装備のぶんだけ抜き出す(段・珠)
 function exploreGearWornOf(g, map){ const o = {}; for(const s in g.equip){ const k = g.equip[s]; if(map && map[k]) o[k] = map[k]; } return o; }
@@ -266,6 +267,7 @@ function exploreCoopReportItem(key){
   N.items = N.items.concat([{ s:++N.itemSeq, k:key }]).slice(-EXPLORE_COOP_ITEM_KEEP);
 }
 function exploreCoopApplyInput(ent, inp){
+  if(inp.xv && inp.xv[1]) ent.exRunVote = [Number(inp.xv[0]) || 0, Number(inp.xv[1])];   // 連戦を続けるか
   if(inp.xg != null) ent.exGather = clamp(Math.floor(Number(inp.xg) || 0), 0, 999);
   if(inp.xe && !ent.exploreGear){
     const equip = {};
@@ -309,7 +311,7 @@ function exploreCoopPackBoss(b){
 function exploreCoopPackWorld(full){
   const st = exploreState;
   const o = { tl:exploreRel(st.endsAt, matchTime), f:st.faints, bh:Math.round(st.beaconHold*100)/100, bi:st.coopIn || 0, ba:st.coopAll || 0 };
-  if(st.quest){ o.qn = st.quest.n; if(st.quest.done) o.qd = exploreRel(matchTime, st.quest.doneAt); }
+  if(st.quest){ o.qn = st.quest.n; if(st.quest.done) o.qd = exploreRel(matchTime, st.quest.doneAt); if(st.quest.run) o.rn = exploreRunPack(); }
   if(full) o.co = st.crates.map((c, i)=> c.opened ? i : -1).filter(i=> i >= 0);
   return o;
 }
@@ -321,7 +323,7 @@ function exploreCoopApplyWorld(ex){
   if(Math.abs(end - st.endsAt) > 0.4) st.endsAt = end;
   st.faints = Math.max(st.faints, ex.f || 0);
   st.beaconHold = ex.bh || 0; st.coopIn = ex.bi || 0; st.coopAll = ex.ba || 0;
-  if(st.quest){ st.quest.n = ex.qn || 0; if(ex.qd != null) exploreQuestDone(matchTime - ex.qd); }
+  if(st.quest){ st.quest.n = ex.qn || 0; if(ex.qd != null) exploreQuestDone(matchTime - ex.qd); if(ex.rn) exploreRunApply(ex.rn); }
   for(const i of Object.values(ex.co || {})){ const c = st.crates[i]; if(c && !c.opened) exploreOpenCrate(c); }
 }
 // 自分が力尽きて運ばれるまでは、ホストの位置に引っ張られない(先に運び終えたホストの位置へ飛ぶため)
