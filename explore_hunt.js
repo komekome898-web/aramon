@@ -11,12 +11,13 @@ let exploreHuntPick = null;                          // 次に出る依頼の id
 function loadExploreHunt(){
   let d = {};
   try{ d = JSON.parse(localStorage.getItem(EXPLORE_HUNT_KEY)) || {}; }catch(err){}
-  const num = (v)=> Math.max(0, Math.floor(Number(v) || 0)), out = { pts:num(d.pts), tokens:num(d.tokens), clr:{}, book:{}, jw:{}, tf:{}, sv:[], sn:num(d.sn), wk:null, day:typeof d.day === 'string' ? d.day : '' };
+  const num = (v)=> Math.max(0, Math.floor(Number(v) || 0)), out = { pts:num(d.pts), tokens:num(d.tokens), clr:{}, book:{}, jw:{}, tf:{}, nr:{}, sv:[], sn:num(d.sn), wk:null, day:typeof d.day === 'string' ? d.day : '' };
   for(const k in EXPLORE_JEWELS) if(num(d.jw && d.jw[k])) out.jw[k] = num(d.jw[k]);
   if(Array.isArray(d.sv)) out.sv = d.sv.filter(exploreSurveyOk).slice(-EXPLORE_SURVEY.max);
   if(d.wk && num(d.wk.n) === exploreWeekNo()) out.wk = { n:num(d.wk.n), c:num(d.wk.c), t:num(d.wk.t) };   // 今週の達成回数と最短
   for(const q of EXPLORE_QUESTS) if(num(d.clr && d.clr[q.id])) out.clr[q.id] = num(d.clr[q.id]);
   for(const q of EXPLORE_QUESTS) if(num(d.tf && d.tf[q.id])) out.tf[q.id] = num(d.tf[q.id]);   // 猛者で達成した回数
+  for(const q of EXPLORE_QUESTS) for(const k of [q.id, q.id + '!']) if(num(d.nr && d.nr[k])) out.nr[k] = Math.min(99, num(d.nr[k]));   // 失敗したときに削れていた割合(%)の最高
   for(const b of EXPLORE_BOSSES){ const r = (d.book || {})[b.id]; if(r) out.book[b.id] = { k:num(r.k), br:num(r.br), st:num(r.st), t:num(r.t) }; }
   return out;
 }
@@ -206,10 +207,22 @@ function exploreSkillDmgMult(target, source, weak){
 
 /* ===== 精算(exploreFinish から1回だけ) =====
    返り値 = 結果画面に出す物。ゴールドは goldRows として返し、足すのは exploreFinish */
+/* 失敗したとき、討伐までどこまで削れていたか(%)。**測った体力だけで出す**(惜しく見せる細工はしない)。
+   途中でやめた・相手がいない依頼・もう達成した依頼の記録は残さない。{ now, best(これまでの最高) } か null */
+function exploreHuntNear(reason, h){
+  const Q = exploreState.quest;
+  if(!Q || (reason !== 'faint' && reason !== 'timeup') || !(Q.q.bosses || []).length || !exploreState.bosses.length) return null;
+  const cut = exploreState.bosses.reduce((s, r)=>{ const b = getEntity(r.id); return s + (r.defeated ? 1 : b && b.maxHp > 0 ? 1 - clamp(b.hp/b.maxHp, 0, 1) : 0); }, 0);
+  const now = Math.min(99, Math.floor(cut/exploreState.bosses.length*100)), key = Q.q.id + (Q.q.tough ? '!' : '');
+  if(!EXPLORE_QUESTS.some(q=> q.id === Q.q.id) || !exploreQuestFresh(Q.q, h)) return { now, best:0 };
+  const best = h.nr[key] || 0;
+  h.nr[key] = Math.max(best, now);
+  return { now, best };
+}
 function exploreHuntSettle(reason){
   const h = loadExploreHunt(), Q = exploreState.quest, S = Q ? Q.S : null, a0 = exploreArOf(h);
   const open0 = EXPLORE_QUESTS.filter(q=> exploreQuestUsable(q, h)).map(q=> q.id);
-  const felled = exploreState.bosses.filter(r=> r.defeated), done = reason === 'quest';
+  const felled = exploreState.bosses.filter(r=> r.defeated), done = reason === 'quest', near = exploreHuntNear(reason, h);
   let pts = 0, tokens = 0, gold = 0, dia = 0, first = false, daily = false, survey = null;
   const best = [], jewels = [], today = new Date().toDateString();
   for(const r of felled){
@@ -251,7 +264,7 @@ function exploreHuntSettle(reason){
   saveExploreHunt(h);
   if(dia) addWallet(0, dia);
   const a1 = exploreArOf(h);
-  return { quest:Q ? Q.q.id : null, tough:!!(Q && Q.q.tough), kind:Q ? Q.q.kind : null, star:Q ? Q.star : 0, done, first, daily, jewels, survey, dia, gold, pts, tokens, from:a0, to:a1, best,
+  return { quest:Q ? Q.q.id : null, tough:!!(Q && Q.q.tough), kind:Q ? Q.q.kind : null, star:Q ? Q.star : 0, near, done, first, daily, jewels, survey, dia, gold, pts, tokens, from:a0, to:a1, best,
            opened:EXPLORE_QUESTS.filter(q=> !open0.includes(q.id) && exploreQuestUsable(q, h)).map(q=> q.id) };
 }
 

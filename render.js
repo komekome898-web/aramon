@@ -9380,6 +9380,12 @@ function updateHUD(){
   hudSetText(document.getElementById('killCountNum'), ve.kills);
   hudSetText(document.getElementById('damageDealtNum'), Math.round(ve.damageDealt));
   hudSetText(document.getElementById('matchClock'), fmtTime(matchTime));
+  // 毎週の挑戦: 自己ベストの同じ時間との点差(比べる記録が無い間は出さない)
+  const pace = typeof challengePaceTick==='function' ? challengePaceTick() : null, paceRow = document.getElementById('chgPaceRow');
+  if(paceRow){
+    paceRow.classList.toggle('hidden', pace === null);
+    if(pace !== null){ hudSetText(document.getElementById('chgPaceNum'), (pace > 0 ? '+' : '') + pace.toLocaleString()); paceRow.dataset.up = pace >= 0 ? '1' : '0'; }
+  }
 
   // 装備スキンでtier3が専用技に変わる場合は解決後の技を表示する(技名・消費ガッツが変わる)
   let mv = activeMove(ve);
