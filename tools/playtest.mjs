@@ -8,6 +8,7 @@
      node tools/playtest.mjs --date 2026-12-27        その日付で遊ぶ(催しの開幕前の確認)
      node tools/playtest.mjs --element dullahan --seed 5
      node tools/playtest.mjs --date 2026-12-27 --rp 3000   段位のRPを決めて遊ぶ(相手の鋭さの確認)
+     node tools/playtest.mjs --only br30 --fresh --rp 0 --played 0   はじめて来た人の1試合目(はじめの5試合の手加減 ROOKIE_MATCHES)
      node tools/playtest.mjs --only explore --quest h1a,h4a --gear horn:3 --wall 200   探検の依頼(全部なら all)。装備のセットと強化の段
      node tools/playtest.mjs --only raid --god --every 5 --out <dir>   倒れずに、5秒ごとに撮る(ボスの技を全部見る)
 
@@ -29,7 +30,7 @@ const argv = process.argv.slice(2);
 const opt = (n, d)=>{ const i = argv.indexOf('--'+n); return i>=0 ? argv[i+1] : d; };
 const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = opt('out', null), ONLY = opt('only', null), ELEMENT = opt('element', 'fire');
-const RANK_RP = opt('rp', null);   // 段位のRP(相手の鋭さの確認用。--date と一緒に使う)
+const RANK_RP = opt('rp', null), PLAYED = +opt('played', 99);   // 段位のRP(相手の鋭さの確認用。--date と一緒に使う)
 const DATE = opt('date', null), SEED = +opt('seed', 7), PORT = argv.includes('--port'), FRESH = argv.includes('--fresh'), GOD = argv.includes('--god'), EVERY = +opt('every', 30);
 const QUEST = opt('quest', null), GEAR = opt('gear', null), LV = +opt('lv', 30), STAT = +opt('stat', 130), NEAR = argv.includes('--near');   // 探検の依頼と装備、マスモンの育ち具合、大型の近くから始めるか
 const WALL = +opt('wall', 55) * 1000;   // 1つの遊び方に使ってよい実時間
@@ -170,7 +171,8 @@ async function play(run){
     await page.evaluate(()=> document.getElementById('titleScreen').click());
     await page.waitForTimeout(500);
     await page.evaluate(installPlayer);
-    await page.evaluate(({ run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR })=>{
+    await page.evaluate(({ run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR, PLAYED })=>{
+      const S = defaultLocalStats(); S.solo.totalMatches = PLAYED; saveLocalStats(S);
       if(RANK_RP != null) saveRank(Object.assign(loadRank(), { rp:+RANK_RP }));
       document.querySelectorAll('.mastermon-confirm-overlay:not(.hidden)').forEach(o => o.classList.add('hidden'));
       window.__aramonLogMatch = async ()=> true;   // 本番の記録を汚さない
@@ -192,7 +194,7 @@ async function play(run){
         if(run.quest) saveExploreHunt({ pts:1e6, tokens:0, clr:{ up1:1, up2:1 }, book:{} });
         if(/^(wk|sv)/.test(run.quest)){ const H = loadExploreHunt(); if(run.quest !== 'wk') H.sv = [{ i:1, b:run.quest.slice(2) || 'uneb', s:6, v:1, l:10, f:3, r:2, u:3 }]; saveExploreHunt(H); exploreHuntPick = run.quest === 'wk' ? 'wk' : 'sv1'; exploreStart(); } else { exploreHuntView.sel = run.quest; openExploreHunt('quest'); document.getElementById('exploreHuntGoBtn').click(); }
       }
-    }, { run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR });
+    }, { run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR, PLAYED });
     const t0 = Date.now(); let lastShot = -99, st = null;
     while(Date.now()-t0 < WALL){
       st = await page.evaluate(GOD=>{

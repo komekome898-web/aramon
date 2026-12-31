@@ -5613,6 +5613,8 @@ function startGame(opts){
   game.challenge = (opts && opts.challenge) || null;
   const chal = game.challenge ? challengeInfo(game.challenge) : null;
   if(chal) game.tutorialMatch = false;
+  // はじめての数試合の手加減(data.js の ROOKIE_MATCHES)。何試合目かは始まりに1回だけ数える
+  game.rookieNo = ((loadLocalStats() || {}).solo || {}).totalMatches || 0;
   // ロビーの選択から netState を作り直す(この後ソロへ潰す)
   syncNetStateToLobbyMode();
   /* ここは部屋を使わない入口なので、netState は意図的にソロへ潰す(ソロレイド・射撃訓練場と
