@@ -9320,6 +9320,7 @@ function updateHUD(){
      「いつ終わるのか分からない」不揃いだった。やけどは被ダメ1.5倍と重いので特に要る。
      幅が伸びても#statusIconsはflex-wrapで折り返す。 */
   const stSec = (until)=> Math.max(0, Math.ceil(until - matchTime));
+  if(ve.exJustUntil > matchTime) statusHtml += `<span class="status-pill just">見切り ${stSec(ve.exJustUntil)}s</span>`;
   if(ve.burnUntil > matchTime) statusHtml += `<span class="status-pill burn">やけど ${stSec(ve.burnUntil)}s</span>`;
   if(ve.slowUntil > matchTime) statusHtml += `<span class="status-pill slow">鈍足 ${stSec(ve.slowUntil)}s</span>`;
   // こおりは動けない時間なので、いつ動けるようになるかを残り秒で出す(押しても無反応な間の説明)

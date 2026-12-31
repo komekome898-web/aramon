@@ -608,6 +608,7 @@ function applyDamage(target, dmg, source, opts){
   if(teamFriendlyFireBlocked(target, source)) return;
   // 探検モード: 復活直後の無敵と、野生どうしの同士討ち無し(explore.js。探検以外では常に false)
   if(exploreDamageBlocked(target, source)) return;
+  if(game.explore && exploreDodgeHit(target, dmg, source, opts)) return;   // 大型の攻撃を直前のDASHで避けた(見切り)
   // 探検モード: ボスへの命中の高さ(opts.hitZ。範囲技は体の半分)で弱点かを決める(explore.js)
   if(game.explore) opts = exploreResolveHit(target, source, opts);
   // ダウン直後2秒は無敵(とどめが刺せない。TEAM_DOWN_INVULN_SEC。発注者要望 2026-08-19)
@@ -3003,7 +3004,7 @@ function updateAreaEffects(dt){
           const dmgMult = closeRangeDmgMult(ae.closeBonusMax, dist(origin, ent), ae.range); // 命中距離が短いほど威力アップ(デュラハン)
           applyDamage(ent, ae.dmg*dmgMult, owner, { moveAura: ae.moveAura, gutsDrain: ae.gutsDrain||0, hitSe: ae.hitSe, healRatio: ae.healRatio||0,
                                             lifestealMult: ae.lifestealMult||1 });
-          spawnHit(ent.x, ent.y, ent.z, ae.color);
+          if(!(game.explore && ent.exDodgedAt === matchTime)) spawnHit(ent.x, ent.y, ent.z, ae.color);
           // レイドボスの拘束技(第3回「羽の舞踏」等): 命中した相手の動きを封じる。
           // 凍結は既存のfreezeUntil(アクア属性と同じ変数)に乗せるので、状態を新設しない
           if(ae.raidBossAttack && ae.bindSec>0){
@@ -3023,6 +3024,7 @@ function updateAreaEffects(dt){
             const kdx = ent.x - ae.x, kdy = ent.y - ae.y;
             const kd = Math.hypot(kdx, kdy) || 1;
             const knockSec = ae.knockSec || 0.28;
+            if(exploreDodgeKnock(ent, ent.x + (kdx/kd)*ae.knockDist, ent.y + (kdy/kd)*ae.knockDist, ae.knockDist/knockSec, knockSec)) continue;   // 探検: 見切り・回避
             ent.pulledUntil = matchTime + knockSec;
             ent.pulledX = ent.x + (kdx/kd)*ae.knockDist;
             ent.pulledY = ent.y + (kdy/kd)*ae.knockDist;

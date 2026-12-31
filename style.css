@@ -4104,6 +4104,7 @@
      はみ出さないよう#trainBuffsLineと同じく折り返す(横へ伸ばさない) */
   #statusIcons{ display:flex; flex-wrap:wrap; gap:5px; margin-top:3px; min-height:16px; max-width:100%; }
   .status-pill{ font-size:9px; padding:1px 6px; border-radius:8px; font-weight:600; letter-spacing:0.5px; white-space:nowrap; }
+  .status-pill.just{ background:rgba(110,220,255,0.26); color:#b8f1ff; border:1px solid rgba(110,220,255,0.75); }
   .status-pill.burn{ background:rgba(255,107,53,0.22); color:#ff9c5a; border:1px solid rgba(255,107,53,0.5); }
   .status-pill.slow{ background:rgba(120,150,255,0.22); color:#a9bcff; border:1px solid rgba(120,150,255,0.5); }
   .status-pill.freeze{ background:rgba(191,233,255,0.22); color:#bfe9ff; border:1px solid rgba(191,233,255,0.6); }

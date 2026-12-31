@@ -243,6 +243,9 @@ function exploreCoopEvent(evt){
   if(evt.kind === 'exploreFaint'){
     const p = getEntity(evt.ent);
     if(p) exploreCoopShowFaint(p, evt.n, evt.text);
+  } else if(evt.kind === 'exploreDodge'){
+    const p = getEntity(evt.ent);
+    if(p){ if(evt.just) p.exJustUntil = matchTime + EXPLORE_DODGE.buffSec; exploreDodgeShow(p, !!evt.just); }
   } else if(evt.kind === 'exploreEnd') exploreFinish(evt.reason);
   else if(evt.kind === 'kill'){
     const v = getEntity(evt.victimId);

@@ -106,6 +106,7 @@ function exploreResetState(){
   game.explore = false;
   game.exploreCoop = false;  // 3人協力(explore_coop.js)。立てるのは exploreCoopBuild だけ
   exploreState = exploreEmptyState();
+  exploreDodgeWait = [];
   if(typeof sniperResetState==='function') sniperResetState();   // 狙撃の構え・倍率を持ち越さない
   const hudEl = document.getElementById('exploreHud');
   if(hudEl) hudEl.classList.add('hidden');
@@ -955,6 +956,7 @@ function exploreBossBeginAttack(b, def, t, forceKey){
   b.exPending = { key:pick.k, mv, marks, color, charge, startAt:now, fireAt:now+tele,
                   dmg: mv.dmg * (def.dmg || 1) * (rage ? rage.dmg : 1) * (b.exDmgK || 1) };
   b.exLastMove = pick.k;
+  exploreDodgeTip(b);
   playSe(mv.rageOnly ? 'godRising' : 'spin');
   return true;
 }
@@ -1042,6 +1044,7 @@ function exploreBossTickCharge(b){
     // 進行方向の横へ弾き飛ばす(轢かれたように)
     const side = Math.sign(-Math.sin(c.ang)*(p.x-b.x) + Math.cos(c.ang)*(p.y-b.y)) || 1;
     const ka = c.ang + side*Math.PI/2*0.7;
+    if(exploreDodgeKnock(p, p.x + Math.cos(ka)*c.knock, p.y + Math.sin(ka)*c.knock, c.knock/0.3, 0.3)) continue;   // 見切り・回避
     p.pulledUntil = now + 0.3;
     p.pulledX = p.x + Math.cos(ka)*c.knock; p.pulledY = p.y + Math.sin(ka)*c.knock;
     p.pulledSpeed = c.knock/0.3;
@@ -1672,6 +1675,7 @@ function exploreDmgTakenMult(target, source, opts){
     else if(target.exploreLying && target.exState === 'stagger') k *= EXPLORE_BOSS_TOPPLE_DMG_MULT;
   }
   k *= exploreSkillDmgMult(target, source, !!(opts && opts.weakPoint));   // セットの力
+  if(target.isExploreBoss && source && source.exJustUntil > matchTime) k *= EXPLORE_DODGE.dmg;   // 見切った後の3秒
   return k;
 }
 /* HPが減った直後(applyDamage から)。気づき・怒らせる・起こす・部位破壊の蓄積 */
@@ -1712,6 +1716,81 @@ function exploreOnDamaged(target, dmg, source, opts){
    ・野生どうし・ボスどうし・野生とボスの同士討ち(プレイヤー以外どうしは当たらない。
      流れ弾やボスの大技で野生が減って素材が消えるのを防ぐ)
    ・倒れたボス(討伐の演出の間) */
+/* ===== 見切り(大型の攻撃が当たる直前の DASH。数字は data.js の EXPLORE_DODGE) =====
+   applyDamage から、大型の攻撃が人に当たる瞬間に1回だけ呼ばれる。true=受けない(または確定を待つ)。
+   ・ソロとホスト自身はその場で決める
+   ・協力の仲間は、DASH の知らせが遅れて届くので coopWait 秒だけ確定を待ってから決める(exploreDodgeFlush) */
+let exploreDodgeWait = [];
+function exploreDodgeHit(target, dmg, source, opts){
+  if(!source || !source.isExploreBoss || !exploreIsHunter(target) || exploreIsGuest()) return false;
+  const D = EXPLORE_DODGE, late = opts && opts.exLateAt;
+  if(target.isRemoteHuman && !late){
+    exploreDodgeWait.push({ target, dmg, source, opts, at:matchTime, knock:null });
+    target.exHitHeldAt = matchTime;
+    return true;
+  }
+  const slack = late ? D.coopSlack : 0;   // 遅い回線の人は知らせがさらに遅れるので、遅い側だけ広げる
+  const age = (late ? late + D.coopLag : matchTime) - target.lastDashAt;
+  if(!(age >= -slack && age <= D.evade)) return false;
+  target.exDodgedAt = matchTime;
+  if(target.exDodgeDash !== target.lastDashAt){   // 1回の DASH で決まるのは1回だけ(続けて降る技を何発避けても増えない)
+    target.exDodgeDash = target.lastDashAt;
+    const just = age <= D.just;
+    if(just){
+      target.guts = Math.min(target.maxGuts, target.guts + D.guts);
+      target.exJustUntil = matchTime + D.buffSec;
+    }
+    if(target === player) exploreDodgeShow(target, just);
+    else if(game.exploreCoop){
+      window.__aramonPushEvent(netState.roomId, { kind:'exploreDodge', ent:target.id, just, ts:Date.now() });
+      exploreDodgeShow(target, just);
+    }
+  }
+  return true;
+}
+// 弾き飛ばし。避けたなら無し、確定待ちなら一緒に待つ。true=ここで引き受けた(呼び出し側は何もしない)
+function exploreDodgeKnock(p, x, y, speed, sec){
+  if(!game.explore) return false;
+  if(p.exDodgedAt === matchTime) return true;
+  if(p.exHitHeldAt !== matchTime) return false;
+  const w = exploreDodgeWait.filter(o=> o.target === p).pop();
+  if(w) w.knock = { dx:x - p.x, dy:y - p.y, speed, sec };
+  return true;
+}
+function exploreDodgeFlush(){
+  if(!exploreDodgeWait.length) return;
+  const due = exploreDodgeWait.filter(o=> matchTime >= o.at + EXPLORE_DODGE.coopWait);
+  if(!due.length) return;
+  exploreDodgeWait = exploreDodgeWait.filter(o=> !due.includes(o));
+  for(const o of due){
+    applyDamage(o.target, o.dmg, o.source, { ...(o.opts || {}), exLateAt:o.at });
+    const p = o.target, k = o.knock;
+    if(k && p.alive && p.exDodgedAt !== matchTime){ p.pulledUntil = matchTime + k.sec; p.pulledX = p.x + k.dx; p.pulledY = p.y + k.dy; p.pulledSpeed = k.speed; }
+  }
+}
+function exploreDodgeShow(p, just){
+  if(p === player){ exploreState.dodges = (exploreState.dodges || 0) + 1; if(just) exploreState.justs = (exploreState.justs || 0) + 1; }
+  spawnDmgText(p.x, p.y, (p.z || 0) + 26, just ? '見切り！' : '回避', just ? '#8fe6ff' : '#d5dde6', just);
+  if(!just) return;
+  const fx = exploreFxLayer();
+  if(fx){
+    fx.ring({ x:p.x, y:p.y, r0:p.radius*0.8, r1:p.radius*5, life:0.45, color:[0.55, 0.9, 1], width:9, bright:0.9 });
+    fx.burst({ x:p.x, y:p.y, z:(p.z || 0) + 24, count:14, speed:420, elev:0.5, elevSpread:0.9, r:0.6, g:0.92, b:1, bright:0.8, life:0.4, size0:12 });
+  }
+  if(p !== player) return;
+  playSe('jakiin');
+  if(typeof fxPunch==='function') fxPunch(0.3);
+  if(!game.exploreCoop && !exploreState.slowmo) exploreState.slowmo = { t0:performance.now(), S:EXPLORE_DODGE.slow };   // 協力は時計を共有しているので遅くしない
+  try{ localStorage.setItem('aramon_dodge_tip_v1', '99'); }catch(err){}   // もう覚えたので、案内は出さない
+}
+// 大型の予告が自分に向いたとき、見切りのやり方を一言だけ(最初の数回。一度決めたら出さない)
+function exploreDodgeTip(b){
+  if(exploreState.dodgeTipped || !player || !player.alive || dist(b, player) > 1400) return;
+  exploreState.dodgeTipped = true;
+  let n = 0;
+  try{ n = +localStorage.getItem('aramon_dodge_tip_v1') || 0; if(n < EXPLORE_DODGE.tipMax) localStorage.setItem('aramon_dodge_tip_v1', String(n + 1)); }catch(err){}
+  if(n < EXPLORE_DODGE.tipMax) pushToast('攻撃が当たる直前にDASHで「見切り」！ 3秒間ダメージが増えます');
+}
 function exploreDamageBlocked(target, source){
   if(!game.explore) return false;
   if(exploreIsHunter(target) && target.exploreInvulnUntil > matchTime) return true;
@@ -3520,6 +3599,7 @@ function updateExplore(dt){
   if(game.exploreCoop) exploreCoopTick(dt);
   exploreUpdateWild(dt);
   exploreUpdateBosses(dt);
+  exploreDodgeFlush();
   exploreUpdateCine();
   exploreUpdateFx(dt);
   exploreUpdateShards(dt);
