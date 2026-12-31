@@ -9430,6 +9430,7 @@ function logMatchForAdmin(isWin, placement){
     mode: statsModeBucket(),
     win: !!isWin,
     place: placement || 0,
+    dodge: player.readDodges || 0, just: player.readJusts || 0,   // 読み合い(避けた・見切った回数)
     ...matchOutcomeFields(),
     ...(game.challenge ? { ch: game.challenge, ...(challengeVia ? { via:'link' } : {}) } : {}),   // 毎週の挑戦の週と、リンクから来たか
     ts: Date.now(),
@@ -14448,7 +14449,7 @@ function renderAdminRaidAnalysis(){
    技に使える音をここへ足したら、あちらへも足すか検討すること。 */
 const SE_TEST_LABELS = {
   bossStep:'大型モンスターの足音 ズン', bossSlam:'大技が地面を打つ ドゴッ',
-  tap:'ボタン ポン', cardSwipe:'カード送り シュッ', jakiin:'開始/状態変化 ジャキーン', train:'トレーニング ポワポワ', pickup:'取得 ピュイン',
+  tap:'ボタン ポン', cardSwipe:'カード送り シュッ', jakiin:'開始/状態変化 ジャキーン', readWarn:'強い技が来る合図 キィン', train:'トレーニング ポワポワ', pickup:'取得 ピュイン',
   fire:'技発射(属性で変わる)', hitTaken:'被弾 ドスッ', noGuts:'ガッツ不足 ブブッ', fireRoar:'炎 ボオオオ',
   step:'自分の足音', dash:'ダッシュ', ping:'ピン', revive:'蘇生', hitDealt:'命中 カッ', miss:'空振り スカッ', zoneWarn:'安置縮小の予告',
   iceCrack:'氷 パリパリ', tornado:'竜巻 ゴオオオ', spin:'回転 シュルル', beam:'ビーム', whoosh:'風切り シュン',

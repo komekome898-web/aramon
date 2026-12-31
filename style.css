@@ -5733,6 +5733,7 @@
   /* 上の#raidHudと同じ計算(#hpPanel 180 / #minimapWrap 96) */
   html.narrow-screen #raidHud, html.narrow-screen #exploreHud, html.narrow-screen #expRegionCard{ --raid-hud-left:202px; --raid-hud-right:118px; }
   html.narrow-screen #fireBtn{ width:78px; height:78px; right:16px; bottom:16px; }
+  body.read-warn #dashBtn{ border-color:#8fe6ff; box-shadow:0 0 0 3px rgba(143,230,255,0.55), 0 0 22px rgba(143,230,255,0.9); }
   html.narrow-screen #dashBtn{ right:104px; bottom:34px; width:50px; height:50px; }
   html.narrow-screen #pingBtn{ right:162px; bottom:36px; width:44px; height:44px; }
   /* 狙撃: 技パネル(探検だけ bottom102〜)と高さが重ならないよう、#pingBtnと同じ高さ(DASHの左隣)へ

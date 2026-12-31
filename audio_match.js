@@ -225,6 +225,11 @@ const SE_FLAVOR = {
   soft(t, d, v){ seTone(t, { freq:300, freqEnd:760, dur:0.12, vol:0.30*v, attack:0.006 }); seTone(t+0.05, { freq:620, freqEnd:880, dur:0.1, vol:0.12*v }); },
 };
 Object.assign(SE_DEFS, {
+  // 強い範囲技が自分へ向いた合図「キィン」(ためが始まった瞬間に1回)
+  readWarn(t){
+    seTone(t, { freq:1180, freqEnd:1760, dur:0.16, type:'triangle', vol:0.34, attack:0.004 });
+    seTone(t+0.09, { freq:2350, dur:0.22, type:'sine', vol:0.16, attack:0.003 });
+  },
   // 技の発射。打ち出しの「ドッ」+空気の抜け+属性の色
   fire(t, o){
     const kind = o.kind || 'single', flavor = SE_FLAVOR[SE_ELEMENT_FLAVOR[o.el || (player && player.element)]];

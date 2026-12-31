@@ -507,6 +507,7 @@ function startEntityDash(m){
 function tryDash(m){
   if(!m.alive || m.dashCooldown>0) return;
   if(!startEntityDash(m)) return;   // 不発のときはクールタイムも焼かない・ホストへも伝えない
+  dashReadDodge(m);   // 見切り(combat.js)
   // マルチのゲストは「ダッシュした」ことをホストへ伝える(入力にdashSeqとして載る)。
   // 伝えないとホスト側は通常移動のまま計算し、ダッシュぶんが誤差になって引き戻される。
   if(m.isPlayer && typeof noteLocalDash==='function') noteLocalDash();
