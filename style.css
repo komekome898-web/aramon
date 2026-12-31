@@ -4659,7 +4659,8 @@
     color:rgba(255,255,255,0.92); text-shadow:0 1px 2px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.7); }
   #hud.explore-mode #turnLeftBtn:active, #hud.explore-mode #turnRightBtn:active{ background:rgba(255,255,255,0.14); color:rgba(255,255,255,0.95); }
 
-  #tipBox{ position:absolute; bottom:128px; left:50%; transform:translateX(-50%); font-size:12px; letter-spacing:1px; color:var(--ink-dim); background:rgba(8,12,20,0.6); padding:6px 14px; border-radius:4px; opacity:0; transition:opacity .4s; text-align:center; white-space:nowrap;}
+  #tipRookie{ display:block; color:var(--ink); } #tipRookie:empty{ display:none; }
+  #tipBox{ position:absolute; bottom:128px; left:50%; transform:translateX(-50%); font-size:12px; letter-spacing:0; color:var(--ink-dim); background:rgba(8,12,20,0.6); padding:6px 14px; border-radius:4px; opacity:0; transition:opacity .4s; text-align:center; white-space:nowrap;}
 
   /* ---------- RESULT SCREENS ---------- */
   .resultScreen{

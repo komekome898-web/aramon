@@ -643,6 +643,7 @@ function applyDamage(target, dmg, source, opts){
   if(target.burnUntil > matchTime){ finalDmg *= 1.5; }
   if(target.trainDmgTakenMult){ finalDmg *= target.trainDmgTakenMult; }
   if(target.mastermonDmgTakenMult){ finalDmg *= target.mastermonDmgTakenMult; }
+  if(target.isPlayer && source && source !== target) finalDmg *= rookieTakenMult();   // はじめての数試合
   const targetStateEff = activeStateEffects(target);
   if(targetStateEff && targetStateEff.dmgTakenMult != null){ finalDmg *= targetStateEff.dmgTakenMult; }
   if(source && source.alive){
@@ -2771,6 +2772,7 @@ function summonImpactBurst(){
 }
 function endSummonIntro(){
   introState.active = false;
+  document.getElementById('tipRookie').textContent = rookieRule() ? `はじめの${ROOKIE_MATCHES.length}試合は、相手が手加減します(${game.rookieNo + 1}/${ROOKIE_MATCHES.length})` : '';
   introState.timer = 0;
   if(game.raid) pushToast(raidRunDemo ? '🐉 デモプレイ:記録は残りません' : `🐉 レイド開始！ ${RAID_BOSS.name}に総力戦を挑め`);
   else pushToast(netState.mode==='multi' ? 'バトル開始！（マルチプレイ）' : 'バトル開始！');

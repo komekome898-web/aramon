@@ -1522,6 +1522,9 @@ const CHANGELOG_TAGS = [
 ];
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
+  { date:'2026-12-31', items:[
+    { t:'🌱 はじめて遊ぶ人のソロは、最初の5試合だけ相手が手加減します。狙いも少し手伝い、1試合ごとに本来の強さへ戻ります。ハードを選んだときは手加減しません', g:['solo','balance'] },
+  ] },
   { date:'2026-12-26', items:[
     { t:'🧭 「探検」がプレオープンから正式公開になりました。村の人の依頼が37本。★1〜★9まであり、達成するほどAR(アドベンチャーランク)が上がって、手ごわい依頼が開きます', g:['feature'] },
     { t:'🐾 探検に新しい大型モンスターが4体。地面に潜るウネビ、音もなく飛ぶユキズナ、甲羅で転がるドロマグ、鎌を振るうシダラ。依頼で会えます', g:['feature','monster'] },
@@ -6929,6 +6932,27 @@ function matchDifficultyRanked(){
   return !matchDifficultyApplies() || !!matchDifficulty().ranked;
 }
 
+/* ===== はじめての数試合の手加減 =====
+   2026年12月の実際の記録: 新しく来た2人は、どの試合もほとんど攻撃を当てられず多くが30秒以内に倒され、
+   3試合と5試合でやめていた。育てていない姿の自動プレイでも19〜27秒で倒される。
+   そこでソロの最初の5試合だけ相手をゆるめ、1試合ごとに本来の強さへ戻す。
+   ・1行=1試合。power=相手のステータスの上限 / think=考え直す間隔 / aim=狙いのぶれ / taken=相手から受けるダメージ
+   ・何試合目かは startGame が game.rookieNo(0から)へ1回だけ控える。ハードを選んだ人・マルチ・催しには効かない
+   ・狙いの補助(autoAimEnabled)もこの間だけ付く */
+const ROOKIE_MATCHES = [
+  { power:0.6, think:2.2, aim:2.0, taken:0.35 },
+  { power:0.6, think:2.2, aim:2.0, taken:0.35 },
+  { power:0.7, think:1.8, aim:1.7, taken:0.5 },
+  { power:0.8, think:1.5, aim:1.4, taken:0.7 },
+  { power:0.9, think:1.2, aim:1.2, taken:0.85 },
+];
+function rookieRule(){
+  if(typeof game==='undefined' || !game || game.tutorialMatch || !matchDifficultyApplies()) return null;
+  if(matchDifficulty().botPowerMult > 1 || isTeamMatch() || netState.mode === 'multi') return null;
+  return ROOKIE_MATCHES[game.rookieNo] || null;
+}
+function rookieTakenMult(){ const r = rookieRule(); return r ? r.taken : 1; }
+
 /* ===== 手加減の倍率(チュートリアルの練習試合と難易度をまとめた1つの入口) =====
    練習試合(tutorialMatch)の間だけは**掛け算にせず、手加減が強いほう(=より弱いbot)**を採る。
    掛けると 0.6×0.6=0.36 と、どちらの設計値でもない別物になるうえ、
@@ -6938,13 +6962,15 @@ function matchDifficultyRanked(){
    **練習試合でないときは難易度の値をそのまま返す**(ハードの「1を超える」強化がここで
    1に丸められてしまわないように)。 */
 function matchBotPowerMult(){   // bot のステータス合計の上限に掛ける(小さいほど弱い、大きいほど強い)
-  const dif = matchDifficultyApplies() ? matchDifficulty().botPowerMult : 1;
+  const rookie = rookieRule();
+  const dif = Math.min(matchDifficultyApplies() ? matchDifficulty().botPowerMult : 1, rookie ? rookie.power : Infinity);
   if(!(typeof game!=='undefined' && game && game.tutorialMatch)) return dif;
   return Math.min(TUTORIAL_MATCH.botPowerMult, dif);
 }
 function matchBotThinkMult(){   // bot が考え直す間隔に掛ける(大きいほど反応が鈍い、小さいほど速い)
   const rk = rankBotRule();
-  const dif = (matchDifficultyApplies() ? matchDifficulty().botThinkMult : 1) * (rk ? rk.think : 1);
+  const rookie = rookieRule();
+  const dif = Math.max(matchDifficultyApplies() ? matchDifficulty().botThinkMult : 1, rookie ? rookie.think : 0) * (rk ? rk.think : 1);
   if(!(typeof game!=='undefined' && game && game.tutorialMatch)) return dif;
   return Math.max(TUTORIAL_MATCH.botThinkMult, dif);
 }
@@ -6952,8 +6978,8 @@ function matchBotThinkMult(){   // bot が考え直す間隔に掛ける(大き�
 function matchBotAimMult(bot){
   if(bot && typeof isTeamMatch==='function' && isTeamMatch() && typeof player!=='undefined' && player && bot.teamId === player.teamId) return 1;   // 味方は変えない
   if(typeof game!=='undefined' && game && game.tutorialMatch) return 1;
-  const rk = rankBotRule();
-  return rk ? rk.aim : 1;
+  const rk = rankBotRule(), rookie = rookieRule();
+  return (rk ? rk.aim : 1) * (rookie ? rookie.aim : 1);
 }
 // bot が相手の動く先を読む割合(0〜1)。味方と練習試合は0
 function matchBotLead(bot){
@@ -6989,7 +7015,7 @@ const AUTO_AIM_FALLBACK_RANGE          = 900; // 技の射程が取れないと�
      まだ操作説明が済んでいない段階でカメラが勝手に動く挙動を混ぜない)。 */
 function autoAimEnabled(){
   if(typeof game!=='undefined' && game && game.tutorialMatch) return false;
-  return matchDifficultyApplies() && !!matchDifficulty().autoAim;
+  return matchDifficultyApplies() && (!!matchDifficulty().autoAim || !!rookieRule());
 }
 
 /* =====================================================================
