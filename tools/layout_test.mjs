@@ -195,7 +195,7 @@ const PANELS = [
   { id:'exploreForgeOverlay', name:'工房', open:[{call:['__exploreTestForge','all','apex_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'exploreForgeOverlay', name:'工房(武器・素材不足)', open:[{call:['__exploreTestForge','weapon','apex_bow']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   /* 狩りの受付(探検の依頼・交換・図鑑)。開き方は __exploreTestHunt(下で定義。進み具合を決まった中身にしてから開く) */
-  ...[['quest','h9b','依頼'],['quest',null,'自由な探検'],['trade','h9b','交換'],['book','h9b','図鑑'],['quest','sv7','特別'],['book','jewel','宿し珠']].map(([t, q, n])=>
+  ...[['quest','h9b','依頼'],['quest','h9a!','猛者'],['quest',null,'自由な探検'],['trade','h9b','交換'],['book','h9b','図鑑'],['quest','sv7','特別'],['book','jewel','宿し珠']].map(([t, q, n])=>
     ({ id:'exploreHuntOverlay', name:`狩りの受付(${n})`, open:[{call:['__exploreTestHunt', t, q]}], noScroll:['exploreHuntOverlay','exploreHuntBox'] })),
   { id:'exploreForgeOverlay', name:'工房(強化)', open:[{call:['__exploreTestForge','all','horn_body']}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
   { id:'exploreForgeOverlay', name:'工房(珠と力)', open:[{call:['__exploreTestForge','all','horn_body',8]},{click:'#exploreForgeJewelBtn'}], noScroll:['exploreForgeOverlay','exploreForgeBox','exploreForgeDetail'] },
@@ -715,7 +715,7 @@ for(const dev of DEVICES){
     };
     window.__exploreTestHunt = (tab, sel)=>{
       if(typeof openExploreHunt!=='function') return;
-      saveExploreHunt({ pts:60000, tokens:128, clr:{ up1:1, up2:1, h1a:3, h9a:1 }, book:{ gandrock:{ k:128, br:97, st:9, t:154 }, galvark:{ k:14, br:3, st:6, t:201 } },
+      saveExploreHunt({ pts:60000, tokens:128, clr:{ up1:1, up2:1, h1a:3, h9a:1 }, tf:{ h9a:1 }, book:{ gandrock:{ k:128, br:97, st:9, t:154 }, galvark:{ k:14, br:3, st:6, t:201 } },
         sn:9, jw:{ life:2, guard:12, power:3 }, sv:[{ i:7, b:'doromag', s:9, v:1, l:8, f:1, r:4, u:2 }, { i:8, b:'shidara', s:5, v:0, l:12, f:3, r:1, u:3 }] });
       exploreHuntView.sel = tab === 'book' ? undefined : sel; exploreHuntView.book = sel === 'jewel' ? 'jewel' : null;
       openExploreHunt(tab);

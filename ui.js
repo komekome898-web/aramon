@@ -9439,7 +9439,7 @@ function logExploreForAdmin(res){
   window.__aramonLogMatch({
     name: getDisplayNameFromInput(), map:'explore', mapLabel:'探検',
     element: res.element, elementLabel: el ? el.label : res.element,
-    mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return' || res.reason==='quest', quest: res.hunt && res.hunt.quest || null, ar: res.hunt ? res.hunt.to.ar : 1,
+    mode:'explore', coop: !!game.exploreCoop, win: res.reason==='return' || res.reason==='quest', quest: res.hunt && res.hunt.quest ? res.hunt.quest + (res.hunt.tough ? '!' : '') : null, ar: res.hunt ? res.hunt.to.ar : 1,
     ...matchOutcomeFields(),
     sec: Math.round(res.timeSec), kills: res.kills, bosses: res.bosses.length, end: res.reason,
     ts: Date.now(),
