@@ -349,6 +349,12 @@ _eh('exploreForgeDetail').addEventListener('click', (e)=>{
 
 /* ===== 結果画面: AR の伸び・依頼の報酬・新しく受けられる依頼 =====
    棒は前の値から伸ばす(上がったときは満ちてから次の段の値へ)。--f=始まり --t=終わり(%) */
+// 失敗したとき: 討伐までの線(今回・これまでの最高・討伐)
+function huntNearHtml(n){
+  if(!n) return '';
+  const note = !n.best ? '' : n.now > n.best ? `最高を${n.now - n.best}%更新` : `最高 あと${100 - n.best}%`;
+  return `<span class="eh-near${n.best && n.now > n.best ? ' is-up' : ''}"><b>討伐まで あと${100 - n.now}%</b><span class="eh-near-bar"><i style="width:${n.now}%"></i>${n.best ? `<em style="left:${n.best}%"></em>` : ''}</span><small>${note || '討伐'}</small></span>`;
+}
 function exploreHuntResultHtml(r){
   if(!r) return '';
   const up = r.to.ar > r.from.ar, pct = (a)=> Math.min(100, Math.round(a.have/a.need*100)), tags = [];
@@ -364,5 +370,5 @@ function exploreHuntResultHtml(r){
   const g = exploreGoalInfo(), row = g && (g.rows.find(x=> x.have < x.need) || g.rows[0]);
   if(row) tags.push(`<span class="is-goal">◎目標 ${EXPLORE_MATERIALS[row.key].name} ${row.have}/${row.need}</span>`);
   return `<span class="eh-ar eh-r-ar${up ? ' is-up' : ''}"><span class="eh-ar-n"><i>AR</i>${r.to.ar}</span><span class="eh-ar-bar"><i style="--f:${pct(r.from)}%;--t:${pct(r.to)}%"></i></span>`
-    + `<span class="eh-ar-next">${up ? `<b>AR${r.from.ar} → ${r.to.ar}</b>` : `+${r.pts}`}</span></span><span class="eh-rtags">${tags.join('')}</span>`;
+    + `<span class="eh-ar-next">${up ? `<b>AR${r.from.ar} → ${r.to.ar}</b>` : `+${r.pts}`}</span></span><span class="eh-rtags">${tags.join('')}</span>${huntNearHtml(r.near)}`;
 }

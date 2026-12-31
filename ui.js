@@ -6836,8 +6836,11 @@ document.getElementById('exploreResultShareBtn').addEventListener('click', ()=>{
 document.getElementById('lobbyInviteBtn').addEventListener('click', ()=> exploreInviteFriends());   // 共有の画面はタップの中で同期に開く
 // 次の依頼へ: 達成したら薦める依頼を選び直して受付を開く。失敗なら同じ依頼を選んだまま
 document.getElementById('exploreResultNextBtn').addEventListener('click', (e)=>{
-  const done = document.getElementById('exploreResultOverlay').dataset.tone === 'win';
+  const done = document.getElementById('exploreResultOverlay').dataset.tone === 'win', solo = !game.exploreCoop;
   exploreExit();
+  // 失敗したときは受付に戻らず、同じ依頼をそのまま始める(協力は部屋を作り直すので受付から)
+  const again = !done && solo && exploreHuntPick && exploreFindQuest(exploreHuntPick);
+  if(again && exploreQuestUsable(again, loadExploreHunt())){ exploreHuntView.sel = exploreHuntPick; return exploreHuntGo(); }
   if(done) exploreHuntView.sel = undefined;
   openExploreHunt('quest');
 });

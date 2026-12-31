@@ -3900,6 +3900,7 @@
   .stat-row{ display:flex; align-items:baseline; justify-content:center; gap:5px; line-height:1.1; }
   .stat-lbl{ font-size:11px; font-weight:600; color:rgba(255,255,255,0.78); }
   .stat-row span:last-child{ font-weight:700; font-size:15px; color:#fff; font-variant-numeric:tabular-nums; }
+  #chgPaceRow[data-up="1"] span:last-child{ color:#7dffb0; } #chgPaceRow[data-up="0"] span:last-child{ color:#ffb09a; }
 
   /* ミニマップのタップで縮尺を切り替える(render.jsのtoggleMinimapZoom)。
      全世界固定の縮尺では交戦距離の敵が全部自分の点に重なっていた。
@@ -6839,6 +6840,9 @@ button.eh-quest, button.eh-goal{ cursor:pointer; }
 .exr-hunt{ flex:0 0 auto; min-width:0; display:flex; align-items:center; gap:4px 14px; flex-wrap:wrap; padding:5px 12px; border-radius:8px; background:rgba(12,44,28,0.72); }
 #exploreResultOverlay[data-tone="lose"] .exr-hunt{ background:rgba(50,28,20,0.72); }
 .exr-hunt:empty{ display:none; }
+.eh-near{ flex:1 1 100%; min-width:0; display:flex; align-items:center; gap:10px; font-size:13px; line-height:18px; color:#ffd9cc; white-space:nowrap; } .eh-near b{ color:#fff; font-size:15px; }
+.eh-near-bar{ position:relative; flex:1 1 auto; height:8px; border-radius:4px; background:rgba(0,0,0,0.45); } .eh-near-bar i{ display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,#ff7a4d,#ffd35a); }
+.eh-near-bar em{ position:absolute; top:-3px; width:3px; height:14px; margin-left:-1px; border-radius:2px; background:#fff; } .eh-near.is-up small{ color:#7dffb0; font-weight:800; } .eh-near small{ font-size:12px; }
 .exr-hunt .eh-ar{ flex:1 1 200px; max-width:none; } .exr-hunt .eh-ar-n{ font-size:24px; } .exr-hunt .eh-ar-bar{ height:8px; border-radius:4px; }
 .exr-hunt .eh-ar-next{ font-size:13px; font-weight:800; color:#fff; } .exr-hunt .eh-ar.is-up .eh-ar-n, .exr-hunt .eh-ar.is-up .eh-ar-next{ color:#7dffb0; }
 .eh-r-ar .eh-ar-bar i{ width:var(--t); animation:ehArUp 1.1s cubic-bezier(.2,.7,.3,1) .5s both; } .eh-r-ar.is-up .eh-ar-bar i{ animation-name:ehArOver; }
@@ -6848,7 +6852,7 @@ button.eh-quest, button.eh-goal{ cursor:pointer; }
 .eh-rtags{ flex:0 1 auto; display:flex; flex-wrap:wrap; gap:0 12px; font-size:12px; line-height:17px; font-weight:800; color:#dfeee6; }
 .eh-rtags span{ white-space:nowrap; animation:exrItemIn .3s ease-out 1.2s both; } .eh-rtags .is-goal{ color:#ffd35a; }
 .exr-full.has-hunt .exr-topfind{ display:none; }
-.exr-actions .exr-back-btn.is-next{ flex:1 1 auto; } .has-hunt .exr-actions #exploreResultBackBtn{ color:var(--ink); background:rgba(20,24,28,0.85); border-color:var(--surf-line); box-shadow:none; }
+.exr-actions .exr-back-btn.is-next{ flex:1 1 auto; padding:0 12px; } .has-hunt .exr-actions #exploreResultBackBtn{ color:var(--ink); background:rgba(20,24,28,0.85); border-color:var(--surf-line); box-shadow:none; }
 .exr-actions .hidden{ display:none; } .has-hunt .exr-actions button{ white-space:nowrap; } .has-hunt .exr-actions button:not(.is-next){ padding:0 18px; }
 .exr-item[data-rar="mythic"]{ box-shadow:0 0 18px -2px var(--rc), inset 0 0 20px -6px var(--rc); background:linear-gradient(90deg, rgba(255,60,96,0.38), rgba(255,60,96,0.06)); }
 .exr-item[data-rar="mythic"]::after{ content:''; position:absolute; top:0; bottom:0; left:0; width:35%; pointer-events:none; background:linear-gradient(100deg, transparent, rgba(255,225,230,0.55), transparent); animation:exrGoldSweep 2s ease-in-out .3s infinite; }

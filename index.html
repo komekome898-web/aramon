@@ -775,6 +775,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     <canvas id="compassCanvas"></canvas>
     <div class="stat-row"><span class="stat-lbl">撃破</span><span id="killCountNum">0</span></div>
     <div class="stat-row"><span class="stat-lbl">与ダメ</span><span id="damageDealtNum">0</span></div>
+    <!-- 毎週の挑戦だけ: 自己ベストの同じ時間との点差(challenge.js の challengePaceTick) -->
+    <div class="stat-row hidden" id="chgPaceRow"><span class="stat-lbl">自己ベスト差</span><span id="chgPaceNum">0</span></div>
   </div>
 
   <div id="topRight">

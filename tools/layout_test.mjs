@@ -189,6 +189,7 @@ const PANELS = [
      開き方は __exploreTestResult(下で定義。素材を多めに並べた集計を本物の exploreShowResult へ渡す) */
   { id:'exploreResultOverlay', name:'探検の結果', open:[{call:['__exploreTestResult']}], noScroll:['exploreResultOverlay','exploreResultBox'] },
   { id:'exploreResultOverlay', name:'探検の結果(依頼)', open:[{call:['__exploreTestResult', true]}], noScroll:['exploreResultOverlay','exploreResultBox'] },
+  { id:'exploreResultOverlay', name:'探検の結果(依頼に失敗)', open:[{call:['__exploreTestResult', 'lose']}], noScroll:['exploreResultOverlay','exploreResultBox'] },
   /* 探検の工房。装備の一覧(#exploreForgeList)と詳細の本文(#exploreForgeDBody)だけがスクロールしてよい。
      開き方は __exploreTestForge(下で定義。素材と装備を決まった中身にしてから本物の openExploreForge を呼ぶ)。
      「すべて」(一覧が一番長い)と「武器・素材不足」(詳細に素材の行が並ぶ)の2つを見る */
@@ -702,7 +703,8 @@ for(const dev of DEVICES){
       if(quest){ saveExploreGoal('apex_body'); exploreQuestBegin('n9a'); }
       const hunt = quest ? { quest:'up1', star:3, done:true, first:true, dia:30, gold:600, pts:2000, tokens:12, from:{ ar:29, have:700, need:800, gate:null }, to:{ ar:30, have:300, need:825, gate:'up2' }, best:['galvark'], opened:['h4a','h4b','h4c'],
         daily:true, jewels:['life','life','power','aim','eye','roar'], survey:{ i:7, b:'doromag', s:4, v:1, l:8, f:1, r:4, u:3 } } : null;
-      exploreShowResult({ reason: quest ? 'quest' : 'faint', hunt, full:false, ratio:0.5, items, gold:1234, goldRows:[],
+      if(quest === 'lose') Object.assign(hunt, { quest:'h9a', done:false, first:false, daily:false, jewels:[], survey:null, near:{ now:88, best:64 } });   // 討伐までの線が出る形
+      exploreShowResult({ reason: quest === 'lose' ? 'faint' : quest ? 'quest' : 'faint', hunt, full:false, ratio:0.5, items, gold:1234, goldRows:[],
                           timeSec:754, kills:23, faints:3 });
     };
     window.__exploreTestForge = (filter, sel, lv)=>{

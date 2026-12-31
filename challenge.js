@@ -116,6 +116,19 @@ function challengeGoals(week){
 /* ===== 始める。どの画面からでも呼べる ===== */
 let challengeVia = null;      // リンクから来た週と点(challengeFromLink が控える)
 let _challengeResult = null;
+/* 自己ベストとの点差(試合中)。いちばん良かった回の点を CH_PACE_SEC 秒ごとに控えておき、同じ経過時間どうしで比べる。
+   勝利の点(勝ち・残り体力・速さ)は終わってから付くので、比べるのは撃破と与ダメージの点だけ */
+const CH_PACE_SEC = 5, CH_PACE_MAX = 72;   // 6分ぶん
+let chPace = null;            // { tl:今回の点の並び, best:いちばん良かった回の並び or null }
+function challengeLiveScore(){ return player.kills * CHALLENGE_POINT.kill + Math.round(player.damageDealt * CHALLENGE_POINT.dmg); }
+function challengePaceTick(){   // 点差(比べる記録が無ければ null)。updateHUD から毎コマ呼ばれる
+  if(!game.challenge || !chPace || !player) return null;
+  const x = matchTime / CH_PACE_SEC, i = Math.floor(x), now = challengeLiveScore(), b = chPace.best;
+  if(!game.over && player.alive) for(let k = chPace.tl.length; k <= i && k < CH_PACE_MAX; k++) chPace.tl.push(now);
+  if(!b) return null;
+  const at = (k)=> b[Math.min(k, b.length - 1)];
+  return now - Math.round(at(i) + (at(i + 1) - at(i)) * (x - i));
+}
 function startChallenge(week){
   week = week || challengeWeekNow();
   if(!challengeWeekOk(week)){ pushToast('この挑戦はまだ始まっていません'); return false; }
@@ -123,6 +136,8 @@ function startChallenge(week){
   const info = challengeInfo(week);
   const keep = { el:game.selectedElement, mm:game.selectedMastermonKey };
   _challengeResult = null;
+  const past = loadChallenge().weeks[week];
+  chPace = { tl:[0], best: past && Array.isArray(past.tl) && past.tl.length > 1 ? past.tl : null };
   game.selectedElement = info.element; game.selectedMastermonKey = null;   // 素の姿で戦う
   const real = Math.random;
   Math.random = challengeRng(week + 'field');
@@ -170,7 +185,7 @@ function challengeOnMatchEnd(isWin){
   const { score, rows } = challengeScore({ isWin, kills:player.kills, damage:Math.round(player.damageDealt),
     hp: player.maxHp > 0 ? clamp(player.hp / player.maxHp, 0, 1) : 0, sec: player.deathAt || matchTime });
   const s = loadChallenge(), r = challengeWeekRec(s, week), isBest = score > r.best;
-  r.runs++; if(isBest) r.best = score;
+  r.runs++; if(isBest){ r.best = score; if(chPace) r.tl = chPace.tl.concat(challengeLiveScore()).slice(0, CH_PACE_MAX); }
   // 届いた目標。過ぎた週をリンクから遊んだときは、点だけ残して報酬は無し
   const gained = [];
   if(week === challengeWeekNow()){
