@@ -32,7 +32,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const OUT = opt('out', null), ONLY = opt('only', null), ELEMENT = opt('element', 'fire');
 const RANK_RP = opt('rp', null), PLAYED = +opt('played', 99);   // 段位のRP(相手の鋭さの確認用。--date と一緒に使う)
 const DATE = opt('date', null), SEED = +opt('seed', 7), PORT = argv.includes('--port'), FRESH = argv.includes('--fresh'), GOD = argv.includes('--god'), EVERY = +opt('every', 30);
-const QUEST = opt('quest', null), GEAR = opt('gear', null), LV = +opt('lv', 30), STAT = +opt('stat', 130), NEAR = argv.includes('--near');   // 探検の依頼と装備、マスモンの育ち具合、大型の近くから始めるか
+const QUEST = opt('quest', null), GEAR = opt('gear', null), LV = +opt('lv', 30), STAT = +opt('stat', 130), NEAR = argv.includes('--near'), DODGE = +opt('dodge', 0);   // --dodge 0.5: 大型の攻撃の半分を、逃げずに直前のDASHで避けようとする(見切り)
+// 探検の依頼と装備、マスモンの育ち具合、大型の近くから始めるか
 const WALL = +opt('wall', 55) * 1000;   // 1つの遊び方に使ってよい実時間
 
 /* 遊び方の表。1行足せば1つ増える。map はロビーのマップ選択、limit はゲーム内の秒数の上限 */
@@ -116,7 +117,14 @@ function installPlayer(){
       if(b && window.__near && Math.hypot(b.x-player.x, b.y-player.y) > 1500){ const q = clearObstaclePoint(b.x + 1000, b.y, 60); player.x = q.x; player.y = q.y; }   // --near: 歩く時間を飛ばす
       if(b && !(foe && !foe.isExploreBoss && fd < 160)){ foe = b; fd = Math.max(1, Math.hypot(b.x-player.x, b.y-player.y) - b.radius); }
       const pend = b && b.exPending, inM = pend && pend.marks.find(k => !k.fired && Math.hypot(k.x-player.x, k.y-player.y) < k.r + 40);
-      if(inM && matchTime - pend.startAt > 0.35){   // 0.35秒たってから気づく
+      if(window.__dodge){   // 逃げずに待ち、範囲の縁が届く0.1秒前にDASH
+        if(pend && pend.__stay === undefined) pend.__stay = Math.random() < window.__dodge;
+        for(const ae of areaEffects) if(ae.exploreBossAttack && !ae.__try && player.dashCooldown <= 0){
+          const left = (Math.hypot(ae.x-player.x, ae.y-player.y) - player.radius)/ae.fillSpeed - (matchTime - ae.spawnAt);
+          if(left < 0.1 && left > -0.02 && Math.hypot(ae.x-player.x, ae.y-player.y) < ae.range){ ae.__try = true; tryDash(player); }
+        }
+      }
+      if(inM && !(window.__dodge && pend.__stay && player.dashCooldown <= 0.4) && matchTime - pend.startAt > 0.35){   // 0.35秒たってから気づく
         const a = Math.atan2(player.y-inM.y, player.x-inM.x) + (inM.angle != null ? (Math.sin(Math.atan2(player.y-inM.y, player.x-inM.x) - inM.angle) >= 0 ? 1.4 : -1.4) : 0);
         joystick.active = true; const rel = a - camState.yaw; joystick.nx = Math.sin(rel); joystick.ny = -Math.cos(rel); return;
       }
@@ -171,7 +179,7 @@ async function play(run){
     await page.evaluate(()=> document.getElementById('titleScreen').click());
     await page.waitForTimeout(500);
     await page.evaluate(installPlayer);
-    await page.evaluate(({ run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR, PLAYED })=>{
+    await page.evaluate(({ run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR, PLAYED, DODGE })=>{
       const S = defaultLocalStats(); S.solo.totalMatches = PLAYED; saveLocalStats(S);
       if(RANK_RP != null) saveRank(Object.assign(loadRank(), { rp:+RANK_RP }));
       document.querySelectorAll('.mastermon-confirm-overlay:not(.hidden)').forEach(o => o.classList.add('hidden'));
@@ -188,13 +196,13 @@ async function play(run){
       window.__live = false;
       if(run.challenge){ if(!startChallenge()) throw new Error('挑戦が始まらない'); }
       else if(run.demo) raidStart(false, true); else if(run.mode === 'team'){ netState.mode = 'solo'; startGame(); } else { updatePlayButtonsEnabled(); document.getElementById('joinBtn').click(); }
-      window.__near = NEAR;
+      window.__near = NEAR; window.__dodge = DODGE;
       if(run.mode === 'explore'){   // 出発は狩りの受付から
         if(GEAR){ const [set, lv] = GEAR.split(':'), ks = Object.keys(EXPLORE_GEAR).filter(k => EXPLORE_GEAR[k].set === set && !EXPLORE_GEAR[k].root), equip = {}, l = {}; for(const k of ks){ equip[EXPLORE_GEAR[k].slot] = k; l[k] = +lv || 1; } saveExploreGear({ owned:ks, equip, lv:l }); }
         if(run.quest) saveExploreHunt({ pts:1e6, tokens:0, clr:{ up1:1, up2:1, [run.quest.replace('!', '')]:1 }, book:{} });
         if(/^(wk|sv)/.test(run.quest)){ const H = loadExploreHunt(); if(run.quest !== 'wk') H.sv = [{ i:1, b:run.quest.slice(2) || 'uneb', s:6, v:1, l:10, f:3, r:2, u:3 }]; saveExploreHunt(H); exploreHuntPick = run.quest === 'wk' ? 'wk' : 'sv1'; exploreStart(); } else { exploreHuntView.sel = run.quest; openExploreHunt('quest'); document.getElementById('exploreHuntGoBtn').click(); }
       }
-    }, { run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR, PLAYED });
+    }, { run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR, PLAYED, DODGE });
     const t0 = Date.now(); let lastShot = -99, st = null;
     while(Date.now()-t0 < WALL){
       st = await page.evaluate(GOD=>{
@@ -205,7 +213,7 @@ async function play(run){
         __scanText();
         const vis = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); };
         const p = player || {};
-        const QS = game.explore && exploreState.quest ? ` [体力${p.maxHp|0} 被ダメ×${(p.trainDmgTakenMult||1).toFixed(2)} 力尽き${exploreState.faints} 相手${exploreState.bosses.map(r => { const b = getEntity(r.id); return b && b.alive ? Math.round(b.hp/b.maxHp*100) + '%' : '0%'; }).join('/')}]` : '';
+        const QS = game.explore && exploreState.quest ? ` [体力${p.maxHp|0} 被ダメ×${(p.trainDmgTakenMult||1).toFixed(2)} 力尽き${exploreState.faints} 回避${exploreState.dodges||0}/見切り${exploreState.justs||0} 相手${exploreState.bosses.map(r => { const b = getEntity(r.id); return b && b.alive ? Math.round(b.hp/b.maxHp*100) + '%' : '0%'; }).join('/')}]` : '';
         return { QS, t:matchTime, started:game.started, over:game.over, q: game.explore && exploreState.finished ? (F => `${F.reason} 力尽き${F.faints} ${F.items.map(i => i.key + i.kept).join(' ')} AR+${F.hunt.pts} 狩り${exploreState.bosses.map(b => Math.round(b.killSec || 0)).join('/')}秒`)(exploreState.finished) : null, result:vis('resultScreen') || vis('exploreResultOverlay'), alive:p.alive, hp:p.hp,
           kills:p.kills, dmg:Math.round(p.damageDealt||0), left:entities.filter(e => e.alive && !e.isRaidBoss).length, place:p.placement || null };
       }, GOD);

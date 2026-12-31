@@ -136,6 +136,13 @@ try{
   for(const r of roles) check(`${r}: ボスが戦い始める`, await until(r, `['roar','fight'].includes(getEntity(${b.id}).exState)`, 10000), await on(r, `return getEntity(${b.id}).exState`));
   for(const r of roles) check(`${r}: 大技の予告が出る`, await until(r, `getEntity(${b.id}).exPending`, 15000), await on(r, `const p=getEntity(${b.id}).exPending; return p&&[p.key,p.marks.length]`));
   check('予告の終わりに攻撃の絵が全員に出る', (await Promise.all(roles.map(r=> until(r, `areaEffects.some(a=>a.ownerId===${b.id})`, 15000)))).every(Boolean));
+  // 見切り: ゲストが自分の画面を見て、範囲の縁が届く0.08秒前にDASH。通信の遅れがあっても決まるか
+  await on('host', `window.__ages=[]; window.__stay=setInterval(()=>{ const h=exploreHunters().find(h=>h.netPlayerId==='p_guest'), b=getEntity(${b.id}); if(dist(h,b)>420||matchTime%4<0.05){ h.x=b.x+300; h.y=b.y; } },50);
+    const o=exploreDodgeHit; exploreDodgeHit=function(t,d,s,op){ const r=o.apply(this,arguments); if(op&&op.exLateAt) window.__ages.push([+(op.exLateAt-t.lastDashAt).toFixed(2), r]); return r; }`);
+  await on(g0, `window.__dash=0; window.__jv=setInterval(()=>{ for(const ae of areaEffects) if(ae.ownerId===${b.id} && !ae.__t && player.dashCooldown<=0){ const d=Math.hypot(ae.x-player.x,ae.y-player.y), left=(d-player.radius)/ae.fillSpeed-(matchTime-ae.spawnAt); if(left<0.08 && left>-0.03 && d<ae.range){ ae.__t=1; window.__dash++; tryDash(player); } } }, 16)`);
+  check('ゲストの見切りが決まり、本人の画面に出る', await until(g0, `exploreState.justs>0 && player.exJustUntil>matchTime`, 30000), { dash:await on(g0, 'return window.__dash'), ages:await on('host', 'return window.__ages') });
+  if(opt('dodge', '')){ await page.waitForTimeout(20000); console.log('見切りの内訳', JSON.stringify({ dash:await on(g0, 'return window.__dash'), just:await on(g0, 'return exploreState.justs'), ages:await on('host', 'return window.__ages') })); }
+  await on('host', 'clearInterval(window.__stay)'); await on(g0, 'clearInterval(window.__jv)');
   // 狙撃(ゲスト)
   await on('host', `const h=exploreHunters().find(h=>h.netPlayerId==='p_guest'), b=getEntity(${b.id}); h.x=b.x+700; h.y=b.y; `);
   await page.waitForTimeout(700);
