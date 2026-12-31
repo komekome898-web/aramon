@@ -6,7 +6,7 @@
      node tools/explore_coop_test.mjs                    … 帰還まで(3人・片道75ms)
      node tools/explore_coop_test.mjs --end faint        … 力尽き3回で終わる
      node tools/explore_coop_test.mjs --end hostleft     … ホストが途中でやめる
-     node tools/explore_coop_test.mjs --end quest        … 依頼(★4)を達成して全員が報酬を受け取る
+     node tools/explore_coop_test.mjs --end quest        … 依頼(★4)を達成して全員が報酬を受け取る(--quest 'h4a!' で猛者)
      node tools/explore_coop_test.mjs --end silence      … ホストの通信が止まる
      node tools/explore_coop_test.mjs --players 2 --oneway 150 --loss 0.05 */
 import fs from 'fs';
@@ -22,7 +22,7 @@ catch { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwrig
 const args = process.argv.slice(2);
 const opt = (n, d)=>{ const i = args.indexOf('--' + n); return i >= 0 && args[i+1] ? args[i+1] : d; };
 const SHOT = opt('shot', '');   // --shot 名前: 描画ありで撮る(検査の代わりに絵を残す)
-const PLAYERS = Number(opt('players', 3)), END = opt('end', 'return');
+const PLAYERS = Number(opt('players', 3)), END = opt('end', 'return'), QUEST = opt('quest', 'h4a');   // --quest 'h4a!' で猛者
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg' };
 const server = http.createServer((q, r)=>{
   const f = path.resolve(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, ''));
@@ -44,8 +44,8 @@ const same = (a)=> a.every(x=> JSON.stringify(x) === JSON.stringify(a[0]));
 
 /* 依頼: 相手だけが出る・★の体力・装備の段がホストに届く・達成して全員が達成の精算を受ける */
 async function questRun(){
-  const q = await all('const Q=exploreState.quest; return [Q&&Q.q.id, Q&&Q.star, exploreState.bosses.map(r=>r.bossId), getEntity(exploreState.bosses[0].id).maxHp, Math.round(exploreState.endsAt/60)]');
-  check('同じ依頼・同じ相手', same(q) && q[0][0] === 'h4a' && q[0][2].length === 1, q[0]);
+  const q = await all('const Q=exploreState.quest; return [Q&&Q.q.id+(Q.q.tough?"!":""), Q&&Q.star, exploreState.bosses.map(r=>r.bossId), getEntity(exploreState.bosses[0].id).maxHp, Math.round(exploreState.endsAt/60)]');
+  check('同じ依頼・同じ相手', same(q) && q[0][0] === QUEST && q[0][2].length === 1, q[0]);
   const gear = await until('host', `exploreHunters().every(h=>h.exploreGear && h.exploreGear.lv.horn_body===7)`, 8000);
   check('仲間の装備の段がホストへ届く', gear, await on('host', 'return exploreHunters().map(h=>[h.netPlayerId,h.maxHp,h.exploreGear&&h.exploreGear.lv,h.exploreGear&&h.exploreGear.skills])'));
   for(const r of gs) check(`${r}: 体力がホストと同じ`, await on('host', `return exploreHunters().find(h=>h.netPlayerId==='p_${r}').maxHp`) === await on(r, 'return player.maxHp'));
@@ -59,7 +59,7 @@ async function questRun(){
   check('全員が達成の精算と上位の素材を受け取る', h.every(x=> x && x[0] && x[1] >= 220 && x[2] >= 2 && x[3]), h);
 }
 try{
-  await page.goto(`http://127.0.0.1:${server.address().port}/tools/net_probe.html?scene=explore&players=${PLAYERS}&oneway=${opt('oneway', 75)}&jitter=0.3&loss=${opt('loss', 0)}${END === 'quest' ? '&quest=h4a' : ''}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/tools/net_probe.html?scene=explore&players=${PLAYERS}&oneway=${opt('oneway', 75)}&jitter=0.3&loss=${opt('loss', 0)}${END === 'quest' ? '&quest=' + encodeURIComponent(QUEST) : ''}`);
   await page.waitForFunction(()=> window.__exploreReady || window.__probeResult, null, { timeout:120000 });
   const err = await page.evaluate(()=> window.__probeResult && window.__probeResult.error);
   if(err) throw new Error(err + '\n' + await page.evaluate('busErrors.join("\\n")'));

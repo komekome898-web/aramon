@@ -9,7 +9,7 @@
      node tools/playtest.mjs --element dullahan --seed 5
      node tools/playtest.mjs --date 2026-12-27 --rp 3000   段位のRPを決めて遊ぶ(相手の鋭さの確認)
      node tools/playtest.mjs --only br30 --fresh --rp 0 --played 0   はじめて来た人の1試合目(はじめの5試合の手加減 ROOKIE_MATCHES)
-     node tools/playtest.mjs --only explore --quest h1a,h4a --gear horn:3 --wall 200   探検の依頼(全部なら all)。装備のセットと強化の段
+     node tools/playtest.mjs --only explore --quest h1a,h4a --gear horn:3 --wall 200   探検の依頼(全部なら all、猛者は h4a!)。装備のセットと強化の段
      node tools/playtest.mjs --only raid --god --every 5 --out <dir>   倒れずに、5秒ごとに撮る(ボスの技を全部見る)
 
    見る物(1つでもあれば最後に「問題あり」と出して終了コード1):
@@ -191,7 +191,7 @@ async function play(run){
       window.__near = NEAR;
       if(run.mode === 'explore'){   // 出発は狩りの受付から
         if(GEAR){ const [set, lv] = GEAR.split(':'), ks = Object.keys(EXPLORE_GEAR).filter(k => EXPLORE_GEAR[k].set === set && !EXPLORE_GEAR[k].root), equip = {}, l = {}; for(const k of ks){ equip[EXPLORE_GEAR[k].slot] = k; l[k] = +lv || 1; } saveExploreGear({ owned:ks, equip, lv:l }); }
-        if(run.quest) saveExploreHunt({ pts:1e6, tokens:0, clr:{ up1:1, up2:1 }, book:{} });
+        if(run.quest) saveExploreHunt({ pts:1e6, tokens:0, clr:{ up1:1, up2:1, [run.quest.replace('!', '')]:1 }, book:{} });
         if(/^(wk|sv)/.test(run.quest)){ const H = loadExploreHunt(); if(run.quest !== 'wk') H.sv = [{ i:1, b:run.quest.slice(2) || 'uneb', s:6, v:1, l:10, f:3, r:2, u:3 }]; saveExploreHunt(H); exploreHuntPick = run.quest === 'wk' ? 'wk' : 'sv1'; exploreStart(); } else { exploreHuntView.sel = run.quest; openExploreHunt('quest'); document.getElementById('exploreHuntGoBtn').click(); }
       }
     }, { run, ELEMENT, FRESH, RANK_RP, GEAR, LV, STAT, NEAR, PLAYED });

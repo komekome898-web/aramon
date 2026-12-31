@@ -1523,6 +1523,7 @@ const CHANGELOG_TAGS = [
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
   { date:'2026-12-31', items:[
+    { t:'🔥 探検に「猛者」が加わりました。一度達成した討伐の依頼で選べます。大型の体力は2倍、攻撃は1.5倍。かわりにAR経験は1.8倍、狩りの証と宝珠の出る割合は2倍です。3人の協力でも遊べます', g:['feature','solo','multi'] },
     { t:'🌱 はじめて遊ぶ人のソロは、最初の5試合だけ相手が手加減します。狙いも少し手伝い、1試合ごとに本来の強さへ戻ります。ハードを選んだときは手加減しません', g:['solo','balance'] },
   ] },
   { date:'2026-12-26', items:[
@@ -7622,7 +7623,7 @@ function exploreDropTable(ent, kind){
   if(ent.isExploreBoss){
     const def = EXPLORE_BOSSES.find(b=> b.id === ent.exBossId);
     if(!def) return null;
-    if(ent.exStar) return exploreHuntTable(def.id, ent.exStar, kind);   // 依頼の難度★ごとの落とし物
+    if(ent.exStar) return exploreHuntTable(def.id, ent.exStar, kind, exploreState.quest && exploreState.quest.S);   // 依頼の難度★ごとの落とし物
     return EXPLORE_DROP_TABLES[kind === 'break' ? def.breakDrops : def.drops] || null;
   }
   const base = EXPLORE_DROP_TABLES['wild_' + ent.exploreRegion];
@@ -8090,6 +8091,10 @@ const EXPLORE_STARS = [ null,
   { band:'apex', ar:40, hp:5.20, dmg:2.00, gap:0.80, tele:0.85, wild:2.20, rageHp:0.70, ap:440, token:3, gem:0.07 },
   { band:'apex', ar:50, hp:6.20, dmg:2.20, gap:0.77, tele:0.82, wild:2.40, rageHp:0.70, ap:500, token:3, gem:0.08 },
 ];
+/* 猛者 — 一度達成した討伐の依頼を、自分で選んで難しくする(発注者採用 2026-12-31)。★の数字への倍率。
+   ねらい: 育った人には今の★が簡単(実際の記録で109回中108回成功)だが、一律に強くすると育っていない人が★4で止まるため。
+   hp/dmg/gap=大型の強さ / ap・token・gem=AR経験・狩りの証・宝珠の確率 / gold=依頼のゴールド / dia=はじめて達成したときのダイヤ(ふつうの初達成への倍率) */
+const EXPLORE_TOUGH = { hp:2, dmg:1.5, gap:0.9, ap:1.8, token:2, gem:2, gold:1.5, dia:1 };
 const EXPLORE_MULTI_HP = [1, 1, 0.75, 0.62, 0.55];   // 大型を何体も狩る依頼の、1体あたりの体力の倍率(添字=相手の数)
 const EXPLORE_BANDS = {
   low:  { label:'下位', color:'#7dc8ff' },
@@ -8163,8 +8168,8 @@ const EXPLORE_BOSS_MATS = {
 // 狩りの証との交換(個数)。運が悪くても必ず届くようにする。段の交換は、その段の依頼を受けられるようになってから
 const EXPLORE_TOKEN_COST  = { low:2, high:4, apex:8, gem:36 };
 /* 段つきの落とし物(table と同じ形)。kind = 'kill'(討伐)/ 'break'(部位破壊) */
-function exploreHuntTable(bossId, star, kind){
-  const S = EXPLORE_STARS[star], m = EXPLORE_BOSS_MATS[bossId], b = EXPLORE_BOSSES.find(x=> x.id === bossId);
+function exploreHuntTable(bossId, star, kind, tuned){   // tuned=猛者で確率が変わった★の行
+  const S = tuned || EXPLORE_STARS[star], m = EXPLORE_BOSS_MATS[bossId], b = EXPLORE_BOSSES.find(x=> x.id === bossId);
   if(!S || !m || !b) return null;
   if(S.band === 'low') return EXPLORE_DROP_TABLES[kind === 'break' ? b.breakDrops : b.drops] || null;
   const top = m[S.band], under = S.band === 'apex' ? m.high : m.low;

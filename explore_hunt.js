@@ -11,11 +11,12 @@ let exploreHuntPick = null;                          // 次に出る依頼の id
 function loadExploreHunt(){
   let d = {};
   try{ d = JSON.parse(localStorage.getItem(EXPLORE_HUNT_KEY)) || {}; }catch(err){}
-  const num = (v)=> Math.max(0, Math.floor(Number(v) || 0)), out = { pts:num(d.pts), tokens:num(d.tokens), clr:{}, book:{}, jw:{}, sv:[], sn:num(d.sn), wk:null, day:typeof d.day === 'string' ? d.day : '' };
+  const num = (v)=> Math.max(0, Math.floor(Number(v) || 0)), out = { pts:num(d.pts), tokens:num(d.tokens), clr:{}, book:{}, jw:{}, tf:{}, sv:[], sn:num(d.sn), wk:null, day:typeof d.day === 'string' ? d.day : '' };
   for(const k in EXPLORE_JEWELS) if(num(d.jw && d.jw[k])) out.jw[k] = num(d.jw[k]);
   if(Array.isArray(d.sv)) out.sv = d.sv.filter(exploreSurveyOk).slice(-EXPLORE_SURVEY.max);
   if(d.wk && num(d.wk.n) === exploreWeekNo()) out.wk = { n:num(d.wk.n), c:num(d.wk.c), t:num(d.wk.t) };   // 今週の達成回数と最短
   for(const q of EXPLORE_QUESTS) if(num(d.clr && d.clr[q.id])) out.clr[q.id] = num(d.clr[q.id]);
+  for(const q of EXPLORE_QUESTS) if(num(d.tf && d.tf[q.id])) out.tf[q.id] = num(d.tf[q.id]);   // 猛者で達成した回数
   for(const b of EXPLORE_BOSSES){ const r = (d.book || {})[b.id]; if(r) out.book[b.id] = { k:num(r.k), br:num(r.br), st:num(r.st), t:num(r.t) }; }
   return out;
 }
@@ -46,7 +47,7 @@ function exploreStarOpen(star, h){
   const g = EXPLORE_AR_GATES.find(x=> x.ar === exploreStarAr(star));
   return !g || !!h.clr[g.quest];
 }
-function exploreQuestUsable(q, h){ return q.kind === 'survey' || q.kind === 'weekly' ? exploreStarOpen(q.star, h) : q.kind === 'up' ? exploreUpQuestOpen(q, h) : exploreStarOpen(q.star, h); }
+function exploreQuestUsable(q, h){ return q.tough && !h.clr[q.id] ? false : q.kind === 'survey' || q.kind === 'weekly' ? exploreStarOpen(q.star, h) : q.kind === 'up' ? exploreUpQuestOpen(q, h) : exploreStarOpen(q.star, h); }
 
 /* ===== どの画面でも使う短い文字 ===== */
 function exploreQuestName(id){ const q = exploreFindQuest(id); return q ? `★${q.star} ${q.name}` : '自由な探検'; }
@@ -76,8 +77,18 @@ function exploreFindQuest(x, h){
   if(typeof x === 'object') return x.wk != null ? (EXPLORE_STARS[x.s] ? exploreWeeklyQuest(x.s, x.wk) : null) : exploreSurveyOk(x) ? exploreSurveyQuest(x) : null;
   if(x === 'wk') return exploreWeeklyNow(h || loadExploreHunt());
   if(/^sv\d/.test(x)){ const v = (h || loadExploreHunt()).sv.find(v=> 'sv' + v.i === x); return v ? exploreSurveyQuest(v) : null; }
-  return exploreQuest(x);
+  return x.endsWith('!') ? exploreToughQuest(exploreQuest(x.slice(0, -1))) : exploreQuest(x);
 }
+/* 猛者の依頼。選ぶときも配るときも「依頼のid + '!'」の1つの文字列。id は元の依頼のまま(達成の記録・招待で同じ依頼として扱う) */
+function exploreToughQuest(q){ return q && q.kind === 'hunt' ? { ...q, tough:true, spec:q.id + '!', name:'猛者・' + q.name } : null; }
+// その依頼の強さと報酬の行(EXPLORE_STARS に猛者の倍率を掛けた物)
+function exploreQuestS(q){
+  const S = EXPLORE_STARS[q.star], T = EXPLORE_TOUGH;
+  return q.tough ? { ...S, hp:S.hp*T.hp, dmg:S.dmg*T.dmg, gap:S.gap*T.gap, ap:Math.round(S.ap*T.ap), token:S.token*T.token, gem:S.gem*T.gem } : S;
+}
+function exploreQuestGold(q){ return Math.round(EXPLORE_QUEST_GOLD_K*q.star*Math.max(1, (q.bosses || []).length)*(q.tough ? EXPLORE_TOUGH.gold : 1)); }
+function exploreQuestFirstDia(q){ return Math.round(EXPLORE_QUEST_FIRST_DIA[EXPLORE_STARS[q.star].band]*(q.tough ? EXPLORE_TOUGH.dia : 1)); }
+function exploreQuestFresh(q, h){ return !(q.tough ? h.tf : h.clr)[q.id]; }   // まだ達成していないか
 // 調査依頼を1つ作る。相手はいま倒した主から選ばれやすい
 function exploreNewSurvey(h, star, bossIds){
   const pick = (a)=> a[Math.floor(Math.random()*a.length)], b = Math.random() < .6 && bossIds.length ? pick(bossIds) : pick(EXPLORE_BOSSES).id;
@@ -127,7 +138,7 @@ function exploreQuestGoalText(q){
 // 依頼を試合へ載せる(exploreStart / exploreCoopBuild が、敵を置く前に呼ぶ)
 function exploreQuestBegin(id){
   const q = exploreFindQuest(id);
-  exploreState.quest = q ? { q, star:q.star, S:EXPLORE_STARS[q.star], done:false, doneAt:0, n:0 } : null;
+  exploreState.quest = q ? { q, star:q.star, S:exploreQuestS(q), done:false, doneAt:0, n:0 } : null;
 }
 // このボスを出すか。依頼のときは相手だけ(採集の依頼では出ない)
 function exploreQuestWantsBoss(def){ const Q = exploreState.quest; return Q ? (Q.q.bosses || []).includes(def.id) : !def.questOnly; }
@@ -213,7 +224,7 @@ function exploreHuntSettle(reason){
     if(Q.q.kind === 'gather' && done) pts += S.ap*EXPLORE_AR_ITEM_K;
     if(!done){ pts *= EXPLORE_AR_FAIL_K; }
     else {
-      gold = EXPLORE_QUEST_GOLD_K*Q.star*Math.max(1, (Q.q.bosses || []).length);
+      gold = exploreQuestGold(Q.q);
       const kind = Q.q.kind;
       if(kind === 'survey'){
         const v = h.sv.find(x=> x.i === Q.q.spec.i && x.b === Q.q.spec.b);   // 協力で人の調査に付いていったときは減らない
@@ -223,8 +234,9 @@ function exploreHuntSettle(reason){
         if(!w.c){ first = true; dia = EXPLORE_WEEKLY_REWARD.dia; tokens += EXPLORE_WEEKLY_REWARD.tokens; for(let i = 0; i < EXPLORE_WEEKLY_REWARD.jewels; i++) jewels.push(exploreRollJewel()); }
         w.c++; if(!w.t || sec < w.t) w.t = sec;
       } else {
-        first = !h.clr[Q.q.id];
-        if(first) dia = EXPLORE_QUEST_FIRST_DIA[S.band];
+        first = exploreQuestFresh(Q.q, h);
+        if(first) dia = exploreQuestFirstDia(Q.q);
+        if(Q.q.tough) h.tf[Q.q.id] = (h.tf[Q.q.id] || 0) + 1;
         h.clr[Q.q.id] = (h.clr[Q.q.id] || 0) + 1;
       }
       for(let i = 0; i < (Q.q.jewels || 0); i++) jewels.push(exploreRollJewel());
@@ -239,7 +251,7 @@ function exploreHuntSettle(reason){
   saveExploreHunt(h);
   if(dia) addWallet(0, dia);
   const a1 = exploreArOf(h);
-  return { quest:Q ? Q.q.id : null, star:Q ? Q.star : 0, done, first, daily, jewels, survey, dia, gold, pts, tokens, from:a0, to:a1, best,
+  return { quest:Q ? Q.q.id : null, tough:!!(Q && Q.q.tough), kind:Q ? Q.q.kind : null, star:Q ? Q.star : 0, done, first, daily, jewels, survey, dia, gold, pts, tokens, from:a0, to:a1, best,
            opened:EXPLORE_QUESTS.filter(q=> !open0.includes(q.id) && exploreQuestUsable(q, h)).map(q=> q.id) };
 }
 

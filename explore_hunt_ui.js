@@ -32,7 +32,7 @@ function exploreGoalInfo(){
 function exploreQuestMats(q){
   if(!q) return EXPLORE_BOSSES.filter(b=> !b.questOnly).map(b=> ({ key:EXPLORE_BOSS_MATS[b.id].low, tag:b.name }));
   if(q.kind === 'gather') return Object.keys(EXPLORE_MATERIALS).filter(k=> EXPLORE_MATERIALS[k].region === q.region).map(key=> ({ key, tag:'補給箱・野生' }));
-  const S = EXPLORE_STARS[q.star];
+  const S = exploreQuestS(q);
   return q.bosses.flatMap(id=>{
     const m = EXPLORE_BOSS_MATS[id], out = [{ key:m[S.band], tag:'必ず' }];
     if(S.gem) out.push({ key:m.gem, tag:explorePctText(S.gem), gem:true });
@@ -108,6 +108,7 @@ function huntStage(host, bossIds, cap, crystal){
 }
 
 /* ===== 依頼 ===== */
+const huntSelBase = ()=> (exploreHuntView.sel || '').replace('!', '');   // 選んでいる依頼(猛者なら末尾の ! を外した id)
 function exploreQuestRegion(q){ return !q ? null : q.region || huntBossDef(q.bosses[q.bosses.length - 1]).region; }
 // 一覧の1行
 function huntQuestRow(q, h, goal){
@@ -116,8 +117,9 @@ function huntQuestRow(q, h, goal){
   const face = q.kind === 'gather' ? `<span class="eh-face is-item">${exploreItemPic(exploreGatherIcon(q.region))}</span>`
     : q.bosses.map(id=>{ const d = huntBossDef(id); return `<span class="eh-face" style="--fc:${d.color}">${exploreBossIconTag(d)}</span>`; }).join('');
   const sub = !ok ? exploreQuestLockText(q) : q.kind === 'survey' ? `★${q.star} ${fmtTime(q.limit)}・力尽き${q.faints}回まで` : exploreQuestGoalText(q);
-  const tag = q.kind === 'survey' ? `<i class="is-jw">珠×${q.jewels}</i>残り${q.left}回` : `${want ? '<i>◎目標</i>' : ''}${n ? `達成${n > 1 ? ' ' + n : ''}` : ok ? '未達成' : '🔒'}`;
-  return `<button class="eh-quest${v.sel === q.id ? ' is-sel' : ''}${ok ? '' : ' is-lock'}${q.kind === 'up' ? ' is-up' : ''}${q.kind === 'weekly' ? ' is-week' : ''}${q.crystal ? ' is-crystal' : ''}" data-q="${q.id}"><span class="eh-faces n${(q.bosses || [1]).length}">${face}</span>`
+  const tough = !sp && h.tf[q.id] ? '<i class="is-tough">猛者</i>' : '';
+  const tag = q.kind === 'survey' ? `<i class="is-jw">珠×${q.jewels}</i>残り${q.left}回` : `${want ? '<i>◎目標</i>' : ''}${tough}${n ? `達成${n > 1 ? ' ' + n : ''}` : ok ? '未達成' : '🔒'}`;
+  return `<button class="eh-quest${huntSelBase() === q.id ? ' is-sel' : ''}${ok ? '' : ' is-lock'}${q.kind === 'up' ? ' is-up' : ''}${q.kind === 'weekly' ? ' is-week' : ''}${q.crystal ? ' is-crystal' : ''}" data-q="${q.id}"><span class="eh-faces n${(q.bosses || [1]).length}">${face}</span>`
     + `<span class="eh-qmain"><b>${q.name}</b><small>${sub}</small></span><span class="eh-qtag${n && !sp ? ' is-done' : ''}">${tag}</span></button>`;
 }
 function renderHuntQuests(h){
@@ -171,25 +173,31 @@ function exploreMatChip(m, goal){
   return `<span class="eh-mat${m.gem ? ' is-gem' : ''}${want ? ' is-want' : ''}" style="--rc:${EXPLORE_RARITY[M.rarity].color}">${exploreItemPic(m.key)}<span><b>${M.name}</b><small>${want ? '◎目標 ' : ''}${m.tag}</small></span></span>`;
 }
 function renderHuntDetail(h, q, goal){
-  const go = _eh('exploreHuntGoBtn'), el = _eh('exploreHuntDetail'), ok = !q || exploreQuestUsable(q, h);
+  const go = _eh('exploreHuntGoBtn'), tb = _eh('exploreHuntToughBtn'), el = _eh('exploreHuntDetail'), ok = !q || exploreQuestUsable(q, h);
   go.disabled = !ok;
-  go.textContent = !ok ? '🔒 まだ受けられません' : q ? 'この依頼で出発' : '自由な探検へ出発';
+  go.textContent = !ok ? '🔒 まだ受けられません' : q ? q.tough ? '猛者に挑む' : 'この依頼で出発' : '自由な探検へ出発';
+  go.classList.toggle('is-tough', !!(q && q.tough));
+  tb.classList.toggle('hidden', !(ok && q && q.kind === 'hunt'));
+  tb.classList.toggle('is-on', !!(q && q.tough)); tb.classList.toggle('is-lock', !!q && !h.clr[q.id]);
+  tb.setAttribute('aria-pressed', !!(q && q.tough));
+  tb.innerHTML = `<b>猛者</b><small>${q && q.tough ? '選択中' : q && !h.clr[q.id] ? '達成後' : '難しい'}</small>`;
   const mats = `<div class="eh-sec">手に入る素材${q && q.bosses && EXPLORE_STARS[q.star].gem ? '(宝珠は部位破壊でも半分の確率)' : ''}</div><div class="eh-mats">${exploreQuestMats(q).concat(q && q.jewels ? { jewel:true, tag:`必ず${q.jewels}個` } : [], q && q.crystal ? { jewel:true, tag:'部位破壊で+1' } : []).map(m=> exploreMatChip(m, goal)).join('')}</div>`;
   if(!q){
     el.innerHTML = `<div class="eh-d-name" style="--bc:#7dffb0"><em>依頼なし</em>自由な探検</div><div class="eh-d-meta"><span>4つの地域と4体の主</span><span>制限 ${fmtTime(EXPLORE_TIME_LIMIT)}</span></div>`
       + `<div class="eh-d-text">相手も道も自由です。素材を集めて、ビーコンから帰ってください。</div>${mats}`;
     return;
   }
-  const S = EXPLORE_STARS[q.star], B = EXPLORE_BANDS[S.band], n = Math.max(1, (q.bosses || []).length), week = q.kind === 'weekly', first = week ? !(h.wk && h.wk.c) : !h.clr[q.id], W = EXPLORE_WEEKLY_REWARD;
+  const S = exploreQuestS(q), B = EXPLORE_BANDS[S.band], n = Math.max(1, (q.bosses || []).length), week = q.kind === 'weekly', first = week ? !(h.wk && h.wk.c) : exploreQuestFresh(q, h), W = EXPLORE_WEEKLY_REWARD;
   const daily = h.day !== new Date().toDateString(), tok = S.token*n + (week && first ? W.tokens : 0);
   const ap = q.kind === 'gather' ? Math.round(S.ap*EXPLORE_AR_ITEM_K) : Math.round(S.ap*n*(q.crystal ? EXPLORE_CRYSTAL.ap : 1));
   const rule = [`制限 ${fmtTime(q.limit)}`]; if(q.faints && q.faints !== EXPLORE_MAX_FAINTS) rule.push(`力尽きは${q.faints}回まで`); if(q.kind === 'survey') rule.push(`残り${q.left}回`); if(week && h.wk && h.wk.t) rule.push(`今週の最短 ${fmtTime(h.wk.t)}`);
-  el.innerHTML = `<div class="eh-d-name" style="--bc:${B.color}"><em>★${q.star} ${B.label}${q.kind === 'up' ? '・昇格' : week ? '・今週' : q.kind === 'survey' ? '・調査' : ''}</em>${q.name}</div>`
+  el.innerHTML = `<div class="eh-d-name" style="--bc:${B.color}"><em>★${q.star} ${B.label}${q.kind === 'up' ? '・昇格' : week ? '・今週' : q.kind === 'survey' ? '・調査' : q.tough ? '・猛者' : ''}</em>${q.tough ? exploreQuest(q.id).name : q.name}</div>`
     + `<div class="eh-d-meta"><span>${exploreQuestGoalText(q)}</span>${rule.map(t=> `<span>${t}</span>`).join('')}</div>`
     + (q.crystal ? `<div class="eh-crystal"><b>晶殻個体</b>体の一部が結晶に覆われています。割るまでは硬く、割れば大きく効きます。</div>` : '')
+    + (q.tough ? `<div class="eh-toughnote"><b>猛者</b>大型の体力${EXPLORE_TOUGH.hp}倍・攻撃${EXPLORE_TOUGH.dmg}倍。報酬も増加</div>` : '')
     + (daily ? '<div class="eh-daily">今日はじめての達成は、AR経験と狩りの証が2倍</div>' : '')
-    + `<div class="eh-rew"><span><small>AR経験</small><b>+${ap}</b></span>${q.kind === 'gather' ? '' : `<span><small>狩りの証</small><b>+${tok}</b></span>`}<span><small>ゴールド</small><b>+${EXPLORE_QUEST_GOLD_K*q.star*n}</b></span>`
-    + (q.kind === 'survey' ? '' : `<span class="${first ? 'is-first' : 'is-got'}"><small>${week ? '今週はじめて' : '初達成'}</small><b>${first ? week ? `💎${W.dia} 珠${W.jewels}` : `💎${EXPLORE_QUEST_FIRST_DIA[S.band]}` : '受取済'}</b></span>`) + '</div>' + mats;
+    + `<div class="eh-rew"><span><small>AR経験</small><b>+${ap}</b></span>${q.kind === 'gather' ? '' : `<span><small>狩りの証</small><b>+${tok}</b></span>`}<span><small>ゴールド</small><b>+${exploreQuestGold(q)}</b></span>`
+    + (q.kind === 'survey' ? '' : `<span class="${first ? 'is-first' : 'is-got'}"><small>${week ? '今週はじめて' : '初達成'}</small><b>${first ? week ? `💎${W.dia} 珠${W.jewels}` : `💎${exploreQuestFirstDia(q)}` : '受取済'}</b></span>`) + '</div>' + mats;
   el.scrollTop = 0;
 }
 
@@ -266,7 +274,12 @@ _eh('exploreHuntOverlay').addEventListener('click', (e)=>{
   }
   if(t.closest('#exploreHuntBGoBtn')){ v.sel = exploreHuntPick = _eh('exploreHuntBGoBtn').dataset.bq; v.star = huntStarOf(exploreFindQuest(v.sel)); v.tab = 'quest'; return renderExploreHunt(); }
   if(t.closest('#exploreHuntGoBtn')) return exploreHuntGo();
-  if(t.closest('#exploreHuntTradeBtn')){
+  if(t.closest('#exploreHuntToughBtn')){
+    const base = huntSelBase();
+    if(!loadExploreHunt().clr[base]) return pushToast('この依頼を一度達成すると、猛者に挑めます');
+    v.sel = v.sel === base ? base + '!' : base;
+  }
+  else if(t.closest('#exploreHuntTradeBtn')){
     if(!exploreTokenTrade(v.trade)) return;
     playSe('expForgeDone'); pushToast(`${EXPLORE_MATERIALS[v.trade].name}と交換しました`);
   }
@@ -340,11 +353,12 @@ function exploreHuntResultHtml(r){
   if(!r) return '';
   const up = r.to.ar > r.from.ar, pct = (a)=> Math.min(100, Math.round(a.have/a.need*100)), tags = [];
   if(r.jewels && r.jewels.length) tags.push(`<span class="is-jw">曇り珠${r.jewels.length} → ${Object.entries(r.jewels.reduce((o, k)=> (o[k] = (o[k] || 0) + 1, o), {})).map(([k, n])=> `${exploreItemPic('jewel_' + k)}${r.jewels.length < 3 ? EXPLORE_JEWELS[k].name : ''}${n > 1 ? '×' + n : ''}`).join(' ')}</span>`);
-  if(r.first) tags.push(`<span class="is-dia">${r.quest === 'wk' ? '今週はじめて' : '初達成'} 💎+${r.dia}</span>`);
+  if(r.first) tags.push(`<span class="is-dia">${r.quest === 'wk' ? '今週はじめて' : r.tough ? '猛者の初達成' : '初達成'} 💎+${r.dia}</span>`);
   if(r.daily) tags.push('<span class="is-best">今日はじめて 2倍</span>');
   if(r.survey) tags.push(`<span class="is-open">調査依頼「${exploreSurveyQuest(r.survey).name}」を発見</span>`);
   if(r.tokens) tags.push(`<span>狩りの証 +${r.tokens}</span>`);
   if(r.best.length) tags.push(`<span class="is-best">最短記録</span>`);
+  if(r.first && r.done && r.kind === 'hunt' && !r.tough) tags.push('<span class="is-tough">猛者に挑めます</span>');
   if(r.opened.length) tags.push(`<span class="is-open">新しい依頼 ${r.opened.length}件</span>`);
   else if(r.to.gate) tags.push(`<span class="is-open">昇格の依頼が開きました</span>`);
   const g = exploreGoalInfo(), row = g && (g.rows.find(x=> x.have < x.need) || g.rows[0]);
