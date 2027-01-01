@@ -3234,7 +3234,7 @@ function promoOryouResetIfNeeded(name){
   }catch(e){}
 }
 function openGachaScreen(){
-  if(typeof GACHA_FX!=='undefined' && GACHA_FX.on){ gfxKitLoad(); gfxJackpotBake(); }   // 引いてからでは間に合わない
+  if(typeof GACHA_FX!=='undefined' && GACHA_FX.on){ gfxTrkLoad(); }   // 引いてからでは間に合わない
   // レイド開催期間中はレイドガチャを最初に見せる(期間外は従来どおりスキンガチャ)
   setGachaMode(raidOpenNow() ? 'raid' : 'skin');
   updateGachaWallet();

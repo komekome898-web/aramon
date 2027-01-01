@@ -17,9 +17,9 @@ const gfxSeg = (t, a, b)=> Math.max(0, Math.min(1, (t - a)/(b - a)));
 
 /* ---------- 音 ---------- */
 // 演出1回ぶんの出口。短い山びこ付き。cut() で一瞬で無音にできる
-function gfxBus(){
+function gfxBus(dry){
   const c = actx, inp = c.createGain(), out = c.createGain(), d = c.createDelay(0.5), fb = c.createGain(), wet = c.createGain();
-  d.delayTime.value = 0.13; fb.gain.value = 0.34; wet.gain.value = 0.26;
+  d.delayTime.value = 0.13; fb.gain.value = 0.34; wet.gain.value = dry ? 0 : 0.26;
   inp.connect(out); inp.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(out); out.connect(seGain);
   return { inp, out, cut:(t)=>{ out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(1, t); out.gain.linearRampToValueAtTime(0, t + 0.006); } };
 }
@@ -39,57 +39,57 @@ function gfxBell(t, f, dur, vol, trem){
     e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(vol*a, t + .003); e.gain.exponentialRampToValueAtTime(.0008, t + dur/(1 + .35*(r - 1)));
     o.start(t); o.stop(t + dur + .05); });
 }
-/* 重ねる素材(audio/kit/。出どころと条件はその README)。高さや切り出しを変えて合成音の下に敷く。読めていなければ合成音だけで鳴る */
-const GFX_KIT = {}; let gfxKitAsked = false;
-function gfxKitLoad(){
-  if(gfxKitAsked || !actx) return; gfxKitAsked = true;
-  ['lever', 'riser', 'drum', 'slam', 'metal', 'thunder', 'burst', 'coins', 'shimmer', 'suck', 'drop', 'glass', 'impact', 'confetti', 'corrupt', 'glitch-clear', 'power-down'].forEach((n)=>
-    fetch(`audio/kit/${n}.mp3`).then((r)=> r.arrayBuffer()).then((a)=> actx.decodeAudioData(a)).then((b)=>{ GFX_KIT[n] = b; }).catch(()=>{}));
+/* 仕上げた音(audio/gacha/。tools/sfx/gacha.py で焼く)。読めていない間だけ、下の合成音(GFX_SE)が代わりに鳴る */
+const GFX_TRK = {}; let gfxTrkAsked = false;
+function gfxTrkLoad(){
+  if(gfxTrkAsked || !actx) return; gfxTrkAsked = true;
+  ['spin', 'step1', 'step2', 'step3', 'orb', 'orb_sr', 'freeze', 'broken', 'finale', 'jackpot'].forEach((n)=>
+    fetch(`audio/gacha/${n}.mp3`).then((r)=>{ if(!r.ok) throw 0; return r.arrayBuffer(); }).then((a)=> actx.decodeAudioData(a)).then((b)=>{ GFX_TRK[n] = b; if(n === 'jackpot' && GFX_JACK.want) gfxJackpotStart(); }).catch(()=>{}));
 }
-function gfxKit(n, t, vol, rate, o){
-  const b = GFX_KIT[n]; if(!b) return; const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = b; s.playbackRate.value = rate || 1; g.gain.setValueAtTime(vol, t); s.connect(g); g.connect(seGain);
-  const d = o && o.dur; if(d){ g.gain.setValueAtTime(vol, t + d*.7); g.gain.linearRampToValueAtTime(0, t + d); s.start(t, (o && o.from) || 0); s.stop(t + d + .02); } else s.start(t, (o && o.from) || 0);
+// 鳴らせたら true。t が過ぎていたら(音の頭が先に要る物)途中から鳴らす
+function gfxTrk(n, t, vol, rate){
+  const b = GFX_TRK[n]; if(!b) return false; const s = actx.createBufferSource(), g = actx.createGain(), late = Math.max(0, actx.currentTime - t); s.buffer = b; s.playbackRate.value = rate || 1; g.gain.value = vol; s.connect(g); g.connect(seGain); s.start(t + late, late); return true;
 }
 const GFX_SE = {
-  lever(t){ gfxKit('lever', t, .9, .8); gfxKit('impact', t + .01, .35, 1.5, { dur:.4 }); seNoise(t, {dur:.05, vol:.55, filterType:'bandpass', filterFreq:1900}); seTone(t, {freq:210, freqEnd:62, dur:.16, type:'triangle', vol:.6}); seNoise(t + .07, {dur:.04, vol:.3, filterType:'bandpass', filterFreq:3200}); },
+  lever(t){ seNoise(t, {dur:.05, vol:.55, filterType:'bandpass', filterFreq:1900}); seTone(t, {freq:210, freqEnd:62, dur:.16, type:'triangle', vol:.6}); seNoise(t + .07, {dur:.04, vol:.3, filterType:'bandpass', filterFreq:3200}); },
   // 回転: だんだん速く・高くなる刻み + 下から持ち上がる唸り + 色が上がるたびの和音
   spin(t, steps){
-    GFX_SE.lever(t); gfxKit('riser', t + .2, .55, 1);
+    GFX_SE.lever(t); 
     for(let k = 0, x = .12; x < 2.34; k++){ const p = x/2.4, f = 420*Math.pow(2, p*2.1); seTone(t + x, {freq:f, freqEnd:f*1.12, dur:.045, type:'square', vol:.05 + .10*p, attack:.002}); seNoise(t + x, {dur:.018, vol:.05 + .08*p, filterType:'highpass', filterFreq:5200}); x += .19*Math.pow(1 - p, 1.5) + .036; }
     seTone(t + .1, {freq:58, freqEnd:232, dur:2.3, type:'sawtooth', vol:.10, attack:1.9}); seTone(t + .1, {freq:87.5, freqEnd:351, dur:2.3, type:'sawtooth', vol:.06, attack:1.9});
     seNoiseLfo(t, {dur:2.4, volStart:.01, volEnd:.20, filterType:'bandpass', filterFreq:300, filterEnd:5200, lfoFreq:9, lfoDepth:.3});
     const N = [523, 659, 784, 1047];
     for(let i = 1; i < steps; i++){ const x = t + i*2.4/(1.18*steps); [1, 1.25, 1.5].forEach((r)=> gfxBell(x, N[i]*r, .5 + .2*i, .10 + .03*i)); seNoise(x, {dur:.25, vol:.10 + .05*i, filterType:'highpass', filterFreq:4200}); }
-    seTone(t + 2.4, {freq:150, freqEnd:40, dur:.5, type:'sine', vol:.7}); seNoise(t + 2.4, {dur:.5, vol:.28, filterType:'lowpass', filterFreq:5200, filterEnd:300}); gfxKit('drum', t + 2.4, .5, 1.25, { dur:1.2 });
+    seTone(t + 2.4, {freq:150, freqEnd:40, dur:.5, type:'sine', vol:.7}); seNoise(t + 2.4, {dur:.5, vol:.28, filterType:'lowpass', filterFreq:5200, filterEnd:300}); 
   },
   // 玉が落ちるたびに音階を1つずつ上がる。良い物ほど長く明るい
   orb(t, i, rank){
     const S = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760], f = S[Math.min(9, i)];
     seTone(t, {freq:f*.5, freqEnd:f*.25, dur:.09, type:'triangle', vol:.26}); gfxBell(t, f, rank > 1 ? 1.1 : .32, rank > 2 ? .26 : rank > 1 ? .22 : .13);
-    gfxKit('glass', t, .16 + .08*rank, .8 + i*.07, { dur:.25 });
-    if(rank > 1){ gfxKit('shimmer', t, .5, 1.15); [1.5, 2, 3].forEach((r, k)=> gfxBell(t + .05*(k + 1), f*r, .8, .12)); seNoise(t, {dur:.5, vol:.13, filterType:'highpass', filterFreq:6500}); }
+    
+    if(rank > 1){ [1.5, 2, 3].forEach((r, k)=> gfxBell(t + .05*(k + 1), f*r, .8, .12)); seNoise(t, {dur:.5, vol:.13, filterType:'highpass', filterFreq:6500}); }
   },
   // 画面が消える
-  off(t){ gfxKit('power-down', t, .5, 1.5, { dur:.6 }); seNoise(t, {dur:.05, vol:.5, filterType:'highpass', filterFreq:3000}); seTone(t, {freq:2600, freqEnd:46, dur:.26, type:'sawtooth', vol:.34}); seTone(t + .02, {freq:90, freqEnd:30, dur:.5, type:'sine', vol:.7}); },
+  off(t){ seNoise(t, {dur:.05, vol:.5, filterType:'highpass', filterFreq:3000}); seTone(t, {freq:2600, freqEnd:46, dur:.26, type:'sawtooth', vol:.34}); seTone(t + .02, {freq:90, freqEnd:30, dur:.5, type:'sine', vol:.7}); },
   heart(t){ seTone(t, {freq:72, freqEnd:38, dur:.18, type:'sine', vol:.95}); seTone(t + .17, {freq:60, freqEnd:34, dur:.24, type:'sine', vol:.7}); },
   // 確定の音「キュイン」。下から突き上げて、高い金属音が震えながら残る
   kyuin(t){
-    gfxKit('suck', t - .55, .7, 1.1); gfxKit('shimmer', t + .12, .8, 1.3); gfxKit('thunder', t + .11, .45, 1.3, { dur:1.1 });
+    
     [1, 1.007, 1.5].forEach((r, i)=> seTone(t, {freq:620*r, freqEnd:3520*r, dur:.13, type:i === 2 ? 'square' : 'sawtooth', vol:i === 2 ? .10 : .22, attack:.02}));
     const p = t + .125; gfxBell(p, 1760, 1.9, .34, 17); gfxBell(p + .004, 2637, 1.6, .22, 17); gfxBell(p + .01, 3520, 1.1, .12, 23);
     [880, 1319, 1760].forEach((f)=> seTone(p, {freq:f, dur:.55, type:'sawtooth', vol:.07}));
     seTone(p, {freq:120, freqEnd:36, dur:.7, type:'sine', vol:.85}); seNoise(p, {dur:.9, vol:.16, filterType:'highpass', filterFreq:7000});
   },
-  stamp(t){ gfxKit('drum', t, .95, 1); gfxKit('metal', t, .38, 1.12, { dur:1.4 }); gfxKit('coins', t + .18, .55, 1.1); gfxKit('confetti', t + .05, .5, 1); gfxKit('shimmer', t + .1, .6, 1); seTone(t, {freq:170, freqEnd:38, dur:.45, type:'sine', vol:.95}); seNoise(t, {dur:.16, vol:.55, filterType:'lowpass', filterFreq:3600, filterEnd:300}); [523, 659, 784, 1047].forEach((f)=>{ seTone(t, {freq:f, dur:.9, type:'sawtooth', vol:.085, attack:.006}); seTone(t, {freq:f*2.005, dur:.7, type:'square', vol:.03}); });
+  stamp(t){ seTone(t, {freq:170, freqEnd:38, dur:.45, type:'sine', vol:.95}); seNoise(t, {dur:.16, vol:.55, filterType:'lowpass', filterFreq:3600, filterEnd:300}); [523, 659, 784, 1047].forEach((f)=>{ seTone(t, {freq:f, dur:.9, type:'sawtooth', vol:.085, attack:.006}); seTone(t, {freq:f*2.005, dur:.7, type:'square', vol:.03}); });
     for(let i = 0; i < 14; i++) gfxBell(t + .10 + i*.062, [1047, 1319, 1568, 2093, 2637, 3136, 4186][i%7]*(i > 6 ? 1.0 : .5), .35, .09); },
   // 確定の光から獲得の曲へ渡す駆け上がり(ここで音が細ると気持ちが切れる)
   lift(t, dur){ for(let i = 0, n = 15; i < n; i++){ const p = i/n, x = t + dur*p; seNoise(x, {dur:.07, vol:.10 + .28*p, filterType:'bandpass', filterFreq:1700 + 1600*p}); gfxBell(x, [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319, 1397, 1568, 1760, 1976, 2093][i], .22, .07 + .10*p); }
-    seTone(t, {freq:131, freqEnd:523, dur, type:'sawtooth', vol:.13, attack:dur*.8}); gfxKit('suck', t + dur - .84, .8, 1); },
+    seTone(t, {freq:131, freqEnd:523, dur, type:'sawtooth', vol:.13, attack:dur*.8}); },
   glitch(t, dur){
-    gfxKit('corrupt', t, 1.3, 1, { dur }); gfxKit('glitch-clear', t + dur*.45, 1.3, .85); gfxKit('glitch-clear', t + .05, 1.1, 1.2);
+    
     for(let i = 0, x = 0; x < dur; i++){ const r = gfxRnd(i + 5), d = .03 + .05*gfxRnd(i + 40); if(r > .22){ seTone(t + x, {freq:90 + 1500*r*r, dur:d, type:'square', vol:.30, attack:.001}); seNoise(t + x, {dur:d, vol:.45*r, filterType:'bandpass', filterFreq:600 + 5000*gfxRnd(i + 9)}); } x += d + .012; } },
-  crack(t, n){ gfxKit('slam', t, .55 + .15*n, 1.35 - .12*n, { dur:.8 }); gfxKit('glass', t, .8, .62 - .06*n); seNoise(t, {dur:.07, vol:.75, filterType:'highpass', filterFreq:2200}); seTone(t, {freq:130 - n*14, freqEnd:36, dur:.34, type:'sine', vol:.95}); for(let i = 0; i < 4 + n*3; i++) seNoise(t + .03 + i*.022, {dur:.02, vol:.24, filterType:'bandpass', filterFreq:3000 + 4500*gfxRnd(i + n*17)}); },
-  shatter(t){ gfxKit('burst', t, .9, .85); gfxKit('coins', t + .03, .75, 1.7); gfxKit('glass', t, .9, 1.5); gfxKit('glass', t + .06, .8, .95); seNoise(t, {dur:.9, vol:.62, filterType:'highpass', filterFreq:2600}); seTone(t, {freq:150, freqEnd:32, dur:.6, type:'sine', vol:.95}); for(let i = 0; i < 26; i++) gfxBell(t + .02 + .75*gfxRnd(i)*gfxRnd(i + 60), 2200 + 4200*gfxRnd(i + 90), .22, .07); },
+  crack(t, n){ seNoise(t, {dur:.07, vol:.75, filterType:'highpass', filterFreq:2200}); seTone(t, {freq:130 - n*14, freqEnd:36, dur:.34, type:'sine', vol:.95}); for(let i = 0; i < 4 + n*3; i++) seNoise(t + .03 + i*.022, {dur:.02, vol:.24, filterType:'bandpass', filterFreq:3000 + 4500*gfxRnd(i + n*17)}); },
+  shatter(t){ seNoise(t, {dur:.9, vol:.62, filterType:'highpass', filterFreq:2600}); seTone(t, {freq:150, freqEnd:32, dur:.6, type:'sine', vol:.95}); for(let i = 0; i < 26; i++) gfxBell(t + .02 + .75*gfxRnd(i)*gfxRnd(i + 60), 2200 + 4200*gfxRnd(i + 90), .22, .07); },
 };
 /* 獲得画面で鳴り続ける大当たりの曲(自作。ハ長調 176拍/分、4小節を繰り返す)。1回だけ焼いて使い回す */
 const GFX_JACK = { bar:60/176*4, bars:4, buf:null, src:null, busy:false, want:false };
@@ -112,8 +112,9 @@ function gfxJackpotBake(){
   off.startRendering().then((buf)=>{ GFX_JACK.buf = buf; GFX_JACK.busy = false; if(GFX_JACK.want) gfxJackpotStart(); }).catch(()=>{ GFX_JACK.busy = false; });
 }
 function gfxJackpotStart(){
-  GFX_JACK.want = true; if(!actx || audioSettings.se <= .005 || GFX_JACK.src) return; if(!GFX_JACK.buf) return gfxJackpotBake();
-  const s = actx.createBufferSource(); s.buffer = GFX_JACK.buf; s.loop = true; const g = actx.createGain(); g.gain.value = 1.55; s.connect(g); g.connect(seGain); s.start(); GFX_JACK.src = s;
+  GFX_JACK.want = true; if(!actx || audioSettings.se <= .005 || GFX_JACK.src) return; const tk = GFX_TRK.jackpot; if(!tk && !GFX_JACK.buf) return gfxJackpotBake();
+  const s = actx.createBufferSource(); s.buffer = tk || GFX_JACK.buf; s.loop = true; if(tk){ s.loopStart = 6; s.loopEnd = 6 + 32*60/172; }   // 8小節(172拍/分)ぶんを、途中の同じ所どうしでつなぐ
+  const g = actx.createGain(); g.gain.value = tk ? .9 : 1.55; s.connect(g); g.connect(seGain); s.start(); GFX_JACK.src = s;
 }
 function gfxJackpotStop(){ GFX_JACK.want = false; if(GFX_JACK.src){ try{ GFX_JACK.src.stop(); }catch(e){} GFX_JACK.src = null; } }
 
@@ -126,10 +127,11 @@ function gachaFxPick(results){
 // 回し始めの音。止まる演出が決まっているときは、その時刻に呼ばれて音も絵も止める
 function gachaFxSpin(kind, results){
   results.forEach((r)=>{ if(r.rarity === 'SSR' && window.__aramonMon3D) window.__aramonMon3D.preloadSkin(skinMeta(r.skinId).element, r.skinId); });   // 獲得画面に前のモンスターが一瞬残らないように
-  gfxKitLoad(); gfxJackpotBake(); const top = results.reduce((a, r)=> Math.max(a, RARITY_RANK[gachaEffRarity(r)] - RARITY_RANK.N), 0), bus = actx ? gfxBus() : null; gfxState.out = bus;
-  gfxPlay(bus, (t)=> GFX_SE.spin(t, top + 1));
+  gfxTrkLoad(); const top = results.reduce((a, r)=> Math.max(a, RARITY_RANK[gachaEffRarity(r)] - RARITY_RANK.N), 0), bus = actx ? gfxBus(GFX_TRK.spin) : null; gfxState.out = bus;
+  gfxPlay(bus, (t)=>{ if(!gfxTrk('spin', t, .9)) return GFX_SE.spin(t, top + 1); for(let i = 1; i <= Math.min(3, top); i++) gfxTrk('step' + i, t + i*2.4/(1.18*(top + 1)), .62 + .1*i); });
 }
-function gachaFxOrbs(orbs){ const bus = actx ? gfxBus() : null; gfxState.out = bus; gfxPlay(bus, (t)=> orbs.forEach((o, i)=> GFX_SE.orb(t + i*.15 + .30, orbs.length > 1 ? i : 5, RARITY_RANK[o.rarity] - RARITY_RANK.N))); }
+function gachaFxOrbs(orbs){ const bus = actx ? gfxBus(GFX_TRK.orb) : null, UP = [-12, -10, -8, -5, -3, 0, 2, 4, 7, 9]; gfxState.out = bus;
+  gfxPlay(bus, (t)=> orbs.forEach((o, i)=>{ const k = orbs.length > 1 ? Math.min(9, i) : 5, rk = RARITY_RANK[o.rarity] - RARITY_RANK.N, x = t + i*.15 + .30; if(!gfxTrk(rk > 1 ? 'orb_sr' : 'orb', x, rk > 1 ? .85 : .42 + .1*rk, Math.pow(2, UP[k]/12*(rk > 1 ? .5 : 1)))) GFX_SE.orb(x, k, rk); })); }
 function gachaFxMute(){ if(gfxState.out && actx) gfxState.out.cut(actx.currentTime); gfxState.out = null; }
 function gachaFxRun(kind, done){
   const ov = document.getElementById('ssrPromoteOverlay'), T = GFX_T[kind], src = document.getElementById('gachaCanvas');
@@ -141,10 +143,11 @@ function gachaFxRun(kind, done){
   ov.style.pointerEvents = ''; ov.classList.add('is-fx'); ov.classList.remove('hidden'); cv.classList.remove('hidden');
   // 曲も同時に止める。獲得画面へ移ってから戻す
   if(actx && bgmGain){ const t = actx.currentTime; bgmGain.gain.cancelScheduledValues(t); bgmGain.gain.setValueAtTime(audioSettings.bgm, t); bgmGain.gain.linearRampToValueAtTime(0, t + .008); }
-  const bus = actx ? gfxBus() : null; gfxState.out = bus;
+  const bus = actx ? gfxBus(GFX_TRK.finale) : null; gfxState.out = bus;
   gfxPlay(bus, (t)=>{
-    if(kind === 'freeze'){ GFX_SE.off(t + T.still); GFX_SE.heart(t + T.heart); }
-    if(kind === 'crash'){ GFX_SE.glitch(t, T.hits[0] - .06); T.hits.forEach((h, i)=> GFX_SE.crack(t + h, i)); GFX_SE.shatter(t + T.burst); }
+    if(kind === 'freeze' && !gfxTrk('freeze', t + T.still, 1)){ GFX_SE.off(t + T.still); GFX_SE.heart(t + T.heart); }
+    if(kind === 'crash' && !gfxTrk('broken', t, 1)){ GFX_SE.glitch(t, T.hits[0] - .06); T.hits.forEach((h, i)=> GFX_SE.crack(t + h, i)); GFX_SE.shatter(t + T.burst); }
+    if(gfxTrk('finale', t + T.end - .30, 1)) return;
     GFX_SE.kyuin(t + T.end - .12); GFX_SE.stamp(t + T.end + GFX_T.stamp); GFX_SE.lift(t + T.end + GFX_T.fin - .95, .95); });
   const frame = ()=>{
     if(gfxState.kind !== kind) return; const t = (performance.now() - gfxState.t0)/1000, q = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, W = Math.round(w*q), H = Math.round(h*q);
