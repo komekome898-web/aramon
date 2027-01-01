@@ -3765,8 +3765,13 @@ function doGacha(count, opts){
     results.push({ ...roll, dup, shardGain, promoted: (roll.kind==='skin' && roll.rarity==='SSR') ? ssrShouldPromote(dup) : false });
   }
   const granted = gachaMode==='raid' ? incrementRaidGachaCount(count) : incrementGachaCount(count);
-  // 強い演出(gacha_fx.js)。SSRが出ているときだけ種類が返る。クラッシュは並んだ玉をSRに見せておいてから割る
-  const fx = (typeof gachaFxPick==='function') ? gachaFxPick(results) : null, fxOn = typeof GACHA_FX!=='undefined' && GACHA_FX.on;
+  // 強い演出(gacha_fx.js)。SSRが出ているときだけ種類が返る
+  gachaPlay(results, count, granted, (typeof gachaFxPick==='function') ? gachaFxPick(results) : null);
+}
+/* 回す演出から結果の一覧まで。抽選と付与は済んでいる前提で、ここでは何も配らない(管理者の確認からも呼ぶ)。
+   クラッシュは並んだ玉をSRに見せておいてから割る */
+function gachaPlay(results, count, granted, fx){
+  const fxOn = typeof GACHA_FX!=='undefined' && GACHA_FX.on;
   if(fxOn) results.forEach(r=>{ if(r.rarity==='SSR') r.promoted = fx==='crash'; });
   gachaAnim.fx = fx;
   gachaAnim.results = results; gachaAnim.count = count;
@@ -14684,6 +14689,19 @@ document.getElementById('closeSeason1PreviewBtn').addEventListener('click', ()=>
   document.getElementById('season1PreviewOverlay').classList.add('hidden');
 });
 
+// 管理者確認用: ガチャの強い演出を、ダイヤを使わず何も受け取らずに見る(data-gacha-fx = freeze / crash)
+document.querySelectorAll('[data-gacha-fx]').forEach((btn)=> btn.addEventListener('click', async ()=>{
+  if(gachaAnim.phase!=='idle') return;
+  document.getElementById('closeAdminBtn').click();
+  openGachaScreen(); setGachaMode('skin');
+  for(let i=0; i<40 && !(gfxPicReady() && Object.keys(GFX_TRK).length>=10); i++) await new Promise(r=> setTimeout(r, 250));
+  if(!gfxPicReady() || gachaAnim.phase!=='idle'){ pushToast('演出の絵を読み込めませんでした'); return; }
+  const item = (rarity, list)=> ({ rarity, kind:'item', key:pickRandom(list) });
+  const results = Array.from({ length:10 }, (_, i)=> i===7 ? { rarity:'SSR', kind:'skin', skinId:pickRandom(gachaSsrSkinIds()) } : i%3===1 ? item('R', GACHA_R_ITEMS) : item('N', GACHA_N_ITEMS));
+  results[9] = { rarity:'SR', kind:'skin', skinId:pickRandom(allColorSkinIds()) };
+  pushToast('確認用の演出です(何も受け取りません)');
+  gachaPlay(results, 10, [], btn.dataset.gachaFx);
+}));
 // 管理者確認用: 動画・画像の読み込み状況をチェックしてから昇格演出→SSRリビールまでを通しで再生する
 document.getElementById('adminSsrPromoteCheckBtn').addEventListener('click', async ()=>{
   const { video, videoWebm, img } = await checkSsrPromoteAssets();
