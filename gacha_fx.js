@@ -1,18 +1,18 @@
 /* ガチャの「止まる・壊れる・鳴る」演出と音(担当: この1ファイル)。
    【約束】ここの強い演出(フリーズ / クラッシュ / 一発告知)は、SSRが本当に出ているときだけ流す。
-   外れを当たりに見せる使い方をしない。強い光は1秒3回まで。本物の故障と間違えて閉じられないよう、止める時間は短くする。
+   外れを当たりに見せる使い方をしない。強い光は1秒3回まで。本物の故障と間違えて閉じられないよう、**「壊れた?」と思わせる無音の間は発注者の指示で長く取る(2027-01-01 23:36)。** 当たりは演出の前に保存済みなので、閉じられても消えない。
    絵は gfxDraw(t) が時刻だけから描く(同じ時刻なら同じ絵)。音は始まる前にまとめて予約し、止める瞬間は出口の音量を0にする。 */
 const GACHA_FX = { on:false };                                     // false の間は従来の演出のまま(発注者の確認待ち)
 const GACHA_FX_RATE = { freeze:40, crash:35, flash:5, none:20 };   // SSRが出たときに、どれを流すか(%)
 const GFX_T = {
   stop:1.30,                                                       // 回し始めてから止まるまで(秒。色が虹になる前)
-  freeze:{ still:1.10, off:0.30, beats:[1.70, 2.55, 3.15], end:3.55 },           // 静止 → 画面が消える → 鼓動3つ(間は完全な闇。だんだん速く強く) → 確定
-  crash:{ hits:[1.00, 1.36, 1.72], burst:2.10, end:2.18 },         // 乱れる → 3回ひびが入る → 割れる → 確定
+  freeze:{ still:2.60, off:0.30, beats:[4.50, 5.55, 6.25], end:6.65 },           // 静止 → 画面が消える → 鼓動3つ(間は完全な闇。だんだん速く強く) → 確定
+  crash:{ hit:0.50, tick:1.70, hit2:2.50, dead:3.50, beats:[5.00, 6.05, 6.75], burst:7.15, end:7.23 },   // いきなり1発で割れる → 無音で固まる → 小さく伸びる → 2発目で液晶が壊れる → 画面が死ぬ → 割れたガラスの奥で鼓動 → 砕け散る
   flash:{ end:0.10 },
-  fin:6.40,                                                        // 確定の一幕の長さ
+  fin:7.20,                                                        // 確定の一幕の長さ
 };
 // 確定の一幕の区切り(光ってからの秒数)。曲と同じ150拍なので、どれも1拍=0.40秒の倍数。**tools/sfx/gacha.py の finale() と同じ値**(変えたら両方直して焼き直す)
-const GFX_F = { pull:0.56, stamp:0.80, stop:1.60, go:2.80, hits:[3.60, 4.00, 4.40], land:4.80 };
+const GFX_F = { pull:0.56, stamp:0.80, stop:1.60, go:3.60, hits:[4.40, 4.80, 5.20], land:5.60 };
 const gfxState = { kind:null, t0:0, snap:null, raf:0, done:null, out:null, tail:0 };
 const gfxRnd = (i)=>{ const x = Math.sin(i*127.1 + 311.7)*43758.5453; return x - Math.floor(x); };
 const gfxSeg = (t, a, b)=> Math.max(0, Math.min(1, (t - a)/(b - a)));
@@ -139,20 +139,21 @@ function gachaFxRun(kind, done){
   const ov = document.getElementById('ssrPromoteOverlay'), T = GFX_T[kind], src = document.getElementById('gachaCanvas');
   let cv = document.getElementById('gachaFx'); if(!cv){ cv = document.createElement('canvas'); cv.id = 'gachaFx'; cv.className = 'gacha-fx'; ov.appendChild(cv); cv.addEventListener('click', (e)=>{ e.stopPropagation(); gachaFxSkip(); }); }
   ['ssrPromoteVideo', 'ssrPromoteTapImg', 'ssrPromoteSkip'].forEach((id)=> document.getElementById(id).classList.add('hidden'));
-  gachaFxMute();
+  if(kind !== 'crash') gachaFxMute(); else { if(gfxState.out && actx) gfxState.out.cut(actx.currentTime + T.hit); gfxState.out = null; }
   const snap = document.createElement('canvas'); snap.width = src.width || 2; snap.height = src.height || 2; const sg = snap.getContext('2d'); sg.fillStyle = '#090d17'; sg.fillRect(0, 0, snap.width, snap.height); if(src.width) sg.drawImage(src, 0, 0);
-  Object.assign(gfxState, { kind, t0:performance.now(), snap, done, tint:null, cells:null });
+  Object.assign(gfxState, { kind, t0:performance.now(), snap, done, cells:null, g1:null, g2:null, dead:null, top:(()=>{ const e = document.querySelector('.gacha-top'); return e ? e.offsetTop + e.offsetHeight : 0; })() });
   ov.style.pointerEvents = ''; ov.classList.add('is-fx'); ov.classList.remove('hidden'); cv.classList.remove('hidden');
   // 曲も同時に止める。獲得画面へ移ってから戻す
-  if(actx && bgmGain){ const t = actx.currentTime; bgmGain.gain.cancelScheduledValues(t); bgmGain.gain.setValueAtTime(audioSettings.bgm, t); bgmGain.gain.linearRampToValueAtTime(0, t + .008); }
+  const cutAt = kind === 'crash' ? T.hit : 0; if(actx && bgmGain){ const t = actx.currentTime + cutAt; bgmGain.gain.cancelScheduledValues(t); bgmGain.gain.setValueAtTime(audioSettings.bgm, t); bgmGain.gain.linearRampToValueAtTime(0, t + .008); }
   const bus = actx ? gfxBus(GFX_TRK.finale) : null; gfxState.out = bus;
   gfxPlay(bus, (t)=>{
     if(kind === 'freeze' && !gfxTrk('freeze', t + T.still, 1)){ GFX_SE.off(t + T.still); T.beats.forEach((x)=> GFX_SE.heart(t + x)); }
-    if(kind === 'crash' && !gfxTrk('broken', t, 1)){ GFX_SE.glitch(t, T.hits[0] - .06); T.hits.forEach((h, i)=> GFX_SE.crack(t + h, i)); GFX_SE.shatter(t + T.burst); }
+    if(kind === 'crash' && !gfxTrk('broken', t + T.hit, 1)){ GFX_SE.crack(t + T.hit, 2); GFX_SE.crack(t + T.hit2, 2); GFX_SE.glitch(t + T.hit2, T.dead - T.hit2); T.beats.forEach((x)=> GFX_SE.heart(t + x)); GFX_SE.shatter(t + T.burst); }
     if(gfxTrk('finale', t + T.end - .30, 1)) return;
     GFX_SE.kyuin(t + T.end - .12); GFX_SE.stamp(t + T.end + GFX_F.stamp); GFX_SE.off(t + T.end + GFX_F.stop); GFX_SE.shatter(t + T.end + GFX_F.go); GFX_F.hits.forEach((x, i)=> GFX_SE.crack(t + T.end + x, i)); GFX_SE.kyuin(t + T.end + GFX_F.land - .12); GFX_SE.stamp(t + T.end + GFX_F.land); GFX_SE.lift(t + T.end + GFX_T.fin - .95, .95); });
+  const shake = [...(T.hit ? [[T.hit, 60], [T.hit2, 90]] : []), ...(T.beats || []).flatMap((b)=> [[b, 45], [b + .19, 30]]), [T.end + GFX_F.stamp, 80], [T.end + GFX_F.go, 120], ...GFX_F.hits.map((x)=> [T.end + x, 60]), [T.end + GFX_F.land, 220]];
   const frame = ()=>{
-    if(gfxState.kind !== kind) return; const t = (performance.now() - gfxState.t0)/1000, q = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, W = Math.round(w*q), H = Math.round(h*q);
+    if(gfxState.kind !== kind) return; while(shake.length && performance.now() - gfxState.t0 >= shake[0][0]*1000){ const v = shake.shift(); if(navigator.vibrate) navigator.vibrate(v[1]); } const t = (performance.now() - gfxState.t0)/1000, q = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, W = Math.round(w*q), H = Math.round(h*q);
     if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; } const g = cv.getContext('2d'); g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, w, h); gfxDraw(g, w, h, kind, t, gfxState);
     if(t >= T.end + GFX_T.fin) return gachaFxEnd(); gfxState.raf = requestAnimationFrame(frame); };
   cancelAnimationFrame(gfxState.raf); frame();
@@ -160,7 +161,7 @@ function gachaFxRun(kind, done){
 // 確定の光が出てからのタップは獲得画面へ。それより前は「反応しない」のが演出なので受け付けない
 function gachaFxSkip(){ const T = GFX_T[gfxState.kind]; if(T && (performance.now() - gfxState.t0)/1000 > T.end + .6) gachaFxEnd(); }
 function gachaFxEnd(){
-  if(!gfxState.kind) return; const done = gfxState.done; gfxState.kind = null; gfxState.done = gfxState.snap = gfxState.tint = null; cancelAnimationFrame(gfxState.raf);
+  if(!gfxState.kind) return; const done = gfxState.done; gfxState.kind = null; gfxState.done = gfxState.snap = gfxState.cells = gfxState.g1 = gfxState.g2 = gfxState.dead = null; cancelAnimationFrame(gfxState.raf);
   const ov = document.getElementById('ssrPromoteOverlay'), cv = document.getElementById('gachaFx');
   // 白い最後の1コマを重ねたまま獲得画面を始め、薄れて入れ替わる(間に暗い画面を挟むと点滅になる)
   const close = ()=>{ if(gfxState.kind) return; ov.classList.add('hidden'); ov.classList.remove('is-fx'); ov.style.pointerEvents = ''; cv.classList.add('hidden'); };
@@ -188,8 +189,8 @@ function gfxGlow(g, x, y, r, c0, c1){ const gr = g.createRadialGradient(x, y, 0,
 function gfxCv(w, h){ const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return [c, c.getContext('2d')]; }
 /* 筆文字の金細工(images/gacha/。tools/brush_title.py で焼く。手で直さない)。全部そろうまで強い演出は選ばれない */
 const GFX_PIC = {}; let gfxPicAsked = false;
-function gfxPicLoad(){ if(gfxPicAsked) return; gfxPicAsked = true; ['title_gold', 'title_rain', 'title_rim', 'title_close', 'col_a', 'col_b'].forEach((n)=>{ const im = new Image(); im.onload = ()=>{ GFX_PIC[n] = im; }; im.src = `images/gacha/${n}.webp`; }); }
-const gfxPicReady = ()=> Object.keys(GFX_PIC).length >= 6;
+function gfxPicLoad(){ if(gfxPicAsked) return; gfxPicAsked = true; ['title_gold', 'title_rain', 'title_rim', 'title_close', 'col_a', 'col_b', 'glass1', 'glass2', 'glass1_d', 'glass2_d', 'glass_dead', 'lcd'].forEach((n)=>{ const im = new Image(); im.onload = ()=>{ GFX_PIC[n] = im; }; im.src = `images/gacha/${n}.webp`; }); }
+const gfxPicReady = ()=> Object.keys(GFX_PIC).length >= 12;
 // 真っ赤な炎の流れ / 虹・青紫の光条。1枚焼いて、大きさと角度を変えて重ねる
 function gfxStreaks(hues, n, seed, lw){
   const S = 900, [c, g] = gfxCv(S, S); g.translate(S/2, S/2); g.globalCompositeOperation = 'lighter';
@@ -283,36 +284,43 @@ function gfxDraw(g, w, h, kind, t, S){
   if(kind === 'freeze' && fin < 0){
     g.fillStyle = '#000'; g.fillRect(0, 0, w, h); const k = gfxSeg(t, T.still, T.still + T.off), a = gfxSeg(k, 0, .45), b = gfxSeg(k, .45, 1);
     if(k < 1){ const sy = Math.max(.006, Math.pow(1 - a, 3)), sx = Math.pow(1 - b, 2); g.save(); g.translate(w/2, h/2); g.scale(sx, sy); g.drawImage(snap, -w/2, -h/2, w, h); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(220,240,255,${.25 + .75*a})`; g.fillRect(-w/2, -h/2, w, h); g.restore(); g.save(); g.globalCompositeOperation = 'lighter'; gfxGlow(g, w/2, h/2, h*.30*a*(1 - b*b), 'rgba(255,255,255,.9)', 'rgba(120,180,255,0)'); g.restore(); }
-    // 鼓動: 打つ瞬間だけ赤い光と「SSR確定」の縁が浮かび、次の鼓動までに完全な闇へ戻る。打つたびに強く、近くなる
-    T.beats.forEach((b, i)=>{ const q = t - b; if(q < 0 || t >= (T.beats[i + 1] || 9)) return; const A = gfxArt(), D = Math.hypot(w, h), cx = w/2, cy = h/2, f1 = Math.exp(-q*9), f2 = q > .19 ? .8*Math.exp(-(q - .19)*8) : 0, p = Math.max(f1, f2), v = .55 + .225*i, im = GFX_PIC.title_rim, z = Math.min(w*.94/im.width, h*.74/im.height)*[3.1, 1.9, 1.15][i]*(1 + .10*p);
-      g.save(); g.translate(cx, cy); g.scale(1 + .06*p, 1 + .06*p); g.translate(-cx, -cy); g.globalCompositeOperation = 'lighter'; gfxGlow(g, cx, cy, h*(.45 + .45*v)*(1 + .35*p), `rgba(230,16,10,${.85*p*v})`, 'rgba(90,0,10,0)'); g.globalAlpha = Math.min(1, p*v); gfxSprite(g, A.fire, cx, cy, D*(.55 + .5*v + .5*q)/A.fire.width, i*1.3); g.globalAlpha = Math.min(1, p*1.25)*(.45 + .275*i); gfxSprite(g, im, cx + w*[.30, -.16, 0][i], cy, z, 0);
-      [0, .19].forEach((d, n)=>{ const k = gfxSeg(q, d, d + .42); if(k <= 0 || k >= 1) return; g.globalAlpha = (1 - k)*(1 - k)*v*(n ? .7 : 1); g.strokeStyle = '#ff3a1c'; g.lineWidth = h*.06*(1 - k) + 1; g.beginPath(); g.arc(cx, cy, D*.55*(1 - Math.pow(1 - k, 2.4)), 0, 7); g.stroke(); }); g.restore(); });
+    gfxBeats(g, w, h, t, T.beats, true);
     return; }
   if(kind === 'crash' && t < T.burst + 1.1){
     if(!S.cells) S.cells = gfxCells(w, h);
-    if(t >= T.burst) gfxFinale(g, w, h, Math.max(0, fin)); else { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); }
-    if(t < T.hits[0]){ gfxGlitch(g, w, h, t, t/T.hits[0], S); return; }
-    if(t < T.burst){ let n = 0, last = 0; T.hits.forEach((x)=>{ if(t >= x){ n++; last = x; } }); const jo = Math.exp(-(t - last)*16), z = 1 + .012*n + .05*jo;
-      g.save(); g.translate(w/2 + Math.sin(t*140)*jo*h*.03, h/2 + Math.cos(t*120)*jo*h*.03); g.scale(z, z); g.translate(-w/2, -h/2); g.drawImage(snap, 0, 0, w, h); gfxCracks(g, w, h, n, S.cells, t - last); g.restore();
-      const pre = gfxSeg(t, T.burst - .22, T.burst); if(pre > 0){ g.globalCompositeOperation = 'lighter'; gfxGlow(g, w/2, h/2, h*.8*pre, `rgba(255,255,255,${.9*pre})`, 'rgba(255,190,90,0)'); g.globalCompositeOperation = 'source-over'; } return; }
+    if(t < T.hit) return;                                           // 割れるまでは、いつもの画面が見えている
+    if(t < T.dead){ // 割れた瞬間の絵のまま固まる。2発目で液晶が壊れ、乱れが広がる
+      const two = t >= T.hit2, n = two ? 2 : 1, q = t - (two ? T.hit2 : T.hit), jo = Math.exp(-q*26); S['g' + n] = S['g' + n] || gfxGlass(S.snap, n);
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.save(); g.translate(Math.sin(t*190)*jo*h*.020, Math.cos(t*170)*jo*h*.026); g.drawImage(S['g' + n], 0, 0, w, h); if(S.top) g.clearRect(-w, -h, w*3, h + S.top);      // 上の帯(タブと所持数)は本物の画面を見せたまま、その上にひびを重ねる
+      if(two){ const p = gfxSeg(t, T.hit2, T.dead), st = Math.floor(t*11), SW = S.g2.width, SH = S.g2.height; g.globalAlpha = Math.min(1, .25 + p*1.3); gfxCover(g, GFX_PIC.lcd, w, h, 1); g.globalAlpha = 1;
+        for(let i = 0, m = Math.floor(3 + 12*p); i < m; i++){ const s0 = st*31 + i, y = S.top + gfxRnd(s0)*(h - S.top), bh = h*(.01 + .07*gfxRnd(s0 + 9)*p), dx = (gfxRnd(s0 + 17) - .5)*w*.12*p; if(gfxRnd(s0 + 5) < .55) g.drawImage(S.g2, 0, y/h*SH, SW, Math.max(1, bh/h*SH), dx, y, w, bh); }
+        g.fillStyle = `rgba(0,0,0,${.75*p*p})`; g.fillRect(0, 0, w, h); }
+      else if(t > T.tick){ const k = Math.min(1, (t - T.tick)/.05); g.globalAlpha = .55*k; g.beginPath(); g.rect(0, h*.30, w*.5, h*.7); g.save(); g.clip(); gfxCover(g, GFX_PIC.glass2, w, h); g.restore(); g.globalAlpha = 1; }   // 静けさの中で「ピシッ」とひびが伸びる
+      gfxCover(g, GFX_PIC['glass' + n], w, h); g.restore(); return; }
+    if(t < T.burst){ // 画面が死んだ。黒いガラスに部屋の明かりが映るだけ → 奥で鼓動
+      const off = gfxSeg(t, T.dead, T.dead + .12); gfxCover(g, GFX_PIC.glass_dead, w, h); gfxBeats(g, w, h, t, T.beats, false);
+      if(off < 1){ g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(190,215,255,${.5*(1 - off)})`; g.fillRect(0, h*(.5 - .5*(1 - off)*(1 - off)) , w, h*(1 - off)*(1 - off) + 1); g.globalCompositeOperation = 'source-over'; }
+      const q = T.beats.reduce((m, b)=> t >= b ? Math.max(m, Math.exp(-(t - b)*9), t - b > .19 ? .8*Math.exp(-(t - b - .19)*8) : 0) : m, 0), z = 1 + .012*q; g.save(); g.translate(w/2, h/2); g.scale(z, z); g.translate(-w/2, -h/2); g.globalAlpha = .62 + .38*q; gfxCover(g, GFX_PIC.glass2, w, h); g.restore(); g.globalAlpha = 1;
+      const pre = gfxSeg(t, T.burst - .18, T.burst); if(pre > 0){ g.globalCompositeOperation = 'lighter'; gfxGlow(g, w*.63, h*.36, h*1.1*pre, `rgba(255,225,160,${.95*pre})`, 'rgba(255,90,20,0)'); g.globalCompositeOperation = 'source-over'; } return; }
+    gfxFinale(g, w, h, Math.max(0, fin)); if(!S.dead){ const [c, x] = gfxCv(Math.min(1600, w*2), Math.min(1600, w*2)*h/w); gfxCover(x, GFX_PIC.glass_dead, c.width, c.height); gfxCover(x, GFX_PIC.glass2, c.width, c.height); S.dead = c; }
     const u = t - T.burst; S.cells.tris.forEach((c)=>{ const r1 = gfxRnd(c.n), r2 = gfxRnd(c.n + 200), dl = c.ring*.035, v = Math.max(0, u - dl), k = v/1.0; if(k >= 1) return; const dx = c.cx - w/2, dy = c.cy - h/2, e = 1 - Math.pow(1 - k, 2), m = 1 + e*(1.3 + 1.8*r1), sc = 1 + e*(.7 + 1.9*r2), flip = Math.cos(v*(3 + 7*r1)), x = w/2 + dx*m, y = h/2 + dy*m + h*.55*k*k;
-      g.save(); g.globalAlpha = Math.min(1, (1 - k)*1.8); g.translate(x, y); g.rotate((r2 - .5)*v*6); g.scale(sc*(Math.abs(flip) < .08 ? .08 : flip), sc); g.translate(-c.cx, -c.cy); g.beginPath(); c.p.forEach((p, i)=> i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.save(); g.clip(); g.drawImage(snap, 0, 0, w, h); g.fillStyle = `rgba(190,220,255,${.10 + .35*Math.max(0, 1 - Math.abs(Math.abs(flip) - .6)*3)})`; g.fillRect(0, 0, w, h); g.restore(); g.strokeStyle = 'rgba(235,248,255,.85)'; g.lineWidth = 1.2/sc; g.stroke(); g.restore(); });
+      g.save(); g.globalAlpha = Math.min(1, (1 - k)*1.8); g.translate(x, y); g.rotate((r2 - .5)*v*6); g.scale(sc*(Math.abs(flip) < .08 ? .08 : flip), sc); g.translate(-c.cx, -c.cy); g.beginPath(); c.p.forEach((p, i)=> i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.save(); g.clip(); g.drawImage(S.dead, 0, 0, w, h); g.fillStyle = `rgba(190,220,255,${.03 + .24*Math.max(0, 1 - Math.abs(Math.abs(flip) - .6)*3)})`; g.fillRect(0, 0, w, h); g.restore(); g.strokeStyle = `rgba(225,242,255,${Math.min(.75, k*5)})`; g.lineWidth = 1.1/sc; g.stroke(); g.restore(); });
     return; }
   if(fin < 0){ g.fillStyle = '#000'; g.fillRect(0, 0, w, h); return; }
   gfxFinale(g, w, h, fin);
 }
-// 画面の乱れ: 横の帯がずれ、色がにじみ、点の塊が出る。明るさは変えない(点滅させない)
-function gfxGlitch(g, w, h, t, p, S){
-  if(!S.tint) S.tint = ['#ff2050', '#20e0ff'].map((c)=>{ const k = document.createElement('canvas'); k.width = S.snap.width; k.height = S.snap.height; const x = k.getContext('2d'); x.drawImage(S.snap, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = c; x.fillRect(0, 0, k.width, k.height); return k; });
-  const st = Math.floor(t*9), quiet = gfxRnd(st + 3) < .22 && p > .12, a = quiet ? .1 : .35 + .65*p, off = w*.022*a*(gfxRnd(st) < .5 ? -1 : 1), SW = S.snap.width, SH = S.snap.height;
-  g.globalCompositeOperation = 'lighter'; g.drawImage(S.tint[0], off, 0, w, h); g.drawImage(S.tint[1], -off, 0, w, h); g.globalCompositeOperation = 'source-over';
-  for(let i = 0, n = quiet ? 1 : 4 + Math.floor(12*p); i < n; i++){ const s = st*31 + i, y = gfxRnd(s)*h, bh = h*(.012 + .10*gfxRnd(s + 9)*gfxRnd(s + 4)), dx = (gfxRnd(s + 17) - .5)*w*.34*a; g.drawImage(i%3 ? S.snap : S.tint[i%2], 0, y/h*SH, SW, Math.max(1, bh/h*SH), dx, y, w, bh); }
-  for(let i = 0, n = Math.floor(26*p*a); i < n; i++){ const s = st*57 + i*3, b = h*.022; g.fillStyle = `hsla(${[190, 320, 48, 130][i%4]},95%,${35 + 35*gfxRnd(s + 1)}%,.8)`; g.fillRect(Math.floor(gfxRnd(s)*w/b)*b, Math.floor(gfxRnd(s + 2)*h/b)*b, b*(1 + Math.floor(5*gfxRnd(s + 5))), b); }
-  g.fillStyle = 'rgba(0,0,0,.20)'; for(let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);
+// 鼓動: 打つ瞬間だけ赤い光と「SSR確定」の縁が浮かび、次の鼓動までに完全な闇へ戻る。打つたびに強く、近くなる
+function gfxBeats(g, w, h, t, T, title){
+  T.forEach((b, i)=>{ const q = t - b; if(q < 0 || t >= (T[i + 1] || 9)) return; const A = gfxArt(), D = Math.hypot(w, h), cx = w/2, cy = h/2, f1 = Math.exp(-q*9), f2 = q > .19 ? .8*Math.exp(-(q - .19)*8) : 0, p = Math.max(f1, f2), v = .55 + .225*i, im = GFX_PIC.title_rim, z = Math.min(w*.94/im.width, h*.74/im.height)*[3.1, 1.9, 1.15][i]*(1 + .10*p);
+    g.save(); g.translate(cx, cy); g.scale(1 + .06*p, 1 + .06*p); g.translate(-cx, -cy); g.globalCompositeOperation = 'lighter'; gfxGlow(g, cx, cy, h*(.45 + .45*v)*(1 + .35*p), `rgba(230,16,10,${.85*p*v})`, 'rgba(90,0,10,0)'); g.globalAlpha = Math.min(1, p*v); gfxSprite(g, A.fire, cx, cy, D*(.55 + .5*v + .5*q)/A.fire.width, i*1.3); g.globalAlpha = Math.min(1, p*1.25)*(.45 + .275*i); if(title) gfxSprite(g, im, cx + w*[.30, -.16, 0][i], cy, z, 0);
+    if(title) [0, .19].forEach((d, n)=>{ const k = gfxSeg(q, d, d + .42); if(k <= 0 || k >= 1) return; g.globalAlpha = (1 - k)*(1 - k)*v*(n ? .7 : 1); g.strokeStyle = '#ff3a1c'; g.lineWidth = h*.06*(1 - k) + 1; g.beginPath(); g.arc(cx, cy, D*.55*(1 - Math.pow(1 - k, 2.4)), 0, 7); g.stroke(); }); g.restore(); });
 }
-function gfxCracks(g, w, h, n, C, lt){
-  const lim = n + 1, glow = Math.exp(-lt*7); g.lineJoin = 'bevel';
-  const path = (i)=>{ g.beginPath(); for(let k = 0; k < C.N; k++){ if(i === lim && gfxRnd(k + n*11) < .45) continue; const a = C.P[i - 1][k], b = C.P[i][k]; g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); if(gfxRnd(k*5 + i) > .42){ const c = C.P[i][(k + 1)%C.N]; g.moveTo(b[0], b[1]); g.lineTo(c[0], c[1]); } } };
-  for(let i = 1; i <= Math.min(lim, C.P.length - 1); i++){ path(i); g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = h*.011; g.stroke(); path(i); g.strokeStyle = `rgba(255,${225 + 20*glow|0},${170 + 70*glow|0},.95)`; g.lineWidth = h*(.0035 + .006*glow); g.stroke(); }
-  g.globalCompositeOperation = 'lighter'; gfxGlow(g, w/2, h/2, h*(.12*n + .25*glow), `rgba(255,236,190,${.35 + .5*glow})`, 'rgba(255,170,60,0)'); g.globalCompositeOperation = 'source-over';
+// 画面いっぱいに敷く(はみ出しは切る)。ひびの絵は 1600x740
+function gfxCover(g, im, w, h){ const k = Math.max(w/im.width, h/im.height); g.drawImage(im, (w - im.width*k)/2, (h - im.height*k)/2, im.width*k, im.height*k); }
+/* 割れたガラス越しの絵: 片ごとに傾きが違うので、下の絵がずれて明るさも変わる(ずれの表は images/gacha/glass*_d.webp)。割れた瞬間に1回だけ作る */
+function gfxGlass(snap, n){
+  const W = Math.min(1280, snap.width), H = Math.round(W*snap.height/snap.width), [c, g] = gfxCv(W, H), [m, mg] = gfxCv(W, H); g.drawImage(snap, 0, 0, W, H); mg.imageSmoothingEnabled = false; gfxCover(mg, GFX_PIC[`glass${n}_d`], W, H);
+  const A = g.getImageData(0, 0, W, H), D = mg.getImageData(0, 0, W, H).data, O = g.createImageData(W, H), a = A.data, o = O.data, K = W/1600/12*1.7;
+  for(let y = 0, i = 0; y < H; y++) for(let x = 0; x < W; x++, i += 4){ const X = Math.max(0, Math.min(W - 1, x + (D[i] - 128)*K | 0)), Y = Math.max(0, Math.min(H - 1, y + (D[i + 1] - 128)*K | 0)), j = (Y*W + X)*4, b = (D[i + 2] - 128)/400, mu = 1 + b*2.2, ad = b*64; o[i] = a[j]*mu + ad; o[i + 1] = a[j + 1]*mu + ad; o[i + 2] = a[j + 2]*mu + ad*1.1; o[i + 3] = 255; }
+  g.putImageData(O, 0, 0); return c;
 }
