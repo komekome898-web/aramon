@@ -183,6 +183,7 @@ def broken():
     for i in range(170): q = r.random()**1.7; put(o, chime(1900*(4.2**r.random())*(1 + q), .4, .02 + .11*r.random()*(1 - q*.5), 1.6), q*1.2, .07 + .22*(1 - q)*r.random(), r.uniform(-1, 1))
     put(o, crash(1.9), 0, .5); m = verb(o, 1.3, .2)[:len(o)] + verb(dry, .8, .08)[:len(o)]; put(out, fade(master(wide(m, 1.25), (6, .5, 4), 9), .5), 9.30, 1); return fade(limit(out, -1.5), .1)
 ALL = dict(finale=finale, jackpot=jackpot, spin=spin, step1=lambda: step(1), step2=lambda: step(2), step3=lambda: step(3), orb=lambda: orb(0), orb_sr=lambda: orb(1), freeze=freeze, broken=broken)
-for k, f in ALL.items():
-    if ONLY and k not in ONLY: continue
-    x = f(); save(f'{OUT}/{k}.mp3', x, 128); print(k, f'{len(x)/SR:.2f}s', flush=True)
+if __name__ == '__main__':
+    for k, f in ALL.items():
+        if ONLY and k not in ONLY: continue
+        x = f(); save(f'{OUT}/{k}.mp3', x, 128); print(k, f'{len(x)/SR:.2f}s', flush=True)

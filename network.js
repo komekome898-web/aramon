@@ -273,7 +273,7 @@ function predHitConfirmSec(){
 function noteGuestPredHit(e, p){
   const wait = predHitConfirmSec();
   if(typeof showHitMarker === 'function') showHitMarker(true);   // 薄い×印(予測)
-  playSe('hitDealt');   // 命中SE(ソロ/ホストは combat.js の applyDamage で鳴らす)
+  if(!mfxHit()) playSe('hitDealt');   // 命中SE(ソロ/ホストは combat.js の applyDamage で鳴らす)
   let part = null;
   if(p.predDmg && typeof spawnPredDmgText === 'function'){
     spawnPredDmgText(e.x, e.y, e.z, p.predDmg);
@@ -371,7 +371,7 @@ function handleRoomEvent(evt, evtKey){
     // 自分が倒した場合のキルボーナス演出(HP/ガッツの実値はauthStateで届く)。
     // ゲストはkillEntity()を実行しないため、ここで演出だけを再現する
     if(player && evt.killerId===player.id && player.alive){
-      playSe(skinKillSeName(player) || 'kill');
+      if(skinKillSeName(player) || !mfxHasKill()) playSe(skinKillSeName(player) || 'kill');
       spawnDmgText(player.x, player.y, player.z, '+50', '#7fffa0');
       spawnDmgText(player.x, player.y, player.z+30, '+50GT', '#ffd9e3');
       let bonusMsg = 'HP+50 ガッツ+50';

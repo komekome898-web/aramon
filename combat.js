@@ -810,7 +810,7 @@ function applyDamage(target, dmg, source, opts){
      範囲技は1フレームに何体も当たるため、×印(=DOMのリフロー)とSEはselfHitFxGateで間引く。 */
   if(source && source===player && source.id!==target.id && selfHitFxGate()){
     if(typeof showHitMarker==='function') showHitMarker(false, !!(opts && opts.weakPoint));
-    playSe((opts && opts.hitSe) || 'hitDealt');
+    if(!mfxHit(opts && opts.hitSe)) playSe((opts && opts.hitSe) || 'hitDealt');
   }
   // 計測ハーネス用: ダメージ確定(HP減少)の時刻を記録(通常は__netProbe未定義で素通り)
   if(window.__netProbe) __netProbe.mark('dmg', { id: target.id, src: source?source.id:null, dmg: Math.round(finalDmg), hp: Math.round(target.hp), ts: Date.now() });
@@ -1014,7 +1014,7 @@ function killEntity(victim, killer){
       if(expBonus > 0) hostForceFullNext = true;
     }
     if(killer.isPlayer){
-      playSe(skinKillSeName(killer) || 'kill'); // ザシュッ(切り裂き音)
+      if(skinKillSeName(killer) || !mfxHasKill()) playSe(skinKillSeName(killer) || 'kill'); // ザシュッ(切り裂き音)。match_fx.js の音は showKillBanner が鳴らす
       let bonusMsg = 'HP+50 ガッツ+50';
       if(expBonus && game.selectedMastermonKey && !game.challenge) bonusMsg += ` 経験値+${expBonus}`;
       showKillBanner(displayNameFor(victim), bonusMsg);
@@ -2919,6 +2919,7 @@ function update(dt){
   if(game.explore) dt *= exploreTimeScale();
   // 探検モード: 狙撃の弱点命中の一瞬の止め(ヒットストップ。実時間で必ず戻る。sniper.js)
   if(game.explore && typeof sniperTimeScale === 'function') dt *= sniperTimeScale();
+  dt *= mfxTimeScale();   // 撃破の瞬間の一瞬の重さ(1人で遊ぶときだけ。match_fx.js)
   matchTime += dt;
   if(game.tipTimer>0) game.tipTimer -= dt;
   if(game.trainingRange) updateTrainingRange(dt); // 安置は動かさず、的の復活だけ面倒を見る
