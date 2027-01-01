@@ -1352,6 +1352,8 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
     </div>
     <button id="adminRaidDemoBtn" class="admin-grant-dia-btn">🐉 レイドをデモプレイ(開催前でも入れる・記録は残らない)</button>
     <button id="adminSeason1Btn" class="admin-grant-dia-btn">🗓️ シーズン1(準備プレビュー・非公開)</button>
+    <button data-gacha-fx="freeze" class="admin-grant-dia-btn">🎰 ガチャ演出を見る(フリーズ)</button>
+    <button data-gacha-fx="crash" class="admin-grant-dia-btn">🎰 ガチャ演出を見る(クラッシュ)</button>
     <button id="adminSsrPromoteCheckBtn" class="admin-grant-dia-btn">🎬 ガチャ昇格演出確認</button>
     <!-- 専用の昇格演出を持つSSRスキンのボタンは data.js の SKIN_MEDIA から自動生成する
          (ui.js の renderAdminPromoteCheckBtns)。モンスター作成スタジオで昇格演出を
