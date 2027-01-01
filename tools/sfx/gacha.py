@@ -137,14 +137,14 @@ def orb(r):
 DUB = .36                                                    # gacha_fx.js の GFX_DUB と同じ値
 def heart(i, T0, L_, glass=False):
     """鼓動1回(ドッ……クン)。i=0..2 で強くなる。遅く重く: 33〜45Hz まで沈む低音が長く残り、胸の壁を内側から押す。glass=割れたガラスが一緒に震える"""
-    v = (.80, .90, 1.0)[i]; dry = np.zeros((N(L_), 2))
+    v = (.84, .92, 1.0)[i]; dry = np.zeros((N(L_), 2))
     for d, g2, f0 in ((0, 1.0, 36.), (DUB, .80, 32.)):
         tt = T(1.15); fq = f0 + 46*np.exp(-tt*17); e = np.minimum(1, tt/.012)*np.where(tt < .09, 1, np.exp(-(tt - .09)/(.13 if d == 0 else .26))); ph = phase(fq); b = np.sin(ph) + .45*np.sin(2*ph + .4) + .22*np.sin(3*ph)
         put(dry, drive(st(b*e), 3.4 + 1.2*i, .85), T0 + d, g2*1.6); m = T(.45); k = np.sin(phase(74 + 60*np.exp(-m*26)))*np.minimum(1, m/.006)*np.exp(-m/.085); put(dry, drive(st(k), 4.5, .9), T0 + d, g2*(1.05 + .1*i))          # 肉を打つ鈍い音(スマホでも聞こえる帯)
         put(dry, lp(taiko(112)[:N(.7)], 260)*env(N(.7), .004, .16)[:, None], T0 + d, g2*.9); put(dry, bp(noise(.60), 90, 420 + 200*i)*(np.sin(np.pi*np.linspace(0, 1, N(.60))**.5)**2)[:, None], T0 + d + .03, g2*(.34 + .12*i))          # 血が押し流される音
         if glass:
             for q in range(7): put(dry, chime(2600*(2.4**rng.random()), .16, .022, 1.4), T0 + d + .02 + .12*rng.random(), .05*(i + 1)*g2, rng.uniform(-.8, .8))
-    return ride(master(verb(dry, 1.9, .14)[:len(dry)], (6, 7, 6), 6, thr=-12), [(0, 0), (T0 + .10, 0), (T0 + DUB - .05, -13), (T0 + DUB - .004, -13), (T0 + DUB, -1.5), (T0 + DUB + .15, -2), (T0 + DUB + .9, -12), (99, -12)])*v          # ドッとクンの間をいったん沈めて、2つの山に分ける
+    return ride(master(verb(dry, 1.9, .14)[:len(dry)], (8, 7, 6), 13, thr=-12), [(0, 0), (T0 + .10, 0), (T0 + DUB - .05, -13), (T0 + DUB - .004, -13), (T0 + DUB, -1.5), (T0 + DUB + .15, -2), (T0 + DUB + .9, -12), (99, -12)])*v          # ドッとクンの間をいったん沈めて、2つの山に分ける
 def gate(x, a, b, tail): return x*np.interp(np.arange(len(x))/SR, [a - .01, a, b - tail, b - .005], [0, 1, 1, 0])[:, None]
 def freeze():
     """0=画面が消える(止まっている間は鳴らさない) / 1.90・3.80・5.50=鼓動(間は完全な無音) / 光は 6.70"""
