@@ -9223,7 +9223,9 @@ function showKillBanner(victimName, sub, title){
   if(!title){
     combatFeel.streak = (now - combatFeel.lastKillAt <= KILL_STREAK_SEC) ? combatFeel.streak + 1 : 1;
     combatFeel.lastKillAt = now;
+    mfxKillSound();
   }
+  el.classList.toggle('mfx', !title && mfxKill(combatFeel.streak));   // 筆文字が出たら、帯の「撃破」は重ねない
   document.getElementById('killBannerTitle').textContent = title || (combatFeel.streak>1 ? `${combatFeel.streak}連続撃破` : '撃破');
   document.getElementById('killBannerName').textContent = victimName || '';
   document.getElementById('killBannerSub').textContent = sub || '';
@@ -9237,6 +9239,7 @@ function resetCombatFeel(){
   Object.assign(combatFeel, { id:null, chain:0, chainUntil:0, streak:0, lastKillAt:-Infinity });
   document.getElementById('killBanner').classList.remove('kb-show');
   document.getElementById('dmgChain').classList.remove('dc-show');
+  mfxReset();
 }
 function updateCombatFeel(ve){
   const f = combatFeel, dmg = Math.round(ve.damageDealt||0);
@@ -9246,7 +9249,7 @@ function updateCombatFeel(ve){
   if(dmg > f.dmg){
     f.chain = (matchTime < f.chainUntil ? f.chain : 0) + (dmg - f.dmg);
     f.chainUntil = matchTime + DMG_CHAIN_SEC;
-    hudSetText(el, f.chain);
+    hudSetText(el, f.chain); mfxChainLook(el);
     replayAnim(el, 'dc-show');
   } else if(f.chain && matchTime >= f.chainUntil){ f.chain = 0; el.classList.remove('dc-show'); }
   if(f.hp - ve.hp >= ve.maxHp*HURT_SHAKE_RATIO) replayAnim(document.getElementById('hpPanel'), 'hp-hurt');

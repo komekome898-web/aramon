@@ -69,6 +69,8 @@ async function run([mode, js], [w, h]){
     updateHUD(); player.damageDealt += 48; updateHUD(); player.hp -= 12; updateHUD();
     { const v = entities.find(e => e !== player && e.alive); if(v){ v.name = 'ゴルゴンゾーラ三世'; killEntity(v, player); } }   // 本物の撃破の処理を通す
     const kb = [document.getElementById('killBannerTitle').textContent, document.getElementById('killBannerName').textContent].join(' ');
+    // 続けて33回当てた・撃破の筆文字が出ている、いちばん混んだ状態
+    if(typeof mfxState !== 'undefined' && MATCH_FX.on){ mfxState.hits = 33; mfxState.until = matchTime + 9; document.getElementById('dmgChain').textContent = '1284'; mfxChainLook(document.getElementById('dmgChain')); }
     // 味方の欄・ピンはモードの判定に関係なく出して、混んだ状態を作る
     document.getElementById('pingBtn').classList.remove('hidden');
     const root = document.getElementById('hud');

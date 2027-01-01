@@ -7944,7 +7944,7 @@ function resultGoPage(idx, opts){
      ここは状態を進めるだけなので、上のスワイプ判定とも競合しない
      (どちらも passive で、止めるのは演出のタイマーだけ)。 */
   const scr = document.getElementById('resultScreen');
-  if(scr) scr.addEventListener('pointerdown', ()=>{ finishResultSequence(); }, {passive:true});
+  if(scr) scr.addEventListener('pointerdown', (e)=>{ _rsTapBtn = !!e.target.closest('button'); finishResultSequence(); _rsTapBtn = false; }, {passive:true});
 })();
 function showResultNow(isWin, placement){
   if(game.over) return;
@@ -8263,6 +8263,7 @@ let _rsLedger = null;         // いま出している報酬の内訳({ bd, noRe
    ここが null だと「もらえているのに画面のどこにも出ない」状態になる。 */
 let _rsPlainReward = null;    // { gold, dia } または null
 let _rsExp = null;            // EXPバーに出す値(handleMastermonPostMatch が控える)
+let _rsTapBtn = false;
 let _rsBadgeSe = null;        // バッジのSEを鳴らすか('best' / 'celebrate' / null)
 let _rsIsRaid = false;        // 操作バーの出し分けに使う「レイドか」の1軸
 
@@ -8312,12 +8313,12 @@ function rsTick(){
   }
   if(_rsCounters.length) _rsRaf = requestAnimationFrame(rsTick);
 }
-function rsCountUp(el, to, fmt){
+function rsCountUp(el, to, fmt, dur){
   if(!el) return;
   const f = fmt || (v=> String(Math.round(v)));
   const set = v=>{ el.textContent = f(v); };
   const now = (typeof performance!=='undefined' && performance.now) ? performance.now() : Date.now();
-  const c = { t0:now, ms:RS_COUNT_MS, from:0, to, set };
+  const c = { t0:now, ms:dur || RS_COUNT_MS, from:0, to, set };
   _rsCounters.push(c);
   set(0);
   if(!_rsRaf) _rsRaf = requestAnimationFrame(rsTick);
@@ -8327,7 +8328,7 @@ function rsCountUp(el, to, fmt){
   _rsTimers.push(setTimeout(()=>{
     const i = _rsCounters.indexOf(c);
     if(i >= 0){ c.set(c.to); _rsCounters.splice(i, 1); }
-  }, RS_COUNT_MS + 160));
+  }, (dur || RS_COUNT_MS) + 160));
 }
 /* 段を1つ予約する。予約と同時に「中身」も控えておき、早送り(finishResultSequence)では
    残っている中身をその場で順番に実行する。時間を待たずに同じ完成形へ着く。 */
@@ -8406,10 +8407,11 @@ function rsNumFromText(t){
    【`--` の欄は回さない】rsNumFromText は数字以外を捨てるので、`--` を渡すと
    0 から 0 へ数え上げて「0」という**別の値**が出てしまう。値が無い欄は触らない。 */
 function rsCountStats(){
+  const dur = mfxOn() ? MFX.countMs : 0; if(dur) mfxCount(dur);
   const spin = (id, fmt)=>{
     const el = document.getElementById(id);
     if(!el || el.textContent === RS_STAT_NA) return;
-    rsCountUp(el, rsNumFromText(el.textContent), fmt || rsNum);
+    rsCountUp(el, rsNumFromText(el.textContent), fmt || rsNum, dur);
   };
   spin('statKills');
   spin('statDamage');
@@ -8420,7 +8422,7 @@ function rsCountStats(){
     const m = /(\d+):(\d+)/.exec(t.textContent||'');
     if(m){
       const sec = parseInt(m[1],10)*60 + parseInt(m[2],10);
-      rsCountUp(t, sec, v=> (typeof fmtTime==='function') ? fmtTime(Math.round(v)) : String(Math.round(v)));
+      rsCountUp(t, sec, v=> (typeof fmtTime==='function') ? fmtTime(Math.round(v)) : String(Math.round(v)), dur);
     }
   }
 }
@@ -8767,12 +8769,17 @@ function playResultSequence(){
   /* バッジのSEはここで鳴らす。**バッジ自体は2枚目にあるが、2枚目を開かない人にも
      自己ベスト更新の音は届けたい**ので、1枚目の演出の締めに寄せている
      (設計の「バッジ段」から1つ手前へ ―― 鳴らない経路を作らないための判断)。 */
-  rsStep(1000, ()=> rsPlayBadgeSe());
+  const late = mfxOn() ? MFX.countMs - RS_COUNT_MS : 0, best = mfxBestReady() && _rsBadgeSe === 'best';   // 自己最高の一幕(match_fx.js)が出るときは、音もそちらが鳴らす
+  if(best) _rsBadgeSe = null;
+  rsStep(1000 + late, ()=> rsPlayBadgeSe());
   // 昇格の演出 → 帯(レベルアップ・降格・盾)の順。早送りしても出す
-  _rsTimers.push(setTimeout(()=>{
+  const tail = ()=>{
     const r = _rsRankUp, band = ()=> showMilestones(resultMilestones());
     if(!(r && !r.demoted && (r.promoted || r.divUp) && rankUpPlay(r, band))) band();
-  }, 1250));
+  };
+  // ボタンを押して早送りしたときは出さない(一幕がボタンの上に重なって、押した操作が消えるため)
+  if(best) rsStep(1250 + late, ()=>{ if(!_rsTapBtn && !mfxBest(tail)) tail(); });
+  else _rsTimers.push(setTimeout(tail, 1250 + late));
 }
 /* 2枚目の演出。台帳の行を順に出し、合計とEXPバーで締める。
    **1枚目の演出が早送りで終わっていても走る** ―― 2枚目へ送る操作(詳細›のタップ・

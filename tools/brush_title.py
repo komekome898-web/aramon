@@ -80,3 +80,10 @@ if __name__ == '__main__':
     if not ONLY or 'rain' in ONLY: save(metal(title(), ((70, 0, 90), (14, 0, 30)), rain=True)[0], 'title_rain')
     if not ONLY or 'a' in ONLY: save(metal(col('超大当り', 1), BLUE, 30, 30, 11, 20, scale=.42)[0], 'col_a')
     if not ONLY or 'b' in ONLY: save(metal(col('荒野降臨', 2), BLUE, 30, 30, 11, 20, scale=.42)[0], 'col_b')
+    # 試合の文字(match_fx.js)。撃破の数だけ台の色が変わる
+    W = dict(k1=('撃破', ((120, 4, 6), (22, 0, 6))), k2=('二連撃破', ((150, 40, 0), (30, 6, 0))), k3=('三連撃破', BLUE), k4=('四連撃破', ((110, 0, 120), (20, 0, 34))), k5=('無双', ((130, 0, 0), (10, 0, 0))), best=('自己最高', BLUE))
+    for n, (w, c) in W.items():
+        if ONLY and n not in ONLY: continue
+        g = [glyph(ch, 560, 4 if ch in '撃連最無' else 9) for ch in w]; x = 150; it = []          # 画の多い字は太らせすぎると潰れる
+        for i, m in enumerate(g): it.append((m, x, 130 + (560 - m.shape[0])/2, (-1)**i*2)); x += m.shape[1] + 2
+        save(metal(compose(it, (830, int(x + 150))), c, 44, 34, 11, 15, rain=n in ('k5', 'best'), scale=.3)[0], n)

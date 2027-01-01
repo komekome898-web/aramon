@@ -4189,6 +4189,38 @@
     font-weight:700; font-size:20px; line-height:22px; color:#ffe08a; text-shadow:var(--hud-edge); font-variant-numeric:tabular-nums; }
   #dmgChain.dc-show{ animation:dcPop 1.5s ease-out forwards; }
   @keyframes dcPop{ 0%{ opacity:1; transform:scale(1.4); } 10%{ transform:scale(1); } 75%{ opacity:1; } 100%{ opacity:0; } }
+  /* 試合の気持ちよさ(match_fx.js)。全部、読むだけ=タップは通す */
+  #dmgChain{ font-size:calc(20px * var(--mfx-k, 1)); white-space:nowrap; transform-origin:0 50%; }
+  #dmgChain::after{ content:attr(data-hits); display:block; line-height:1; margin-top:1px; font-family:'Russo One',sans-serif; font-weight:400; font-size:.55em; color:#fff; }
+  #dmgChain[data-heat="1"]{ color:#ffc233; } #dmgChain[data-heat="2"]{ color:#ff8a2a; } #dmgChain[data-heat="3"]{ color:#ff5ad0; }
+  #mfxRing{ position:absolute; left:calc(50% + (var(--safe-r) - var(--safe-l)) / 2 - 40px); top:calc(50% + (var(--safe-b) - var(--safe-t)) / 2 - 40px); width:80px; height:80px; border-radius:50%; border:3px solid #ffd35a; box-shadow:0 0 14px #ff9a2a; box-sizing:border-box; pointer-events:none; opacity:0; }
+  #mfxRing.on{ animation:mfxRing .38s ease-out; }
+  @keyframes mfxRing{ 0%{ opacity:.95; transform:scale(.35); } 100%{ opacity:0; transform:scale(1.7); } }
+  #mfxKill{ position:absolute; left:calc(50% + (var(--safe-r) - var(--safe-l)) / 2); top:calc(50% - 88px); height:0; pointer-events:none; opacity:0; }
+  #mfxKill img{ position:absolute; bottom:-14px; left:0; height:60px; transform:translateX(-50%); display:block; }
+  #mfxKill[data-k="3"] img{ height:64px; } #mfxKill[data-k="4"] img{ height:68px; } #mfxKill[data-k="5"] img{ height:78px; }
+  #mfxKill.on{ animation:mfxKill 1.7s linear; }
+  @keyframes mfxKill{ 0%{ opacity:0; transform:scale(3.2) rotate(-5deg); animation-timing-function:cubic-bezier(.5,0,.9,.4); } 7%{ opacity:1; transform:scale(.90) rotate(1deg); } 11%{ transform:scale(1.10); } 16%{ transform:scale(1); } 82%{ opacity:1; transform:scale(1.04); } 100%{ opacity:0; transform:scale(1.12); } }
+  #killBanner.mfx #killBannerTitle{ display:none; } #killBanner.mfx{ grid-template-columns:minmax(0,auto); background:none; } #killBanner.mfx #killBannerName{ text-align:center; }
+  /* 赤は「食らった」の色なので使わない。真ん中は見えるまま残す */
+  #mfxEdge{ position:absolute; inset:0; pointer-events:none; opacity:0; box-shadow:inset 0 0 44px 4px rgba(255,176,40,.75); }
+  #mfxEdge[data-k="3"]{ box-shadow:inset 0 0 50px 6px rgba(80,160,255,.85); } #mfxEdge[data-k="4"]{ box-shadow:inset 0 0 54px 8px rgba(220,80,255,.85); } #mfxEdge[data-k="5"]{ box-shadow:inset 0 0 24px 6px rgba(255,250,210,.95), inset 0 0 66px 12px rgba(255,190,40,.9); }
+  #mfxEdge.on{ animation:mfxEdge .8s ease-out; }
+  @keyframes mfxEdge{ 0%{ opacity:0; } 10%{ opacity:1; } 100%{ opacity:0; } }
+  body.sniper-ads #mfxRing, body.explore-cine #mfxKill, body:is(.cine-intro,.cine-win,.cine-lose) :is(#mfxKill, #mfxRing, #mfxEdge){ display:none; }
+  #mfxBest{ position:absolute; inset:0; z-index:60; overflow:hidden; display:flex; align-items:center; justify-content:center; background:rgba(4,5,12,.9); }
+  #mfxBest.hidden{ display:none; }
+  #mfxBest .mfx-best-in{ position:relative; width:72%; display:flex; flex-direction:column; align-items:center; opacity:0; } #mfxBest img{ width:100%; max-height:calc(58 * var(--vh)); object-fit:contain; }
+  #mfxBest b{ margin-top:-6px; font-weight:900; font-size:34px; line-height:1.1; color:#fff3b0; text-shadow:0 2px 0 #7a2200, 0 0 14px #000, 0 0 4px #000; }
+  .mfx-land{ animation:mfxLand .3s ease-out; transform-origin:0 100%; }
+  @keyframes mfxLand{ 0%{ transform:scale(1.35); } 100%{ transform:scale(1); } }
+  #mfxBest.on .mfx-best-in{ animation:mfxBest 2.9s linear both; }
+  @keyframes mfxBest{ 0%,23%{ opacity:0; transform:scale(4) rotate(-4deg); animation-timing-function:cubic-bezier(.6,0,.9,.5); } 27.6%{ opacity:1; transform:scale(.92) rotate(.6deg); } 31%{ transform:scale(1.07); } 35%{ transform:scale(1); } 92%{ opacity:1; transform:scale(1.06); } 100%{ opacity:0; transform:scale(1.14); } }
+  #mfxBest .mfx-rays{ position:absolute; left:50%; top:50%; width:150vmax; height:150vmax; margin:-75vmax 0 0 -75vmax; opacity:0; background:repeating-conic-gradient(from 0deg, #c81408 0 9deg, #ff7a1e 9deg 12deg, #8e0a06 12deg 20deg); -webkit-mask:radial-gradient(circle, #000 8%, rgba(0,0,0,.55) 60%); mask:radial-gradient(circle, #000 8%, rgba(0,0,0,.55) 60%); }
+  #mfxBest.on .mfx-rays{ animation:mfxRays 2.9s linear both; }
+  @keyframes mfxRays{ 0%,27.5%{ opacity:0; transform:rotate(0); } 28%{ opacity:1; } 92%{ opacity:1; } 100%{ opacity:0; transform:rotate(26deg); } }
+  #mfxBest .mfx-coins i{ position:absolute; top:-12%; width:26px; height:26px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff6c0, #ffd23c 42%, #c87a08 90%); border:2px solid #fff0a0; box-sizing:border-box; opacity:0; animation:mfxCoin 1.25s cubic-bezier(.4,.1,.9,.7) both; }
+  @keyframes mfxCoin{ 0%{ opacity:1; transform:translateY(0) rotate(var(--r)) scale(var(--s)) scaleX(1); } 50%{ transform:translateY(calc(56 * var(--vh))) rotate(calc(var(--r) + 120deg)) scale(var(--s)) scaleX(.25); } 100%{ opacity:1; transform:translateY(calc(125 * var(--vh))) rotate(calc(var(--r) + 240deg)) scale(var(--s)) scaleX(1); } }
   #hpPanel.hp-hurt{ animation:hpHurt .28s linear; }
   @keyframes hpHurt{ 0%,100%{ transform:none; } 20%{ transform:translateX(-5px); } 45%{ transform:translateX(5px); } 70%{ transform:translateX(-3px); } }
   body.sniper-ads #dmgChain, body.explore-cine #dmgChain, body.explore-cine #killBanner{ display:none; }

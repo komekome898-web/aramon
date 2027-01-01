@@ -801,6 +801,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
   <!-- 撃破の帯(showKillBanner)と、続けて当てたダメージの合計(updateCombatFeel)。どちらも render.js が出し入れする -->
   <div id="killBanner"><b id="killBannerTitle"></b><span id="killBannerName"></span><small id="killBannerSub"></small></div>
   <div id="dmgChain"></div>
+  <div id="mfxRing"></div><div id="mfxKill"><img alt=""></div><div id="mfxEdge"></div>
 
   <div class="hud-panel" id="movePanel">
     <div id="moveIcon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#f4c430"/></svg></div>
@@ -973,6 +974,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 
 <!-- RESULT -->
 <div id="resultScreen" class="resultScreen hidden">
+  <div id="mfxBest" class="hidden"><div class="mfx-rays"></div><div class="mfx-coins"></div><div class="mfx-best-in"><img alt="自己最高"><b></b></div></div>
  <!-- 【#resultInner を外さない】中身が縦に収まらないときは fitResultScreen() がこの箱ごと
       縮小して必ず1画面に収める。直下に要素を足すと縮小の対象から外れて見切れる。
       新しい帯はこの中に足すこと。
@@ -2229,6 +2231,7 @@ if(!window.__aramonOffline) import('./firebase.js').catch(()=>{});
 <script src="explore_hunt.js"></script>
 <!-- 技ごとのVFXの注文書。render.jsが window.__aramonFxMoves を読むので先に置く -->
 <script src="fx_moves.js"></script>
+<script src="match_fx.js"></script>
 <script src="render.js"></script>
 <!-- 召喚・決着のカメラと時間割(cine.js)。立体の石と光は cine3d.js -->
 <script src="cine.js"></script>
