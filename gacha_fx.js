@@ -2,7 +2,7 @@
    【約束】ここの強い演出(フリーズ / クラッシュ / 一発告知)は、SSRが本当に出ているときだけ流す。
    外れを当たりに見せる使い方をしない。強い光は1秒3回まで。本物の故障と間違えて閉じられないよう、**「壊れた?」と思わせる無音の間は発注者の指示で長く取る(2027-01-01 23:36)。** 当たりは演出の前に保存済みなので、閉じられても消えない。
    絵は gfxDraw(t) が時刻だけから描く(同じ時刻なら同じ絵)。音は始まる前にまとめて予約し、止める瞬間は出口の音量を0にする。 */
-const GACHA_FX = { on:false };                                     // false の間は従来の演出のまま(発注者の確認待ち)
+const GACHA_FX = { on:true };                                      // false にすると従来の演出に戻る(2027-01-02 発注者の「公開」で on)
 const GACHA_FX_RATE = { freeze:40, crash:35, flash:5, none:20 };   // SSRが出たときに、どれを流すか(%)
 const GFX_T = {
   stop:1.30,                                                       // 回し始めてから止まるまで(秒。色が虹になる前)
@@ -124,6 +124,7 @@ function gfxJackpotStop(){ GFX_JACK.want = false; if(GFX_JACK.src){ try{ GFX_JAC
 /* ---------- 流れ ---------- */
 function gachaFxPick(results){
   if(!GACHA_FX.on || !gfxPicReady() || !results.some((r)=> r.kind === 'skin' && r.rarity === 'SSR')) return null;
+  if(typeof tutorialAtStep === 'function' && tutorialAtStep('gacha')) return 'flash';   // はじめての10連では「壊れた」と思って離れてしまうので、止めない・割らない
   let x = Math.random()*100; for(const k in GACHA_FX_RATE){ if((x -= GACHA_FX_RATE[k]) < 0) return k === 'none' ? null : k; }
   return null;
 }
