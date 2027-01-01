@@ -65,6 +65,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `explore_hunt.js` / `explore_hunt_ui.js` / `q.html` | 探検のやり込み(依頼・AR・狩りの証・調査依頼・週替わり・宿し珠・称号・招待とシェア)。**数字と一覧は`data.js`の`EXPLORE_QUESTS`/`EXPLORE_STARS`/`EXPLORE_BOSS_MATS`/`EXPLORE_JEWELS`が正**、`_ui.js`=受付の画面、`q.html`=招待のリンクの入口(絵は`node tools/ogp_challenge.mjs --quest`)。進む速さは`node tools/explore_sim.mjs 5`、試し遊びは`playtest.mjs --quest` |
 | `tutorial.js` | 初回チュートリアル(進行役)。**順番・文言・完了条件は`data.js`の`TUTORIAL_STEPS`が正。** 押せるものを絞るのはcapture段のクリック濾過(座標を使わないので強制横向きでも効く) |
 | `gacha_fx.js` | ガチャでSSRが出たときの強い演出(フリーズ・クラッシュ・筆文字の「SSR確定」)と音。**止める・戻すは`GACHA_FX.on`、出る割合は`GACHA_FX_RATE`、時間割は`GFX_T`/`GFX_F`(`tools/sfx/gacha.py`の`finale()`と同じ値。片方だけ変えない)**。強い演出はSSRが本当に出たときだけ、強い光は1秒3回まで。発注者の注文の経緯は`.claude/plans/juice.md` |
+| `match_fx.js` | 試合の気持ちよさ(続けて当てると上がる音・撃破の筆文字と音・結果の数字・「自己最高」)。**止める・戻すは`MATCH_FX.on`、数字は`MFX`。** 見た目と音だけで、ダメージと当たり判定は変えない。撃破の瞬間の重さ(`mfxTimeScale`)は1人で遊ぶときだけ。画面の縁の光に赤は使わない(食らった色と混ざる) |
 | `title_fx.js` | タイトル画面の奥行きと光(稲光・火の粉・雲・押したときの寄り)。元の絵`images/title_bg.jpg`はそのまま使い、場所の情報だけ`images/title_map.png`(R=手前ほど明るい/G=稲光/B=空)から読む。**背景の絵を替えたら`title_map.png`も描き直す。** WebGLが使えなければ止まった絵のまま |
 | `explore.js` / `explore_loot.js` / `explore_hud.js` / `explore_coop.js` | 探検モード(進行と敵 / 箱・素材・装備 / HUD / 3人協力)。協力の決まりは aramon-multiplayer スキル |
 | `firebase.js` | Firebase初期化・API。`window.__aramon*`で公開(ESモジュールの橋渡し) |
@@ -94,6 +95,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `sw.js` / `manifest.json` | SW(コード=ネットワーク優先 / 素材=stale-while-revalidate) / PWAマニフェスト |
 | `audio/` | `bgm_*`(final5 / lobby / training / スキン専用)、`se_*`。**他作品の音・画面録画の音は入れない**(2027-01-01 発注者決定。外した音の元は非公開の `/mnt/project-files/audio-originals/`)。残り2人・レイド・ショップ・転生・自己ベストの音は合成。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
 | `audio/gacha/` / `images/gacha/` | ガチャの演出の音と絵。**手で直さない。** 音は`tools/sfx/gacha.py`、筆文字は`tools/brush_title.py`、ひび割れは`tools/glass_crack.py`で焼く。出どころは各フォルダのREADME |
+| `audio/match/` / `images/match/` | 試合の演出の音と筆文字。**手で直さない。** `tools/sfx/match.py`と`tools/brush_title.py`で焼く |
 | `fonts/` | `aramon_icons.woff2`(画面の絵文字を荒モンの絵で描く色つきフォント。`tools/icon_font.py`で作る。**絵文字の文字は書き換えない**。新しい絵文字を使ったら`node tools/ui_shot.mjs --emoji`で端末の絵のまま残っていないか見る) |
 | `images/` | `map_<キー>.jpg`/`mode_<モード>.jpg`(選択画面の絵。`_l`付きは画面いっぱいに敷く大きい版。**`tools/pick_art.mjs`で焼く**。マップを足したらそこの表へ1行)、 タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
 | `images/titles/` | 称号の記章。**手で直さない。** 絵柄は`tools/title_art.js`、焼くのは`node tools/title_bake.mjs`(`TITLES`へ足したら絵も焼く)。出すときは`titleIconHtml()` |

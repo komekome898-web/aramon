@@ -7944,7 +7944,7 @@ function resultGoPage(idx, opts){
      ここは状態を進めるだけなので、上のスワイプ判定とも競合しない
      (どちらも passive で、止めるのは演出のタイマーだけ)。 */
   const scr = document.getElementById('resultScreen');
-  if(scr) scr.addEventListener('pointerdown', ()=>{ finishResultSequence(); }, {passive:true});
+  if(scr) scr.addEventListener('pointerdown', (e)=>{ _rsTapBtn = !!e.target.closest('button'); finishResultSequence(); _rsTapBtn = false; }, {passive:true});
 })();
 function showResultNow(isWin, placement){
   if(game.over) return;
@@ -8263,6 +8263,7 @@ let _rsLedger = null;         // いま出している報酬の内訳({ bd, noRe
    ここが null だと「もらえているのに画面のどこにも出ない」状態になる。 */
 let _rsPlainReward = null;    // { gold, dia } または null
 let _rsExp = null;            // EXPバーに出す値(handleMastermonPostMatch が控える)
+let _rsTapBtn = false;
 let _rsBadgeSe = null;        // バッジのSEを鳴らすか('best' / 'celebrate' / null)
 let _rsIsRaid = false;        // 操作バーの出し分けに使う「レイドか」の1軸
 
@@ -8776,7 +8777,8 @@ function playResultSequence(){
     const r = _rsRankUp, band = ()=> showMilestones(resultMilestones());
     if(!(r && !r.demoted && (r.promoted || r.divUp) && rankUpPlay(r, band))) band();
   };
-  if(best) rsStep(1250 + late, ()=>{ if(!mfxBest(tail)) tail(); });
+  // ボタンを押して早送りしたときは出さない(一幕がボタンの上に重なって、押した操作が消えるため)
+  if(best) rsStep(1250 + late, ()=>{ if(!_rsTapBtn && !mfxBest(tail)) tail(); });
   else _rsTimers.push(setTimeout(tail, 1250 + late));
 }
 /* 2枚目の演出。台帳の行を順に出し、合計とEXPバーで締める。

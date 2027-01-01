@@ -1,6 +1,6 @@
 /* 試合の気持ちよさ(命中が続くと音が上がる / 撃破の段 / 結果の点数が駆け上がる / 自己最高)。見た目と音だけで、ダメージや当たり判定は変えない。
    音=audio/match/(tools/sfx/match.py)、筆文字=images/match/(tools/brush_title.py)。経緯は .claude/plans/juice.md */
-const MATCH_FX = { on:false };            // false にすると従来の音と帯に戻る
+const MATCH_FX = { on:true };             // false にすると従来の音と帯に戻る
 const MFX = {
   chainSec: 1.5,                          // この間に次が当たれば音が1段上がる(render.js の DMG_CHAIN_SEC と同じ長さ)
   scale: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],   // 上がり方(半音)。どこで止まっても濁らない並び
@@ -36,7 +36,7 @@ function mfxHit(skinSe){
 // 与えたダメージの合計の横に「何回目か」を出し、続くほど大きく熱い色にする
 function mfxChainLook(el){
   if(!MATCH_FX.on) return; const n = matchTime < mfxState.until ? mfxState.hits : 1;
-  el.dataset.hits = n > 1 ? `${n} HIT` : ''; el.dataset.heat = n >= 15 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0; el.style.setProperty('--mfx-k', (1 + Math.min(n - 1, 14)*.045).toFixed(3));
+  el.dataset.hits = n > 1 ? `${n} HIT` : ''; el.dataset.heat = n >= 15 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0; el.style.setProperty('--mfx-k', (1 + Math.min(n - 1, 14)*.018).toFixed(3));
   if(n > 1 && n % MFX.every === 0) replayAnim(document.getElementById('mfxRing'), 'on');
 }
 // 撃破。帯の代わりに筆文字を叩きつける。出せたら true
