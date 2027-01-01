@@ -5285,7 +5285,7 @@
   @keyframes rbAptPulse{ 0%,100%{ filter:brightness(1); } 50%{ filter:brightness(1.6); } }
 
   /* --- 実行アニメーション ---
-     尺は ui.js の REBIRTH_ANIM_MS(8.5秒)= audio/rebirth_audio.mp3 の長さと同じ。
+     尺は ui.js の REBIRTH_ANIM_MS(8.5秒)= SE_DEFS.rebirth の長さと同じ。
      キーフレームの%は音に合わせてあるので、片方を変えたらもう片方も直すこと。
        〜28%  金の繭(ドーム)がモンスターを包んで渦を巻く
         32%  閃光(音源の山と同じ位置)

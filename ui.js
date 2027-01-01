@@ -2632,7 +2632,8 @@ function galleryMuseumSkinIds(){
     ...Object.keys(typeof SKIN_KILL_SE!=='undefined' ? SKIN_KILL_SE : {}),
     ...Object.keys(typeof SKIN_WIN_SE!=='undefined' ? SKIN_WIN_SE : {}),
   ]);
-  return [...ids].filter(id=> owned[id] && skinMeta(id));
+  const has = (id)=>{ const m = SKIN_MEDIA[id]; return Object.keys(SKIN_SE_SLOTS).some(s=> gallerySkinSeName(id, s)) || !!(m && (m.promote || m.bgm)); };
+  return [...ids].filter(id=> owned[id] && skinMeta(id) && has(id));
 }
 let galleryMuseumSkinId = null;     // ミュージアムで選択中のSSR
 let galleryMuseumPlayingSlot = null; // 直近に再生したBGMスロット。「ロビーBGMにする」の対象
@@ -2725,7 +2726,7 @@ function galleryPlayBgm(skinId, slot){
 }
 // 実際に鳴る名前はgallerySkinSeName()が4表(combat.js)から解決したもの。
 // skinSe:id:slot形式(SKIN_MEDIA.se由来)だけ追加の読み込みが要る。手書きの専用SE
-// (gokongo/rize等)はaudioInit()のensureProvidedSeBuffers()で起動時に読み込み済み
+// は audioInit()のensureProvidedSeBuffers()で起動時に読み込み済み
 function galleryPlaySe(skinId, slot){
   const seName = gallerySkinSeName(skinId, slot);
   if(!seName) return;
@@ -4059,11 +4060,6 @@ async function checkSsrPromoteAssets(){
   return { video: v, videoWebm: vw, img: i };
 }
 // スキンごとの昇格演出の素材確認は adminRunPromoteCheck が SKIN_MEDIA から直接URLを作る
-async function checkAquaBattleBgmAssets(){
-  const [b, f, l] = await checkAssetUrls(['audio/bgm_aqua_battle.mp3', 'audio/bgm_aqua_final5.mp3', 'audio/bgm_aqua_lastbattle.mp3']);
-  console.log('[aquaBattleBgm] asset check:', b, '|', f, '|', l);
-  return { battle: b, final5: f, lastBattle: l };
-}
 document.getElementById('ssrPromoteTapImg').addEventListener('load', ()=>{
   ssrPromoteDebugLog('✅ タップ待ち画像 読み込み成功');
 });
@@ -4430,7 +4426,6 @@ document.getElementById('openShopBtn').addEventListener('click', ()=>{
   setShopDialogue(SHOP_NPC_DEFAULT);  // 開いた直後はデフォルトセリフ
   document.getElementById('shopOverlay').classList.remove('hidden');
   // ショップ専用BGMに切替(音源はここで初回ロード。未ロード時はタイトル曲のまま代替)
-  if(typeof ensureBgmShopBuffer==='function') ensureBgmShopBuffer();
   if(typeof bgmSetTrack==='function') bgmSetTrack('shop');
 });
 document.getElementById('closeShopBtn').addEventListener('click', ()=>{
@@ -11585,7 +11580,6 @@ function openRebirthOverlay(key){
   rebirthKey = key;
   rebirthPicks = [];
   // 転生を実行するころには読み終わっているよう、確認画面を開いた時点で音声を取りに行く
-  if(typeof ensureRebirthSeBuffer==='function') ensureRebirthSeBuffer();
   document.getElementById('rebirthOverlay').classList.remove('hidden');
   renderRebirthOverlay();
 }
@@ -11625,7 +11619,7 @@ function doRebirth(){
 /* 転生アニメーション。おおまかな流れ(合計 REBIRTH_ANIM_MS):
    ①暗転して魔法陣が広がる ②光の粒が立ち上る ③閃光 ④生まれ変わった姿が現れる
    ⑤恩恵の一覧が1行ずつ出る。閉じるとマスモン画面へ戻る                            */
-const REBIRTH_ANIM_MS = 8500;   // audio/rebirth_audio.mp3 と同じ尺。CSSのキーフレームも同じ
+const REBIRTH_ANIM_MS = 8500;   // audio.js の SE_DEFS.rebirth と同じ尺。CSSのキーフレームも同じ
 const REBIRTH_POP_START_MS = 3400;  // 恩恵が飛び出し始める時刻(閃光と判子のあと)
 const REBIRTH_POP_STEP_MS  = 380;   // 次の恩恵が飛び出すまでの間隔
 // 恩恵が飛び出す向き(モンスターの中心から見た角度と距離)。画面下はダイアログが
@@ -14462,9 +14456,7 @@ const SE_TEST_LABELS = {
   fireWave:'ヒノトリ ファイアウェーブ',
   amphitrite:'ペルセポネ アムピトリテ(3連射)', amphitriteBlast:'ペルセポネ アムピトリテ 爆風',
   venomEdge:'イルミネ ヴェノムエッジ', assaultArrow:'イルミネ アサルトアロー(3連射)', requiemBlast:'イルミネ レクイエムエンド 爆風',
-  gokongo:'番長・轟 超番長ボーナス', gokongoWin:'番長・轟 勝利', gokongoKill:'番長・轟 キル',
-  rize:'人喰い女 鱗赫', rizeKill:'人喰い女 勝利', rizeHit:'人喰い女 被弾', aquaKill:'人喰い女 キル',
-  gutsTier3:'鉄塊の剣士 ドラゴンころし',
+  rebirth:'転生',
   emoteJoy:'エモート よろこぶ', emoteSad:'エモート しょんぼり',
   emoteAngry:'エモート おこる', emoteLove:'エモート だいすき',
 };
@@ -14500,7 +14492,7 @@ const BGM_TEST_ITEMS = [
   { id:'battle1',label:'🎵 試合中・中盤' },
   { id:'battle2',label:'🎵 試合中・終盤' },
   { id:'final5', label:'🎵 残り5人以下(決戦・動画音源)' },
-  { id:'last2',  label:'🎵 残り2人(ラストバトル・動画音源)' },
+  { id:'last2',  label:'🎵 残り2人・レイド' },
   // SSRスキン専用BGMの行は SKIN_MEDIA から作る(スキンを足してもここへの追記は要らない)
   ...(typeof SKIN_MEDIA!=='undefined' ? Object.keys(SKIN_MEDIA) : []).flatMap(id=>{
     const bgm = SKIN_MEDIA[id].bgm || {};
@@ -14510,7 +14502,7 @@ const BGM_TEST_ITEMS = [
   }),
   // 探検モードの曲(地域の環境曲・ボス戦・ファンファーレ)。行は audio.js の EXPLORE_BGM_TEST から作る
   ...(typeof EXPLORE_BGM_TEST!=='undefined' ? EXPLORE_BGM_TEST : []).map(it=>({ id:`exploreBgm:${it.key}`, label:it.label })),
-  { id:'shop',   label:'🎵 ショップ(動画音源)' },
+  { id:'shop',   label:'🎵 ショップ' },
   { id:'lobby',  label:'🎵 ロビー(いちか・実音源)' },
   { id:'training',label:'🎵 トレーニング(実音源)' },
   { id:'stop',   label:'⏹ 停止' },
@@ -14531,7 +14523,6 @@ function adminPlayBgm(id){
     return;
   }
   if(id==='shop'){
-    if(typeof ensureBgmShopBuffer==='function') ensureBgmShopBuffer();
     if(typeof bgmSetTrack==='function') bgmSetTrack('shop');
     return;
   }
@@ -14739,11 +14730,6 @@ function renderAdminPromoteCheckBtns(){
     b.addEventListener('click', ()=>adminRunPromoteCheck(b.dataset.promoteSkin)));
 }
 renderAdminPromoteCheckBtns();
-// 人喰い女専用の試合中BGM3曲の素材読み込みを確認するボタン(音自体はBGM確認グリッドから再生)
-document.getElementById('adminAquaBattleBgmCheckBtn').addEventListener('click', async ()=>{
-  const { battle, final5, lastBattle } = await checkAquaBattleBgmAssets();
-  alert(`人喰い女 バトルBGM素材診断\n${battle}\n${final5}\n${lastBattle}`);
-});
 
 /* ===== 管理者: ランキング記録の削除 =====
    テストプレイ等で紛れ込んだ記録(例: チーム全員の検証で1位に残った記録)を

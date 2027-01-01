@@ -1522,6 +1522,9 @@ const CHANGELOG_TAGS = [
 ];
 // 各項目は { t:本文, g:[タグid...] }。タグは複数付けてよい
 const UPDATE_HISTORY = [
+  { date:'2027-01-01', items:[
+    { t:'🎬 SSR獲得のときの昇格演出を、すべてのSSRで共通の演出にそろえました。あわせて、残り2人・レイド・ショップ・転生・自己ベストの曲や音と、番長・轟、人喰い女、鉄塊の剣士、メタルドラゴンの専用の曲や音の一部を、荒モンの音に替えました', g:['general','av'] },
+  ] },
   { date:'2026-12-31', items:[
     { t:'⚔️ 探検で討伐の依頼を達成すると、「帰る」か「続けて狩る」を選べるようになりました(連戦)。続けると次の大型が現れ、最大3体。勝つたびにAR経験・狩りの証・ゴールドの上乗せが1倍、1.6倍、2.5倍と増えます。途中で1回でも力尽きるか5分を過ぎると上乗せだけを失い、依頼の報酬と素材は残ります。3人の協力では、全員が選ぶと続きます', g:['feature'] },
     { t:'👁️ ソロの試合で、強い範囲技に「ため」が付きました。自分に向くと合図の音が鳴り、DASHが光ります。当たる直前にDASHを押すと「見切り」。技を受けず、3秒間あたえるダメージが1.3倍になり、ガッツも20戻ります。相手もときどき避けます', g:['solo','balance','feature'] },
@@ -6025,21 +6028,13 @@ hideUnreleased(SSR_SKINS);
    止められることがあるため)。bgmOnReveal は獲得画面で流す自分のBGM区分の明示指定で、
    省略しても bgm.lastBattle があればui.jsのssrRevealBgmTrackが自動でそれを使う
    (書き忘れても前に流れていた別SSRのBGMへ戻ってしまう事故にならない)。   */
+/* 【権利・発注者決定 2027-01-01】他の作品の映像・音声は入れない(映像13体ぶんと画面録画の音21本を外した)。
+   ここへ足すのは、自分で作った物か、商用に使う許可がある物だけ。promote が無いSSRは共通の昇格演出が流れる。 */
 const SKIN_MEDIA = {
   rock_ssr: { /*@rock_ssr*/
-    promote: { video:'video/rock_promote', audio:'audio/rock_promote_audio.mp3',
-               safetyMs:23000, bgmOnReveal:'lastBattle' },
-    bgm: { battle:'audio/bgm_gokongo_battle.mp3', final5:'audio/bgm_gokongo_final5.mp3',
-           lastBattle:'audio/bgm_gokongo_lastbattle.mp3' },
     promoImg: 'images/promo_rock_ssr.jpeg',
   },
-  aqua_ssr: { /*@aqua_ssr*/
-    promote: { video:'video/aqua_promote', audio:'audio/aqua_promote_audio.mp3', safetyMs:17000 },
-    bgm: { battle:'audio/bgm_aqua_battle.mp3', final5:'audio/bgm_aqua_final5.mp3',
-           lastBattle:'audio/bgm_aqua_lastbattle.mp3' },
-  },
   guts_ssr: { /*@guts_ssr*/
-    promote: { video:'video/guts_ssr_promote', audio:'audio/guts_ssr_promote_audio.m4a', safetyMs:25397, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_guts_ssr_battle.m4a', final5:'audio/bgm_guts_ssr_final5.m4a', lastBattle:'audio/bgm_guts_ssr_lastbattle.m4a' },
     se: { tier3:'audio/se_guts_ssr_tier3.m4a', hit:'audio/se_guts_ssr_hit.m4a', kill:'audio/se_guts_ssr_kill.m4a', win:'audio/se_guts_ssr_win.m4a' },
     promoImg: 'images/promo_guts_ssr.png',
@@ -6050,16 +6045,12 @@ const SKIN_MEDIA = {
     se: { tier3:'audio/se_zod_ssr_tier3.mp3' },
   },
   garurumon_ssr: { /*@garurumon_ssr*/
-    promote: { video:'video/garurumon_ssr_promote', audio:'audio/garurumon_ssr_promote_audio.m4a', safetyMs:34558, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_garurumon_ssr_battle.m4a', final5:'audio/bgm_garurumon_ssr_final5.m4a', lastBattle:'audio/bgm_garurumon_ssr_lastbattle.m4a' },
     se: { tier3:'audio/se_garurumon_ssr_tier3.m4a' },
   },
   // 専用BGMは残り6人以上・残り5人以下をシママライガーと同じ曲にする(音源を複製せず、同じファイルパスを直接指す)。
-  // 残り2人だけ専用曲(audio/bgm_metag_ssr_lastbattle.mp3)
   metag_ssr: { /*@metag_ssr*/
-    promote: { video:'video/metag_ssr_promote', audio:'audio/metag_ssr_promote_audio.m4a', safetyMs:34648 },
-    bgm: { battle:'audio/bgm_garurumon_ssr_battle.m4a', final5:'audio/bgm_garurumon_ssr_final5.m4a',
-           lastBattle:'audio/bgm_metag_ssr_lastbattle.mp3' },
+    bgm: { battle:'audio/bgm_garurumon_ssr_battle.m4a', final5:'audio/bgm_garurumon_ssr_final5.m4a' },
     se: { tier3:'audio/se_metag_ssr_tier3.m4a' },
   },
   /* 【重要・ファイル名と枠が1つずれている】発注者依頼(2026-08-17)で、咲津鬼・北の
@@ -6073,7 +6064,6 @@ const SKIN_MEDIA = {
      stale-while-revalidate で**URLごとに古い中身を1回返す**ため、改名すると更新直後の
      1試合だけ枠と曲が入れ替わって鳴るから。 */
   satsuki_ssr: { /*@satsuki_ssr*/
-    promote: { video:'video/satsuki_ssr_promote', audio:'audio/satsuki_ssr_promote_audio.m4a', safetyMs:9475, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_satsuki_ssr_final5.m4a',
            final5:'audio/bgm_satsuki_ssr_lastbattle.m4a',
            lastBattle:'audio/bgm_satsuki_ssr_last2.mp3' },
@@ -6082,7 +6072,6 @@ const SKIN_MEDIA = {
   /* 都華咲・西: **残り2人だけ専用曲**で、残り6人以上・残り5人以下は咲津鬼・北と
      同じ曲を指す(上のコメントのとおり、こちらもファイル名と枠が1つずれている)。 */
   tsukasa_ssr: { /*@tsukasa_ssr*/
-    promote: { video:'video/tsukasa_ssr_promote', audio:'audio/tsukasa_ssr_promote_audio.m4a', safetyMs:30413 },
     bgm: { battle:'audio/bgm_satsuki_ssr_final5.m4a',
            final5:'audio/bgm_satsuki_ssr_lastbattle.m4a',
            lastBattle:'audio/bgm_tsukasa_ssr_last2.mp3' },
@@ -6090,18 +6079,15 @@ const SKIN_MEDIA = {
           win:'audio/se_tsukasa_ssr_win.mp3' },
   },
   oki_ssr: { /*@oki_ssr*/
-    promote: { video:'video/oki_ssr_promote', audio:'audio/oki_ssr_promote_audio.m4a', safetyMs:33688, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_oki_ssr_battle.m4a', final5:'audio/bgm_oki_ssr_final5.m4a', lastBattle:'audio/bgm_oki_ssr_lastbattle.m4a' },
     se: { summon:'audio/se_oki_ssr_summon.mp3', tier3:'audio/se_oki_ssr_tier3.m4a',
           hit:'audio/se_oki_ssr_hit.m4a', kill:'audio/se_oki_ssr_kill.m4a', win:'audio/se_oki_ssr_win.m4a' },
   },
   narga_ssr: { /*@narga_ssr*/
-    promote: { video:'video/narga_ssr_promote', audio:'audio/narga_ssr_promote_audio.m4a', safetyMs:14605, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_narga_ssr_battle.m4a', final5:'audio/bgm_narga_ssr_final5.m4a', lastBattle:'audio/bgm_narga_ssr_lastbattle.m4a' },
     se: { tier3:'audio/se_narga_ssr_tier3.mp3' },   // デスレーザーの専用SE
   },
   suezo_ssr: { /*@suezo_ssr*/
-    promote: { video:'video/suezo_ssr_promote', audio:'audio/suezo_ssr_promote_audio.m4a', safetyMs:32787, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_suezo_ssr_battle.m4a', final5:'audio/bgm_suezo_ssr_final5.m4a', lastBattle:'audio/bgm_suezo_ssr_lastbattle.m4a' },
     /* 【1区分に複数書くと確率で鳴らし分ける】tier3「真瞳術」は3種を 60% / 30% / 10% で鳴らす
        (発注者指定・2026-08-26)。weight の合計で割るので、比だけ合っていればよい。
@@ -6121,17 +6107,14 @@ const SKIN_MEDIA = {
           kill:'audio/se_suezo_ssr_kill.mp3' },
   },
   zan_ssr: { /*@zan_ssr*/
-    promote: { video:'video/zan_ssr_promote', audio:'audio/zan_ssr_promote_audio.m4a', safetyMs:21313, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_zan_ssr_battle.m4a', final5:'audio/bgm_zan_ssr_final5.m4a', lastBattle:'audio/bgm_zan_ssr_lastbattle.m4a' },
     se: { summon:'audio/se_zan_ssr_summon.m4a', tier3:'audio/se_zan_ssr_tier3.m4a', kill:'audio/se_zan_ssr_kill.m4a', win:'audio/se_zan_ssr_win.m4a' },
   },
   warm_ssr: { /*@warm_ssr*/
-    promote: { video:'video/warm_ssr_promote', audio:'audio/warm_ssr_promote_audio.m4a', safetyMs:33932, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_warm_ssr_battle.m4a', final5:'audio/bgm_warm_ssr_final5.m4a', lastBattle:'audio/bgm_warm_ssr_lastbattle.m4a' },
     se: { tier3:'audio/se_warm_ssr_tier3.m4a', kill:'audio/se_warm_ssr_kill.m4a' },
   },
   ganon_ssr: { /*@ganon_ssr*/
-    promote: { video:'video/ganon_ssr_promote', audio:'audio/ganon_ssr_promote_audio.m4a', safetyMs:56122, bgmOnReveal:'lastBattle' },
     bgm: { battle:'audio/bgm_ganon_ssr_battle.mp3', final5:'audio/bgm_ganon_ssr_final5.mp3', lastBattle:'audio/bgm_ganon_ssr_lastbattle.mp3' },
     se: { tier3:'audio/se_ganon_ssr_tier3.m4a', hit:'audio/se_ganon_ssr_hit.m4a', kill:'audio/se_ganon_ssr_kill.m4a' },
     promoImg: 'images/promo_ganon_ssr.png',
