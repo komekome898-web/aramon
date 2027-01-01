@@ -134,20 +134,23 @@ def orb(r):
     o = np.zeros((N(1.0 if r == 0 else 2.0), 2)); put(o, midi([(9, [(0, 86, 1, 120)]), (8, [(0, 86, 1, 116)]), (12, [(0, 74, .5, 120)]), (11, [(0, 74, .6, 110)])], 120, .8), 0, 1.3); put(o, kit('foley/foley-glass-touch'), 0, .35); put(o, kit('impacts/impact-light-hard'), 0, .8); put(o, boom(260, 110, .2, .03), 0, .30)
     if r: put(o, midi([(61, [(0, [74, 78, 81], .7, 112)]), (9, [(.0, 86, 1, 110), (.12, 90, 1, 112), (.24, 93, 1, 116), (.36, 98, 1, 120)]), (46, [(.06*i, p, .5, 110) for i, p in enumerate((74, 78, 81, 86, 90, 93, 98))])], 120, 1.0), 0, 1.0); put(o, coins(34, .7, 6), 0, .7); put(o, crash(1.6), 0, .3); put(o, boom(190, 58, .7, .14), 0, .55)
     return fade(master(verb(wide(o, 1.2), 1.2, .22)[:len(o)], (-2, 0, 3), 4 if r == 0 else 6), .3)
+DUB = .36                                                    # gacha_fx.js の GFX_DUB と同じ値
 def heart(i, T0, L_, glass=False):
-    """鼓動1回(ドッ・クン)。i=0..2 で強くなる。胸の奥の低音+肉を打つ音+血が流れる音。glass=割れたガラスが一緒に震える"""
-    v = (.72, .86, 1.0)[i]; dry = np.zeros((N(L_), 2))
-    for d, g2, p0 in ((0, 1.0, 62), (.19, .80, 50)):
-        tt = T(.60); fq = p0*.64 + p0*1.6*np.exp(-tt*28); b = np.sin(phase(fq))*env(len(tt), .003, .13, .05); put(dry, drive(st(b), 4.6 + 1.6*i, .9), T0 + d, g2*1.5); put(dry, lp(boom(170, 70, .4, .08), 900 + 500*i), T0 + d, g2*.8); put(dry, lp(taiko(110)[:N(.3)], 420)*env(N(.3), .001, .06)[:, None], T0 + d, g2*.8); put(dry, bp(noise(.28), 180, 900 + 700*i)*(np.sin(np.pi*np.linspace(0, 1, N(.28))**.6)**2)[:, None], T0 + d + .01, g2*(.20 + .16*i))
+    """鼓動1回(ドッ……クン)。i=0..2 で強くなる。遅く重く: 33〜45Hz まで沈む低音が長く残り、胸の壁を内側から押す。glass=割れたガラスが一緒に震える"""
+    v = (.80, .90, 1.0)[i]; dry = np.zeros((N(L_), 2))
+    for d, g2, f0 in ((0, 1.0, 36.), (DUB, .80, 32.)):
+        tt = T(1.15); fq = f0 + 46*np.exp(-tt*17); e = np.minimum(1, tt/.012)*np.where(tt < .09, 1, np.exp(-(tt - .09)/(.13 if d == 0 else .26))); ph = phase(fq); b = np.sin(ph) + .45*np.sin(2*ph + .4) + .22*np.sin(3*ph)
+        put(dry, drive(st(b*e), 3.4 + 1.2*i, .85), T0 + d, g2*1.6); m = T(.45); k = np.sin(phase(74 + 60*np.exp(-m*26)))*np.minimum(1, m/.006)*np.exp(-m/.085); put(dry, drive(st(k), 4.5, .9), T0 + d, g2*(1.05 + .1*i))          # 肉を打つ鈍い音(スマホでも聞こえる帯)
+        put(dry, lp(taiko(112)[:N(.7)], 260)*env(N(.7), .004, .16)[:, None], T0 + d, g2*.9); put(dry, bp(noise(.60), 90, 420 + 200*i)*(np.sin(np.pi*np.linspace(0, 1, N(.60))**.5)**2)[:, None], T0 + d + .03, g2*(.34 + .12*i))          # 血が押し流される音
         if glass:
-            for q in range(5): put(dry, chime(3200*(2.2**rng.random()), .12, .018, 1.4), T0 + d + .012 + .05*rng.random(), .05*(i + 1)*g2, rng.uniform(-.8, .8))
-    put(dry, reese(38, .40, 2.8, 120, 700 + 700*i)*env(N(.40), .01, .14)[:, None], T0, .28*(i + .6)); return master(verb(dry, 1.1, .12)[:len(dry)], (7, 3, 6), 9)*v
+            for q in range(7): put(dry, chime(2600*(2.4**rng.random()), .16, .022, 1.4), T0 + d + .02 + .12*rng.random(), .05*(i + 1)*g2, rng.uniform(-.8, .8))
+    return ride(master(verb(dry, 1.9, .14)[:len(dry)], (6, 7, 6), 6, thr=-12), [(0, 0), (T0 + .10, 0), (T0 + DUB - .05, -13), (T0 + DUB - .004, -13), (T0 + DUB, -1.5), (T0 + DUB + .15, -2), (T0 + DUB + .9, -12), (99, -12)])*v          # ドッとクンの間をいったん沈めて、2つの山に分ける
 def gate(x, a, b, tail): return x*np.interp(np.arange(len(x))/SR, [a - .01, a, b - tail, b - .005], [0, 1, 1, 0])[:, None]
 def freeze():
-    """0=画面が消える(止まっている間は鳴らさない) / 1.90・2.95・3.65=鼓動(間は完全な無音) / 光は 4.05"""
-    L_ = 4.4; o = np.zeros((N(L_), 2)); dry = o.copy(); t = T(.34); f = 3400*np.exp(-t*13) + 48; x = np.sin(phase(f) + 2.4*np.sin(phase(f*.503)))*np.exp(-t/.10); put(dry, drive(st(x), 2.5, .7), 0, .8); put(dry, hp(noise(.05), 1800)*env(N(.05), .0003, .009)[:, None], 0, 3.4); put(dry, kit('mechanical/mechanical-switch-heavy'), 0, 1.0); put(dry, dropfx(.5), .01, 1.0)
+    """0=画面が消える(止まっている間は鳴らさない) / 1.90・3.80・5.50=鼓動(間は完全な無音) / 光は 6.70"""
+    L_ = 7.0; o = np.zeros((N(L_), 2)); dry = o.copy(); t = T(.34); f = 3400*np.exp(-t*13) + 48; x = np.sin(phase(f) + 2.4*np.sin(phase(f*.503)))*np.exp(-t/.10); put(dry, drive(st(x), 2.5, .7), 0, .8); put(dry, hp(noise(.05), 1800)*env(N(.05), .0003, .009)[:, None], 0, 3.4); put(dry, kit('mechanical/mechanical-switch-heavy'), 0, 1.0); put(dry, dropfx(.5), .01, 1.0)
     out = ride(master(verb(dry, 1.0, .10)[:len(o)], (6, 1, 4), 7), [(0, 0), (.25, -4), (.50, -40), (.56, -90), (9, -90)])
-    for i, (q, nx) in enumerate(((1.90, 2.95), (2.95, 3.65), (3.65, 4.05))): out += gate(heart(i, q, L_), q, nx, (.20, .12, .04)[i])
+    for i, (q, nx) in enumerate(((1.90, 3.80), (3.80, 5.50), (5.50, 6.66))): out += gate(heart(i, q, L_), q, nx, (.55, .45, .25)[i])
     return fade(limit(out, -1.5), .2)
 def glassbreak(size, seed):
     """本物の板ガラスが割れる音。反響を付けない(手元の端末から鳴ったと感じさせる)。
@@ -161,8 +164,8 @@ def glassbreak(size, seed):
     return o
 def tick(seed): r = np.random.default_rng(seed); o = np.zeros((N(.25), 2)); [put(o, bp(r.standard_normal((N(.004), 2)), 2500, 14000)*np.exp(-np.arange(N(.004))/60)[:, None], a, g) for a, g in ((0, 1), (.011, .5), (.034, .7), (.041, .3))]; return put(o, chime(5200, .1, .010, 1), 0, .15)
 def broken():
-    """0=突然割れる(.50 に始まる) / 1.20=小さく伸びる / 2.00=2発目、液晶が壊れる / 3.00=画面が死ぬ / 4.50・5.55・6.25=鼓動 / 6.65=砕け散る。間は無音"""
-    L_ = 8.6; out = np.zeros((N(L_), 2)); r = np.random.default_rng(11)
+    """0=突然割れる(.50 に始まる) / 1.20=小さく伸びる / 2.00=2発目、液晶が壊れる / 3.00=画面が死ぬ / 4.50・6.40・8.10=鼓動 / 9.30=砕け散る。間は無音"""
+    L_ = 11.3; out = np.zeros((N(L_), 2)); r = np.random.default_rng(11)
     a = glassbreak(1.0, 3); put(a, ekick(38, .22), 0, .9); a = master(a, (3, 1, 5), 15); put(out, ride(pad(a, 1.15), [(0, 0), (.5, -3), (1.0, -40), (1.15, -90)]), 0, 1)
     put(out, tick(5), 1.20, .55); put(out, tick(8), 1.46, .30); put(out, tick(9), 1.83, .45)
     b = glassbreak(1.35, 8); put(b, ekick(36, .3), 0, 1.1); b = master(b, (5, 1, 5), 15); put(out, ride(b, [(0, 0), (.3, -4), (1.0, -14), (1.39, -40)]), 2.00, 1)
@@ -175,10 +178,10 @@ def broken():
         t += r.choice([0, .02, .05])
     put(e, drive(st(np.sign(np.sin(2*np.pi*60*T(.95)))*.3), 2, .5)*np.linspace(.2, 1, N(.95))[:, None], .04, .5); put(e, reese(38, .95, 9), 0, .5*1); e = master(e, (5, 1, 2), 6)*.7; e[N(.985):] = 0; put(out, e, 2.02, 1)
     z = drive(st(np.sin(phase(2600*np.exp(-T(.22)*16) + 45))*np.exp(-T(.22)/.06)), 2.5, .7); put(z, hp(noise(.03), 1800)*env(N(.03), .0003, .006)[:, None], 0, 2.5); put(out, z, 3.00, .7); put(out, kit('mechanical/mechanical-switch-heavy'), 3.0, .5)          # プツッ
-    for i, (q, nx) in enumerate(((4.50, 5.55), (5.55, 6.25), (6.25, 6.65))): out += gate(heart(i, q, L_, True), q, nx, (.20, .12, .03)[i])
+    for i, (q, nx) in enumerate(((4.50, 6.40), (6.40, 8.10), (8.10, 9.28))): out += gate(heart(i, q, L_, True), q, nx, (.55, .45, .25)[i])
     o = np.zeros((N(1.95), 2)); dry = o.copy(); put(dry, glassbreak(2.0, 21), 0, 1.6); put(dry, ekick(38, .5), 0, 1.3); put(dry, dropfx(1.5), 0, 1.2); put(dry, kit('cinematic-hits/cinematic-slam-big'), 0, .8); put(dry, hp(noise(.9), 2200)*env(N(.9), .0004, .10)[:, None], 0, 1.1)
     for i in range(170): q = r.random()**1.7; put(o, chime(1900*(4.2**r.random())*(1 + q), .4, .02 + .11*r.random()*(1 - q*.5), 1.6), q*1.2, .07 + .22*(1 - q)*r.random(), r.uniform(-1, 1))
-    put(o, crash(1.9), 0, .5); m = verb(o, 1.3, .2)[:len(o)] + verb(dry, .8, .08)[:len(o)]; put(out, fade(master(wide(m, 1.25), (6, .5, 4), 9), .5), 6.65, 1); return fade(limit(out, -1.5), .1)
+    put(o, crash(1.9), 0, .5); m = verb(o, 1.3, .2)[:len(o)] + verb(dry, .8, .08)[:len(o)]; put(out, fade(master(wide(m, 1.25), (6, .5, 4), 9), .5), 9.30, 1); return fade(limit(out, -1.5), .1)
 ALL = dict(finale=finale, jackpot=jackpot, spin=spin, step1=lambda: step(1), step2=lambda: step(2), step3=lambda: step(3), orb=lambda: orb(0), orb_sr=lambda: orb(1), freeze=freeze, broken=broken)
 for k, f in ALL.items():
     if ONLY and k not in ONLY: continue
