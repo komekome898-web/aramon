@@ -4227,7 +4227,8 @@ document.getElementById('gachaCatalogConfirmBtn').addEventListener('click', ()=>
   updateGachaCounterUI();
   if(meta.rarity==='SSR'){
     // SSRを選んだ時も虹色の獲得演出を出す(カタログは常に未取得スキンのみ選べるため昇格演出は100%)
-    runSsrPromotionSequence(pickedId, ()=> showSsrReveal(pickedId, ()=> pushToast(`${meta.name} を獲得！`)));
+    const got = ()=> pushToast(`${meta.name} を獲得！`);
+    if(!(typeof gachaFxAward==='function' && gachaFxAward(pickedId, got))) runSsrPromotionSequence(pickedId, ()=> showSsrReveal(pickedId, got));
   } else {
     playSe('pickup');
     pushToast(`${meta.name} を獲得！`);
@@ -10603,7 +10604,8 @@ function seasonClaim(t){
         if(gachaOv && !gachaWasOpen) gachaOv.classList.add('hidden');
         if(typeof pushToast==='function') pushToast(`${skinMeta(reward.skin).name} を獲得！`);
       };
-      if(ssrShouldPromote(rewardSkinAlreadyOwned)) runSsrPromotionSequence(reward.skin, ()=> showSsrReveal(reward.skin, finishReveal), { skippable: rewardSkinAlreadyOwned });
+      if(typeof gachaFxAward==='function' && gachaFxAward(reward.skin, finishReveal)){ /* 新しい演出(gacha_fx.js) */ }
+      else if(ssrShouldPromote(rewardSkinAlreadyOwned)) runSsrPromotionSequence(reward.skin, ()=> showSsrReveal(reward.skin, finishReveal), { skippable: rewardSkinAlreadyOwned });
       else showSsrReveal(reward.skin, finishReveal);
     } else if(typeof pushToast==='function'){
       pushToast(`Tier ${t} 報酬 ${rewardText(reward)} を受け取った！`);
@@ -10613,6 +10615,8 @@ function seasonClaim(t){
 function renderSeasonOverlay(){
   const s = loadSeason();
   const tier = seasonTierForSp(s.sp);
+  // 受け取れるSSRがあるときだけ、獲得の演出の素材を先に読んでおく
+  if(typeof GACHA_FX!=='undefined' && GACHA_FX.on && SEASON_REWARDS.some((r, i)=> r && r.skin && i < tier && !s.claimed[i+1])){ gfxTrkLoad(); gfxPicLoad(); }
   const spInTier = s.sp - tier*SEASON_SP_PER_TIER;
   const atMax = tier>=SEASON_MAX_TIER;
   const spEl = document.getElementById('seasonSpText');
