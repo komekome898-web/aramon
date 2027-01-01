@@ -37,20 +37,37 @@ D = [62, 66, 69, 74]                                         # ニ長調の主�
 def suck(s=.7): x = crash(3.0)[:N(s)][::-1]; return hp(x, 300)*(np.linspace(0, 1, len(x))**2)[:, None]
 # ---- 焼く物 ----
 def finale():
-    """確定の光。0秒=「キュイン」の始まり(光より .27 秒前)。光=.30、文字が当たる=.64、獲得画面=2.50"""
-    L, H, E = .30, .64, 2.50; o = np.zeros((N(4.2), 2)); dry = o.copy()
-    put(o, kyuin(2349.3, .28, 1.7), .0, .62); put(o, hp(suck(.34), 500), -.02, .5)
-    put(dry, boom(170, 52, 1.0, .26), L, .55); put(o, crash(2.5), L, .55); put(o, coins(26, .5, 4), L, .55)
-    # 文字の一撃: 太鼓・低音・金管・合唱・電子の和音を同時に
-    put(dry, boom(190, 40, 1.6, .42), H, 1.0); put(dry, taiko(), H, 1.15); put(dry, kit('cinematic-hits/cinematic-slam-big'), H, .5); put(o, kit('cinematic-hits/cinematic-metal-big'), H, .22)
-    put(o, brass(D, 1.15), H, 1.25); put(o, midi([(52, [(0, [62, 69, 74, 78], 3.4, 118)]), (48, [(0, [50, 62, 69, 74, 81], 3.4, 112)])], 120, 1.0), H, .85)
-    for p, g in ((50, .5), (62, .5), (66, .36), (69, .4), (74, .42), (78, .26), (81, .22)): n = N(1.8); put(o, supersaw(440*2**((p - 69)/12), 1.8)*env(n, .004, .55, .25)[:, None], H, g*.55)
-    put(o, crash(3.2), H, .9); put(o, coins(90, 1.5, 9), H + .05, .8); put(o, gliss(74, 98, .75, 118, 9), H + .10, .8); put(o, gliss(62, 98, .7, 118, 46), H + .08, .9)
-    # 獲得の曲への駆け上がり: 小太鼓のロール・弦・金管の階段・逆回しのシンバル
-    r0 = 1.62; n = 20; put(dry, midi([('drum:0', [(i/n*1.76, 38, .1, 40 + 84*i/n) for i in range(n)]), (47, [(i/n*1.76, 45, .2, 50 + 70*i/n) for i in range(n)])], 120, .3), r0, 1.0)
-    put(o, midi([(61, [(0, [69, 73], .42, 96), (.44, [71, 74], .42, 104), (.88, [73, 76], .42, 112), (1.32, [76, 79], .44, 122)]), (48, [(0, [57, 69], .44, 90), (.44, [59, 71], .44, 100), (.88, [61, 73], .44, 110), (1.32, [64, 76], .44, 120)])], 120, .3), r0, 1.15); put(o, suck(.85), E - .85, .9)
-    t = T(.88); put(o, supersaw(220*2**(t/.88*1.0), .88)*((t/.88)**1.6)[:, None], r0, .36)
-    m = verb(o, 1.9, .30) ; m = m[:len(o)] + verb(dry, .9, .12)[:len(o)]; cut = np.ones(len(m)); i = N(E); cut[i:] = np.exp(-np.arange(len(m) - i)/SR/.16); return fade(ride(master(wide(m, 1.25)*cut[:, None], (1, 0, 4.5), 8), [(0, -4), (.24, -1), (.30, 0), (.42, -2), (.56, -5), (.60, -16), (.632, -16), (.638, 0), (.78, -1), (1.15, -6), (1.62, -6), (2.0, -4.5), (2.46, 0), (4, 0)]), .3)
+    """確定の一幕。0秒=「キュイン」の始まり、光=L。区切りは gacha_fx.js の GFX_F と同じ値(光からの秒数)。
+    大写し .0 → 引く .50 → 文字が当たる .74 → 止まる 1.50 → 解放 2.60 → 3連打 3.60/3.88/4.16 → 着地 4.50 → 獲得画面 6.00"""
+    L = .30; H, STOP, GO, HITS, LAND, E = L + .74, L + 1.50, L + 2.60, [L + x for x in (3.60, 3.88, 4.16)], L + 4.50, L + 6.00
+    B = lambda: np.zeros((N(E + 1.6), 2)); o = B(); dry = B()                                # 前半(止まるまで)
+    put(o, kyuin(2349.3, .28, 1.3), .0, .60); put(o, hp(suck(.34), 500), -.02, .5); put(dry, boom(170, 52, 1.0, .26), L, .6); put(o, crash(2.5), L, .5); put(o, coins(22, .5, 4), L, .5)
+    put(o, suck(.5), H - .5, .8); put(dry, boom(190, 40, 1.6, .42), H, 1.0); put(dry, taiko(), H, 1.1); put(dry, kit('cinematic-hits/cinematic-slam-big'), H, .5); put(o, kit('cinematic-hits/cinematic-metal-big'), H, .24)
+    put(o, brass(D, .9), H, 1.2); put(o, midi([(52, [(0, [62, 69, 74, 78], 2, 118)]), (48, [(0, [50, 62, 69, 74, 81], 2, 112)])], 120, .6), H, .85); put(o, crash(2.4), H, .9); put(o, coins(60, .7, 9), H + .04, .8); put(o, gliss(74, 98, .55, 118, 9), H + .06, .8)
+    for p, a in ((50, .5), (62, .5), (66, .36), (69, .4), (74, .42), (78, .26)): n = N(1.1); put(o, supersaw(440*2**((p - 69)/12), 1.1)*env(n, .004, .4, .2)[:, None], H, a*.55)
+    a = verb(o, 1.9, .30)[:len(o)] + verb(dry, .9, .12)[:len(o)]; c = np.ones(len(a)); i = N(STOP); c[i:] = np.exp(-np.arange(len(a) - i)/SR/.004); a = master(wide(a, 1.25), (1, 0, 4.5), 8)*c[:, None]
+    # 止まる: 電源が落ちる音 → 何も無い部屋の鳴り → 遠い鼓動1回 → 空気が吸い込まれる
+    o = B(); dry = B(); t = T(.5); f = 1900*np.exp(-t*9) + 40; put(dry, drive(st(np.sin(phase(f) + 2.2*np.sin(phase(f*.503)))*np.exp(-t/.13)), 2.4, .7), STOP, .7); put(dry, hp(noise(.04), 1800)*env(N(.04), .0003, .008)[:, None], STOP, 3.0); put(dry, kit('mechanical/mechanical-switch-heavy'), STOP, 1.1); put(dry, boom(190, 36, 1.2, .2), STOP, .8)
+    tail = hp(pad(midi([(14, [(0, [50, 57], 3, 90)])], 120, 1.0), 1.1), 90); put(o, tail, STOP + .02, .35); put(dry, lp(boom(150, 62, .5, .12), 1400), STOP + .62, .55); s = verb(o, 2.4, .6)[:len(o)] + verb(dry, 2.2, .18)[:len(o)]; s = master(s, (0, 1, 3), 3)*.62
+    o = B(); put(o, suck(.42), GO - .42, 1.0); put(o, hp(noise(.3), 900)*(np.linspace(0, 1, N(.3))**3)[:, None], GO - .3, .7); s += master(o, (0, 0, 2), 2)*.8; c = np.ones(len(s)); i = N(GO); c[i - N(.012):i] = np.linspace(1, 0, N(.012)); c[i:] = 0; s *= c[:, None]
+    # 解放から着地: 爆発 → 太鼓の連打と金管がせり上がる → 3回の一撃 → 一瞬の空白 → 全部
+    o = B(); dry = B(); put(dry, boom(215, 38, 1.6, .45), GO, 1.1); put(dry, kit('cinematic-hits/cinematic-slam-big'), GO, .9); put(o, crash(3), GO, 1.0); put(o, kyuin(1760, .16, .9), GO - .02, .55); put(dry, hp(noise(.7), 1500)*env(N(.7), .0004, .11)[:, None], GO, 1.0)
+    bpm = 60/.14/1.0; k = 7; rif = [62, 65, 69, 62, 65, 69, 72]                              # .14秒きざみ=3連打(.28)のちょうど半分
+    put(dry, midi([(116, [(i*.28*1.0, 38 + (i%3), .2, 90 + 5*i) for i in range(k)]), (47, [(i*.14, [38, 45][i%2], .12, 74 + 3*i) for i in range(2*k)]), ('drum:0', [(i*.07 + .98, 38, .05, 50 + 5*i) for i in range(14)] + [(i*.28, 36, .1, 120) for i in range(k)])], 60, .3), GO + .02, 1.0)
+    put(o, midi([(61, [(i*.14, [p, p + 12], .12, 100 + 3*i) for i, p in enumerate(rif)]), (48, [(i*.07, rif[i//2] + 12, .07, 84 + 2*i) for i in range(14)]), (38, [(i*.14, 38, .12, 110) for i in range(k)])], 60, .3), GO + .01, 1.15)
+    t = T(1.0); p = t; put(o, supersaw(146.8*2**(p*1.0), 1.0, 9, .012, (300, 9000))*(.25 + .75*p**1.6)[:, None]*env(len(t), .01, 9)[:, None], GO, .5)
+    for j in range(16): q = .06*j; d = float(rng.uniform(.02, .06)); z = bp(noise(d), 1400 + 900*(j%3), 9500)*np.sign(np.sin(2*np.pi*(90 + 30*(j%4))*T(d)))[:, None]; put(dry, z, GO + .1 + q, .30, (-1)**j*.85)          # 柱を走る電気
+    for j, (at, ch) in enumerate(zip(HITS, ([62, 65, 69], [64, 67, 72], [66, 69, 74]))):
+        v = .78 + .14*j; put(dry, boom(200 + 12*j, 46, 1.0, .2), at, v); put(dry, taiko(), at, v*.9); put(dry, kit('impacts/impact-deep-hard'), at, .6); put(o, brass([c + 12*(j == 2) for c in ch], .22), at, 1.15*v); put(o, midi([(55, [(0, [c for c in ch], .5, 127)])], 120, .5), at, 1.0*v); put(o, chime(1174.7*2**([0, 2, 4][j]/12), .6, .22, 1.3), at, .30); put(o, crash(1.2), at, .35 + .1*j); put(dry, bp(noise(.16), 500, 6000)*(np.linspace(0, 1, N(.16))**2)[:, None], at - .16, .55)
+    put(o, suck(.30), LAND - .31, .8); DD = [62, 66, 69, 74, 78]; put(o, kyuin(2793.8*2**(-2/12)*1.0595**0, .10, 1.9), LAND - .10, .62)
+    put(dry, boom(220, 38, 1.8, .5), LAND, 1.2); put(dry, taiko(), LAND, 1.25); put(dry, kit('cinematic-hits/cinematic-slam-big'), LAND, .8); put(o, kit('cinematic-hits/cinematic-metal-big'), LAND, .3); put(o, crash(3.2), LAND, 1.1); put(o, coins(170, 1.5, 51), LAND, .85); put(o, gliss(62, 98, .5, 120, 46), LAND + .03, .9); put(o, gliss(74, 101, .5, 120, 9), LAND + .05, .8)
+    put(o, brass(DD[:4], .55), LAND, 1.25); put(o, midi([(52, [(0, [62, 69, 74, 78, 81], 3.0, 122)]), (48, [(0, [50, 62, 69, 74, 81, 86], 3.0, 116)])], 120, .5), LAND, .95)
+    for q, a2 in ((50, .5), (62, .5), (66, .4), (69, .42), (74, .45), (78, .32), (81, .26)): n = N(1.5); put(o, supersaw(440*2**((q - 69)/12), 1.5)*env(n, .004, .6, .5)[:, None], LAND, a2*.6)
+    r0 = LAND + .55; W = E - r0; n = 15; step_ = W/5                                          # 獲得の曲へ5段で駆け上がる
+    put(dry, midi([('drum:0', [(i/n*W, 38, .05, 60 + 66*i/n) for i in range(n)]), (47, [(i/n*W, 45, .08, 64 + 56*i/n) for i in range(n)])], 60, .2), r0, 1.05)
+    put(o, midi([(61, [(i*step_, c, step_*.9, 104 + 5*i) for i, c in enumerate(([66, 69, 74], [67, 71, 76], [69, 73, 78], [71, 74, 79], [73, 76, 81]))]), (56, [(i*step_, c, step_*.9, 104 + 5*i) for i, c in enumerate((86, 88, 90, 91, 93))]), (48, [(i*step_/2, c, step_*.5, 100 + 2*i) for i, c in enumerate((74, 78, 76, 79, 78, 81, 79, 83, 81, 85))])], 60, .2), r0, 1.15); put(o, suck(.8), E - .8, .9)
+    b = verb(o, 1.7, .26)[:len(o)] + verb(dry, .9, .12)[:len(o)]; b = ride(master(wide(b, 1.25), (1, 0, 4.5), 8), [(0, 0), (GO - .002, 0), (GO + .12, -1), (GO + .3, -5), (HITS[0] - .12, -2.5), (HITS[0] - .03, -14), (HITS[0] - .004, -14), (HITS[0], -1.5), (HITS[0] + .1, -3), (HITS[1] - .03, -13), (HITS[1] - .004, -13), (HITS[1], -1), (HITS[1] + .1, -3), (HITS[2] - .03, -13), (HITS[2] - .004, -13), (HITS[2], -.5), (HITS[2] + .14, -3), (LAND - .05, -20), (LAND - .004, -20), (LAND, 0), (LAND + .2, -1), (LAND + .6, -4), (E - .05, 0), (E + 2, 0)])
+    c = np.ones(len(b)); i = N(E); c[i:] = np.exp(-np.arange(len(b) - i)/SR/.16); return fade(limit(a + s + b*c[:, None], -1.5), .3)
 def jackpot():
     """獲得画面の曲。172拍・8小節を3回演奏し、2回目の1周ぶんを繰り返す(継ぎ目に残響が入っているので切れ目が出ない)"""
     bpm = 172; B = 60/bpm; bars = 8; R = 3
