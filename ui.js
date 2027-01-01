@@ -3234,6 +3234,7 @@ function promoOryouResetIfNeeded(name){
   }catch(e){}
 }
 function openGachaScreen(){
+  if(typeof GACHA_FX!=='undefined' && GACHA_FX.on){ gfxTrkLoad(); gfxPicLoad(); }   // 引いてからでは間に合わない
   // レイド開催期間中はレイドガチャを最初に見せる(期間外は従来どおりスキンガチャ)
   setGachaMode(raidOpenNow() ? 'raid' : 'skin');
   updateGachaWallet();
@@ -3498,6 +3499,7 @@ function gachaDraw3D(g, w, h, q, elapsed, topR, now){
 }
 /* 演出中のタップで1段ずつ早送りする(回転 → 柱 → 結果)。鳴らし終えていない音は、進めた先で鳴らす */
 function gachaSkip(){
+  if(gachaAnim.phase==='spin' && typeof GACHA_FX!=='undefined' && GACHA_FX.on) gachaFxMute();
   if(gachaAnim.phase==='spin'){ gachaAnim.t0 = Math.min(gachaAnim.t0, performance.now() - 2400); if(gachaAnim.seTimer){ clearTimeout(gachaAnim.seTimer); gachaAnim.seTimer = 0; playSe('shuwaa'); } }
   else if(gachaAnim.phase==='rain') gachaReveal();
 }
@@ -3508,6 +3510,8 @@ function gachaAnimFrame(now){
   // 待機中は見せるだけなので毎秒30コマまで(電池と発熱)
   if(gachaAnim.phase==='idle' && now - (gachaAnim.last || 0) < 30){ gachaAnim.raf = requestAnimationFrame(gachaAnimFrame); return; }
   gachaAnim.last = now;
+  // フリーズ: 決めた時刻で描くのをやめる(最後の1コマが画面に残る)
+  if(gachaAnim.phase==='spin' && gachaAnim.fx==='freeze' && (now - gachaAnim.t0)/1000 >= GFX_T.stop){ gachaAnim.raf = null; gachaReveal(); return; }
   const { cv, w, h, q } = gachaCanvasSize();
   const g = cv.getContext('2d');
   g.setTransform(q,0,0,q,0,0);
@@ -3518,7 +3522,7 @@ function gachaAnimFrame(now){
   const topR = gachaAnim.results.length ? gachaAnim.results.reduce((a,r)=>{ const er=gachaEffRarity(r); return RARITY_RANK[er]>RARITY_RANK[a]?er:a; },'N') : 'N';
   // 立体で描けるなら cine3d.js に任せる。下の drawDisk からは、使えない端末のための従来の絵
   if(gachaAnim.phase!=='idle' && gachaDraw3D(g, w, h, q, elapsed, topR, now)){
-    if(gachaAnim.phase==='spin' && elapsed >= window.__aramonCine.gachaSpin){ buildGachaOrbs(w,h,cx,cy,diskR); gachaAnimStart('rain'); }
+    if(gachaAnim.phase==='spin' && elapsed >= window.__aramonCine.gachaSpin){ buildGachaOrbs(w,h,cx,cy,diskR); gachaAnimStart('rain'); if(typeof GACHA_FX!=='undefined' && GACHA_FX.on) gachaFxOrbs(gachaAnim.orbs); }
     else if(gachaAnim.phase==='rain' && elapsed >= window.__aramonCine.gachaDropSec(gachaAnim.orbs.length)) gachaReveal();
     if(gachaAnim.raf) gachaAnim.raf = requestAnimationFrame(gachaAnimFrame);
     return;
@@ -3566,7 +3570,7 @@ function gachaAnimFrame(now){
     const p = Math.min(1, elapsed/2.4);
     const ang = (elapsed*elapsed)*7;
     drawDisk(ang, 0.5+p, rarityCssColor(topR, now));
-    if(elapsed>=2.4){ buildGachaOrbs(w,h,cx,cy,diskR); gachaAnimStart('rain'); }
+    if(elapsed>=2.4){ buildGachaOrbs(w,h,cx,cy,diskR); gachaAnimStart('rain'); if(typeof GACHA_FX!=='undefined' && GACHA_FX.on) gachaFxOrbs(gachaAnim.orbs); }
   } else if(gachaAnim.phase==='rain'){
     // 各レアリティ色の光の柱を1本ずつ順番に落とし、消えると球体が残る
     const n = gachaAnim.orbs.length;
@@ -3761,19 +3765,27 @@ function doGacha(count, opts){
     results.push({ ...roll, dup, shardGain, promoted: (roll.kind==='skin' && roll.rarity==='SSR') ? ssrShouldPromote(dup) : false });
   }
   const granted = gachaMode==='raid' ? incrementRaidGachaCount(count) : incrementGachaCount(count);
+  // 強い演出(gacha_fx.js)。SSRが出ているときだけ種類が返る。クラッシュは並んだ玉をSRに見せておいてから割る
+  const fx = (typeof gachaFxPick==='function') ? gachaFxPick(results) : null, fxOn = typeof GACHA_FX!=='undefined' && GACHA_FX.on;
+  if(fxOn) results.forEach(r=>{ if(r.rarity==='SSR') r.promoted = fx==='crash'; });
+  gachaAnim.fx = fx;
   gachaAnim.results = results; gachaAnim.count = count;
   // 演出開始
   setGachaIdleUiVisible(false);
   document.getElementById('gachaResult').classList.add('hidden');
-  playSe('chupiin');
-  gachaAnim.seTimer = setTimeout(()=>{ gachaAnim.seTimer = 0; playSe('shuwaa'); }, 2400); // 円盤石の回転(2.4秒)後、光の柱が降り始めるタイミング
+  if(fxOn) gachaFxSpin(fx, results);
+  else playSe('chupiin');
+  if(!fxOn) gachaAnim.seTimer = setTimeout(()=>{ gachaAnim.seTimer = 0; playSe('shuwaa'); }, 2400); // 円盤石の回転(2.4秒)後、光の柱が降り始めるタイミング
   gachaAnim.onReveal = ()=>{
     // SSRが出ていたら、結果一覧の前に虹色の獲得演出を挟む(複数なら順番に。50%は昇格演出を経由)
     const ssrResults = results.filter(r=>r.kind==='skin' && r.rarity==='SSR');
-    if(ssrResults.length) runSsrRevealsThen(ssrResults, ()=> showGachaResults(results, granted));
+    const reveal = ()=>{ if(fxOn) ssrResults.forEach(r=>{ r.promoted = false; }); runSsrRevealsThen(ssrResults, ()=>{ if(fx) gachaFxBgmBack(); showGachaResults(results, granted); }); };
+    if(ssrResults.length && fx) gachaFxRun(fx, reveal);
+    else if(ssrResults.length) reveal();
     else showGachaResults(results, granted);
   };
   gachaAnimStart('spin');
+  if(fx==='flash') gachaReveal();
 }
 // ===== SSR獲得演出(虹色の全画面リビール) =====
 let ssrRevealContinue = null;
@@ -3813,10 +3825,11 @@ function showSsrReveal(skinId, onContinue){
   stageLend(document.getElementById('ssrRevealArt'), m.element, skinId, { act:'roar', turn:0.35 });
   ov.classList.remove('play'); void ov.offsetWidth; ov.classList.add('play'); // ループアニメーションを再スタート
   // 内蔵の大当たり音声をスキップまでループ再生
-  if(typeof startSsrJackpotLoop==='function') startSsrJackpotLoop();
+  const ownJack = typeof GACHA_FX!=='undefined' && GACHA_FX.on;
+  if(ownJack) gfxJackpotStart(); else if(typeof startSsrJackpotLoop==='function') startSsrJackpotLoop();
   ssrRevealContinue = ()=>{
     ssrRevealContinue = null;
-    if(typeof stopSsrJackpotLoop==='function') stopSsrJackpotLoop();
+    if(ownJack) gfxJackpotStop(); else if(typeof stopSsrJackpotLoop==='function') stopSsrJackpotLoop();
     ov.classList.add('hidden'); ov.classList.remove('play');
     stageReturn(document.getElementById('ssrRevealArt'));
     if(onContinue) onContinue();
