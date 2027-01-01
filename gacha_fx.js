@@ -128,6 +128,16 @@ function gachaFxPick(results){
   let x = Math.random()*100; for(const k in GACHA_FX_RATE){ if((x -= GACHA_FX_RATE[k]) < 0) return k === 'none' ? null : k; }
   return null;
 }
+/* 引かずに手に入るSSR(シーズン報酬・カタログ)。もらえると分かっているので、止めない・割らない「SSR確定」だけを見せる。
+   絵と音が読めていなければ少し待ち、それでも無ければ従来の獲得画面だけを出す。演出を切っているときは false */
+function gachaFxAward(skinId, done){
+  if(!GACHA_FX.on) return false; gfxTrkLoad(); gfxPicLoad(); gfxArtWarm(skinId); if(window.__aramonMon3D) window.__aramonMon3D.preloadSkin(skinMeta(skinId).element, skinId);
+  const t0 = performance.now(), go = ()=>{
+    const ok = gfxPicReady(); if(!(ok && (GFX_TRK.finale || !actx)) && performance.now() - t0 < 2500){ setTimeout(go, 100); return; }
+    const show = ()=> showSsrReveal(skinId, ()=>{ if(ok) gachaFxBgmBack(); done(); });
+    if(ok) gachaFxRun('flash', show); else show(); };
+  go(); return true;
+}
 // 回し始めの音。止まる演出が決まっているときは、その時刻に呼ばれて音も絵も止める
 function gachaFxSpin(kind, results){
   results.forEach((r)=>{ if(r.rarity === 'SSR' && window.__aramonMon3D) window.__aramonMon3D.preloadSkin(skinMeta(r.skinId).element, r.skinId); });   // 獲得画面に前のモンスターが一瞬残らないように
