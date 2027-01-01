@@ -36,7 +36,6 @@ function audioInit(){
   startBgmScheduler();
   ensureSsrJackpotBuffer();
   ensureZeusTier3Buffer();
-  ensureBestUpdateBuffer();
   ensureBgmFileBuffers();
   ensureChocoSeBuffers();
   ensureTitleStartSeBuffer();
@@ -103,27 +102,8 @@ function startSsrJackpotLoop(){
 function stopSsrJackpotSource(){ if(ssrJackpotSource){ try{ ssrJackpotSource.stop(); }catch(e){} ssrJackpotSource=null; } }
 function stopSsrJackpotLoop(){ ssrJackpotLoopWanted = false; stopSsrJackpotSource(); }
 
-// リザルトの自己ベスト更新SE。発注者提供動画の音声(約9秒)を外部mp3として読み込み、
-// ループせず一回だけ再生する。未ロード/取得失敗時はSSR獲得SEにフォールバック(無音回避)。
-let bestUpdateBuffer = null, bestUpdateDecoding = false, bestUpdateSource = null;
-const BEST_UPDATE_URL = './audio/best_update.mp3';
-function ensureBestUpdateBuffer(){
-  if(bestUpdateBuffer || bestUpdateDecoding || !actx) return;
-  bestUpdateDecoding = true;
-  fetch(BEST_UPDATE_URL).then(r=>r.arrayBuffer()).then(a=>actx.decodeAudioData(a))
-    .then(buf=>{ bestUpdateBuffer = buf; bestUpdateDecoding=false; })
-    .catch(()=>{ bestUpdateDecoding=false; });
-}
-function playBestUpdateOnce(){
-  if(!actx || audioSettings.se<=0.005){ ensureBestUpdateBuffer(); return; }
-  if(!bestUpdateBuffer){ ensureBestUpdateBuffer(); if(typeof playSsrJackpotOnce==='function') playSsrJackpotOnce(); return; } // 未ロード時は従来SEで代替
-  if(bestUpdateSource){ try{ bestUpdateSource.stop(); }catch(e){} bestUpdateSource=null; } // 二重再生防止(ループしない)
-  const src = actx.createBufferSource(); src.buffer = bestUpdateBuffer;
-  const g = actx.createGain(); g.gain.value = 1.2;
-  src.connect(g); g.connect(seGain); src.start();
-  bestUpdateSource = src;
-  src.onended = ()=>{ if(bestUpdateSource===src) bestUpdateSource=null; };
-}
+// リザルトの自己ベスト更新(合成のファンファーレ)
+function playBestUpdateOnce(){ playSe('fanfare'); }
 
 // ゼウス(SSR)装備時のtier3「ゴッドライジング」専用SE。発注者提供動画の音声を内蔵mp3データURIで再生。
 // 未ロード/取得失敗時は通常のgodRising合成SEにフォールバック(playSeの分岐で対応)。
@@ -233,8 +213,6 @@ const SE_AMPHI_SHOT_DATAURL = 'data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAA
 const seAmphiShot     = createSeOneShot(SE_AMPHI_SHOT_DATAURL, 1.2);       // ペルセポネ tier3「アムピトリテ」の発射(3連射で使う)
 const seAmphiBlast    = createSeOneShot('./audio/se_amphitrite_blast.mp3', 1.2); // 同・着弾ドームの爆発(ドーム1個ごとに鳴る)
 const SE_VENOM_DATAURL = 'data:audio/mpeg;base64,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qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqEFaoV7CeTEZPxGR7VGlXDkTjRQGQDo922W3Gf5UttOzPG5snGmij0NxliHi+/Xi//+1j5r/umUQhKWOtB5odCCGBAPNizRYaQl1Fr+sSgjCpRaJf8dW0paxMX/9M9dMpRIwaREssSxIhCQ81lZSho1AxZKUDFitNRu+ga3D/+3TE7AAQnbbswyDXyg81mhgAGADmehRmYLKGS78nGDGGe+KUadilJlsuTUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+3TExAPPDaKYQJkVCG4CQAG++AxVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+3TEegPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+3TEegPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+3TEegPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
-// 番長・轟(ゴーレムのSSR): tier3「超番長ボーナス」・勝利・キルの専用音
-const seGokongo       = createSeOneShot('./audio/se_gokongo.mp3', 1.25);
 /* SSRスキンの昇格演出の音声(動画は音無しで、こちらを同時に鳴らす)。
    どのスキンにどの音源を使うかは data.js の SKIN_MEDIA が持っているので、
    ここでは表を1周してワンショットを作るだけにする(スキンを足してもこの行は増えない)。 */
@@ -248,26 +226,14 @@ function ensureSkinPromoteSe(skinId){
   const s = skinPromoteSeOneShots[skinId];
   if(s) s.ensure();
 }
-// 転生演出専用の音声(約8.5秒)。演出のCSSアニメーションと尺を合わせてあるので、
-// 長さを変えるときは ui.js の REBIRTH_ANIM_MS と各キーフレームも一緒に直すこと。
-const seRebirth = createSeOneShot('./audio/rebirth_audio.mp3', 1.0);
-function ensureRebirthSeBuffer(){ seRebirth.ensure(); }
-function playRebirthSe(){ return seRebirth.play(); }
-const seGokongoWin    = createSeOneShot('./audio/se_gokongo_win.mp3', 1.2);
-const seGokongoKill   = createSeOneShot('./audio/se_gokongo_kill.mp3', 1.2);
-// 人喰い女(ウンディーネのSSR): tier3「鱗赫」・キル・被弾の専用音
-const seRize          = createSeOneShot('./audio/se_rize.mp3', 1.25);
-const seRizeKill      = createSeOneShot('./audio/se_rize_kill.mp3', 1.2); // 現在は勝利SEに転用(SKIN_WIN_SE参照)
-const seRizeHit       = createSeOneShot('./audio/se_rize_hit.mp3', 1.15);
-const seAquaKill      = createSeOneShot('./audio/se_aqua_kill.mp3', 1.2); // 新しいキルSE(SKIN_KILL_SE参照)
-const seGutsTier3     = createSeOneShot('./audio/se_guts_tier3.mp3', 1.2); // 鉄塊の剣士 tier3「ドラゴンころし」の発動音
+// 転生演出の音(合成。SE_DEFS.rebirth)。姿が変わる瞬間は cine.js の EVO_AT.rebirth=2.76秒と同じ
+function playRebirthSe(){ playSe('rebirth'); return true; }
 const seVenomEdge     = createSeOneShot(SE_VENOM_DATAURL, 1.25);            // イルミネ tier1「ヴェノムエッジ」(tier2は同じ音の3連射)
 const seRequiemBlast  = createSeOneShot('./audio/se_requiem_blast.mp3', 1.2);     // イルミネ tier3「レクイエムエンド」の着弾ドーム
 function ensureProvidedSeBuffers(){
   [seChoice, seBuy, seMonta, seRequiemEnd, seBard, seDarkHoust, seMocchiBeam, seCrystalRain,
    seAmphiShot, seAmphiBlast, seVenomEdge, seRequiemBlast,
-   seGokongo, seGokongoWin, seGokongoKill,
-   seRize, seRizeKill, seRizeHit, seAquaKill, seGutsTier3].forEach(s=>s.ensure());
+  ].forEach(s=>s.ensure());
 }
 
 // ===== SE =====
@@ -278,8 +244,7 @@ const SE_MIN_GAP = { bossStep:0.16, bossSlam:0.18, tap:0.05, cardSwipe:0.07, jak
   chocoSummon:1.5, chocoVanish:0.8, chocoHit:0.5, titleStart:1.2,
   buy:0.2, darkHoust:0.6, requiemEnd:0.3, mocchiBeam:0.5, monta:0.2, crystalRain:0.5, fireWave:0.5,
   amphitrite:0.8, amphitriteBlast:0.06, venomEdge:0.2, assaultArrow:0.5, requiemBlast:0.06,
-  gokongo:0.8, gokongoWin:1.5, gokongoKill:0.4,
-  rize:0.8, rizeKill:0.4, rizeHit:0.3,
+  rebirth:1,
   emoteJoy:0.5, emoteSad:0.5, emoteAngry:0.5, emoteLove:0.5 };
 const seLastAt = {};
 // 技SEは他のSEより一回り大きく鳴らす(名前ごとの音量倍率)
@@ -720,16 +685,16 @@ const SE_DEFS = {
   },
   // 同・着弾ドームの爆発(spawnGroundBlast から blast.se 経由でドーム1個ごとに鳴る)
   amphitriteBlast(t, o){ if(!seAmphiBlast.play(t)) SE_DEFS.fireRoar(t, o); },
-  // 番長・轟(ゴーレムのSSR)専用。未ロード時は従来のSEに落とす
-  gokongo(t, o){ if(!seGokongo.play(t)) SE_DEFS.tornado(t, o); },
-  gokongoWin(t, o){ if(!seGokongoWin.play(t)) SE_DEFS.fanfare(t, o); },
-  gokongoKill(t, o){ if(!seGokongoKill.play(t)) SE_DEFS.kill(t, o); },
-  // 人喰い女(ウンディーネのSSR)専用。未ロード時は従来のSEに落とす
-  rize(t, o){ if(!seRize.play(t)) SE_DEFS.whoosh(t, o); },
-  rizeKill(t, o){ if(!seRizeKill.play(t)) SE_DEFS.kill(t, o); },
-  aquaKill(t, o){ if(!seAquaKill.play(t)) SE_DEFS.kill(t, o); },
-  gutsTier3(t, o){ if(!seGutsTier3.play(t)) SE_DEFS.whoosh(t, o); },
-  rizeHit(t, o){ if(!seRizeHit.play(t)) SE_DEFS.hitTaken(t, o); },
+  // 転生(約8.5秒): ためて登る → 2.76秒で姿が変わる → 鈴の余韻
+  rebirth(t){
+    seNoise(t, { dur:2.76, vol:0.22, filterType:'bandpass', filterFreq:260, filterEnd:4200 });
+    [[0,98,147],[0.92,131,196],[1.84,165,247]].forEach(([d,f,g])=>{ seTone(t+d, { freq:f, dur:1.1, type:'sawtooth', vol:0.10, attack:0.25 }); seTone(t+d, { freq:g, dur:1.1, type:'triangle', vol:0.16, attack:0.25 }); });
+    const h = t + 2.76;
+    seTone(h, { freq:110, freqEnd:38, dur:1.2, vol:0.6, attack:0.003 }); seNoise(h, { dur:1.4, vol:0.26, filterType:'highpass', filterFreq:3600 });
+    [262,392,523,659,784].forEach(f=> seTone(h, { freq:f, dur:3.4, type:'triangle', vol:0.14, attack:0.02 }));
+    [1047,1319,1568,2093,2637,3136].forEach((f,i)=> seTone(h+0.25+i*0.16, { freq:f, dur:2.2, vol:0.07, attack:0.01 }));
+    [349,523,698].forEach(f=> seTone(h+2.3, { freq:f, dur:1.4, type:'triangle', vol:0.10, attack:0.1 })); [392,523,659,1047].forEach(f=> seTone(h+3.5, { freq:f, dur:2.2, type:'triangle', vol:0.10, attack:0.08 }));
+  },
   // イルミネ tier1「ヴェノムエッジ」
   venomEdge(t, o){ if(!seVenomEdge.play(t)) SE_DEFS.fire(t, o); },
   // 同 tier2「アサルトアロー」: tier1と同じ音を技のburstGap(0.09)に合わせて3連射する
@@ -915,7 +880,7 @@ function bgmSetIntensity(n){ bgmState.intensity = n|0; }
 // 実測値(短時間LUFSの中央値): final5 -16.57 / lastbattle -16.81 / shop -16.22
 // → 差は0.35LU以内(ほぼ可聴外)だが、決戦BGM基準にきっちり揃えてある。
 // 体感でまだ差があれば、この数値だけを増減すれば調整できる(1.0=そのまま)。
-const BGM_FILE_GAIN = { final5: 1.00, lastBattle: 1.03, shop: 0.96, lobby: 1.00, training: 1.00 };
+const BGM_FILE_GAIN = { final5: 1.00, lobby: 1.00, training: 1.00 };
 // 曲の切替は「等パワークロスフェード」で行う。単純な線形フェードで前の曲と重ねると
 // 2曲の合計音量が一時的に1.5倍近くまで上がり、切替の瞬間だけ音が大きくなる
 // (決戦→ラストバトルの切替で実際に起きていた)。sin/cosカーブなら合計パワーが一定になる。
@@ -980,8 +945,6 @@ function createBgmLoop(url, gainVal, keepPos){
   return L;
 }
 const bgmFinal5     = createBgmLoop('./audio/bgm_final5.mp3',     BGM_FILE_GAIN.final5);     // 残り5人以下(決戦)
-const bgmLastBattle = createBgmLoop('./audio/bgm_lastbattle.mp3', BGM_FILE_GAIN.lastBattle); // 残り2人(ラストバトル)
-const bgmShop       = createBgmLoop('./audio/bgm_shop.mp3',       BGM_FILE_GAIN.shop);       // ショップ画面
 const bgmLobby      = createBgmLoop('./audio/bgm_lobby.mp3',     BGM_FILE_GAIN.lobby, true);// ロビー(既定)。位置を記憶する
 const bgmTraining   = createBgmLoop('./audio/bgm_training.mp3',  BGM_FILE_GAIN.training);   // マスモンのトレーニング画面
 /* SSRスキン装備時だけ使う試合中BGM3曲(残り6人以上 / 5人以下 / 2人)。
@@ -1009,8 +972,7 @@ function ensureSkinBgmBuffers(skinId){
 }
 // 試合中に必要な2曲は先読みする(その場でのfetch+decode待ちで無音になるのを防ぐ)。
 // ショップ/トレーニング曲は画面を開いたときに読み込む。ロビー曲は起動直後に必要なのでaudioInitで読む。
-function ensureBgmFileBuffers(){ bgmFinal5.ensure(); bgmLastBattle.ensure(); }
-function ensureBgmShopBuffer(){ bgmShop.ensure(); }
+function ensureBgmFileBuffers(){ bgmFinal5.ensure(); }
 // 選択中のロビーBGMを読み込む(既定のいちか以外を選んでいてもその曲を先読みする)
 function ensureBgmLobbyBuffer(){ const L = lobbyBgmLoop(); if(L) L.ensure(); }
 function ensureBgmTrainingBuffer(){ bgmTraining.ensure(); }
@@ -1027,8 +989,6 @@ const LOBBY_BGM_BASE = [
   { id:'ichika',     art:'images/top_bg.jpg', label:'いちか',         note:'ロビー既定',     loop:()=>bgmLobby },
   { id:'original',   art:'images/map_random.jpg', label:'オリジナル',     note:'合成BGM',        loop:()=>null },
   { id:'final5',     art:'images/map_kaurea.jpg', label:'決戦',           note:'残り5人以下',    loop:()=>bgmFinal5 },
-  { id:'lastBattle', art:'images/mode_raid.jpg', label:'ラストバトル',   note:'残り2人',        loop:()=>bgmLastBattle },
-  { id:'shop',       art:'images/explore/forge_bg.webp', label:'ショップ',       note:'',               loop:()=>bgmShop },
   { id:'training',   art:'images/training/bg.webp', label:'トレーニング',   note:'',               loop:()=>bgmTraining },
 ];
 // 選べる曲の一覧。SSRスキン専用曲は「そのスキンを所持しているとき」だけ並ぶ
@@ -1069,7 +1029,7 @@ function setLobbyBgmMode(mode){
   if(actx) updateBgmFileLoops();   // ロビーを開いたまま選んでも即切り替わる
 }
 // 実音源ループの一覧。重複再生の防御はこの配列を使った「1曲だけ」の保証で行う
-const BGM_FILE_LOOPS = [bgmFinal5, bgmLastBattle, bgmShop, bgmLobby, bgmTraining];
+const BGM_FILE_LOOPS = [bgmFinal5, bgmLobby, bgmTraining];
 Object.keys(skinBgmLoops).forEach(id=>{
   const set = skinBgmLoops[id];
   Object.keys(set).forEach(slot=> BGM_FILE_LOOPS.push(set[slot]));
@@ -1088,7 +1048,6 @@ function activeSkinBgmSet(){
 function bgmFileLoopTarget(){
   if(!(actx && actx.state==='running' && audioSettings.bgm>0.005)) return null;
   const cur = bgmState.current;
-  if(cur==='shop') return bgmShop;
   if(cur==='training') return bgmTraining;
   // 管理者画面のBGM確認用。ロビーの選択を書き換えずに既定のロビー曲そのものを鳴らす
   if(cur==='lobbyFile') return bgmLobby;
@@ -1110,8 +1069,7 @@ function bgmFileLoopTarget(){
       if(bgmState.intensity>=3 && set.final5 && set.final5.buffer) return set.final5;
       if(bgmState.intensity<3 && set.battle && set.battle.buffer) return set.battle;
     }
-    // ラストバトル音源が使えるならそちら、無ければ決戦BGMのまま(合成に落ちるより自然)
-    if(bgmState.intensity>=4 && bgmLastBattle.buffer) return bgmLastBattle;
+    if(bgmState.intensity>=4) return null;   // 残り2人・レイドは合成の決戦曲(bgmEpicStep)
     if(bgmState.intensity>=3) return bgmFinal5;
     return null;  // 序盤〜終盤は合成BGM
   }
@@ -1157,7 +1115,7 @@ function bgmScheduler(){
     // 実音源が鳴っている区間は合成パートを止める。未ロード時だけ合成にフォールバックする
     if(bgmFileLoopActive()){ /* 実音源ループが担当中 */ }
     else if(bgmState.current==='title') bgmTitleStep(bgmState.step, bgmState.nextTime);
-    else if(bgmState.current==='shop') bgmTitleStep(bgmState.step, bgmState.nextTime); // ショップ音源未ロード時はタイトル曲で代替
+    else if(bgmState.current==='shop') bgmTitleStep(bgmState.step, bgmState.nextTime); // ショップは合成のタイトル曲
     else if(bgmState.current==='training') bgmTitleStep(bgmState.step, bgmState.nextTime); // トレーニング音源未ロード時も同様
     else if(bgmState.current==='lobbyFile') bgmTitleStep(bgmState.step, bgmState.nextTime); // 管理者確認のロビー曲(未ロード時)
     else if(bgmState.current==='explore') bgmExploreStep(bgmState.step, bgmState.nextTime);  // 探検モード(地域の環境曲・ボス戦)

@@ -19,16 +19,16 @@ const MOVE_SE_BY_STYLE = {
 };
 // SSRスキン装備時にtier3技を専用SEへ差し替える対応表(スキンID → SE名)
 const SKIN_TIER3_SE = { zeus_ssr:'zeusTier3', choco_ssr:'chocoVanish', persephone_ssr:'amphitrite',
-                        rock_ssr:'gokongo', aqua_ssr:'rize', guts_ssr:'gutsTier3' };
+                        rock_ssr:'tornado', guts_ssr:'whoosh' };
 // SSRスキン装備時に召喚演出SE/被弾SEを差し替える対応表(スキンID → SE名)
 const SKIN_SUMMON_SE = { choco_ssr:'chocoSummon' };
-const SKIN_HIT_SE    = { choco_ssr:'chocoHit', aqua_ssr:'rizeHit' };
+const SKIN_HIT_SE    = { choco_ssr:'chocoHit' };
 // 同・撃破時/勝利時のSE(スキンID → SE名)。未登録なら従来の kill / fanfare が鳴る
 /* tier3を**当てた**ときに鳴る専用SE(被弾のSKIN_HIT_SEとは別物)。
    無ければ従来どおり 'hitDealt' が鳴る。SKIN_MEDIA の se.tier3hit から自動で入る。 */
 const SKIN_TIER3_HIT_SE = {};
-const SKIN_KILL_SE   = { rock_ssr:'gokongoKill', aqua_ssr:'aquaKill' };
-const SKIN_WIN_SE    = { rock_ssr:'gokongoWin', aqua_ssr:'rizeKill' };
+const SKIN_KILL_SE   = {};
+const SKIN_WIN_SE    = {};
 /* data.js の SKIN_MEDIA に専用SEのmp3が登録されているスキンは、上の表へ自動で入れる
    (ツールから追加したスキンはコードを書かずに専用SEが鳴る)。上の表に手書きの指定が
    あるスキンはそちらが優先される(ちょこの召喚SEは内蔵データURIなので手書きのまま)。 */

@@ -91,7 +91,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `fx_props.js` | 技で出す「物」の形(こぶし・手のひら・ハート・いちご・貝がら・7・列車・門・触手・大剣)。three の基本の形を寄せ集めて作る |
 | `models/` | 3Dモデル。**手で直さない。** `tools/mon3d/species/`の設計図から`build.py`で作る(手順は`tools/mon3d/README.md`) |
 | `sw.js` / `manifest.json` | SW(コード=ネットワーク優先 / 素材=stale-while-revalidate) / PWAマニフェスト |
-| `audio/` | `bgm_*.mp3`(final5 / lastbattle / shop / lobby / training / gokongo・aquaの専用3曲ずつ)、`se_*.mp3`、`best_update.mp3`、昇格演出・転生演出の音声。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
+| `audio/` | `bgm_*`(final5 / lobby / training / スキン専用)、`se_*`。**他作品の音・画面録画の音は入れない**(2027-01-01 発注者決定。外した音の元は非公開の `/mnt/project-files/audio-originals/`)。残り2人・レイド・ショップ・転生・自己ベストの音は合成。mono 96k・`loudnorm=I=-16:TP=-1.5:LRA=11` |
 | `fonts/` | `aramon_icons.woff2`(画面の絵文字を荒モンの絵で描く色つきフォント。`tools/icon_font.py`で作る。**絵文字の文字は書き換えない**。新しい絵文字を使ったら`node tools/ui_shot.mjs --emoji`で端末の絵のまま残っていないか見る) |
 | `images/` | `map_<キー>.jpg`/`mode_<モード>.jpg`(選択画面の絵。`_l`付きは画面いっぱいに敷く大きい版。**`tools/pick_art.mjs`で焼く**。マップを足したらそこの表へ1行)、 タイトル/ロビー背景・ロゴ(`title_bg.jpg`/`title_logo.png`/`top_bg.jpg`)、`shopkeeper.png`、`promo_*`、`summon_disk*.png`、`fx_seven.png` |
 | `images/titles/` | 称号の記章。**手で直さない。** 絵柄は`tools/title_art.js`、焼くのは`node tools/title_bake.mjs`(`TITLES`へ足したら絵も焼く)。出すときは`titleIconHtml()` |
@@ -99,7 +99,7 @@ iPhoneブラウザ(PWA)向けTPSバトルロイヤル。HTML5 Canvas + JS + Fire
 | `images/training/` | トレーニング10種の絵と育てる画面の背景。**手で直さない。** 形は`tools/training_items.js`、焼くのは`node tools/explore_bake.mjs --only training`(`TRAINING_MENU`へ足したら絵も焼く) |
 | `images/expedition/` | 遠征の行き先6つの景色。**手で直さない。** 形は`tools/expedition_scenes.js`、焼くのは`node tools/explore_bake.mjs --only expedition`(`EXPEDITIONS`へ行き先を足したら絵も焼く) |
 | `images/explore/` | 探検の素材・拾い物・装備の絵と、工房・結果の背景。**手で直さない。** `tools/explore_items.js`の形から`node tools/explore_bake.mjs`で焼く(足した物だけなら`--new`) |
-| `video/` | SSR昇格演出の動画(`*_promote.mp4`/`.webm`。音声は`audio/`側と同時再生) |
+| `video/` | 共通のSSR昇格演出(`ssr_promote.mp4`/`.webm`)だけ。**他作品の映像は入れない**(2027-01-01 発注者決定で13体ぶんを削除) |
 | `monsters/*.png` | モンスター画像。静止画+歩行スプライト`<prefix>_walk_f1..8`/`_b1..8`(320px・256色透過)。仕様JSONは`monsters/specs/` |
 | `vendor/` | Three.js r160(MIT) |
 | `tools/` | モンスター追加ツール、`newmon.py`(**新しいモンスター・SSRスキンを、設定1枚から3D・絵・登録・技・点検・告知の絵まで順に作る**。手順は`tools/mon3d/specs/README.md`)、`measure_layout.mjs`(画面の寸法測定・持ち方での文字サイズ差)、`hud_check.mjs`(試合中の画面の重なり・はみ出し)、`layout_test.mjs`(全画面の見切れ/押しやすさ/文字/重なり/スクロールを10端末で検査。画面ごとの方針の表 `PANELS` を持つ)、`audio_measure.mjs`(合成した音の大きさを数字で出す)、`playtest.mjs`(自動で遊んでエラーや止まりを探す)、`changelog_check.mjs`(更新履歴の形・日付・重複)、`undef_check.mjs`(未定義の識別子)、`ops_check.mjs`(シーズン・レイドの期限切れと用意忘れ。`--date`で未来の日を試せる)、`patrol.mjs`(公開サイトの見回り)・`numbers.mjs`(人の増減・挑戦の参加・記録の異常。どちらも`.github/workflows/`が自動で回し、異常のときだけIssueを立てる)、`economy_sim.mjs`(ダイヤ・ゴールドの収支を実際の試合記録で見積もる)、`promo/`(**宣伝動画を設定1枚から作る**。映像・曲・縦長・投稿文・公開前の点検まで。手順は`tools/promo/README.md`)、`make_variant_skins.py`/`make_promo_art.py`(ゲーム内の絵から報酬スキンと告知絵を作る)、`hooks/`(下の絶対ルールを自動で止めるフック。`.claude/settings.json`から呼ばれる)。開発用でゲームには読み込まない |

@@ -1,7 +1,7 @@
 // ファイルを更新するたびに、このバージョン番号を必ず上げてください。
 // (例: v2 -> v3 -> v4 ...) 番号を上げないと、ユーザーの端末に古いキャッシュが
 // 残り続け、更新した内容が反映されません。
-const CACHE_NAME = 'aramon-cache-v931';
+const CACHE_NAME = 'aramon-cache-v932';
 // 画像と音は「別のキャッシュ」に入れ、バージョンを上げても消さない。
 // コード(html/js/css)だけが毎回入れ替わり、11MBの画像と5.7MBの音は貯めたまま使える。
 const MEDIA_CACHE = 'aramon-media';
@@ -80,7 +80,10 @@ self.addEventListener('activate', (event) => {
       // 画像・音のキャッシュ(MEDIA_CACHE)だけは世代交代で消さない
       Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== MEDIA_CACHE)
         .map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    ).then(() => caches.open(MEDIA_CACHE)).then((c) => c.keys().then((rs) =>
+      // 外した他作品の映像・音声を、端末に残っているぶんも消す(v932)
+      Promise.all(rs.filter((r) => /_promote(_audio)?\.\w+$/.test(new URL(r.url).pathname) && !/\/ssr_promote\./.test(r.url)).map((r) => c.delete(r)))
+    )).catch(() => {}).then(() => self.clients.claim())
   );
 });
 
